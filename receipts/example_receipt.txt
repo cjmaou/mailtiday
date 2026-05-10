@@ -1,0 +1,8 @@
+Store: Amazon
+Date: 2024-01-15
+Items:
+- USB Cable: 2.99
+- Mouse: 4.99
+Subtotal: 7.98
+Tax (8%): .04
+Total: 1.02
