@@ -270,6 +270,11 @@ class TelegramAgent:
                 return f"✅ Command {command} executed successfully."
     
     def start(self):
-        """Start the Telegram bot"""
+        """Start the Telegram bot with optimized polling"""
         logger.info("Starting Telegram bot...")
-        self.application.run_polling(allowed_updates=Update.ALL_TYPES)
+        # Add poll_interval parameter to reduce API calls
+        self.application.run_polling(
+            allowed_updates=Update.ALL_TYPES,
+            poll_interval=2.0,  # Check for updates every 2 seconds (default is ~0.5)
+            timeout=10           # Long polling timeout
+        )
