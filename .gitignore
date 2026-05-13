@@ -1,3 +1,7 @@
+# ai_agent/.gitignore
+# Already ignores tests/ but we want to keep the test files in repo
+# Just ensure you're not excluding the entire tests folder
+
 # Python
 __pycache__/
 *.py[cod]
@@ -6,46 +10,39 @@ __pycache__/
 .Python
 env/
 venv/
-ENV/
-build/
-develop-eggs/
-dist/
-downloads/
-eggs/
-.eggs/
-lib/
-lib64/
-parts/
-sdist/
-var/
-wheels/
-*.egg-info/
-.installed.cfg
-*.egg
+.env
+.venv
 
-# Virtual environments
-venv/
-.env/
-.venv/
+# Project specific data (keep structure but ignore content)
+data/notes_review/*
+!data/notes_review/.gitkeep
+data/output/*
+!data/output/.gitkeep
+data/receipts/*
+!data/receipts/.gitkeep
+data/expenses/*.csv
+!data/expenses/.gitkeep
+
+# Credentials
+credentials.json
+token.json
+
+# Logs
+logs/
+*.log
 
 # IDE
 .vscode/
 .idea/
 *.swp
 *.swo
-*~
-
-# Project specific
-data/credentials/*.json
-!data/credentials/*.example.json
-logs/
-*.log
-backups/
-*.csv
-!data/expenses.csv.example
 
 # OS
 .DS_Store
 Thumbs.db
-.env
-output/
+
+# Test artifacts (but keep the test files themselves)
+.pytest_cache/
+.coverage
+htmlcov/
+.tox/

@@ -1,0 +1,10 @@
+date,vendor,total,tax,category,receipt_file,processed_date,notes
+2026-05-12,Unknown,0.0,0.0,other,receipt1.txt,2026-05-12T15:12:18.693900,Auto-processed by AI agent
+2026-05-12,Unknown,0.0,0.0,other,receipt12.txt,2026-05-12T15:17:13.408057,Auto-processed by AI agent
+2026-05-12,Unknown,0.0,0.0,other,receipt1b.txt,2026-05-12T15:23:00.136536,Auto-processed by AI agent
+2026-05-12,Unknown,0.0,0.0,other,receipt1a.txt,2026-05-12T15:23:00.147863,Auto-processed by AI agent
+2026-05-12,STARBUCKS COFFEE,9.17,0.72,food/grocery,starbucks_receipt.txt,2026-05-12T15:40:36.037798,success,Auto-processed by AI agent
+2026-05-12,Walmart,453.67,3.12,food/grocery/transport/shopping/other,receipt1b.txt,2026-05-12T15:40:56.059186,success,Auto-processed by AI agent
+2026-05-12,Walmart,45.67,3.12,food/grocery/transport/shopping/other,receipt1a.txt,2026-05-12T15:41:14.763440,success,Auto-processed by AI agent
+2026-05-12,WALMART SUPERcenter,22.64,1.68,food/grocery/transport/shopping/other,walmart_receipt.txt,2026-05-12T15:53:04.327370,success,Auto-processed by AI agent
+2026-05-12,STARBUCKS COFFEE,9.17,0.72,food/grocery,starbucks_receipt2.txt,2026-05-12T19:17:15.484574,success,Auto-processed by AI agent

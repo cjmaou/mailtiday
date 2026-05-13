@@ -1,91 +1,104 @@
-#!/usr/bin/env python3
+import logging
 import sys
-import time
-from pathlib import Path
-from src.core.agent import AIAgent
-from src.core.config import config
-from src.utils.logger import get_logger
+import os
+from config.settings import Settings
+from agents.master_agent import MasterAgent
+from agents.telegram_agent import TelegramAgent
 
-logger = get_logger(__name__)
+# Setup logging to both file and console
+logging.basicConfig(
+    level=logging.INFO,
+    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
+    handlers=[
+        logging.FileHandler("logs/main.log"),
+        logging.StreamHandler(sys.stdout)
+    ]
+)
+logger = logging.getLogger(__name__)
 
-def interactive_mode():
-    """Interactive CLI for the AI agent"""
-    agent = AIAgent()
+def run_cli_loop(master_agent):
+    """
+    Handles interactive command input via terminal when Telegram is disabled.
+    """
+    print("\n" + "="*40)
+    print("🚀 AI AGENT COMMAND LINE INTERFACE")
+    print("="*40)
     
-    print("\n🤖 AI Agent System Started")
-    print(f"📁 Notes folder: {config.notes_input}")
-    print(f"📁 Output folder: {config.notes_output}")
-    print(f"📁 Receipts folder: {config.receipts_folder}")
-    print(f"📧 Email auto-marking: {"ON" if config.mark_non_important else "OFF"}")
+    # Display available commands once at start
+    master_agent.list_commands()
     
     while True:
-        print("\n" + "="*50)
-        print("Available modules:")
-        modules = agent.list_modules()
-        for i, module in enumerate(modules, 1):
-            print(f"  {i}. {module}")
-        print("  a. Run ALL modules")
-        print("  q. Quit")
-        
-        choice = input("\nSelect option: ").strip().lower()
-        
-        if choice == "q":
-            print("Goodbye!")
-            break
-        elif choice == "a":
-            print("\nRunning all modules...")
-            results = agent.run_all()
-            for name, result in results.items():
-                print(f"\n✅ {name}: {result}")
-        elif choice.isdigit():
-            idx = int(choice) - 1
-            if 0 <= idx < len(modules):
-                print(f"\nRunning {modules[idx]}...")
-                result = agent.run_module(modules[idx])
-                print(f"Result: {result}")
-            else:
-                print("Invalid module number")
-        else:
-            print("Invalid choice")
+        try:
+            command = input("\nAgent > ").strip()
+            
+            if not command:
+                continue
 
-def watch_mode():
-    """Watch folders and process automatically"""
-    agent = AIAgent()
-    logger.info("Starting watch mode...")
-    
-    from watchdog.observers import Observer
-    from watchdog.events import FileSystemEventHandler
-    
-    class NotesHandler(FileSystemEventHandler):
-        def on_created(self, event):
-            if not event.is_directory:
-                logger.info(f"New note detected: {event.src_path}")
-                agent.run_module("Notes Processor")
-    
-    class ReceiptsHandler(FileSystemEventHandler):
-        def on_created(self, event):
-            if not event.is_directory:
-                logger.info(f"New receipt detected: {event.src_path}")
-                agent.run_module("Expense Tracker")
-    
-    # Setup watchers
-    observer = Observer()
-    observer.schedule(NotesHandler(), str(config.notes_input), recursive=False)
-    observer.schedule(ReceiptsHandler(), str(config.receipts_folder), recursive=False)
-    observer.start()
-    
-    logger.info(f"Watching {config.notes_input} and {config.receipts_folder}")
-    
+            if command.lower() in ['quit', 'exit', 'q']:
+                print("Shutting down...")
+                break
+            
+            if command.lower() in ['help', '?', 'list']:
+                master_agent.list_commands()
+                continue
+            
+            if command.lower() == 'status':
+                status = master_agent.get_status()
+                print(f"\nSystem Status: {status}")
+                continue
+
+            # Process the command
+            print(f"🔄 Processing: {command}...")
+            result = master_agent.execute(command)
+            
+            print(f"\n✅ Result: {result}")
+
+        except KeyboardInterrupt:
+            print("\nUse 'exit' to close the agent.")
+        except Exception as e:
+            logger.error(f"Error processing command: {e}")
+            print(f"❌ An error occurred: {e}")
+
+def main():
     try:
-        while True:
-            time.sleep(1)
-    except KeyboardInterrupt:
-        observer.stop()
-    observer.join()
+        # 1. Initialize settings from .env and config/settings.py
+        settings = Settings()
+        logger.info("AI Agent starting...")
+        
+        # 2. Initialize Master Agent (Passing settings for internal use)
+        master_agent = MasterAgent(settings) 
+        logger.info("Master Agent initialized")
+        
+        # 3. Check initialization status
+        status = master_agent.get_status()
+        logger.info(f"Agent initialization status: {status}")
+        
+        # 4. Determine execution mode
+        # We check for a valid token that isn't the placeholder
+        has_telegram = (hasattr(settings, 'telegram_token') and 
+                        settings.telegram_token and 
+                        settings.telegram_token != 'your_telegram_bot_token_here')
+
+        if has_telegram:
+            try:
+                telegram_agent = TelegramAgent(settings, master_agent)
+                logger.info("Telegram agent initialized")
+                
+                print("\n✅ Telegram Mode: Bot is live. Send commands via your Telegram app.")
+                telegram_agent.start() # This call is blocking
+            except Exception as e:
+                logger.error(f"Failed to start Telegram bot: {e}")
+                print(f"⚠️ Telegram failed to connect. Falling back to CLI mode.")
+                run_cli_loop(master_agent)
+        else:
+            logger.warning("Telegram token not configured. Falling back to CLI mode.")
+            run_cli_loop(master_agent)
+
+    except Exception as e:
+        logger.critical(f"Fatal error during startup: {e}", exc_info=True)
+        sys.exit(1)
+    finally:
+        logger.info("AI Agent shutdown complete")
 
 if __name__ == "__main__":
-    if len(sys.argv) > 1 and sys.argv[1] == "--watch":
-        watch_mode()
-    else:
-        interactive_mode()
-
+    main()

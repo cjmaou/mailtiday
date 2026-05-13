@@ -1,0 +1,234 @@
+# ai_agent/agents/gmail_agent.py
+import os
+import pickle
+import base64
+import logging
+from typing import List, Dict, Optional, Any
+from pathlib import Path
+from datetime import datetime
+from google.auth.transport.requests import Request
+from google.oauth2.credentials import Credentials
+from google_auth_oauthlib.flow import InstalledAppFlow
+from googleapiclient.discovery import build
+from googleapiclient.errors import HttpError
+
+logger = logging.getLogger(__name__)
+
+class GmailAgent:
+    """Agent for processing Gmail emails"""
+    
+    SCOPES = ['https://www.googleapis.com/auth/gmail.modify']
+    
+    def __init__(self, settings, llm_client):
+        self.settings = settings
+        self.llm_client = llm_client
+        self.service = None
+        self._authenticate()
+    
+    def _authenticate(self):
+        """Authenticate with Gmail API"""
+        creds = None
+        
+        # Check if token file exists
+        token_path = Path(self.settings.gmail_token)
+        creds_path = Path(self.settings.gmail_credentials)
+        
+        if token_path.exists():
+            try:
+                with open(token_path, 'rb') as token:
+                    creds = pickle.load(token)
+                logger.info("Gmail credentials loaded from token")
+            except Exception as e:
+                logger.warning(f"Error loading token: {e}")
+        
+        # If no valid credentials, authenticate
+        if not creds or not creds.valid:
+            try:
+                if creds and creds.expired and creds.refresh_token:
+                    creds.refresh(Request())
+                    logger.info("Gmail credentials refreshed")
+                else:
+                    if not creds_path.exists():
+                        logger.error(f"Credentials file not found: {creds_path}")
+                        logger.info("Please download credentials.json from Google Cloud Console")
+                        return
+                    
+                    flow = InstalledAppFlow.from_client_secrets_file(
+                        str(creds_path), self.SCOPES)
+                    creds = flow.run_local_server(port=0)
+                    logger.info("Gmail authentication completed")
+                
+                # Save credentials
+                with open(token_path, 'wb') as token:
+                    pickle.dump(creds, token)
+                    
+            except Exception as e:
+                logger.error(f"Authentication failed: {e}")
+                return
+        
+        try:
+            self.service = build('gmail', 'v1', credentials=creds)
+            logger.info("Gmail service initialized successfully")
+        except Exception as e:
+            logger.error(f"Failed to build Gmail service: {e}")
+    
+    def process_emails(self, max_results: int = 50) -> Dict[str, Any]:
+        """Process and mark non-important emails as READ"""
+        if not self.service:
+            return {
+                "status": "error",
+                "message": "Gmail service not authenticated",
+                "processed": 0,
+                "marked_read": 0
+            }
+        
+        try:
+            # Get unread emails
+            results = self.service.users().messages().list(
+                userId='me', labelIds=['INBOX'], q='is:unread', maxResults=max_results
+            ).execute()
+            
+            messages = results.get('messages', [])
+            
+            if not messages:
+                return {
+                    "status": "success",
+                    "message": "No unread emails found",
+                    "processed": 0,
+                    "marked_read": 0
+                }
+            
+            processed_count = 0
+            non_important_count = 0
+            
+            for message in messages:
+                try:
+                    msg = self.service.users().messages().get(
+                        userId='me', id=message['id']
+                    ).execute()
+                    
+                    # Analyze importance using LLM
+                    importance = self._analyze_importance(msg)
+                    
+                    if not importance.get('is_important', False):
+                        # Mark as READ
+                        self.service.users().messages().modify(
+                            userId='me', id=message['id'],
+                            body={'removeLabelIds': ['UNREAD']}
+                        ).execute()
+                        non_important_count += 1
+                    
+                    processed_count += 1
+                    
+                except HttpError as e:
+                    logger.error(f"Error processing message {message['id']}: {e}")
+                    continue
+            
+            return {
+                "status": "success",
+                "processed": processed_count,
+                "marked_read": non_important_count,
+                "message": f"Processed {processed_count} emails, marked {non_important_count} as read"
+            }
+            
+        except HttpError as e:
+            logger.error(f"Gmail API error: {e}")
+            return {
+                "status": "error",
+                "message": str(e),
+                "processed": 0,
+                "marked_read": 0
+            }
+        except Exception as e:
+            logger.error(f"Error processing emails: {e}")
+            return {
+                "status": "error",
+                "message": str(e),
+                "processed": 0,
+                "marked_read": 0
+            }
+    
+    def _analyze_importance(self, message: Dict[str, Any]) -> Dict[str, Any]:
+        """Use LLM to analyze email importance"""
+        if not self.llm_client:
+            return {"is_important": True, "reason": "LLM unavailable, marking as important"}
+        
+        try:
+            # Extract email content
+            headers = {}
+            if 'payload' in message and 'headers' in message['payload']:
+                for header in message['payload']['headers']:
+                    headers[header['name']] = header['value']
+            
+            subject = headers.get('Subject', 'No Subject')
+            sender = headers.get('From', 'Unknown Sender')
+            
+            # Get email body
+            body = self._get_email_body(message)
+            
+            # Create prompt for LLM
+            prompt = f"""Analyze if this email is important or not. 
+            Important emails are from real people, work-related, urgent matters, or personal communications.
+            Non-important emails are newsletters, promotions, automated notifications, social media updates.
+            
+            From: {sender}
+            Subject: {subject}
+            Body preview: {body[:500]}
+            
+            Respond with a JSON: {{"is_important": true/false, "reason": "brief explanation"}}
+            """
+            
+            response = self.llm_client.generate(prompt)
+            
+            # Simple parsing
+            if 'true' in response.lower() and 'is_important' in response.lower():
+                return {"is_important": True, "reason": response[:200]}
+            elif 'false' in response.lower() and 'is_important' in response.lower():
+                return {"is_important": False, "reason": response[:200]}
+            else:
+                # Default to important if can't determine
+                return {"is_important": True, "reason": "Could not determine, marking as important"}
+                
+        except Exception as e:
+            logger.error(f"Error analyzing importance: {e}")
+            return {"is_important": True, "reason": f"Error in analysis: {str(e)[:100]}"}
+    
+    def _get_email_body(self, message: Dict[str, Any]) -> str:
+        """Extract email body from message"""
+        body = ""
+        try:
+            if 'payload' in message:
+                if 'parts' in message['payload']:
+                    for part in message['payload']['parts']:
+                        if part.get('mimeType') == 'text/plain':
+                            if 'data' in part.get('body', {}):
+                                body = part['body']['data']
+                                break
+                elif 'body' in message['payload'] and 'data' in message['payload']['body']:
+                    body = message['payload']['body']['data']
+            
+            # Decode base64
+            if body:
+                body = base64.urlsafe_b64decode(body).decode('utf-8', errors='ignore')
+        except Exception as e:
+            logger.error(f"Error extracting email body: {e}")
+            body = ""
+        
+        return body[:1000]  # Limit body length
+    
+    def get_unread_count(self) -> int:
+        """Get count of unread emails"""
+        if not self.service:
+            return 0
+        
+        try:
+            results = self.service.users().messages().list(
+                userId='me', labelIds=['INBOX'], q='is:unread'
+            ).execute()
+            return len(results.get('messages', []))
+        except Exception as e:
+            logger.error(f"Error getting unread count: {e}")
+            return 0
+
+# Export the class
+__all__ = ['GmailAgent']
