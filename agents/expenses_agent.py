@@ -1,10 +1,12 @@
-# ai_agent/agents/expenses_agent.py - Fixed to only process on success
+# ai_agent/agents/expenses_agent.py - Complete clean version
 
 import os
 import csv
 import json
+import re
+import shutil
 from pathlib import Path
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Any
 import logging
 from datetime import datetime
 
@@ -18,18 +20,20 @@ class ExpensesAgent:
         self.llm_client = llm_client
         self.receipts_dir = Path(settings.receipts_dir)
         self.expenses_csv = Path(settings.expenses_csv)
+        self.processed_dir = self.receipts_dir / 'processed'
+        self.failed_dir = self.receipts_dir / 'failed'
         
         # Create directories
         self.receipts_dir.mkdir(parents=True, exist_ok=True)
+        self.processed_dir.mkdir(exist_ok=True)
+        self.failed_dir.mkdir(exist_ok=True)
         self.expenses_csv.parent.mkdir(parents=True, exist_ok=True)
         
         # Initialize CSV if not exists
         self._init_csv()
         
-        # Track processed files to avoid reprocessing
-        self.processed_files = self._get_processed_files()
-        
-        logger.info(f"ExpensesAgent initialized. Already processed: {len(self.processed_files)} files")
+        logger.info(f"ExpensesAgent initialized. Receipts dir: {self.receipts_dir}")
+        logger.info(f"CSV path: {self.expenses_csv}")
     
     def _init_csv(self):
         """Initialize expenses CSV if it doesn't exist"""
@@ -40,494 +44,336 @@ class ExpensesAgent:
                     'date', 'vendor', 'total', 'tax', 'category', 
                     'receipt_file', 'processed_date', 'status', 'notes'
                 ])
+            logger.info(f"Created new expenses CSV at: {self.expenses_csv}")
     
-    def process_receipts(self) -> Dict:
-        """Process all receipts in the folder - only successful extractions are saved"""
+    def process_receipts(self) -> Dict[str, Any]:
+        """Process all receipts in the folder - MAIN METHOD"""
+        logger.info("=" * 40)
+        logger.info("PROCESS_RECEIPTS CALLED")
+        logger.info("=" * 40)
+        
         try:
-            receipts = self._get_unprocessed_receipts()
+            receipts = self._get_receipt_files()
             
             if not receipts:
+                logger.info("No receipts found")
                 return {
-                    "status": "no_receipts", 
-                    "message": "No new receipts found",
-                    "processed_count": 0,
+                    "status": "no_receipts",
+                    "message": "No receipts found in directory",
                     "successful": 0,
-                    "failed": 0
+                    "failed": 0,
+                    "total_amount": 0.0
                 }
             
-            logger.info(f"Found {len(receipts)} new receipts to process")
+            logger.info(f"Found {len(receipts)} receipts to process")
             
             successful = []
             failed = []
             
             for receipt in receipts:
                 try:
-                    logger.info(f"Processing receipt: {receipt.name}")
+                    logger.info(f"Processing: {receipt.name}")
                     
-                    # Extract data from receipt
-                    extracted_data = self._extract_receipt_data(receipt)
+                    extracted = self._extract_with_llm(receipt)
                     
-                    # Check if extraction was successful (not default values)
-                    if self._is_valid_extraction(extracted_data):
-                        # Save to CSV with success status
-                        self._save_to_csv(extracted_data, status="success")
-                        successful.append(extracted_data)
-                        logger.info(f"✅ Successfully processed receipt: {receipt.name}")
-                        
-                        # Move processed receipt to processed folder
-                        self._mark_as_processed(receipt, success=True)
+                    if extracted and extracted.get('total', 0) > 0:
+                        self._save_to_csv(extracted, status="success")
+                        successful.append(extracted)
+                        self._move_to_processed(receipt, success=True)
+                        logger.info(f"✅ Successfully processed: {receipt.name}")
                     else:
-                        # Extraction failed, don't save and don't mark as processed
-                        failed.append({
-                            "file": receipt.name,
-                            "error": "Extraction returned invalid/default data (LLM unavailable or bad receipt)"
-                        })
-                        logger.warning(f"❌ Invalid extraction for {receipt.name} - will retry later")
-                        # DO NOT mark as processed - file stays for retry
+                        failed.append({"file": receipt.name, "error": "Invalid extraction"})
+                        self._move_to_processed(receipt, success=False)
+                        logger.warning(f"❌ Failed to process: {receipt.name}")
                         
                 except Exception as e:
                     logger.error(f"Error processing {receipt.name}: {e}")
-                    failed.append({
-                        "file": receipt.name,
-                        "error": str(e)
-                    })
-                    # DO NOT mark as processed - will retry later
+                    failed.append({"file": receipt.name, "error": str(e)})
+                    self._move_to_processed(receipt, success=False)
             
             result = {
                 "status": "success",
-                "processed_count": len(successful) + len(failed),
                 "successful": len(successful),
                 "failed": len(failed),
-                "successful_receipts": [s['receipt_file'] for s in successful],
+                "total_amount": sum(e.get('total', 0) for e in successful),
+                "successful_receipts": [s.get('receipt_file') for s in successful],
                 "failed_receipts": failed,
-                "total_amount": sum(e['total'] for e in successful),
-                "message": f"Processed {len(successful)} successfully, {len(failed)} failed and will be retried"
+                "message": f"Processed {len(successful)} successfully, {len(failed)} failed"
             }
             
-            # Log summary
-            logger.info(f"Processing complete: {result['successful']} successful, {result['failed']} failed")
-            
+            logger.info(f"Processing complete: {result}")
             return result
             
         except Exception as e:
-            logger.error(f"Error processing receipts: {e}")
+            logger.error(f"process_receipts error: {e}", exc_info=True)
             return {
                 "status": "error",
                 "message": str(e),
-                "processed_count": 0,
                 "successful": 0,
-                "failed": 0
+                "failed": 0,
+                "total_amount": 0.0
             }
     
-    # Update the _is_valid_extraction method
-    def _is_valid_extraction(self, data: Dict) -> bool:
-        """Check if extraction returned valid data (not just defaults)"""
-        
-        # Consider extraction valid if:
-        # 1. Total is greater than 0, OR
-        # 2. Vendor is not "Unknown", OR
-        # 3. Tax is greater than 0
-        
-        total = data.get('total', 0)
-        vendor = data.get('vendor', '')
-        tax = data.get('tax', 0)
-        
-        # Convert to float if string
-        if isinstance(total, str):
-            try:
-                total = float(total.replace('$', '').replace(',', ''))
-            except:
-                total = 0
-        
-        if isinstance(tax, str):
-            try:
-                tax = float(tax.replace('$', '').replace(',', ''))
-            except:
-                tax = 0
-        
-        # Validate
-        if total > 0:
-            return True
-        
-        if vendor and vendor != 'Unknown' and len(vendor) > 2:
-            return True
-        
-        if tax > 0:
-            return True
-        
-        # Check if we have at least some data
-        if data.get('date') and data['date'] != datetime.now().strftime("%Y-%m-%d"):
-            return True
-        
-        return False
-    
-    def _get_unprocessed_receipts(self) -> List[Path]:
-        """Get all receipt files that haven't been successfully processed"""
+    def _get_receipt_files(self) -> List[Path]:
+        """Get all receipt files that haven't been processed"""
         all_files = []
-        
-        # Get list of successfully processed files from CSV
-        processed_successfully = self._get_successfully_processed_files()
-        
-        # Supported file extensions
-        extensions = ['*.jpg', '*.jpeg', '*.png', '*.pdf', '*.txt']
+        extensions = ['*.txt', '*.pdf', '*.jpg', '*.jpeg', '*.png']
         
         for ext in extensions:
             all_files.extend(self.receipts_dir.glob(ext))
         
-        # Also look for files without extensions
-        all_files.extend([f for f in self.receipts_dir.iterdir() 
-                         if f.is_file() and '.' not in f.name])
+        processed_names = set()
+        if self.processed_dir.exists():
+            processed_names.update([f.name for f in self.processed_dir.glob("*")])
+        if self.failed_dir.exists():
+            processed_names.update([f.name for f in self.failed_dir.glob("*")])
         
-        # Filter out successfully processed files
-        unprocessed = []
-        for f in all_files:
-            if f.name not in processed_successfully:
-                unprocessed.append(f)
-            else:
-                logger.debug(f"Skipping already processed file: {f.name}")
-        
+        unprocessed = [f for f in all_files if f.name not in processed_names]
         return unprocessed
     
-    def _get_successfully_processed_files(self) -> set:
-        """Get list of successfully processed receipt files from CSV"""
-        if not self.expenses_csv.exists():
-            return set()
-        
-        processed = set()
+    def _extract_with_llm(self, receipt_path: Path) -> Optional[Dict[str, Any]]:
+        """Extract receipt data using LLM with better error handling"""
         try:
-            with open(self.expenses_csv, 'r', encoding='utf-8') as f:
-                reader = csv.DictReader(f)
-                for row in reader:
-                    # Only consider entries with status='success'
-                    if row.get('status') == 'success':
-                        if 'receipt_file' in row:
-                            processed.add(row['receipt_file'])
-        except Exception as e:
-            logger.error(f"Error reading processed files: {e}")
-        
-        return processed
-    
-    def _get_processed_files(self) -> set:
-        """Alias for backward compatibility"""
-        return self._get_successfully_processed_files()
-    
-    def _mark_as_processed(self, receipt_path: Path, success: bool = True):
-        """Mark a receipt as processed by moving to processed folder"""
-        if success:
-            # Create processed folder if it doesn't exist
-            processed_dir = self.receipts_dir / "processed"
-            processed_dir.mkdir(exist_ok=True)
+            content = self._read_file_content(receipt_path)
             
-            # Move file to processed folder
-            dest_path = processed_dir / receipt_path.name
-            try:
-                receipt_path.rename(dest_path)
-                logger.info(f"Moved processed receipt to: {dest_path}")
-            except Exception as e:
-                logger.error(f"Error moving processed file: {e}")
-    
+            if not content or len(content.strip()) == 0:
+                logger.warning(f"Empty or unreadable file: {receipt_path.name}")
+                content = f"Receipt file: {receipt_path.stem}"
+            
+            if len(content) > 1500:
+                content = content[:1500] + "..."
+            
+            prompt = f"""Extract receipt information from this text. Return ONLY valid JSON.
 
-    def _extract_receipt_data(self, receipt_path: Path) -> Dict:
-        """Extract data from receipt using LLM - optimized for speed"""
-        
-        # Read receipt content
-        content = self._read_receipt_content(receipt_path)
-        
-        if not content or len(content.strip()) == 0:
-            logger.warning(f"Empty receipt content: {receipt_path.name}")
-            return self._get_default_extraction(receipt_path, "Empty file")
-        
-        if not self.llm_client:
-            logger.warning(f"No LLM client available for {receipt_path.name}")
-            return self._get_default_extraction(receipt_path, "LLM unavailable")
-        
-        # Truncate content to reasonable size for faster processing
-        if len(content) > 1000:
-            content = content[:1000] + "..."
-            logger.debug(f"Truncated receipt content to 1000 chars")
-        
-        # Simplified prompt for faster response
-        prompt = f"""Extract from this receipt. Return ONLY JSON.
+Receipt text:
+{content}
 
-    Receipt:
-    {content}
+Return a JSON object with these exact fields:
+{{
+    "vendor": "name of store or business",
+    "total": 0.00,
+    "tax": 0.00,
+    "category": "food",
+    "date": "YYYY-MM-DD"
+}}
 
-    Return: {{"vendor": "store name", "total": 0.00, "tax": 0.00, "category": "food/grocery/transport/shopping/other", "date": "YYYY-MM-DD"}}
-    Use null if unknown.
-    """
-        
-        try:
+IMPORTANT:
+- Look for "TOTAL", "Total:", "Amount Due:"
+- total should be the final amount including tax
+- If you find a total like $29.24, extract 29.24
+- category: food, grocery, transport, shopping, entertainment, other
+
+ONLY return the JSON, no other text.
+"""
+            
             response = self.llm_client.generate(prompt)
-            logger.info(f"LLM response for {receipt_path.name} (length: {len(response)})")
+            logger.info(f"LLM response for {receipt_path.name}: {response[:200]}")
             
-            # Check if LLM returned an error
-            if not response or 'error' in response.lower():
-                logger.warning(f"LLM returned error for {receipt_path.name}")
-                return self._get_default_extraction(receipt_path, "LLM error response")
-            
-            # Try to parse JSON from response
-            data = self._parse_llm_response(response)
-            
-            # Check if we got any useful data
-            if not data:
-                logger.warning(f"No data extracted from {receipt_path.name}")
-                return self._get_default_extraction(receipt_path, "No data extracted")
-            
-            # Try to extract numbers from strings if needed
-            total = data.get('total')
-            if isinstance(total, str):
-                # Remove $ and commas, convert to float
-                total = total.replace('$', '').replace(',', '').strip()
-                try:
-                    total = float(total)
-                except:
-                    total = 0.0
-            
-            tax = data.get('tax')
-            if isinstance(tax, str):
-                tax = tax.replace('$', '').replace(',', '').strip()
-                try:
-                    tax = float(tax)
-                except:
-                    tax = 0.0
-            
-            # Return ONLY the CSV fields - NO extra metadata
-            result = {
-                "date": data.get('date') or datetime.now().strftime("%Y-%m-%d"),
-                "vendor": data.get('vendor') or "Unknown",
-                "total": float(total) if total and total > 0 else float(data.get('total', 0)),
-                "tax": float(tax) if tax else float(data.get('tax', 0)),
-                "category": data.get('category') or "other",
-                "receipt_file": receipt_path.name,
-                "processed_date": datetime.now().isoformat(),
-                "notes": "Auto-processed by AI agent"
-            }
-            
-            # Log extracted values
-            logger.info(f"✅ Extracted from {receipt_path.name}: Vendor={result['vendor']}, Total=${result['total']}, Tax=${result['tax']}, Category={result['category']}")
-            
-            return result
-            
-        except Exception as e:
-            logger.error(f"LLM extraction error for {receipt_path.name}: {e}")
-            return self._get_default_extraction(receipt_path, f"LLM error: {str(e)}")
-
-
-
-
-
-    
-    def _parse_llm_response(self, response: str) -> Dict:
-        """Parse LLM response to extract JSON"""
-        try:
-            # Try to find JSON in the response
-            import re
+            # Parse JSON
             json_match = re.search(r'\{[^{}]*\}', response, re.DOTALL)
             if json_match:
-                json_str = json_match.group()
-                return json.loads(json_str)
+                try:
+                    data = json.loads(json_match.group())
+                except json.JSONDecodeError:
+                    json_str = json_match.group().replace("'", '"')
+                    try:
+                        data = json.loads(json_str)
+                    except:
+                        data = {}
             else:
-                logger.warning(f"No JSON found in LLM response: {response[:100]}")
-                return {}
-        except json.JSONDecodeError as e:
-            logger.error(f"JSON parsing error: {e}")
-            return {}
-    
-    def _get_default_extraction(self, receipt_path: Path, reason: str = None) -> Dict:
-        """Get default values when extraction fails - returns dict with CSV fields only"""
-        return {
-            "date": datetime.now().strftime("%Y-%m-%d"),
-            "vendor": "Unknown",
-            "total": 0.0,
-            "tax": 0.0,
-            "category": "other",
-            "receipt_file": receipt_path.name,
-            "processed_date": datetime.now().isoformat(),
-            "notes": f"Extraction failed: {reason}" if reason else "Auto-processed with defaults"
-        }
-    
-    def _read_receipt_content(self, receipt_path: Path) -> str:
-        """Read receipt file content"""
-        try:
-            if receipt_path.suffix.lower() in ['.txt']:
-                with open(receipt_path, 'r', encoding='utf-8') as f:
-                    return f.read()
-            elif receipt_path.suffix.lower() in ['.pdf']:
-                # Add PDF extraction here if needed
-                return "PDF content - OCR would be implemented"
-            elif receipt_path.suffix.lower() in ['.jpg', '.jpeg', '.png']:
-                # Image files would need OCR
-                return "Image receipt - OCR would process this"
+                data = {}
+            
+            # Extract vendor
+            vendor = data.get('vendor')
+            if not vendor or vendor == 'null':
+                vendor = receipt_path.stem.replace('_', ' ').replace('-', ' ').title()
+                if len(vendor) > 30:
+                    vendor = "Unknown"
+            
+            # Extract total
+            total = None
+            try:
+                total_val = data.get('total')
+                if total_val is not None and total_val != 'null':
+                    total = float(total_val)
+            except (ValueError, TypeError):
+                total = None
+            
+            # If total not found, search in content
+            if total is None or total == 0:
+                total_patterns = [
+                    r'TOTAL\s*[:$]\s*(\d+\.\d{2})',
+                    r'Total\s*[:$]\s*(\d+\.\d{2})',
+                    r'Amount Due\s*[:$]\s*(\d+\.\d{2})',
+                ]
+                for pattern in total_patterns:
+                    match = re.search(pattern, content, re.IGNORECASE)
+                    if match:
+                        total = float(match.group(1))
+                        logger.info(f"Found total in content: ${total}")
+                        break
+            
+            if total is None or total == 0:
+                logger.warning(f"Could not extract total for {receipt_path.name}")
+                return None
+            
+            # Extract tax
+            tax = 0.0
+            try:
+                tax_val = data.get('tax')
+                if tax_val is not None and tax_val != 'null':
+                    tax = float(tax_val)
+            except (ValueError, TypeError):
+                pass
+            
+            # Extract category
+            category = data.get('category', 'other')
+            valid_categories = ['food', 'grocery', 'transport', 'shopping', 'entertainment', 'other']
+            if category not in valid_categories:
+                category = 'other'
+            
+            # Extract date
+            receipt_date = data.get('date')
+            if not receipt_date or receipt_date == 'null':
+                receipt_date = datetime.now().strftime("%Y-%m-%d")
+            
+            result = {
+                "receipt_file": receipt_path.name,
+                "processed_date": datetime.now().isoformat(),
+                "date": receipt_date,
+                "vendor": vendor,
+                "total": total,
+                "tax": tax,
+                "category": category,
+                "notes": f"Auto-processed from {receipt_path.suffix}"
+            }
+            
+            logger.info(f"✅ Extracted: Vendor={result['vendor']}, Total=${result['total']:.2f}, Tax=${result['tax']:.2f}")
+            
+            if total > 0:
+                return result
             else:
-                # Try to read as text anyway
-                with open(receipt_path, 'r', encoding='utf-8', errors='ignore') as f:
-                    return f.read()
+                return None
+                
         except Exception as e:
-            logger.error(f"Error reading receipt content: {e}")
-            return ""
+            logger.error(f"Extraction error for {receipt_path.name}: {e}")
+            return None
     
-
-    # ai_agent/agents/expenses_agent.py - Fix the _save_to_csv method
+    def _read_file_content(self, file_path: Path) -> str:
+        """Read content from various file types"""
+        try:
+            suffix = file_path.suffix.lower()
+            
+            if suffix == '.txt':
+                with open(file_path, 'r', encoding='utf-8') as f:
+                    return f.read()
+                    
+            elif suffix == '.pdf':
+                try:
+                    import PyPDF2
+                    text = ""
+                    with open(file_path, 'rb') as f:
+                        reader = PyPDF2.PdfReader(f)
+                        for page in reader.pages:
+                            page_text = page.extract_text()
+                            if page_text:
+                                text += page_text + "\n"
+                    if text.strip():
+                        logger.info(f"Extracted {len(text)} chars from PDF")
+                        return text
+                    else:
+                        return f"PDF file: {file_path.stem}"
+                except ImportError:
+                    return f"PDF file: {file_path.name} (PyPDF2 not installed)"
+                except Exception as e:
+                    logger.error(f"PDF extraction error: {e}")
+                    return f"PDF file: {file_path.stem}"
+                    
+            else:
+                with open(file_path, 'r', encoding='utf-8', errors='ignore') as f:
+                    return f.read()
+                    
+        except Exception as e:
+            logger.error(f"Error reading {file_path}: {e}")
+            return f"File: {file_path.name}"
+    
     def _save_to_csv(self, data: Dict, status: str = "success"):
-        """Save extracted data to CSV - with proper escaping"""
-        # Only save if status is success
-        if status != "success":
-            logger.warning(f"Not saving to CSV for {data.get('receipt_file')} - status: {status}")
-            return
-        
-        # Define the exact fields we want in CSV in correct order
+        """Save extracted data to CSV"""
         csv_fields = ['date', 'vendor', 'total', 'tax', 'category', 
-                    'receipt_file', 'processed_date', 'status', 'notes']
+                     'receipt_file', 'processed_date', 'status', 'notes']
         
-        # Create a clean dictionary with only CSV fields
         clean_data = {}
         for field in csv_fields:
             if field in data:
-                # Convert any special characters or commas in notes
-                value = data[field]
-                if field == 'notes' and isinstance(value, str):
-                    # Remove any commas from notes to prevent CSV issues
-                    value = value.replace(',', ';')
-                clean_data[field] = value
+                clean_data[field] = data[field]
             else:
-                # Add default values for missing fields
                 if field == 'status':
                     clean_data[field] = status
                 elif field == 'notes':
-                    clean_data[field] = "Auto-processed by AI agent"
-                elif field == 'processed_date':
-                    clean_data[field] = datetime.now().isoformat()
+                    clean_data[field] = "Auto-processed"
                 else:
                     clean_data[field] = ""
         
-        # Determine if file exists and is valid
         file_exists = self.expenses_csv.exists()
-        file_valid = True
         
-        if file_exists:
-            # Check if the existing CSV has the correct headers
-            try:
-                with open(self.expenses_csv, 'r', encoding='utf-8') as f:
-                    first_line = f.readline().strip()
-                    if not first_line.startswith('date,vendor,total'):
-                        logger.warning("Existing CSV has incorrect format, recreating")
-                        file_valid = False
-            except:
-                file_valid = False
+        with open(self.expenses_csv, 'a', newline='', encoding='utf-8') as f:
+            writer = csv.DictWriter(f, fieldnames=csv_fields)
+            if not file_exists:
+                writer.writeheader()
+            writer.writerow(clean_data)
         
+        logger.info(f"Saved to CSV: {data.get('receipt_file')}")
+    
+    def _move_to_processed(self, receipt_path: Path, success: bool = True):
+        """Move receipt to processed or failed folder"""
         try:
-            # If file is invalid, recreate it
-            if not file_valid:
-                logger.info("Recreating CSV file with correct headers")
-                file_exists = False
+            if success:
+                dest_dir = self.processed_dir
+            else:
+                dest_dir = self.failed_dir
             
-            # Write to CSV
-            with open(self.expenses_csv, 'a', newline='', encoding='utf-8') as f:
-                writer = csv.DictWriter(f, fieldnames=csv_fields, quoting=csv.QUOTE_MINIMAL)
-                
-                if not file_exists:
-                    writer.writeheader()
-                
-                writer.writerow(clean_data)
-            
-            logger.info(f"✅ Saved to CSV: {data['receipt_file']} (Vendor: {data.get('vendor')}, Total: ${data.get('total', 0):.2f})")
+            dest_path = dest_dir / receipt_path.name
+            shutil.move(str(receipt_path), str(dest_path))
+            logger.info(f"Moved {receipt_path.name} to {dest_dir.name}/")
             
         except Exception as e:
-            logger.error(f"Error saving to CSV: {e}")
+            logger.error(f"Error moving {receipt_path.name}: {e}")
     
-    # ai_agent/agents/expenses_agent.py - Replace get_expense_summary with this robust version
-
-    def get_expense_summary(self, period: str = "month") -> Dict:
-        """Get expense summary statistics with robust CSV handling"""
-        import csv
+    def get_expense_summary(self) -> Dict[str, Any]:
+        """Get expense summary from CSV"""
+        import pandas as pd
         
         if not self.expenses_csv.exists():
-            return {"status": "no_data", "message": "No expense data available. Process some receipts first with /process_receipts"}
+            return {"status": "no_data", "message": "No expense data available"}
         
         try:
-            # Read CSV manually to handle inconsistencies
-            expenses = []
-            with open(self.expenses_csv, 'r', encoding='utf-8') as f:
-                # Read header first
-                header_line = f.readline().strip()
-                expected_fields = ['date', 'vendor', 'total', 'tax', 'category', 'receipt_file', 'processed_date', 'status', 'notes']
-                
-                # Use DictReader which handles varying field counts better
-                f.seek(0)  # Go back to beginning
-                reader = csv.DictReader(f)
-                
-                # If reader has no fieldnames, use expected fields
-                if not reader.fieldnames:
-                    reader.fieldnames = expected_fields
-                
-                for row_num, row in enumerate(reader, 2):
-                    try:
-                        # Only process rows with valid data
-                        if not row.get('date') or not row.get('total'):
-                            continue
-                        
-                        # Skip if no vendor or total is invalid
-                        try:
-                            total = float(row.get('total', 0))
-                            if total <= 0:
-                                continue
-                        except:
-                            continue
-                        
-                        # Check status
-                        status = row.get('status', '').lower()
-                        if status and status != 'success':
-                            continue
-                        
-                        # Add to expenses list
-                        expenses.append({
-                            'date': row.get('date'),
-                            'vendor': row.get('vendor', 'Unknown'),
-                            'total': total,
-                            'tax': float(row.get('tax', 0)) if row.get('tax') else 0,
-                            'category': row.get('category', 'other'),
-                            'receipt_file': row.get('receipt_file', 'unknown')
-                        })
-                    except Exception as e:
-                        logger.warning(f"Skipping row {row_num}: {e}")
-                        continue
+            df = pd.read_csv(self.expenses_csv)
             
-            if not expenses:
-                # Show what's in the CSV for debugging
-                with open(self.expenses_csv, 'r', encoding='utf-8') as f:
-                    content = f.read()
-                    logger.info(f"CSV content:\n{content}")
-                return {"status": "no_data", "message": "No valid expense entries found. Please process receipts with /process_receipts"}
-            
-            # Convert to DataFrame for analysis
-            import pandas as pd
-            df = pd.DataFrame(expenses)
-            df['date'] = pd.to_datetime(df['date'])
-            
-            # Filter by period (last 30 days)
-            cutoff_date = pd.Timestamp.now() - pd.DateOffset(days=30)
-            df = df[df['date'] >= cutoff_date]
+            if 'status' in df.columns:
+                df = df[df['status'] == 'success']
             
             if df.empty:
-                return {"status": "no_data", "message": f"No expenses in the last 30 days. Total expenses in DB: {len(expenses)}"}
+                return {"status": "no_data", "message": "No successful expenses"}
             
-            # Calculate summary
+            df['total'] = pd.to_numeric(df['total'], errors='coerce')
+            df = df[df['total'] > 0]
+            
+            if df.empty:
+                return {"status": "no_data", "message": "No expenses with total > 0"}
+            
             summary = {
                 "status": "success",
                 "total_expenses": float(df['total'].sum()),
                 "average_expense": float(df['total'].mean()),
                 "transaction_count": len(df),
                 "by_category": df.groupby('category')['total'].sum().to_dict(),
-                "by_vendor": df.groupby('vendor')['total'].sum().head(10).to_dict(),
-                "period": "last 30 days"
+                "by_vendor": df.groupby('vendor')['total'].sum().head(10).to_dict()
             }
             
-            logger.info(f"✅ Summary generated: {summary['transaction_count']} transactions, total ${summary['total_expenses']:.2f}")
             return summary
             
         except Exception as e:
-            logger.error(f"Error generating expense summary: {e}", exc_info=True)
-            return {"status": "error", "message": f"Error reading expenses: {str(e)}"}
+            logger.error(f"Summary error: {e}")
+            return {"status": "error", "message": str(e)}
 
-# Export the class
 __all__ = ['ExpensesAgent']
