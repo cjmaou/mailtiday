@@ -16,6 +16,9 @@ from utils.llm_utils import LLMClient
 from utils.file_utils import FileManager
 from utils.email_utils import EmailProcessor
 
+from utils.scheduler import AgentScheduler, create_process_notes_task, create_process_receipts_task, create_process_emails_task
+
+
 logger = logging.getLogger(__name__)
 
 class AgentState(TypedDict):
@@ -52,6 +55,10 @@ class MasterAgent:
         logger.info(f"Master Agent initialized. Expenses agent: {self.expenses_agent is not None}")
         if self.expenses_agent:
             logger.info(f"Expenses agent receipts dir: {self.expenses_agent.receipts_dir}")
+        
+        # Initialize scheduler
+        self.scheduler = AgentScheduler(self)
+        self._setup_scheduled_tasks()        
     
     def _initialize_gmail_agent(self):
         """Initialize Gmail agent"""
@@ -274,4 +281,94 @@ class MasterAgent:
             "history_count": len(self.processing_history)
         }
 
+
+    def _setup_scheduled_tasks(self):
+        """Setup scheduled tasks based on configuration"""
+        from pathlib import Path
+        import os
+        
+        # Read intervals from environment variables (default to 0 = disabled)
+        notes_interval = int(os.getenv('SCHEDULE_NOTES_INTERVAL', '0'))  # 0 = disabled
+        receipts_interval = int(os.getenv('SCHEDULE_RECEIPTS_INTERVAL', '0'))
+        emails_interval = int(os.getenv('SCHEDULE_EMAILS_INTERVAL', '0'))
+        
+        # Add notes processing task
+        if notes_interval > 0 and self.notes_agent:
+            self.scheduler.add_task(
+                name="process_notes",
+                interval_minutes=notes_interval,
+                func=create_process_notes_task(self.notes_agent),
+                enabled=True
+            )
+            logger.info(f"Scheduled notes processing every {notes_interval} minutes")
+        
+        # Add receipts processing task
+        if receipts_interval > 0 and self.expenses_agent:
+            self.scheduler.add_task(
+                name="process_receipts",
+                interval_minutes=receipts_interval,
+                func=create_process_receipts_task(self.expenses_agent),
+                enabled=True
+            )
+            logger.info(f"Scheduled receipts processing every {receipts_interval} minutes")
+        
+        # Add emails processing task
+        if emails_interval > 0 and self.gmail_agent:
+            self.scheduler.add_task(
+                name="process_emails",
+                interval_minutes=emails_interval,
+                func=create_process_emails_task(self.gmail_agent),
+                enabled=True
+            )
+            logger.info(f"Scheduled emails processing every {emails_interval} minutes")
+    
+    def start_scheduler(self):
+        """Start the background scheduler"""
+        if self.scheduler.tasks:
+            self.scheduler.start()
+            logger.info("Scheduler started")
+        else:
+            logger.info("No scheduled tasks configured")
+    
+    def stop_scheduler(self):
+        """Stop the background scheduler"""
+        self.scheduler.stop()
+    
+    def get_scheduler_status(self) -> Dict[str, Any]:
+        """Get scheduler status"""
+        return self.scheduler.get_status()
+    
+    # Add to MasterAgent class in master_agent.py
+    def list_commands(self):
+        """Display available commands in CLI mode"""
+        print("\n" + "=" * 60)
+        print("AVAILABLE COMMANDS")
+        print("=" * 60)
+        
+        print("\n📧 EMAIL COMMANDS:")
+        print("  process_emails              - Check Gmail and mark non-important emails as READ")
+        
+        print("\n📝 NOTES COMMANDS:")
+        print("  process_notes               - Summarize and organize notes from input/notes folder")
+        
+        print("\n💰 EXPENSE COMMANDS:")
+        print("  process_receipts            - Process receipts from input/receipts folder")
+        print("  expense_summary             - Get expense summary from output/expenses/expenses.csv")
+        
+        print("\n⏰ SCHEDULER COMMANDS:")
+        print("  scheduler_status            - Show scheduled tasks status")
+        print("  scheduler_enable <task>     - Enable a scheduled task")
+        print("  scheduler_disable <task>    - Disable a scheduled task")
+        
+        print("\n📊 SYSTEM COMMANDS:")
+        print("  status                      - Check agent status")
+        print("  help                        - Show this help message")
+        print("  quit / exit                 - Exit the application")
+        
+        print("\n" + "=" * 60)
+        print("\n💡 Scheduled Tasks run automatically:")
+        print("  • process_notes    - Every 30 minutes")
+        print("  • process_receipts - Every 15 minutes")
+        print("  • process_emails   - Every 60 minutes")
+        print("=" * 60)
 __all__ = ['MasterAgent', 'AgentState']

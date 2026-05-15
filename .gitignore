@@ -14,14 +14,25 @@ venv/
 .venv
 
 # Project specific data (keep structure but ignore content)
-data/notes_review/*
-!data/notes_review/.gitkeep
-data/output/*
-!data/output/.gitkeep
-data/receipts/*
-!data/receipts/.gitkeep
-data/expenses/*.csv
-!data/expenses/.gitkeep
+# Input directories - ignore files but keep folders
+input/notes/*
+!input/notes/.gitkeep
+input/receipts/*
+!input/receipts/.gitkeep
+input/receipts/processed/*
+!input/receipts/processed/.gitkeep
+input/receipts/failed/*
+!input/receipts/failed/.gitkeep
+
+# Output directories - ignore all generated files
+output/notes/*
+!output/notes/.gitkeep
+output/expenses/*.csv
+output/expenses/*.json
+output/expenses/*.txt
+!output/expenses/.gitkeep
+output/expenses/archive/*
+!output/expenses/archive/.gitkeep
 
 # Credentials
 credentials.json

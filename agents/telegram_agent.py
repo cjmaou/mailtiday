@@ -37,6 +37,12 @@ class TelegramAgent:
         
         # Handle unknown commands
         self.application.add_handler(MessageHandler(filters.COMMAND, self.unknown_command))
+
+        # scheduler status command
+        # Add scheduler command handlers
+        self.application.add_handler(CommandHandler("scheduler_status", self.scheduler_status_command))
+        self.application.add_handler(CommandHandler("scheduler_enable", self.scheduler_enable_command))
+        self.application.add_handler(CommandHandler("scheduler_disable", self.scheduler_disable_command))
         
         logger.info("Handlers registered with button support")
     
@@ -101,8 +107,9 @@ class TelegramAgent:
         elif command == "expense_summary":
             await self.expense_summary_callback(query)
     
+    ###
     async def show_help_callback(self, query):
-        """Show help in callback"""
+        """Show help in callback with scheduler buttons"""
         keyboard = [
             [
                 InlineKeyboardButton("📧 Process Emails", callback_data="cmd_process_emails"),
@@ -114,6 +121,10 @@ class TelegramAgent:
             ],
             [
                 InlineKeyboardButton("📊 Status", callback_data="cmd_status"),
+                InlineKeyboardButton("⏰ Scheduler Status", callback_data="cmd_scheduler_status"),
+            ],
+            [
+                InlineKeyboardButton("❓ Help", callback_data="cmd_help"),
             ]
         ]
         
@@ -121,6 +132,7 @@ class TelegramAgent:
         help_text = "🤖 *AI Agent Commands*\n\nClick a button to execute:"
         
         await query.edit_message_text(help_text, parse_mode='Markdown', reply_markup=reply_markup)
+    ###
     
     async def status_callback(self, query):
         """Handle status button click"""
@@ -374,6 +386,82 @@ class TelegramAgent:
             poll_interval=2.0,
             timeout=10
         )
+
+    async def scheduler_status_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
+        """Handle /scheduler_status command"""
+        status = self.master_agent.get_scheduler_status()
+        
+        msg = "⏰ *Scheduler Status*\n\n"
+        msg += f"Running: {'✅' if status['running'] else '❌'}\n\n"
+        msg += "*Tasks:*\n"
+        
+        for task in status['tasks']:
+            msg += f"\n• *{task['name']}*\n"
+            msg += f"  Interval: {task['interval_minutes']} minutes\n"
+            msg += f"  Enabled: {'✅' if task['enabled'] else '❌'}\n"
+            if task['last_run']:
+                msg += f"  Last run: {task['last_run'][:19]}\n"
+            if task['next_run']:
+                msg += f"  Next run: {task['next_run'][:19]}\n"
+        
+        await update.message.reply_text(msg, parse_mode='Markdown')
+
+    # Add to TelegramAgent class in telegram_agent.py
+    async def scheduler_enable_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
+        """Handle /scheduler_enable command"""
+        try:
+            if not context.args:
+                await update.message.reply_text(
+                    "❌ Please specify a task name.\n\n"
+                    "Available tasks: process_notes, process_receipts, process_emails\n\n"
+                    "Example: /scheduler_enable process_receipts"
+                )
+                return
+            
+            task_name = context.args[0]
+            
+            # Find and enable task
+            tasks = self.master_agent.scheduler.tasks
+            for task in tasks:
+                if task['name'] == task_name:
+                    task['enabled'] = True
+                    await update.message.reply_text(f"✅ Enabled scheduled task: {task_name}")
+                    return
+            
+            await update.message.reply_text(f"❌ Task '{task_name}' not found. Available: process_notes, process_receipts, process_emails")
+            
+        except Exception as e:
+            logger.error(f"Scheduler enable error: {e}")
+            await update.message.reply_text(f"❌ Error: {str(e)}")
+
+    async def scheduler_disable_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
+        """Handle /scheduler_disable command"""
+        try:
+            if not context.args:
+                await update.message.reply_text(
+                    "❌ Please specify a task name.\n\n"
+                    "Available tasks: process_notes, process_receipts, process_emails\n\n"
+                    "Example: /scheduler_disable process_notes"
+                )
+                return
+            
+            task_name = context.args[0]
+            
+            # Find and disable task
+            tasks = self.master_agent.scheduler.tasks
+            for task in tasks:
+                if task['name'] == task_name:
+                    task['enabled'] = False
+                    await update.message.reply_text(f"✅ Disabled scheduled task: {task_name}")
+                    return
+            
+            await update.message.reply_text(f"❌ Task '{task_name}' not found. Available: process_notes, process_receipts, process_emails")
+            
+        except Exception as e:
+            logger.error(f"Scheduler disable error: {e}")
+            await update.message.reply_text(f"❌ Error: {str(e)}")
+
+
 
 # IMPORTANT: Add this at the end of the file to export the class
 __all__ = ['TelegramAgent']

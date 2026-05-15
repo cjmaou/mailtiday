@@ -3,3 +3,4 @@ date,vendor,total,tax,category,receipt_file,processed_date,status,notes
 2026-05-12,Walmart,499.34,0.0,grocery,receipt1a.txt,2026-05-12T16:51:22.768375,success,Auto-processed by AI agent
 2026-05-13,Home Depot,70.69,4.78,food/grocery/transport/shopping/other,homedepot.txt,2026-05-13T17:51:27.574528,success,Auto-processed by AI agent
 2026-05-13,Walmart,29.24,2.29,food,test_receipt.pdf,2026-05-13T19:58:10.221830,success,Auto-processed from .pdf
+2026-04-05,IKEA CALGARY,3.14,0.15,shopping,IKEA e-receipt 20260405002160700118.pdf,2026-05-14T18:10:47.162002,success,Auto-processed from .pdf

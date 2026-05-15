@@ -120,7 +120,11 @@ def main():
         # 2. Initialize Master Agent
         master_agent = MasterAgent(settings) 
         logger.info("✅ Master Agent initialized")
-        
+
+        #2.a # Start the background scheduler
+        master_agent.start_scheduler()
+        logger.info("✅ Background scheduler started")
+
         # 3. Check initialization status
         status = master_agent.get_status()
         logger.info(f"Agent initialization status: {status}")
