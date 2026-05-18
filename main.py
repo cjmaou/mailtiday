@@ -5,8 +5,8 @@ import sys
 import os
 from pathlib import Path
 from logging.handlers import RotatingFileHandler
-from dotenv import load_dotenv
-from config.settings import Settings
+
+from config.settings import get_settings
 from agents.master_agent import MasterAgent
 from agents.telegram_agent import TelegramAgent
 
@@ -14,9 +14,6 @@ from agents.telegram_agent import TelegramAgent
 logging.getLogger("httpx").setLevel(logging.WARNING)
 logging.getLogger("telegram").setLevel(logging.WARNING)
 logging.getLogger("telegram.ext").setLevel(logging.WARNING)
-
-# Load environment variables from .env file
-load_dotenv()
 
 # Setup logging with rotation
 log_dir = Path("logs")
@@ -41,6 +38,35 @@ logging.basicConfig(
 )
 
 logger = logging.getLogger(__name__)
+
+def _reconfigure_logging(settings) -> None:
+    """
+    Re-apply log level and log file path from settings after settings are loaded.
+    The initial basicConfig above uses hardcoded INFO so the import-time loggers
+    work; this switches to whatever LOG_LEVEL / LOG_FILE says in .env.
+    """
+    level = getattr(logging, settings.log_level.upper(), logging.INFO)
+    logging.getLogger().setLevel(level)
+
+    log_path = Path(settings.log_file)
+    log_path.parent.mkdir(parents=True, exist_ok=True)
+
+    rotating = RotatingFileHandler(
+        log_path,
+        maxBytes=10 * 1024 * 1024,
+        backupCount=5,
+        encoding="utf-8",
+    )
+    rotating.setFormatter(logging.Formatter(
+        "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
+    ))
+    root = logging.getLogger()
+    for h in list(root.handlers):
+        if isinstance(h, RotatingFileHandler):
+            root.removeHandler(h)
+    root.addHandler(rotating)
+    logger.debug(f"Logging reconfigured: level={settings.log_level} file={settings.log_file}")
+
 
 def run_cli_loop(master_agent):
     """
@@ -110,8 +136,9 @@ def main():
         # Clean up old logs on startup
         cleanup_old_logs()
         
-        # 1. Initialize settings from .env and config/settings.py
-        settings = Settings()
+        # 1. Settings — single source of truth, loaded from .env automatically
+        settings = get_settings()
+        _reconfigure_logging(settings)
         logger.info("🚀 AI Agent starting...")
         logger.info(f"LLM URL: {settings.llm_url}")
         logger.info(f"Notes directory: {settings.notes_input_dir}")

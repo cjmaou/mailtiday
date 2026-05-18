@@ -4,3 +4,5 @@ pip install pytest
 ###warning ignore
 PYTHONWARNINGS="ignore::langchain.utils.interactive_py.LangChainPendingDeprecationWarning" python3 -m unittest discover tests
 terminal.integrated.stickyScroll.enabled
+
+pip install langgraph

@@ -4,7 +4,9 @@ import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 
-from config.settings import Settings
+# new — change to this everywhere
+from config.settings import get_settings
+settings = get_settings()
 
 def test_settings():
     """Test all settings are loaded correctly"""
