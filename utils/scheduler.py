@@ -4,7 +4,9 @@ import threading
 import time
 import logging
 from datetime import datetime
-from typing import Dict, Any, Callable
+from typing import Dict, Any, Callable, Optional
+
+from agents.gmail_subgraph import build_gmail_subgraph, GmailState
 
 logger = logging.getLogger(__name__)
 
@@ -40,10 +42,15 @@ class AgentScheduler:
             end_time = datetime.now()
             duration = (end_time - start_time).total_seconds()
             
-            logger.info(f"✅ Completed {task['name']} in {duration:.2f}s: {result.get('message', 'Success')}")
+            # Handle different result formats
+            if isinstance(result, dict):
+                message = result.get('message', result.get('status', 'Success'))
+                logger.info(f"✅ Completed {task['name']} in {duration:.2f}s: {message}")
+            else:
+                logger.info(f"✅ Completed {task['name']} in {duration:.2f}s")
             
         except Exception as e:
-            logger.error(f"❌ Scheduled task {task['name']} failed: {e}")
+            logger.error(f"❌ Scheduled task {task['name']} failed: {e}", exc_info=True)
     
     def _run_loop(self):
         """Main scheduler loop"""
@@ -115,9 +122,11 @@ class AgentScheduler:
         
         return status
 
+
+################
+# Task wrapper functions
 ################
 
-# Task wrapper functions
 def create_process_notes_task(notes_agent):
     """Create a task to process notes"""
     def task():
@@ -135,9 +144,149 @@ def create_process_receipts_task(expenses_agent):
     return task
 
 def create_process_emails_task(gmail_agent):
-    """Create a task to process emails"""
+    """Create a task to process emails using the Gmail subgraph"""
     def task():
-        if gmail_agent:
-            return gmail_agent.process_emails()
-        return {"status": "error", "message": "Gmail agent not available"}
+        if not gmail_agent:
+            return {"status": "error", "message": "Gmail agent not available"}
+        
+        try:
+            # Check if subgraph is already built and attached to the agent
+            if hasattr(gmail_agent, 'subgraph') and gmail_agent.subgraph:
+                # Use pre-built subgraph
+                return _run_gmail_subgraph(gmail_agent.subgraph)
+            else:
+                # Fall back to legacy method if subgraph not available
+                if hasattr(gmail_agent, 'process_emails'):
+                    logger.warning("Using legacy GmailAgent.process_emails() method")
+                    return gmail_agent.process_emails()
+                else:
+                    return {
+                        "status": "error", 
+                        "message": "Gmail agent has no process_emails method and no subgraph attached"
+                    }
+        except Exception as e:
+            logger.error(f"Error in create_process_emails_task: {e}", exc_info=True)
+            return {"status": "error", "message": str(e)}
+    
     return task
+
+
+def create_process_emails_with_subgraph_task(gmail_agent, expenses_agent, llm_client, settings):
+    """
+    Create a task to process emails using the Gmail subgraph.
+    This is the recommended approach for new implementations.
+    
+    Parameters:
+    - gmail_agent: Authenticated GmailAgent instance
+    - expenses_agent: ExpensesAgent instance for deduplication
+    - llm_client: LLM client for classification
+    - settings: Settings object with configuration
+    """
+    # Build the subgraph once
+    try:
+        subgraph = build_gmail_subgraph(
+            gmail_agent=gmail_agent,
+            expenses_agent=expenses_agent,
+            llm_client=llm_client,
+            settings=settings
+        )
+        logger.info("Gmail subgraph built successfully for scheduled task")
+        
+        # Attach subgraph to gmail_agent for potential reuse
+        gmail_agent.subgraph = subgraph
+        
+    except Exception as e:
+        logger.error(f"Failed to build Gmail subgraph: {e}")
+        subgraph = None
+    
+    def task():
+        if not subgraph:
+            return {
+                "status": "error",
+                "message": "Gmail subgraph not available - check authentication and configuration"
+            }
+        
+        return _run_gmail_subgraph(subgraph)
+    
+    return task
+
+
+def _run_gmail_subgraph(subgraph) -> Dict[str, Any]:
+    """Helper function to run the Gmail subgraph"""
+    try:
+        # Create initial state
+        initial_state: GmailState = {
+            "max_results": 50,  # Can be made configurable
+            "raw_messages": [],
+            "classified": [],
+            "receipt_paths": [],
+            "generated_receipts": [],
+            "duplicate_pairs": [],
+            "marked_read_count": 0,
+            "errors": []
+        }
+        
+        # Run the subgraph
+        final_state = subgraph.invoke(initial_state)
+        
+        # Extract result from the final state
+        result = final_state.get("result", {})
+        
+        # Log summary
+        processed = result.get("processed", 0)
+        marked_read = result.get("marked_read", 0)
+        attachments = result.get("attachments_saved", 0)
+        receipts = result.get("generated_receipts", 0)
+        duplicates = result.get("duplicates_found", 0)
+        errors = result.get("errors", [])
+        
+        logger.info(
+            f"Gmail processing completed: "
+            f"processed={processed}, "
+            f"marked_read={marked_read}, "
+            f"attachments={attachments}, "
+            f"receipts={receipts}, "
+            f"duplicates={duplicates}, "
+            f"errors={len(errors)}"
+        )
+        
+        if errors:
+            logger.warning(f"Errors in Gmail processing: {errors[:3]}")
+        
+        return {
+            "status": "success",
+            "processed": processed,
+            "marked_read": marked_read,
+            "attachments_saved": attachments,
+            "generated_receipts": receipts,
+            "duplicates_found": duplicates,
+            "errors": errors,
+            "message": result.get("message", f"Processed {processed} emails, marked {marked_read} as read"),
+            "timestamp": datetime.now().isoformat()
+        }
+        
+    except Exception as e:
+        logger.error(f"Error running Gmail subgraph: {e}", exc_info=True)
+        return {
+            "status": "error",
+            "message": str(e),
+            "timestamp": datetime.now().isoformat()
+        }
+
+
+# Backward compatibility wrapper
+def create_gmail_subgraph_task(gmail_agent, expenses_agent=None, llm_client=None, settings=None):
+    """
+    Wrapper function that provides backward compatibility while encouraging
+    use of the new subgraph approach.
+    
+    If expenses_agent, llm_client, and settings are provided, uses subgraph.
+    Otherwise falls back to legacy method.
+    """
+    if all([expenses_agent, llm_client, settings]):
+        return create_process_emails_with_subgraph_task(
+            gmail_agent, expenses_agent, llm_client, settings
+        )
+    else:
+        logger.info("Using legacy GmailAgent.process_emails() - no subgraph dependencies provided")
+        return create_process_emails_task(gmail_agent)

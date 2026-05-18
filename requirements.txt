@@ -20,3 +20,11 @@ reportlab>=4.0.0  # For creating test PDFs
 pillow>=10.0.0
 pytesseract>=0.3.10
 pdf2image>=1.16.0
+
+pytest
+langgraph>=0.0.20
+apscheduler
+
+pypdf2>=3.0.0
+pydantic-settings>=2.0.0
+pandas>=2.0.0

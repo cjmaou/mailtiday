@@ -1,374 +1,436 @@
-# ai_agent/agents/master_agent.py - Fix initialization
+# ai_agent/agents/master_agent.py
 
 import logging
-from typing import Dict, Any, Optional, TypedDict
+import os
 from datetime import datetime
 from pathlib import Path
-from langgraph.graph import StateGraph, END
+from typing import Any, Dict, Optional, TypedDict
 
-# Import agents
+from langgraph.graph import END, StateGraph
+
 from agents.gmail_agent import GmailAgent
+from agents.gmail_subgraph import build_gmail_subgraph
 from agents.notes_agent import NotesAgent
 from agents.expenses_agent import ExpensesAgent
 
-# Import utilities
 from utils.llm_utils import LLMClient
 from utils.file_utils import FileManager
 from utils.email_utils import EmailProcessor
-
-from utils.scheduler import AgentScheduler, create_process_notes_task, create_process_receipts_task, create_process_emails_task
-
+from utils.scheduler import (
+    AgentScheduler,
+    create_process_notes_task,
+    create_process_receipts_task,
+    create_process_emails_task,
+)
 
 logger = logging.getLogger(__name__)
 
+
+# ---------------------------------------------------------------------------
+# Master state — unchanged from original
+# ---------------------------------------------------------------------------
+
 class AgentState(TypedDict):
-    command: str
-    data: Dict[str, Any]
-    result: Optional[Dict[str, Any]]
-    error: Optional[str]
+    command:   str
+    data:      Dict[str, Any]
+    result:    Optional[Dict[str, Any]]
+    error:     Optional[str]
     timestamp: str
+
+
+# ---------------------------------------------------------------------------
+# MasterAgent
+# ---------------------------------------------------------------------------
 
 class MasterAgent:
     def __init__(self, settings):
         self.settings = settings
         self.llm_client = LLMClient(settings)
-        
-        # Initialize utilities
-        self.file_manager = FileManager()
+
+        self.file_manager    = FileManager()
         self.email_processor = EmailProcessor(settings)
-        
-        # Initialize agents
-        self.gmail_agent = None
-        self.notes_agent = None
+
+        # Sub-agents
+        self.gmail_agent    = None
+        self.notes_agent    = None
         self.expenses_agent = None
-        
-        # Initialize all agents
+
+        # Gmail processing subgraph (built after both agents are ready)
+        self.gmail_subgraph = None
+
         self._initialize_gmail_agent()
         self._initialize_notes_agent()
-        self._initialize_expenses_agent()  # Make sure this is called
-        
-        # Build workflow
+        self._initialize_expenses_agent()
+        self._initialize_gmail_subgraph()   # depends on gmail + expenses
+
         self.workflow = self._build_workflow()
-        self.processing_history = []
-        
-        # Log final status
-        logger.info(f"Master Agent initialized. Expenses agent: {self.expenses_agent is not None}")
-        if self.expenses_agent:
-            logger.info(f"Expenses agent receipts dir: {self.expenses_agent.receipts_dir}")
-        
-        # Initialize scheduler
+        self.processing_history: list = []
+
+        logger.info("Master Agent initialised")
+        logger.info(f"  gmail_agent    : {self.gmail_agent    is not None}")
+        logger.info(f"  notes_agent    : {self.notes_agent    is not None}")
+        logger.info(f"  expenses_agent : {self.expenses_agent is not None}")
+        logger.info(f"  gmail_subgraph : {self.gmail_subgraph is not None}")
+
         self.scheduler = AgentScheduler(self)
-        self._setup_scheduled_tasks()        
-    
+        self._setup_scheduled_tasks()
+        
+
+
+    # ------------------------------------------------------------------
+    # Initialisation
+    # ------------------------------------------------------------------
+
     def _initialize_gmail_agent(self):
-        """Initialize Gmail agent"""
         try:
             self.gmail_agent = GmailAgent(self.settings, self.llm_client)
-            logger.info("✅ Gmail agent initialized")
+            logger.info("✅ GmailAgent initialised")
         except Exception as e:
-            logger.error(f"Gmail init failed: {e}")
+            logger.error(f"GmailAgent init failed: {e}")
             self.gmail_agent = None
-    
+
     def _initialize_notes_agent(self):
-        """Initialize Notes agent"""
         try:
             self.notes_agent = NotesAgent(self.settings, self.llm_client)
-            logger.info("✅ Notes agent initialized")
+            logger.info("✅ NotesAgent initialised")
         except Exception as e:
-            logger.error(f"Notes init failed: {e}")
+            logger.error(f"NotesAgent init failed: {e}")
             self.notes_agent = None
-    
+
     def _initialize_expenses_agent(self):
-        """Initialize Expenses agent - CRITICAL"""
         try:
-            logger.info("Initializing Expenses Agent...")
-            logger.info(f"Settings receipts dir: {self.settings.receipts_dir}")
-            logger.info(f"Settings expenses CSV: {self.settings.expenses_csv}")
-            
             self.expenses_agent = ExpensesAgent(self.settings, self.llm_client)
-            
-            # Verify it was created
-            if self.expenses_agent:
-                logger.info("✅ Expenses agent initialized successfully")
-                logger.info(f"   Receipts dir: {self.expenses_agent.receipts_dir}")
-                logger.info(f"   CSV path: {self.expenses_agent.expenses_csv}")
-            else:
-                logger.error("Expenses agent is None after initialization!")
-                
-        except ImportError as e:
-            logger.error(f"ExpensesAgent import failed: {e}")
-            self.expenses_agent = None
+            logger.info("✅ ExpensesAgent initialised")
+            logger.info(f"   receipts_dir : {self.expenses_agent.receipts_dir}")
+            logger.info(f"   expenses_dir : {self.expenses_agent.expenses_dir}")
         except Exception as e:
-            logger.error(f"Expenses init failed: {e}", exc_info=True)
+            logger.error(f"ExpensesAgent init failed: {e}", exc_info=True)
             self.expenses_agent = None
-    
+
+    def _initialize_gmail_subgraph(self):
+        """
+        Build the gmail processing subgraph.
+        Requires both gmail_agent and expenses_agent to be available.
+        If either is missing the old GmailAgent.process_emails() fallback is used.
+        """
+        if self.gmail_agent is None:
+            logger.warning("gmail_subgraph skipped — GmailAgent unavailable")
+            return
+        if self.expenses_agent is None:
+            logger.warning("gmail_subgraph skipped — ExpensesAgent unavailable (no dedup)")
+
+        try:
+            self.gmail_subgraph = build_gmail_subgraph(
+                gmail_agent    = self.gmail_agent,
+                expenses_agent = self.expenses_agent,   # may be None; subgraph handles it
+                llm_client     = self.llm_client,
+                settings       = self.settings,
+            )
+            logger.info("✅ Gmail subgraph compiled")
+        except Exception as e:
+            logger.error(f"gmail_subgraph build failed: {e}", exc_info=True)
+            self.gmail_subgraph = None
+
+
+    # ------------------------------------------------------------------
+    # Workflow
+    # ------------------------------------------------------------------
+
     def _build_workflow(self):
-        """Build the LangGraph workflow"""
         workflow = StateGraph(AgentState)
-        
+
         workflow.add_node("process_command", self._process_command)
         workflow.add_node("validate_inputs", self._validate_inputs)
-        workflow.add_node("gmail_task", self._handle_gmail)
-        workflow.add_node("notes_task", self._handle_notes)
-        workflow.add_node("expenses_task", self._handle_expenses)
+        workflow.add_node("gmail_task",      self._handle_gmail)
+        workflow.add_node("notes_task",      self._handle_notes)
+        workflow.add_node("expenses_task",   self._handle_expenses)
         workflow.add_node("generate_report", self._generate_report)
-        workflow.add_node("cleanup", self._cleanup)
-        
+        workflow.add_node("cleanup",         self._cleanup)
+
         workflow.set_entry_point("process_command")
         workflow.add_edge("process_command", "validate_inputs")
-        
+
         workflow.add_conditional_edges(
             "validate_inputs",
             self._route_command,
             {
-                "gmail": "gmail_task",
-                "notes": "notes_task",
+                "gmail":    "gmail_task",
+                "notes":    "notes_task",
                 "expenses": "expenses_task",
-                "end": "generate_report"
-            }
+                "end":      "generate_report",
+            },
         )
-        
-        workflow.add_edge("gmail_task", "generate_report")
-        workflow.add_edge("notes_task", "generate_report")
+
+        workflow.add_edge("gmail_task",    "generate_report")
+        workflow.add_edge("notes_task",    "generate_report")
         workflow.add_edge("expenses_task", "generate_report")
         workflow.add_edge("generate_report", "cleanup")
         workflow.add_edge("cleanup", END)
-        
+
         return workflow.compile()
-    
-    def _process_command(self, state: AgentState) -> Dict[str, Any]:
+
+    # ------------------------------------------------------------------
+    # Nodes
+    # ------------------------------------------------------------------
+
+    def _process_command(self, state: AgentState) -> Dict:
         logger.info(f"Processing command: {state['command']}")
-        parsed = self._parse_command(state['command'])
+        parsed = self._parse_command(state["command"])
         self.processing_history.append({
-            "timestamp": state['timestamp'],
-            "command": state['command'],
-            "status": "processing"
+            "timestamp": state["timestamp"],
+            "command":   state["command"],
+            "status":    "processing",
         })
-        return {"data": {**state.get('data', {}), "parsed_command": parsed}}
-    
-    def _parse_command(self, command: str) -> Dict[str, Any]:
-        command_lower = command.lower().strip()
-        parsed = {"original": command, "action": None, "options": {}, "flags": []}
-        
-        if command_lower in ["process_receipts", "receipts", "expenses"]:
+        return {"data": {**state.get("data", {}), "parsed_command": parsed}}
+
+    def _parse_command(self, command: str) -> Dict:
+        cmd = command.lower().strip()
+        parsed = {"original": command, "action": None, "options": {}}
+
+        if cmd in ("process_receipts", "receipts", "expenses"):
             parsed["action"] = "expenses"
-            logger.info(f"Command '{command}' mapped to action: expenses")
-        elif command_lower in ["process_notes", "notes"]:
+        elif cmd in ("process_notes", "notes"):
             parsed["action"] = "notes"
-        elif command_lower in ["process_emails", "emails", "gmail"]:
+        elif cmd in ("process_emails", "emails", "gmail"):
             parsed["action"] = "gmail"
-        elif command_lower in ["expense_summary", "summary"]:
+        elif cmd in ("expense_summary", "summary"):
             parsed["action"] = "expense_summary"
-        
+
         return parsed
-    
-    def _validate_inputs(self, state: AgentState) -> Dict[str, Any]:
-        action = state.get('data', {}).get('parsed_command', {}).get('action', '')
+
+    def _validate_inputs(self, state: AgentState) -> Dict:
+        action = state.get("data", {}).get("parsed_command", {}).get("action", "")
         logger.info(f"Validating inputs for action: {action}")
         return {}
-    
+
     def _route_command(self, state: AgentState) -> str:
-        action = state.get('data', {}).get('parsed_command', {}).get('action', '')
-        logger.info(f"Routing command with action: {action}")
-        
-        if action == "gmail":
-            return "gmail"
-        elif action == "notes":
-            return "notes"
-        elif action == "expenses":
-            return "expenses"
-        else:
-            return "end"
-    
-    def _handle_gmail(self, state: AgentState) -> Dict[str, Any]:
+        action = state.get("data", {}).get("parsed_command", {}).get("action", "")
+        routes = {"gmail": "gmail", "notes": "notes", "expenses": "expenses"}
+        return routes.get(action, "end")
+
+    def _handle_gmail(self, state: AgentState) -> Dict:
+        """
+        Prefer the new gmail_subgraph.  Fall back to the legacy
+        gmail_agent.process_emails() if the subgraph is not available.
+        """
         logger.info("Handling Gmail operation")
-        if not self.gmail_agent:
-            return {"error": "Gmail agent not available", "result": None}
-        try:
-            result = self.gmail_agent.process_emails()
-            return {"result": result}
-        except Exception as e:
-            logger.error(f"Gmail error: {e}")
-            return {"error": str(e)}
-    
-    def _handle_notes(self, state: AgentState) -> Dict[str, Any]:
+
+        if self.gmail_subgraph:
+            try:
+                max_results = (
+                    state.get("data", {})
+                         .get("parsed_command", {})
+                         .get("options", {})
+                         .get("max_results", 50)
+                )
+                result = self.gmail_subgraph.invoke({"max_results": max_results})
+                # The subgraph stores its summary under the 'result' key via collect_results
+                return {"result": result.get("result", result)}
+            except Exception as e:
+                logger.error(f"gmail_subgraph error: {e}", exc_info=True)
+                return {"error": str(e)}
+
+        # Legacy fallback
+        if self.gmail_agent:
+            try:
+                return {"result": self.gmail_agent.process_emails()}
+            except Exception as e:
+                logger.error(f"gmail_agent.process_emails error: {e}")
+                return {"error": str(e)}
+
+        return {"error": "No Gmail agent available", "result": None}
+
+    def _handle_notes(self, state: AgentState) -> Dict:
         logger.info("Handling Notes operation")
         if not self.notes_agent:
             return {"error": "Notes agent not available", "result": None}
         try:
-            result = self.notes_agent.process_notes()
-            return {"result": result}
+            return {"result": self.notes_agent.process_notes()}
         except Exception as e:
             logger.error(f"Notes error: {e}")
             return {"error": str(e)}
-    
-    def _handle_expenses(self, state: AgentState) -> Dict[str, Any]:
-        """Handle expenses operations - PROCESS RECEIPTS"""
-        logger.info("=" * 40)
-        logger.info("HANDLING EXPENSES OPERATION - PROCESSING RECEIPTS")
-        logger.info("=" * 40)
-        
-        # Check if expenses agent exists
+
+    def _handle_expenses(self, state: AgentState) -> Dict:
+        logger.info("Handling Expenses operation")
         if not self.expenses_agent:
-            logger.error("Expenses agent is None! Check initialization.")
             return {
-                "error": "Expenses agent not initialized. Check logs for errors.",
-                "result": {"status": "error", "message": "Expenses agent unavailable"}
+                "error": "Expenses agent not initialised",
+                "result": {"status": "error", "message": "ExpensesAgent unavailable"},
             }
-        
         try:
-            logger.info("Calling expenses_agent.process_receipts()...")
             result = self.expenses_agent.process_receipts()
-            logger.info(f"Process receipts result: {result}")
-            
             if self.processing_history:
-                self.processing_history[-1]['expenses_result'] = result
-            
+                self.processing_history[-1]["expenses_result"] = result
             return {"result": result}
-            
         except Exception as e:
             logger.error(f"Expenses error: {e}", exc_info=True)
             return {"error": str(e)}
-    
-    def _generate_report(self, state: AgentState) -> Dict[str, Any]:
-        logger.info("Generating report")
-        if state.get('error'):
-            report = {"status": "error", "error": state['error']}
+
+    def _generate_report(self, state: AgentState) -> Dict:
+        if state.get("error"):
+            report = {"status": "error", "error": state["error"]}
         else:
-            report = {"status": "success", "result": state.get('result')}
-        return {"data": {**state.get('data', {}), "report": report}}
-    
-    def _cleanup(self, state: AgentState) -> Dict[str, Any]:
+            report = {"status": "success", "result": state.get("result")}
+        return {"data": {**state.get("data", {}), "report": report}}
+
+    def _cleanup(self, state: AgentState) -> Dict:
         if self.processing_history:
-            self.processing_history[-1]['status'] = 'completed'
-            self.processing_history[-1]['success'] = state.get('error') is None
-        logger.info("Cleanup completed")
+            self.processing_history[-1]["status"]  = "completed"
+            self.processing_history[-1]["success"] = state.get("error") is None
+        logger.info("Cleanup complete")
         return {}
-    
+
+    # ------------------------------------------------------------------
+    # Public execute
+    # ------------------------------------------------------------------
+
     def execute(self, command: str) -> Dict[str, Any]:
-        logger.info(f"execute() called with command: '{command}'")
-        
+        logger.info(f"execute() called: '{command}'")
         try:
             initial_state: AgentState = {
-                "command": command,
-                "data": {},
-                "result": None,
-                "error": None,
-                "timestamp": datetime.now().isoformat()
+                "command":   command,
+                "data":      {},
+                "result":    None,
+                "error":     None,
+                "timestamp": datetime.now().isoformat(),
             }
-            
             final_state = self.workflow.invoke(initial_state)
-            
             return {
-                "success": final_state.get('error') is None,
-                "result": final_state.get('result'),
-                "error": final_state.get('error'),
-                "timestamp": final_state.get('timestamp')
+                "success":   final_state.get("error") is None,
+                "result":    final_state.get("result"),
+                "error":     final_state.get("error"),
+                "timestamp": final_state.get("timestamp"),
             }
-            
         except Exception as e:
             logger.error(f"Workflow error: {e}", exc_info=True)
             return {"success": False, "result": None, "error": str(e)}
-    
+
+    # ------------------------------------------------------------------
+    # Status / scheduler (unchanged from original)
+    # ------------------------------------------------------------------
+
     def get_status(self) -> Dict[str, Any]:
         return {
             "initialized": True,
             "agents": {
-                "gmail": self.gmail_agent is not None,
-                "notes": self.notes_agent is not None,
-                "expenses": self.expenses_agent is not None
+                "gmail":          self.gmail_agent    is not None,
+                "gmail_subgraph": self.gmail_subgraph is not None,
+                "notes":          self.notes_agent    is not None,
+                "expenses":       self.expenses_agent is not None,
             },
-            "history_count": len(self.processing_history)
+            "history_count": len(self.processing_history),
         }
 
 
     def _setup_scheduled_tasks(self):
-        """Setup scheduled tasks based on configuration"""
-        from pathlib import Path
-        import os
-        
-        # Read intervals from environment variables (default to 0 = disabled)
-        notes_interval = int(os.getenv('SCHEDULE_NOTES_INTERVAL', '0'))  # 0 = disabled
-        receipts_interval = int(os.getenv('SCHEDULE_RECEIPTS_INTERVAL', '0'))
-        emails_interval = int(os.getenv('SCHEDULE_EMAILS_INTERVAL', '0'))
-        
-        # Add notes processing task
-        if notes_interval > 0 and self.notes_agent:
-            self.scheduler.add_task(
-                name="process_notes",
-                interval_minutes=notes_interval,
-                func=create_process_notes_task(self.notes_agent),
-                enabled=True
-            )
-            logger.info(f"Scheduled notes processing every {notes_interval} minutes")
-        
-        # Add receipts processing task
-        if receipts_interval > 0 and self.expenses_agent:
-            self.scheduler.add_task(
-                name="process_receipts",
-                interval_minutes=receipts_interval,
-                func=create_process_receipts_task(self.expenses_agent),
-                enabled=True
-            )
-            logger.info(f"Scheduled receipts processing every {receipts_interval} minutes")
-        
-        # Add emails processing task
-        if emails_interval > 0 and self.gmail_agent:
-            self.scheduler.add_task(
-                name="process_emails",
-                interval_minutes=emails_interval,
-                func=create_process_emails_task(self.gmail_agent),
-                enabled=True
-            )
-            logger.info(f"Scheduled emails processing every {emails_interval} minutes")
-    
+            """Setup all scheduled tasks for the agent"""
+            tasks_added = 0
+            
+            # Task 1: Gmail processing (using subgraph if available)
+            if self.gmail_agent is not None:
+                if self.gmail_subgraph is not None:
+                    # Use the new subgraph
+                    from utils.scheduler import create_process_emails_with_subgraph_task
+                    gmail_task = create_process_emails_with_subgraph_task(
+                        gmail_agent=self.gmail_agent,
+                        expenses_agent=self.expenses_agent,
+                        llm_client=self.llm_client,
+                        settings=self.settings
+                    )
+                    logger.info("✅ Using Gmail subgraph for email processing")
+                else:
+                    # Fallback to legacy method
+                    from utils.scheduler import create_process_emails_task
+                    gmail_task = create_process_emails_task(self.gmail_agent)
+                    logger.info("⚠️ Using legacy GmailAgent.process_emails() fallback")
+                
+                interval_minutes = getattr(self.settings, 'gmail_check_interval', 15)
+                self.scheduler.add_task(
+                    name='gmail_processor',
+                    interval_minutes=interval_minutes,
+                    func=gmail_task,
+                    enabled=True
+                )
+                logger.info(f"✅ Scheduled Gmail processing every {interval_minutes} minutes")
+                tasks_added += 1
+            else:
+                logger.warning("⚠️ Gmail agent not available - skipping email processing task")
+            
+            # Task 2: Notes processing
+            if self.notes_agent is not None:
+                from utils.scheduler import create_process_notes_task
+                
+                notes_interval = getattr(self.settings, 'notes_check_interval', 30)
+                self.scheduler.add_task(
+                    name='notes_processor',
+                    interval_minutes=notes_interval,
+                    func=create_process_notes_task(self.notes_agent),
+                    enabled=True
+                )
+                logger.info(f"✅ Scheduled Notes processing every {notes_interval} minutes")
+                tasks_added += 1
+            else:
+                logger.debug("Notes agent not available - skipping notes processing task")
+            
+            # Task 3: Receipts processing
+            if self.expenses_agent is not None:
+                from utils.scheduler import create_process_receipts_task
+                
+                receipts_interval = getattr(self.settings, 'receipts_check_interval', 30)
+                self.scheduler.add_task(
+                    name='receipts_processor',
+                    interval_minutes=receipts_interval,
+                    func=create_process_receipts_task(self.expenses_agent),
+                    enabled=True
+                )
+                logger.info(f"✅ Scheduled Receipts processing every {receipts_interval} minutes")
+                tasks_added += 1
+            else:
+                logger.debug("Expenses agent not available - skipping receipts processing task")
+            
+            # Start the scheduler if any tasks were added
+            if tasks_added > 0:
+                self.scheduler.start()
+                logger.info(f"✅ Background scheduler started with {tasks_added} task(s)")
+            else:
+                logger.warning("⚠️ No scheduled tasks configured")
+                self.scheduler = None
+       
+
     def start_scheduler(self):
-        """Start the background scheduler"""
         if self.scheduler.tasks:
             self.scheduler.start()
             logger.info("Scheduler started")
         else:
             logger.info("No scheduled tasks configured")
-    
+
     def stop_scheduler(self):
-        """Stop the background scheduler"""
         self.scheduler.stop()
-    
+
     def get_scheduler_status(self) -> Dict[str, Any]:
-        """Get scheduler status"""
         return self.scheduler.get_status()
-    
-    # Add to MasterAgent class in master_agent.py
+
     def list_commands(self):
-        """Display available commands in CLI mode"""
         print("\n" + "=" * 60)
         print("AVAILABLE COMMANDS")
         print("=" * 60)
-        
-        print("\n📧 EMAIL COMMANDS:")
-        print("  process_emails              - Check Gmail and mark non-important emails as READ")
-        
-        print("\n📝 NOTES COMMANDS:")
-        print("  process_notes               - Summarize and organize notes from input/notes folder")
-        
-        print("\n💰 EXPENSE COMMANDS:")
-        print("  process_receipts            - Process receipts from input/receipts folder")
-        print("  expense_summary             - Get expense summary from output/expenses/expenses.csv")
-        
-        print("\n⏰ SCHEDULER COMMANDS:")
-        print("  scheduler_status            - Show scheduled tasks status")
-        print("  scheduler_enable <task>     - Enable a scheduled task")
-        print("  scheduler_disable <task>    - Disable a scheduled task")
-        
-        print("\n📊 SYSTEM COMMANDS:")
-        print("  status                      - Check agent status")
-        print("  help                        - Show this help message")
-        print("  quit / exit                 - Exit the application")
-        
-        print("\n" + "=" * 60)
-        print("\n💡 Scheduled Tasks run automatically:")
-        print("  • process_notes    - Every 30 minutes")
-        print("  • process_receipts - Every 15 minutes")
-        print("  • process_emails   - Every 60 minutes")
+        print("\n EMAIL COMMANDS:")
+        print("  process_emails    - Check Gmail: mark non-important as read,")
+        print("                      download receipts, generate bank receipts,")
+        print("                      deduplicate against vendor receipts")
+        print("\n NOTES COMMANDS:")
+        print("  process_notes     - Summarize notes from input/notes/")
+        print("\n EXPENSE COMMANDS:")
+        print("  process_receipts  - Process receipts from input/receipts/")
+        print("  expense_summary   - Summary across all monthly CSVs")
+        print("\n SCHEDULER COMMANDS:")
+        print("  scheduler_status  - Show scheduled task status")
+        print("\n SYSTEM COMMANDS:")
+        print("  status            - Check agent status")
+        print("  help              - Show this message")
+        print("  quit / exit       - Exit")
         print("=" * 60)
-__all__ = ['MasterAgent', 'AgentState']
+
+
+
+__all__ = ["MasterAgent", "AgentState"]

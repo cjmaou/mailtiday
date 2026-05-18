@@ -1,3 +1,6 @@
+###history command
+$ for num in $(history | grep -E "git push|git pull" | awk '{print $1}' | sort -nr); do history -d  $num; done && history
+$ for num in $(history | grep -E "checkout|^[[:space:]]*[0-9]+[[:space:]]+ls" | awk '{print $1}' | sort -nr); do history -d  $num; done &&history
 # Install missing Google packages
 pip install --upgrade google-api-python-client google-auth-httplib2 google-auth-oauthlib
 pip install pytest
@@ -6,3 +9,4 @@ PYTHONWARNINGS="ignore::langchain.utils.interactive_py.LangChainPendingDeprecati
 terminal.integrated.stickyScroll.enabled
 
 pip install langgraph
+pip install apscheduler
