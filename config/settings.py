@@ -81,6 +81,17 @@ class Settings(BaseSettings):
     schedule_receipts_interval: int = 0
     schedule_emails_interval:   int = 0
 
+    credit_cards_validation_tolerance: float = 2.00  # Add this line
+
+    # ------------------------------------------------------------------
+    # Credit card processing
+    # ------------------------------------------------------------------
+    credit_cards_auto_categorize: bool = Field(
+        default_factory=lambda: os.getenv(
+            "CREDIT_CARDS_AUTO_CATEGORIZE", "true"
+        ).strip().lower() in ("true", "1", "yes")
+    )
+
     # ------------------------------------------------------------------
     # Logging
     # ------------------------------------------------------------------
@@ -133,6 +144,14 @@ class Settings(BaseSettings):
         return str(path)
 
     # --- canonical agent-facing aliases --------------------------------
+
+    @computed_field
+    @property
+    def input_credit_cards_dir(self) -> str:
+        """Input directory for credit card PDF statements."""
+        path = self.base_dir / "input" / "credit_cards"
+        path.mkdir(parents=True, exist_ok=True)
+        return str(path)
 
     @computed_field
     @property

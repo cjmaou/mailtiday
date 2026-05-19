@@ -28,3 +28,8 @@ apscheduler
 pypdf2>=3.0.0
 pydantic-settings>=2.0.0
 pandas>=2.0.0
+
+pdfplumber
+pycryptodome
+
+

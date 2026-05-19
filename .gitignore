@@ -58,3 +58,4 @@ Thumbs.db
 htmlcov/
 .tox/
 .credentials/
+__init__/

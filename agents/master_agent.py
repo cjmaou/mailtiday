@@ -10,6 +10,7 @@ from langgraph.graph import END, StateGraph
 
 from agents.gmail_agent import GmailAgent
 from agents.gmail_subgraph import build_gmail_subgraph
+from agents.credit_card_agent import CreditCardAgent
 from agents.notes_agent import NotesAgent
 from agents.expenses_agent import ExpensesAgent
 
@@ -56,13 +57,15 @@ class MasterAgent:
         self.expenses_agent = None
 
         # Gmail processing subgraph (built after both agents are ready)
-        self.gmail_subgraph = None
+        self.gmail_subgraph    = None
+        self.credit_card_agent = None
 
         self._initialize_gmail_agent()
         self._initialize_notes_agent()
         self._initialize_expenses_agent()
         self._initialize_gmail_subgraph()   # depends on gmail + expenses
 
+        self._initialize_credit_card_agent()
         self.workflow = self._build_workflow()
         self.processing_history: list = []
 
@@ -74,8 +77,6 @@ class MasterAgent:
 
         self.scheduler = AgentScheduler(self)
         self._setup_scheduled_tasks()
-        
-
 
     # ------------------------------------------------------------------
     # Initialisation
@@ -131,19 +132,27 @@ class MasterAgent:
             logger.error(f"gmail_subgraph build failed: {e}", exc_info=True)
             self.gmail_subgraph = None
 
-
     # ------------------------------------------------------------------
     # Workflow
     # ------------------------------------------------------------------
+
+    def _initialize_credit_card_agent(self):
+        try:
+            self.credit_card_agent = CreditCardAgent(self.settings, self.llm_client)
+            logger.info("✅ CreditCardAgent initialised")
+        except Exception as e:
+            logger.error(f"CreditCardAgent init failed: {e}", exc_info=True)
+            self.credit_card_agent = None
 
     def _build_workflow(self):
         workflow = StateGraph(AgentState)
 
         workflow.add_node("process_command", self._process_command)
         workflow.add_node("validate_inputs", self._validate_inputs)
-        workflow.add_node("gmail_task",      self._handle_gmail)
-        workflow.add_node("notes_task",      self._handle_notes)
-        workflow.add_node("expenses_task",   self._handle_expenses)
+        workflow.add_node("gmail_task",         self._handle_gmail)
+        workflow.add_node("notes_task",         self._handle_notes)
+        workflow.add_node("expenses_task",      self._handle_expenses)
+        workflow.add_node("credit_cards_task",  self._handle_credit_cards)
         workflow.add_node("generate_report", self._generate_report)
         workflow.add_node("cleanup",         self._cleanup)
 
@@ -154,16 +163,18 @@ class MasterAgent:
             "validate_inputs",
             self._route_command,
             {
-                "gmail":    "gmail_task",
-                "notes":    "notes_task",
-                "expenses": "expenses_task",
-                "end":      "generate_report",
+                "gmail":        "gmail_task",
+                "notes":        "notes_task",
+                "expenses":     "expenses_task",
+                "credit_cards": "credit_cards_task",
+                "end":          "generate_report",
             },
         )
 
         workflow.add_edge("gmail_task",    "generate_report")
         workflow.add_edge("notes_task",    "generate_report")
-        workflow.add_edge("expenses_task", "generate_report")
+        workflow.add_edge("expenses_task",     "generate_report")
+        workflow.add_edge("credit_cards_task", "generate_report")
         workflow.add_edge("generate_report", "cleanup")
         workflow.add_edge("cleanup", END)
 
@@ -193,6 +204,8 @@ class MasterAgent:
             parsed["action"] = "notes"
         elif cmd in ("process_emails", "emails", "gmail"):
             parsed["action"] = "gmail"
+        elif cmd in ("process_credit_cards", "credit_cards", "cc"):
+            parsed["action"] = "credit_cards"
         elif cmd in ("expense_summary", "summary"):
             parsed["action"] = "expense_summary"
 
@@ -205,7 +218,7 @@ class MasterAgent:
 
     def _route_command(self, state: AgentState) -> str:
         action = state.get("data", {}).get("parsed_command", {}).get("action", "")
-        routes = {"gmail": "gmail", "notes": "notes", "expenses": "expenses"}
+        routes = {"gmail": "gmail", "notes": "notes", "expenses": "expenses", "credit_cards": "credit_cards"}
         return routes.get(action, "end")
 
     def _handle_gmail(self, state: AgentState) -> Dict:
@@ -266,6 +279,17 @@ class MasterAgent:
             logger.error(f"Expenses error: {e}", exc_info=True)
             return {"error": str(e)}
 
+    def _handle_credit_cards(self, state: AgentState) -> Dict:
+        logger.info("Handling Credit Cards operation")
+        if not self.credit_card_agent:
+            return {"error": "CreditCardAgent not initialised", "result": None}
+        try:
+            result = self.credit_card_agent.process_statements()
+            return {"result": result}
+        except Exception as e:
+            logger.error(f"Credit cards error: {e}", exc_info=True)
+            return {"error": str(e)}
+
     def _generate_report(self, state: AgentState) -> Dict:
         if state.get("error"):
             report = {"status": "error", "error": state["error"]}
@@ -313,89 +337,52 @@ class MasterAgent:
         return {
             "initialized": True,
             "agents": {
-                "gmail":          self.gmail_agent    is not None,
-                "gmail_subgraph": self.gmail_subgraph is not None,
-                "notes":          self.notes_agent    is not None,
-                "expenses":       self.expenses_agent is not None,
+                "gmail":          self.gmail_agent       is not None,
+                "gmail_subgraph": self.gmail_subgraph    is not None,
+                "notes":          self.notes_agent       is not None,
+                "expenses":       self.expenses_agent    is not None,
+                "credit_cards":   self.credit_card_agent is not None,
             },
             "history_count": len(self.processing_history),
         }
 
-
     def _setup_scheduled_tasks(self):
-            """Setup all scheduled tasks for the agent"""
-            tasks_added = 0
-            
-            # Task 1: Gmail processing (using subgraph if available)
-            if self.gmail_agent is not None:
-                if self.gmail_subgraph is not None:
-                    # Use the new subgraph
-                    from utils.scheduler import create_process_emails_with_subgraph_task
-                    gmail_task = create_process_emails_with_subgraph_task(
-                        gmail_agent=self.gmail_agent,
-                        expenses_agent=self.expenses_agent,
-                        llm_client=self.llm_client,
-                        settings=self.settings
-                    )
-                    logger.info("✅ Using Gmail subgraph for email processing")
-                else:
-                    # Fallback to legacy method
-                    from utils.scheduler import create_process_emails_task
-                    gmail_task = create_process_emails_task(self.gmail_agent)
-                    logger.info("⚠️ Using legacy GmailAgent.process_emails() fallback")
-                
-                interval_minutes = getattr(self.settings, 'gmail_check_interval', 15)
-                self.scheduler.add_task(
-                    name='gmail_processor',
-                    interval_minutes=interval_minutes,
-                    func=gmail_task,
-                    enabled=True
-                )
-                logger.info(f"✅ Scheduled Gmail processing every {interval_minutes} minutes")
-                tasks_added += 1
-            else:
-                logger.warning("⚠️ Gmail agent not available - skipping email processing task")
-            
-            # Task 2: Notes processing
-            if self.notes_agent is not None:
-                from utils.scheduler import create_process_notes_task
-                
-                notes_interval = getattr(self.settings, 'notes_check_interval', 30)
-                self.scheduler.add_task(
-                    name='notes_processor',
-                    interval_minutes=notes_interval,
-                    func=create_process_notes_task(self.notes_agent),
-                    enabled=True
-                )
-                logger.info(f"✅ Scheduled Notes processing every {notes_interval} minutes")
-                tasks_added += 1
-            else:
-                logger.debug("Notes agent not available - skipping notes processing task")
-            
-            # Task 3: Receipts processing
-            if self.expenses_agent is not None:
-                from utils.scheduler import create_process_receipts_task
-                
-                receipts_interval = getattr(self.settings, 'receipts_check_interval', 30)
-                self.scheduler.add_task(
-                    name='receipts_processor',
-                    interval_minutes=receipts_interval,
-                    func=create_process_receipts_task(self.expenses_agent),
-                    enabled=True
-                )
-                logger.info(f"✅ Scheduled Receipts processing every {receipts_interval} minutes")
-                tasks_added += 1
-            else:
-                logger.debug("Expenses agent not available - skipping receipts processing task")
-            
-            # Start the scheduler if any tasks were added
-            if tasks_added > 0:
-                self.scheduler.start()
-                logger.info(f"✅ Background scheduler started with {tasks_added} task(s)")
-            else:
-                logger.warning("⚠️ No scheduled tasks configured")
-                self.scheduler = None
-       
+        notes_interval    = int(os.getenv("SCHEDULE_NOTES_INTERVAL",    "0"))
+        receipts_interval = int(os.getenv("SCHEDULE_RECEIPTS_INTERVAL", "0"))
+        emails_interval   = int(os.getenv("SCHEDULE_EMAILS_INTERVAL",   "0"))
+
+        if notes_interval > 0 and self.notes_agent:
+            self.scheduler.add_task(
+                name="process_notes",
+                interval_minutes=notes_interval,
+                func=create_process_notes_task(self.notes_agent),
+                enabled=True,
+            )
+            logger.info(f"Scheduled notes every {notes_interval} min")
+
+        if receipts_interval > 0 and self.expenses_agent:
+            self.scheduler.add_task(
+                name="process_receipts",
+                interval_minutes=receipts_interval,
+                func=create_process_receipts_task(self.expenses_agent),
+                enabled=True,
+            )
+            logger.info(f"Scheduled receipts every {receipts_interval} min")
+
+        if emails_interval > 0 and (self.gmail_subgraph or self.gmail_agent):
+            # Wrap subgraph in a callable the scheduler can call
+            def _email_task():
+                if self.gmail_subgraph:
+                    return self.gmail_subgraph.invoke({"max_results": 50})
+                return self.gmail_agent.process_emails()
+
+            self.scheduler.add_task(
+                name="process_emails",
+                interval_minutes=emails_interval,
+                func=_email_task,
+                enabled=True,
+            )
+            logger.info(f"Scheduled emails every {emails_interval} min")
 
     def start_scheduler(self):
         if self.scheduler.tasks:
@@ -430,7 +417,6 @@ class MasterAgent:
         print("  help              - Show this message")
         print("  quit / exit       - Exit")
         print("=" * 60)
-
 
 
 __all__ = ["MasterAgent", "AgentState"]

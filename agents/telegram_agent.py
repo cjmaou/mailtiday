@@ -1,4 +1,4 @@
-# ai_agent/agents/telegram_agent.py - Add __all__ at the end
+# ai_agent/agents/telegram_agent.py - Complete fixed version
 
 import logging
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
@@ -23,26 +23,33 @@ class TelegramAgent:
     
     def setup_handlers(self):
         """Register all command handlers"""
-        # Command handlers
+        # Core command handlers
         self.application.add_handler(CommandHandler("start", self.start_command))
         self.application.add_handler(CommandHandler("help", self.help_command))
         self.application.add_handler(CommandHandler("status", self.status_command))
+        
+        # Expense command handlers
         self.application.add_handler(CommandHandler("process_notes", self.process_notes_command))
         self.application.add_handler(CommandHandler("process_receipts", self.process_receipts_command))
         self.application.add_handler(CommandHandler("process_emails", self.process_emails_command))
         self.application.add_handler(CommandHandler("expense_summary", self.expense_summary_command))
+        
+        # Credit card command handlers
+        self.application.add_handler(CommandHandler("process_credit_cards", self.process_credit_cards_command))
+        self.application.add_handler(CommandHandler("credit_summary", self.credit_summary_command))
+        self.application.add_handler(CommandHandler("credit_details", self.credit_details_command))
+        self.application.add_handler(CommandHandler("credit_categories", self.credit_categories_command))
+        
+        # Scheduler command handlers
+        self.application.add_handler(CommandHandler("scheduler_status", self.scheduler_status_command))
+        self.application.add_handler(CommandHandler("scheduler_enable", self.scheduler_enable_command))
+        self.application.add_handler(CommandHandler("scheduler_disable", self.scheduler_disable_command))
         
         # Callback handler for button clicks
         self.application.add_handler(CallbackQueryHandler(self.button_callback))
         
         # Handle unknown commands
         self.application.add_handler(MessageHandler(filters.COMMAND, self.unknown_command))
-
-        # scheduler status command
-        # Add scheduler command handlers
-        self.application.add_handler(CommandHandler("scheduler_status", self.scheduler_status_command))
-        self.application.add_handler(CommandHandler("scheduler_enable", self.scheduler_enable_command))
-        self.application.add_handler(CommandHandler("scheduler_disable", self.scheduler_disable_command))
         
         logger.info("Handlers registered with button support")
     
@@ -66,7 +73,18 @@ class TelegramAgent:
                 InlineKeyboardButton("💰 Expense Summary", callback_data="cmd_expense_summary"),
             ],
             [
+                InlineKeyboardButton("💳 Process Credit Cards", callback_data="cmd_process_credit_cards"),
+                InlineKeyboardButton("📊 Credit Summary", callback_data="cmd_credit_summary"),
+            ],
+            [
+                InlineKeyboardButton("📋 Credit Details", callback_data="cmd_credit_details"),
+                InlineKeyboardButton("🏷️ Credit Categories", callback_data="cmd_credit_categories"),
+            ],
+            [
                 InlineKeyboardButton("📊 Status", callback_data="cmd_status"),
+                InlineKeyboardButton("⏰ Scheduler Status", callback_data="cmd_scheduler_status"),
+            ],
+            [
                 InlineKeyboardButton("❓ Help", callback_data="cmd_help"),
             ]
         ]
@@ -75,13 +93,24 @@ class TelegramAgent:
         
         help_text = (
             "🤖 *AI Agent Commands*\n\n"
-            "Click any button below to execute a command:\n\n"
-            "Or type commands manually:\n"
-            "• `/process_emails` - Check Gmail\n"
-            "• `/process_notes` - Process notes folder\n"
+            "*Click any button below to execute a command:*\n\n"
+            "📧 *Email Commands:*\n"
+            "• `/process_emails` - Check Gmail\n\n"
+            "📝 *Notes Commands:*\n"
+            "• `/process_notes` - Process notes folder\n\n"
+            "🧾 *Receipt Commands:*\n"
             "• `/process_receipts` - Process receipts\n"
-            "• `/expense_summary` - Get expense summary\n"
+            "• `/expense_summary` - Get expense summary\n\n"
+            "💳 *Credit Card Commands:*\n"
+            "• `/process_credit_cards` - Process credit card statements\n"
+            "• `/credit_summary` - Get credit card summary\n"
+            "• `/credit_details` - Show detailed transactions\n"
+            "• `/credit_categories` - Show spending by category\n\n"
+            "📊 *System Commands:*\n"
             "• `/status` - Check agent status\n"
+            "• `/scheduler_status` - Show scheduled tasks\n"
+            "• `/scheduler_enable <task>` - Enable scheduled task\n"
+            "• `/scheduler_disable <task>` - Disable scheduled task\n"
             "• `/help` - Show this help"
         )
         
@@ -106,10 +135,21 @@ class TelegramAgent:
             await self.process_emails_callback(query)
         elif command == "expense_summary":
             await self.expense_summary_callback(query)
+        elif command == "process_credit_cards":
+            await self.process_credit_cards_callback(query)
+        elif command == "credit_summary":
+            await self.credit_summary_callback(query)
+        elif command == "credit_details":
+            await self.credit_details_callback(query)
+        elif command == "credit_categories":
+            await self.credit_categories_callback(query)
+        elif command == "scheduler_status":
+            await self.scheduler_status_callback(query)
+        else:
+            await query.edit_message_text(f"❌ Unknown command: {command}")
     
-    ###
     async def show_help_callback(self, query):
-        """Show help in callback with scheduler buttons"""
+        """Show help in callback with all buttons"""
         keyboard = [
             [
                 InlineKeyboardButton("📧 Process Emails", callback_data="cmd_process_emails"),
@@ -118,6 +158,14 @@ class TelegramAgent:
             [
                 InlineKeyboardButton("🧾 Process Receipts", callback_data="cmd_process_receipts"),
                 InlineKeyboardButton("💰 Expense Summary", callback_data="cmd_expense_summary"),
+            ],
+            [
+                InlineKeyboardButton("💳 Process Credit Cards", callback_data="cmd_process_credit_cards"),
+                InlineKeyboardButton("📊 Credit Summary", callback_data="cmd_credit_summary"),
+            ],
+            [
+                InlineKeyboardButton("📋 Credit Details", callback_data="cmd_credit_details"),
+                InlineKeyboardButton("🏷️ Credit Categories", callback_data="cmd_credit_categories"),
             ],
             [
                 InlineKeyboardButton("📊 Status", callback_data="cmd_status"),
@@ -132,8 +180,8 @@ class TelegramAgent:
         help_text = "🤖 *AI Agent Commands*\n\nClick a button to execute:"
         
         await query.edit_message_text(help_text, parse_mode='Markdown', reply_markup=reply_markup)
-    ###
     
+    # ========== STATUS CALLBACK ==========
     async def status_callback(self, query):
         """Handle status button click"""
         await query.edit_message_text("📊 Checking status...")
@@ -148,7 +196,8 @@ class TelegramAgent:
                 f"*Agents:*\n"
                 f"  • Gmail: {'✅' if status['agents'].get('gmail') else '❌'}\n"
                 f"  • Notes: {'✅' if status['agents'].get('notes') else '❌'}\n"
-                f"  • Expenses: {'✅' if status['agents'].get('expenses') else '❌'}\n\n"
+                f"  • Expenses: {'✅' if status['agents'].get('expenses') else '❌'}\n"
+                f"  • Credit Cards: {'✅' if status['agents'].get('credit_cards') else '❌'}\n\n"
                 f"*Commands processed:* {status['history_count']}"
             )
             await query.edit_message_text(status_msg, parse_mode='Markdown')
@@ -157,6 +206,7 @@ class TelegramAgent:
             logger.error(f"Status callback error: {e}")
             await query.edit_message_text(f"❌ Error: {str(e)}")
     
+    # ========== EXPENSE CALLBACKS ==========
     async def process_notes_callback(self, query):
         """Handle process notes button click"""
         await query.edit_message_text("📝 Processing notes... Please wait.")
@@ -253,7 +303,191 @@ class TelegramAgent:
             logger.error(f"Expense summary callback error: {e}")
             await query.edit_message_text(f"❌ Error: {str(e)}")
     
-    # Regular command handlers
+    # ========== CREDIT CARD CALLBACKS ==========
+    async def process_credit_cards_callback(self, query):
+        """Handle process credit cards button click"""
+        await query.edit_message_text("💳 Processing credit card statements... Please wait.")
+        
+        try:
+            if not hasattr(self.master_agent, 'credit_card_agent') or not self.master_agent.credit_card_agent:
+                await query.edit_message_text("❌ Credit card agent not available")
+                return
+            
+            result = self.master_agent.credit_card_agent.process_statements()
+            
+            if result.get('status') == 'success':
+                msg = f"✅ *Credit Card Processing Complete*\n\n"
+                msg += f"📊 Months processed: {result.get('months_processed', 0)}\n"
+                msg += f"💳 Total transactions: {result.get('total_transactions', 0)}\n"
+                msg += f"💰 Total spent (CAD): ${result.get('total_spent_cad', 0):.2f}\n"
+                if result.get('total_spent_usd', 0) > 0:
+                    msg += f"💰 Total spent (USD): ${result.get('total_spent_usd', 0):.2f}\n"
+                
+                if result.get('failed_files'):
+                    msg += f"\n⚠️ Failed: {len(result.get('failed_files', []))} files"
+                
+                await query.edit_message_text(msg, parse_mode='Markdown')
+            else:
+                await query.edit_message_text(f"❌ Error: {result.get('message', 'Unknown error')}")
+                
+        except Exception as e:
+            logger.error(f"Process credit cards callback error: {e}")
+            await query.edit_message_text(f"❌ Error: {str(e)}")
+    
+    async def credit_summary_callback(self, query):
+        """Handle credit summary button click"""
+        await query.edit_message_text("📊 Fetching credit card summary...")
+        
+        try:
+            if not hasattr(self.master_agent, 'credit_card_agent') or not self.master_agent.credit_card_agent:
+                await query.edit_message_text("❌ Credit card agent not available")
+                return
+            
+            from datetime import datetime
+            now = datetime.now()
+            summary = self.master_agent.credit_card_agent.get_summary(now.year, now.month)
+            
+            if summary.get('status') == 'success':
+                data = summary.get('data', [])
+                if not data:
+                    await query.edit_message_text(f"📊 No credit card data for {now.year}-{now.month:02d}")
+                    return
+                
+                msg = f"💳 *Credit Card Summary - {now.year}/{now.month:02d}*\n\n"
+                
+                for row in data:
+                    msg += f"*{row['bank']}* ({row['currency']})\n"
+                    msg += f"  💰 Net Spent: ${row['net_spent']:.2f}\n"
+                    msg += f"  💳 Charges: ${row['total_charges']:.2f}\n"
+                    msg += f"  📊 Transactions: {row['transaction_count']}\n"
+                    msg += f"  🏷️ Top: {row['top_category']} / {row['top_merchant']}\n\n"
+                
+                await query.edit_message_text(msg, parse_mode='Markdown')
+            else:
+                await query.edit_message_text(f"📊 {summary.get('message', 'No data available')}")
+                
+        except Exception as e:
+            logger.error(f"Credit summary callback error: {e}")
+            await query.edit_message_text(f"❌ Error: {str(e)}")
+    
+    async def credit_details_callback(self, query):
+        """Handle credit details button click"""
+        await query.edit_message_text("📋 Fetching credit card details...")
+        
+        try:
+            if not hasattr(self.master_agent, 'credit_card_agent') or not self.master_agent.credit_card_agent:
+                await query.edit_message_text("❌ Credit card agent not available")
+                return
+            
+            from datetime import datetime
+            now = datetime.now()
+            details_file = self.master_agent.credit_card_agent.output_dir / f"credit_details_{now.year}_{now.month:02d}.csv"
+            
+            if details_file.exists():
+                import csv
+                transactions = []
+                with open(details_file, 'r', encoding='utf-8') as f:
+                    reader = csv.DictReader(f)
+                    for i, row in enumerate(reader):
+                        if i < 15:
+                            transactions.append(row)
+                        else:
+                            break
+                
+                if transactions:
+                    msg = f"📋 *Credit Card Details - {now.year}/{now.month:02d}*\n\n"
+                    for tx in transactions[:15]:
+                        msg += f"📅 {tx['date']} | *{tx['merchant']}*\n"
+                        msg += f"   💰 ${tx['amount']} ({tx['currency']}) | 🏷️ {tx['category']}\n"
+                        msg += f"   💳 {tx['bank']}\n\n"
+                    
+                    msg += f"\n📁 Full details: `credit_details_{now.year}_{now.month:02d}.csv`"
+                    await query.edit_message_text(msg, parse_mode='Markdown')
+                else:
+                    await query.edit_message_text(f"📋 No transaction details found for {now.year}-{now.month:02d}")
+            else:
+                await query.edit_message_text(f"📋 No details file found. Run /process_credit_cards first.")
+                
+        except Exception as e:
+            logger.error(f"Credit details callback error: {e}")
+            await query.edit_message_text(f"❌ Error: {str(e)}")
+    
+    async def credit_categories_callback(self, query):
+        """Handle credit categories button click"""
+        await query.edit_message_text("🏷️ Analyzing spending by category...")
+        
+        try:
+            if not hasattr(self.master_agent, 'credit_card_agent') or not self.master_agent.credit_card_agent:
+                await query.edit_message_text("❌ Credit card agent not available")
+                return
+            
+            from datetime import datetime
+            now = datetime.now()
+            details_file = self.master_agent.credit_card_agent.output_dir / f"credit_details_{now.year}_{now.month:02d}.csv"
+            
+            if details_file.exists():
+                import csv
+                categories = {}
+                bank_categories = {}
+                
+                with open(details_file, 'r', encoding='utf-8') as f:
+                    reader = csv.DictReader(f)
+                    for row in reader:
+                        category = row['category']
+                        amount = float(row['amount'])
+                        bank = row['bank']
+                        
+                        categories[category] = categories.get(category, 0) + amount
+                        
+                        if bank not in bank_categories:
+                            bank_categories[bank] = {}
+                        bank_categories[bank][category] = bank_categories[bank].get(category, 0) + amount
+                
+                if categories:
+                    msg = f"🏷️ *Spending by Category - {now.year}/{now.month:02d}*\n\n"
+                    
+                    msg += "*Overall:*\n"
+                    sorted_cats = sorted(categories.items(), key=lambda x: x[1], reverse=True)
+                    for cat, amt in sorted_cats[:5]:
+                        msg += f"  • {cat}: ${amt:.2f}\n"
+                    
+                    msg += "\n*By Bank:*\n"
+                    for bank, cats in bank_categories.items():
+                        if cats:
+                            top_cat = max(cats.items(), key=lambda x: x[1])
+                            msg += f"  • *{bank}*: Top {top_cat[0]} (${top_cat[1]:.2f})\n"
+                    
+                    await query.edit_message_text(msg, parse_mode='Markdown')
+                else:
+                    await query.edit_message_text(f"🏷️ No category data found")
+            else:
+                await query.edit_message_text(f"🏷️ No data found. Run /process_credit_cards first.")
+                
+        except Exception as e:
+            logger.error(f"Credit categories callback error: {e}")
+            await query.edit_message_text(f"❌ Error: {str(e)}")
+    
+    # ========== SCHEDULER CALLBACKS ==========
+    async def scheduler_status_callback(self, query):
+        """Handle scheduler status button click"""
+        status = self.master_agent.get_scheduler_status()
+        
+        msg = "⏰ *Scheduler Status*\n\n"
+        msg += f"Running: {'✅' if status['running'] else '❌'}\n\n"
+        msg += "*Tasks:*\n"
+        
+        for task in status['tasks']:
+            msg += f"\n• *{task['name']}*\n"
+            msg += f"  Interval: {task['interval_minutes']} minutes\n"
+            msg += f"  Enabled: {'✅' if task['enabled'] else '❌'}\n"
+            if task['last_run']:
+                msg += f"  Last run: {task['last_run'][:19]}\n"
+            if task['next_run']:
+                msg += f"  Next run: {task['next_run'][:19]}\n"
+        
+        await query.edit_message_text(msg, parse_mode='Markdown')
+    
+    # ========== REGULAR COMMAND HANDLERS ==========
     async def status_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
         """Handle /status command"""
         try:
@@ -266,7 +500,8 @@ class TelegramAgent:
                 f"*Agents:*\n"
                 f"  • Gmail: {'✅' if status['agents'].get('gmail') else '❌'}\n"
                 f"  • Notes: {'✅' if status['agents'].get('notes') else '❌'}\n"
-                f"  • Expenses: {'✅' if status['agents'].get('expenses') else '❌'}\n\n"
+                f"  • Expenses: {'✅' if status['agents'].get('expenses') else '❌'}\n"
+                f"  • Credit Cards: {'✅' if status['agents'].get('credit_cards') else '❌'}\n\n"
                 f"*Commands processed:* {status['history_count']}"
             )
             await update.message.reply_text(status_msg, parse_mode='Markdown')
@@ -371,22 +606,170 @@ class TelegramAgent:
             logger.error(f"Expense summary error: {e}")
             await update.message.reply_text(f"❌ Error: {str(e)}")
     
-    async def unknown_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
-        """Handle unknown commands"""
-        await update.message.reply_text(
-            "❓ Unknown command.\n\n"
-            "Type /help to see available commands with clickable buttons."
-        )
+    async def process_credit_cards_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
+        """Handle /process_credit_cards command"""
+        await update.message.reply_text("💳 Processing credit card statements... Please wait.")
+        
+        try:
+            if not hasattr(self.master_agent, 'credit_card_agent') or not self.master_agent.credit_card_agent:
+                await update.message.reply_text("❌ Credit card agent not available")
+                return
+            
+            result = self.master_agent.credit_card_agent.process_statements()
+            
+            if result.get('status') == 'success':
+                msg = f"✅ *Credit Card Processing Complete*\n\n"
+                msg += f"📊 Months processed: {result.get('months_processed', 0)}\n"
+                msg += f"💳 Total transactions: {result.get('total_transactions', 0)}\n"
+                msg += f"💰 Total spent (CAD): ${result.get('total_spent_cad', 0):.2f}\n"
+                if result.get('total_spent_usd', 0) > 0:
+                    msg += f"💰 Total spent (USD): ${result.get('total_spent_usd', 0):.2f}\n"
+                
+                if result.get('failed_files'):
+                    msg += f"\n⚠️ Failed: {len(result.get('failed_files', []))} files"
+                
+                await update.message.reply_text(msg, parse_mode='Markdown')
+            else:
+                await update.message.reply_text(f"❌ Error: {result.get('message', 'Unknown error')}")
+                
+        except Exception as e:
+            logger.error(f"Process credit cards error: {e}")
+            await update.message.reply_text(f"❌ Error: {str(e)}")
     
-    def start(self):
-        """Start the Telegram bot with reduced polling frequency"""
-        logger.info("Starting Telegram bot with button support...")
-        self.application.run_polling(
-            allowed_updates=Update.ALL_TYPES,
-            poll_interval=2.0,
-            timeout=10
-        )
-
+    async def credit_summary_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
+        """Handle /credit_summary command"""
+        await update.message.reply_text("📊 Fetching credit card summary...")
+        
+        try:
+            if not hasattr(self.master_agent, 'credit_card_agent') or not self.master_agent.credit_card_agent:
+                await update.message.reply_text("❌ Credit card agent not available")
+                return
+            
+            from datetime import datetime
+            now = datetime.now()
+            summary = self.master_agent.credit_card_agent.get_summary(now.year, now.month)
+            
+            if summary.get('status') == 'success':
+                data = summary.get('data', [])
+                if not data:
+                    await update.message.reply_text(f"📊 No credit card data for {now.year}-{now.month:02d}")
+                    return
+                
+                msg = f"💳 *Credit Card Summary - {now.year}/{now.month:02d}*\n\n"
+                
+                for row in data:
+                    msg += f"*{row['bank']}* ({row['currency']})\n"
+                    msg += f"  💰 Net Spent: ${row['net_spent']:.2f}\n"
+                    msg += f"  💳 Charges: ${row['total_charges']:.2f}\n"
+                    msg += f"  📊 Transactions: {row['transaction_count']}\n"
+                    msg += f"  🏷️ Top: {row['top_category']} / {row['top_merchant']}\n\n"
+                
+                await update.message.reply_text(msg, parse_mode='Markdown')
+            else:
+                await update.message.reply_text(f"📊 {summary.get('message', 'No data available')}")
+                
+        except Exception as e:
+            logger.error(f"Credit summary error: {e}")
+            await update.message.reply_text(f"❌ Error: {str(e)}")
+    
+    async def credit_details_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
+        """Handle /credit_details command"""
+        await update.message.reply_text("📋 Fetching credit card details...")
+        
+        try:
+            if not hasattr(self.master_agent, 'credit_card_agent') or not self.master_agent.credit_card_agent:
+                await update.message.reply_text("❌ Credit card agent not available")
+                return
+            
+            from datetime import datetime
+            now = datetime.now()
+            details_file = self.master_agent.credit_card_agent.output_dir / f"credit_details_{now.year}_{now.month:02d}.csv"
+            
+            if details_file.exists():
+                import csv
+                transactions = []
+                with open(details_file, 'r', encoding='utf-8') as f:
+                    reader = csv.DictReader(f)
+                    for i, row in enumerate(reader):
+                        if i < 15:
+                            transactions.append(row)
+                        else:
+                            break
+                
+                if transactions:
+                    msg = f"📋 *Credit Card Details - {now.year}/{now.month:02d}*\n\n"
+                    for tx in transactions[:15]:
+                        msg += f"📅 {tx['date']} | *{tx['merchant']}*\n"
+                        msg += f"   💰 ${tx['amount']} ({tx['currency']}) | 🏷️ {tx['category']}\n"
+                        msg += f"   💳 {tx['bank']}\n\n"
+                    
+                    msg += f"\n📁 Full details: `credit_details_{now.year}_{now.month:02d}.csv`"
+                    await update.message.reply_text(msg, parse_mode='Markdown')
+                else:
+                    await update.message.reply_text(f"📋 No transaction details found for {now.year}-{now.month:02d}")
+            else:
+                await update.message.reply_text(f"📋 No details file found. Run /process_credit_cards first.")
+                
+        except Exception as e:
+            logger.error(f"Credit details error: {e}")
+            await update.message.reply_text(f"❌ Error: {str(e)}")
+    
+    async def credit_categories_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
+        """Handle /credit_categories command"""
+        await update.message.reply_text("🏷️ Analyzing spending by category...")
+        
+        try:
+            if not hasattr(self.master_agent, 'credit_card_agent') or not self.master_agent.credit_card_agent:
+                await update.message.reply_text("❌ Credit card agent not available")
+                return
+            
+            from datetime import datetime
+            now = datetime.now()
+            details_file = self.master_agent.credit_card_agent.output_dir / f"credit_details_{now.year}_{now.month:02d}.csv"
+            
+            if details_file.exists():
+                import csv
+                categories = {}
+                bank_categories = {}
+                
+                with open(details_file, 'r', encoding='utf-8') as f:
+                    reader = csv.DictReader(f)
+                    for row in reader:
+                        category = row['category']
+                        amount = float(row['amount'])
+                        bank = row['bank']
+                        
+                        categories[category] = categories.get(category, 0) + amount
+                        
+                        if bank not in bank_categories:
+                            bank_categories[bank] = {}
+                        bank_categories[bank][category] = bank_categories[bank].get(category, 0) + amount
+                
+                if categories:
+                    msg = f"🏷️ *Spending by Category - {now.year}/{now.month:02d}*\n\n"
+                    
+                    msg += "*Overall:*\n"
+                    sorted_cats = sorted(categories.items(), key=lambda x: x[1], reverse=True)
+                    for cat, amt in sorted_cats[:5]:
+                        msg += f"  • {cat}: ${amt:.2f}\n"
+                    
+                    msg += "\n*By Bank:*\n"
+                    for bank, cats in bank_categories.items():
+                        if cats:
+                            top_cat = max(cats.items(), key=lambda x: x[1])
+                            msg += f"  • *{bank}*: Top {top_cat[0]} (${top_cat[1]:.2f})\n"
+                    
+                    await update.message.reply_text(msg, parse_mode='Markdown')
+                else:
+                    await update.message.reply_text(f"🏷️ No category data found")
+            else:
+                await update.message.reply_text(f"🏷️ No data found. Run /process_credit_cards first.")
+                
+        except Exception as e:
+            logger.error(f"Credit categories error: {e}")
+            await update.message.reply_text(f"❌ Error: {str(e)}")
+    
+    # ========== SCHEDULER COMMAND HANDLERS ==========
     async def scheduler_status_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
         """Handle /scheduler_status command"""
         status = self.master_agent.get_scheduler_status()
@@ -405,8 +788,7 @@ class TelegramAgent:
                 msg += f"  Next run: {task['next_run'][:19]}\n"
         
         await update.message.reply_text(msg, parse_mode='Markdown')
-
-    # Add to TelegramAgent class in telegram_agent.py
+    
     async def scheduler_enable_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
         """Handle /scheduler_enable command"""
         try:
@@ -420,7 +802,6 @@ class TelegramAgent:
             
             task_name = context.args[0]
             
-            # Find and enable task
             tasks = self.master_agent.scheduler.tasks
             for task in tasks:
                 if task['name'] == task_name:
@@ -428,12 +809,12 @@ class TelegramAgent:
                     await update.message.reply_text(f"✅ Enabled scheduled task: {task_name}")
                     return
             
-            await update.message.reply_text(f"❌ Task '{task_name}' not found. Available: process_notes, process_receipts, process_emails")
+            await update.message.reply_text(f"❌ Task '{task_name}' not found")
             
         except Exception as e:
             logger.error(f"Scheduler enable error: {e}")
             await update.message.reply_text(f"❌ Error: {str(e)}")
-
+    
     async def scheduler_disable_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
         """Handle /scheduler_disable command"""
         try:
@@ -447,7 +828,6 @@ class TelegramAgent:
             
             task_name = context.args[0]
             
-            # Find and disable task
             tasks = self.master_agent.scheduler.tasks
             for task in tasks:
                 if task['name'] == task_name:
@@ -455,12 +835,27 @@ class TelegramAgent:
                     await update.message.reply_text(f"✅ Disabled scheduled task: {task_name}")
                     return
             
-            await update.message.reply_text(f"❌ Task '{task_name}' not found. Available: process_notes, process_receipts, process_emails")
+            await update.message.reply_text(f"❌ Task '{task_name}' not found")
             
         except Exception as e:
             logger.error(f"Scheduler disable error: {e}")
             await update.message.reply_text(f"❌ Error: {str(e)}")
-
+    
+    async def unknown_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
+        """Handle unknown commands"""
+        await update.message.reply_text(
+            "❓ Unknown command.\n\n"
+            "Type /help to see available commands with clickable buttons."
+        )
+    
+    def start(self):
+        """Start the Telegram bot with reduced polling frequency"""
+        logger.info("Starting Telegram bot with button support...")
+        self.application.run_polling(
+            allowed_updates=Update.ALL_TYPES,
+            poll_interval=2.0,
+            timeout=10
+        )
 
 
 # IMPORTANT: Add this at the end of the file to export the class
