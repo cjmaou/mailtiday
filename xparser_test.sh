@@ -1,26 +1,18 @@
 
 
 python -c "
-import pdfplumber
-import re
+from pathlib import Path
+import csv
 
-pdf_path = 'input/credit_cards/capitalone-2026-05.pdf'
-
-with pdfplumber.open(pdf_path) as pdf:
-    for page_num, page in enumerate(pdf.pages):
-        text = page.extract_text()
-        if text:
-            print(f'\n=== PAGE {page_num + 1} ===')
-            # Find where transactions are
-            if 'Transactions' in text:
-                # Find the line number where 'Transactions' appears
-                lines = text.split('\n')
-                for i, line in enumerate(lines):
-                    if 'Transactions' in line or 'TransDate' in line or 'PostDate' in line:
-                        print(f'Line {i}: {line[:100]}')
-                        # Print next 20 lines
-                        for j in range(i+1, min(i+20, len(lines))):
-                            if lines[j].strip():
-                                print(f'  {j}: {lines[j][:100]}')
-                        print('---')
+# Check the CSV file
+csv_file = Path('output/expenses/credit_details_2026_05.csv')
+if csv_file.exists():
+    banks = {}
+    with open(csv_file, 'r') as f:
+        reader = csv.DictReader(f)
+        for row in reader:
+            bank = row.get('bank', 'Unknown')
+            amount = float(row.get('amount', 0))
+            banks[bank] = banks.get(bank, 0) + amount
+    print('Banks in CSV:', banks)
 "

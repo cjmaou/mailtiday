@@ -39,6 +39,7 @@ class TelegramAgent:
         self.application.add_handler(CommandHandler("credit_summary", self.credit_summary_command))
         self.application.add_handler(CommandHandler("credit_details", self.credit_details_command))
         self.application.add_handler(CommandHandler("credit_categories", self.credit_categories_command))
+
         
         # Scheduler command handlers
         self.application.add_handler(CommandHandler("scheduler_status", self.scheduler_status_command))
@@ -60,7 +61,6 @@ class TelegramAgent:
     async def help_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
         """Handle /help command"""
         await self.show_help_with_buttons(update)
-    
     async def show_help_with_buttons(self, update: Update):
         """Show help message with clickable buttons"""
         keyboard = [
@@ -77,7 +77,7 @@ class TelegramAgent:
                 InlineKeyboardButton("📊 Credit Summary", callback_data="cmd_credit_summary"),
             ],
             [
-                InlineKeyboardButton("📋 Credit Details", callback_data="cmd_credit_details"),
+
                 InlineKeyboardButton("🏷️ Credit Categories", callback_data="cmd_credit_categories"),
             ],
             [
@@ -103,14 +103,12 @@ class TelegramAgent:
             "• `/expense_summary` - Get expense summary\n\n"
             "💳 *Credit Card Commands:*\n"
             "• `/process_credit_cards` - Process credit card statements\n"
-            "• `/credit_summary` - Get credit card summary\n"
-            "• `/credit_details` - Show detailed transactions\n"
-            "• `/credit_categories` - Show spending by category\n\n"
+            "• `/credit_summary_all` - Full summary (all cards)\n"
+            "• `/credit_summary_brief` - Quick brief summary\n"
+            "• `/credit_categories` - Spending by category\n\n"
             "📊 *System Commands:*\n"
             "• `/status` - Check agent status\n"
             "• `/scheduler_status` - Show scheduled tasks\n"
-            "• `/scheduler_enable <task>` - Enable scheduled task\n"
-            "• `/scheduler_disable <task>` - Disable scheduled task\n"
             "• `/help` - Show this help"
         )
         
@@ -334,6 +332,38 @@ class TelegramAgent:
             logger.error(f"Process credit cards callback error: {e}")
             await query.edit_message_text(f"❌ Error: {str(e)}")
     
+
+    async def credit_summary_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
+        """Handle /credit_summary command"""
+        await update.message.reply_text("📊 Fetching credit card summary...")
+        
+        try:
+            if not hasattr(self.master_agent, 'credit_card_agent') or not self.master_agent.credit_card_agent:
+                await update.message.reply_text("❌ Credit card agent not available")
+                return
+            
+            # Import the summary module
+            from agents.credit_card_summary import CreditCardSummary
+            
+            # Get the output directory from credit_card_agent
+            output_dir = self.master_agent.credit_card_agent.output_dir
+            usd_rate = getattr(self.settings, 'credit_cards_usd_to_cad_rate', 1.35)
+            
+            # Create summary generator and get summary
+            summary_generator = CreditCardSummary(output_dir, usd_to_cad_rate=usd_rate)
+            summary = summary_generator.get_summary_up_to_date()
+            
+            # Format and send
+            formatted_msg = summary_generator.format_for_telegram(summary)
+            await update.message.reply_text(formatted_msg, parse_mode='Markdown')
+            
+        except Exception as e:
+            logger.error(f"Credit summary error: {e}")
+            import traceback
+            traceback.print_exc()
+            await update.message.reply_text(f"❌ Error: {str(e)}")
+
+
     async def credit_summary_callback(self, query):
         """Handle credit summary button click"""
         await query.edit_message_text("📊 Fetching credit card summary...")
@@ -343,33 +373,20 @@ class TelegramAgent:
                 await query.edit_message_text("❌ Credit card agent not available")
                 return
             
-            from datetime import datetime
-            now = datetime.now()
-            summary = self.master_agent.credit_card_agent.get_summary(now.year, now.month)
+            from agents.credit_card_summary import CreditCardSummary
             
-            if summary.get('status') == 'success':
-                data = summary.get('data', [])
-                if not data:
-                    await query.edit_message_text(f"📊 No credit card data for {now.year}-{now.month:02d}")
-                    return
-                
-                msg = f"💳 *Credit Card Summary - {now.year}/{now.month:02d}*\n\n"
-                
-                for row in data:
-                    msg += f"*{row['bank']}* ({row['currency']})\n"
-                    msg += f"  💰 Net Spent: ${row['net_spent']:.2f}\n"
-                    msg += f"  💳 Charges: ${row['total_charges']:.2f}\n"
-                    msg += f"  📊 Transactions: {row['transaction_count']}\n"
-                    msg += f"  🏷️ Top: {row['top_category']} / {row['top_merchant']}\n\n"
-                
-                await query.edit_message_text(msg, parse_mode='Markdown')
-            else:
-                await query.edit_message_text(f"📊 {summary.get('message', 'No data available')}")
-                
+            output_dir = self.master_agent.credit_card_agent.output_dir
+            usd_rate = getattr(self.settings, 'credit_cards_usd_to_cad_rate', 1.35)
+            
+            summary_generator = CreditCardSummary(output_dir, usd_to_cad_rate=usd_rate)
+            summary = summary_generator.get_summary_up_to_date()
+            formatted_msg = summary_generator.format_for_telegram(summary)
+            
+            await query.edit_message_text(formatted_msg, parse_mode='Markdown')
+            
         except Exception as e:
             logger.error(f"Credit summary callback error: {e}")
             await query.edit_message_text(f"❌ Error: {str(e)}")
-    
     async def credit_details_callback(self, query):
         """Handle credit details button click"""
         await query.edit_message_text("📋 Fetching credit card details...")
@@ -857,6 +874,62 @@ class TelegramAgent:
             timeout=10
         )
 
+    async def credit_summary_all_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
+        """Handle /credit_summary_all command"""
+        await update.message.reply_text("📊 Generating credit card summary...")
+        
+        try:
+            if not hasattr(self.master_agent, 'credit_card_agent') or not self.master_agent.credit_card_agent:
+                await update.message.reply_text("❌ Credit card agent not available")
+                return
+            
+            # Parse optional year/month from command
+            year = None
+            month = None
+            if context.args and len(context.args) >= 1:
+                parts = context.args[0].split('_')
+                if len(parts) == 2:
+                    year = int(parts[0])
+                    month = int(parts[1])
+            
+            from .credit_card_summary import CreditCardSummary
+            usd_rate = getattr(self.settings, 'credit_cards_usd_to_cad_rate', 1.35)
+            summary_generator = CreditCardSummary(self.master_agent.credit_card_agent.output_dir, usd_to_cad_rate=usd_rate)
+            
+            summary = summary_generator.get_summary_up_to_date(year, month)
+            formatted_msg = summary_generator.format_for_telegram(summary)
+            
+            await update.message.reply_text(formatted_msg, parse_mode='Markdown')
+            
+            # Also export to file
+            if summary.get('status') == 'success':
+                export_path = summary_generator.export_summary(summary)
+                await update.message.reply_text(f"📁 Summary exported to: `{export_path.name}`", parse_mode='Markdown')
+            
+        except Exception as e:
+            logger.error(f"Credit summary error: {e}")
+            await update.message.reply_text(f"❌ Error: {str(e)}")
 
+    async def credit_summary_brief_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
+        """Handle /credit_summary_brief command - compact version"""
+        await update.message.reply_text("📊 Fetching brief summary...")
+        
+        try:
+            if not hasattr(self.master_agent, 'credit_card_agent') or not self.master_agent.credit_card_agent:
+                await update.message.reply_text("❌ Credit card agent not available")
+                return
+            
+            from .credit_card_summary import CreditCardSummary
+            usd_rate = getattr(self.settings, 'credit_cards_usd_to_cad_rate', 1.35)
+            summary_generator = CreditCardSummary(self.master_agent.credit_card_agent.output_dir, usd_to_cad_rate=usd_rate)
+            
+            summary = summary_generator.get_summary_up_to_date()
+            formatted_msg = summary_generator.format_brief_for_telegram(summary)
+            
+            await update.message.reply_text(formatted_msg, parse_mode='Markdown')
+            
+        except Exception as e:
+            logger.error(f"Credit summary brief error: {e}")
+            await update.message.reply_text(f"❌ Error: {str(e)}")
 # IMPORTANT: Add this at the end of the file to export the class
 __all__ = ['TelegramAgent']

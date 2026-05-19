@@ -15,6 +15,9 @@ from .credit_card_amex_parser import AmexParser
 from .credit_card_rogers_parser import RogersParser
 from .credit_card_utils import categorize_transaction
 from .credit_card_snapshot import SnapshotDeduplicator
+from .credit_card_summary import CreditCardSummary
+
+
 
 logger = logging.getLogger(__name__)
 
@@ -250,6 +253,28 @@ class CreditCardAgent:
             }
         except Exception as e:
             return {"status": "error", "message": str(e)}
+    # Add to credit_card_agent.py
 
+    def get_summary_up_to_date(self, year: int = None, month: int = None) -> Dict[str, Any]:
+        """Get summary of all credit card transactions up to current date"""
+        
+        
+        # Get USD to CAD rate from settings
+        usd_rate = getattr(self.settings, 'credit_cards_usd_to_cad_rate', 1.35)
+        summary_generator = CreditCardSummary(self.output_dir, usd_to_cad_rate=usd_rate)
+        
+        return summary_generator.get_summary_up_to_date(year, month)
+
+    def export_summary(self, year: int = None, month: int = None) -> Path:
+        """Export summary to JSON file"""
+
+        
+        usd_rate = getattr(self.settings, 'credit_cards_usd_to_cad_rate', 1.35)
+        summary_generator = CreditCardSummary(self.output_dir, usd_to_cad_rate=usd_rate)
+        
+        summary = summary_generator.get_summary_up_to_date(year, month)
+        if summary.get('status') == 'success':
+            return summary_generator.export_summary(summary)
+        return None
 
 __all__ = ['CreditCardAgent']
