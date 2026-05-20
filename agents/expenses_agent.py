@@ -1,4 +1,4 @@
-# ai_agent/agents/expenses_agent.py - Fixed duplicate detection
+# ai_agent/agents/expenses_agent.py - Prevent duplicates before saving
 
 import csv
 import hashlib
@@ -13,9 +13,6 @@ from typing import Any, Dict, List, Optional, Tuple, Set
 
 logger = logging.getLogger(__name__)
 
-# ---------------------------------------------------------------------------
-# CSV schema
-# ---------------------------------------------------------------------------
 CSV_FIELDS = [
     'receipt_number', 'date', 'vendor', 'subtotal', 'tax', 'tip', 'total',
     'currency', 'category', 'payment_method', 'card_last4', 'source',
@@ -25,14 +22,10 @@ CSV_FIELDS = [
 
 VALID_CATEGORIES = {'food', 'grocery', 'transport', 'shopping',
                     'entertainment', 'utilities', 'health', 'travel',
-                    'subscription', 'other'}
+                    'subscription', 'service', 'other'}
 VALID_PAYMENT = {'credit', 'debit', 'cash', 'unknown'}
 DEFAULT_CURRENCY = 'CAD'
 
-
-# ---------------------------------------------------------------------------
-# Helpers
-# ---------------------------------------------------------------------------
 
 def _monthly_csv_name(date_str: str) -> str:
     try:
@@ -66,10 +59,6 @@ def _confidence(data: dict) -> str:
         score += 1
     return 'high' if score >= 4 else ('medium' if score >= 2 else 'low')
 
-
-# ---------------------------------------------------------------------------
-# Vendor cleaning
-# ---------------------------------------------------------------------------
 
 def _remove_special_chars(text: str) -> str:
     if not text:
@@ -116,10 +105,6 @@ def clean_vendor(vendor: str) -> str:
     return v.title()
 
 
-# ---------------------------------------------------------------------------
-# Agent
-# ---------------------------------------------------------------------------
-
 class ExpensesAgent:
 
     TEXT_EXTENSIONS = ['*.txt', '*.pdf']
@@ -141,46 +126,23 @@ class ExpensesAgent:
         logger.info(f"ExpensesAgent ready — receipts: {self.receipts_dir}, expenses: {self.expenses_dir}")
 
     # ==================================================================
-    # Load existing transactions from CSV (for duplicate detection)
+    # Duplicate detection BEFORE saving
     # ==================================================================
 
-    def _load_existing_from_csv(self, csv_path: Path) -> Set[Tuple[str, float, str]]:
-        """Load successful transactions from a specific CSV file"""
-        transactions = set()
-        if not csv_path.exists():
-            return transactions
-        
-        try:
-            with open(csv_path, encoding='utf-8', newline='') as f:
-                reader = csv.DictReader(f)
-                for row in reader:
-                    if row.get('status') == 'success':
-                        try:
-                            vendor = clean_vendor(row.get('vendor', '')).lower()
-                            total = round(float(row.get('total', 0)), 2)
-                            date = row.get('date', '')[:10]
-                            if total > 0 and vendor and vendor != 'unknown':
-                                transactions.add((vendor, total, date))
-                        except (ValueError, TypeError):
-                            continue
-        except Exception as e:
-            logger.error(f"Error reading {csv_path}: {e}")
-        
-        return transactions
-
-    def _is_duplicate_in_csv(self, extracted: Dict, csv_path: Path) -> Tuple[bool, str]:
-        """Check if transaction already exists in the target CSV file"""
+    def _is_duplicate(self, vendor: str, total: float, date: str, csv_path: Path) -> Tuple[bool, str]:
+        """Check if transaction already exists in CSV (BEFORE saving)"""
         if not csv_path.exists():
             return False, ""
         
-        new_vendor = clean_vendor(extracted.get('vendor', '')).lower()
-        new_total = round(float(extracted.get('total', 0)), 2)
-        new_date = extracted.get('date', '')[:10]
+        vendor_clean = clean_vendor(vendor).lower()
+        total_rounded = round(total, 2)
+        date_str = date[:10]
         
         try:
-            with open(csv_path, encoding='utf-8', newline='') as f:
+            with open(csv_path, 'r', encoding='utf-8') as f:
                 reader = csv.DictReader(f)
                 for row in reader:
+                    # Only check successful transactions (not duplicates)
                     if row.get('status') != 'success':
                         continue
                     
@@ -192,30 +154,27 @@ class ExpensesAgent:
                     existing_date = row.get('date', '')[:10]
                     
                     # Check for exact match
-                    if (existing_vendor == new_vendor and 
-                        abs(existing_total - new_total) < 0.05 and 
-                        existing_date == new_date):
-                        logger.info(f"Duplicate found in CSV: {new_vendor} - ${new_total:.2f} on {new_date}")
+                    if (existing_vendor == vendor_clean and 
+                        abs(existing_total - total_rounded) < 0.05 and 
+                        existing_date == date_str):
+                        logger.info(f"Duplicate found: {vendor_clean} - ${total_rounded:.2f} on {date_str}")
                         return True, row.get('receipt_number', 'unknown')
                     
-                    # Check for vendor similarity + amount match (different date)
-                    vendor_match = (new_vendor == existing_vendor or
-                                   new_vendor in existing_vendor or
-                                   existing_vendor in new_vendor)
-                    if vendor_match and abs(existing_total - new_total) < 0.05:
-                        logger.info(f"Potential duplicate (vendor+amount): {new_vendor} - ${new_total:.2f}")
+                    # Check for same vendor and amount (ignore date)
+                    if existing_vendor == vendor_clean and abs(existing_total - total_rounded) < 0.05:
+                        logger.info(f"Duplicate found (same vendor/amount): {vendor_clean} - ${total_rounded:.2f}")
                         return True, row.get('receipt_number', 'unknown')
         except Exception as e:
-            logger.error(f"Error checking duplicates in CSV: {e}")
+            logger.error(f"Error checking duplicate: {e}")
         
         return False, ""
 
     # ==================================================================
-    # Public API
+    # Public API - ONLY save if NOT duplicate
     # ==================================================================
 
     def process_receipts(self, source: str = 'vendor_receipt') -> Dict[str, Any]:
-        """Process receipts with duplicate detection against existing CSV"""
+        """Process receipts - ONLY save if NOT a duplicate"""
         logger.info("=" * 40)
         logger.info("PROCESS_RECEIPTS CALLED")
         logger.info("=" * 40)
@@ -240,36 +199,36 @@ class ExpensesAgent:
                     self._move(receipt, success=False)
                     continue
 
-                # Determine which monthly CSV this belongs to
-                csv_path = self._get_monthly_csv(extracted['date'], create=False)
+                vendor = extracted.get('vendor', 'Unknown')
+                total = extracted.get('total', 0)
+                date = extracted.get('date', datetime.now().strftime("%Y-%m-%d"))
                 
-                # Check if this transaction already exists in the CSV
-                is_duplicate, duplicate_ref = self._is_duplicate_in_csv(extracted, csv_path)
+                # Determine which monthly CSV this belongs to
+                csv_path = self._get_monthly_csv(date, create=False)
+                
+                # Check for duplicate BEFORE saving
+                is_dup, dup_ref = self._is_duplicate(vendor, total, date, csv_path)
 
-                if is_duplicate:
-                    extracted['status'] = 'duplicate'
-                    extracted['duplicate_of'] = duplicate_ref
+                if is_dup:
+                    # Duplicate - DO NOT SAVE, just move file
                     duplicates.append({
                         "file": receipt.name,
-                        "vendor": extracted.get('vendor'),
-                        "total": extracted.get('total'),
-                        "existing_receipt": duplicate_ref
+                        "vendor": vendor,
+                        "total": total,
+                        "duplicate_of": dup_ref
                     })
-                    logger.info(f"⏭️ {receipt.name} is DUPLICATE of {duplicate_ref}")
-                    # Still save for record (as duplicate)
-                    csv_path = self._get_monthly_csv(extracted['date'], create=True)
-                    self._save_to_csv(extracted, csv_path)
                     self._move(receipt, success=True)
+                    logger.info(f"⏭️ SKIPPED duplicate: {vendor} - ${total:.2f} (already exists as {dup_ref})")
                     continue
 
-                # New transaction - save it
+                # NOT a duplicate - save to CSV
+                csv_path = self._get_monthly_csv(date, create=True)
                 extracted['status'] = 'success'
-                csv_path = self._get_monthly_csv(extracted['date'], create=True)
                 self._save_to_csv(extracted, csv_path)
                 self._move(receipt, success=True)
 
                 successful.append(extracted)
-                logger.info(f"✅ {receipt.name} → {extracted['receipt_number']} (${extracted['total']:.2f}) NEW")
+                logger.info(f"✅ SAVED new: {vendor} - ${total:.2f} (receipt: {extracted['receipt_number']})")
 
             except Exception as e:
                 logger.error(f"Error processing {receipt.name}: {e}", exc_info=True)
@@ -284,75 +243,73 @@ class ExpensesAgent:
             "total_amount": sum(e.get('total', 0) for e in successful),
             "receipt_numbers": [s['receipt_number'] for s in successful],
             "message": (
-                f"Processed {len(successful)} new, "
-                f"{len(duplicates)} duplicates, "
-                f"{len(failed)} failed"
+                f"Added {len(successful)} new expenses, "
+                f"Skipped {len(duplicates)} duplicates, "
+                f"Failed {len(failed)}"
             ),
         }
 
-    def get_monthly_summary(self, year: int, month: int) -> Dict[str, Any]:
-        fname = f"expenses_{year}_{month:02d}.csv"
-        csv_path = self.expenses_dir / fname
-        if not csv_path.exists():
-            return {"status": "no_data", "message": f"No data for {year}-{month:02d}"}
-        
-        rows = self._read_csv(csv_path)
-        ok = [r for r in rows if r.get('status') == 'success']
-
-        def _f(v):
-            try: return float(v)
-            except: return 0.0
-
-        totals = [_f(r.get('total')) for r in ok]
-        by_cat = {}
-        by_vendor = {}
-        for r in ok:
-            c = r.get('category', 'other')
-            by_cat[c] = by_cat.get(c, 0) + _f(r.get('total'))
-            v = r.get('vendor', 'Unknown')
-            by_vendor[v] = by_vendor.get(v, 0) + _f(r.get('total'))
-
-        return {
-            "status": "success",
-            "period": f"{year}-{month:02d}",
-            "transaction_count": len(ok),
-            "total_expenses": sum(totals),
-            "average_expense": sum(totals) / len(totals) if totals else 0,
-            "by_category": dict(sorted(by_cat.items(), key=lambda x: -x[1])),
-            "by_vendor": dict(sorted(by_vendor.items(), key=lambda x: -x[1])[:10]),
-            "duplicates_found": len([r for r in rows if r.get('status') == 'duplicate']),
-            "needs_review": len([r for r in rows if r.get('status') == 'needs_review']),
-        }
-
     def get_expense_summary(self) -> Dict[str, Any]:
-        all_rows = []
-        for p in sorted(self.expenses_dir.glob('expenses_*.csv')):
-            all_rows.extend(self._read_csv(p))
+        """Simple summary - ONLY counts successful transactions (no duplicates)"""
+        import pandas as pd
+        from datetime import datetime, timedelta
         
-        ok = [r for r in all_rows if r.get('status') == 'success']
-        if not ok:
+        all_transactions = []
+        csv_files = sorted(self.expenses_dir.glob('expenses_*.csv'))
+        
+        if not csv_files:
+            return {"status": "no_data", "message": "No expense files found"}
+        
+        for csv_path in csv_files:
+            try:
+                with open(csv_path, 'r', encoding='utf-8') as f:
+                    reader = csv.DictReader(f)
+                    for row in reader:
+                        # Only count successful transactions (no duplicates in CSV)
+                        if row.get('status') == 'success':
+                            try:
+                                total = float(row.get('total', 0))
+                                if total > 0:
+                                    all_transactions.append({
+                                        'date': row.get('date', '')[:10],
+                                        'vendor': row.get('vendor', 'Unknown'),
+                                        'total': total,
+                                        'category': row.get('category', 'other'),
+                                    })
+                            except (ValueError, TypeError):
+                                continue
+            except Exception as e:
+                logger.error(f"Error reading {csv_path}: {e}")
+        
+        if not all_transactions:
             return {"status": "no_data", "message": "No successful expenses found"}
-
-        def _f(v):
-            try: return float(v)
-            except: return 0.0
-
-        totals = [_f(r.get('total')) for r in ok]
-        by_cat = {}
-        for r in ok:
-            c = r.get('category', 'other')
-            by_cat[c] = by_cat.get(c, 0) + _f(r.get('total'))
+        
+        df = pd.DataFrame(all_transactions)
+        df['total'] = pd.to_numeric(df['total'])
+        
+        total_expenses = df['total'].sum()
+        transaction_count = len(df)
+        average_expense = total_expenses / transaction_count if transaction_count > 0 else 0
+        
+        by_category = df.groupby('category')['total'].sum().to_dict()
+        by_category = dict(sorted(by_category.items(), key=lambda x: -x[1]))
+        
+        by_vendor = df.groupby('vendor')['total'].sum().to_dict()
+        by_vendor = dict(sorted(by_vendor.items(), key=lambda x: -x[1])[:10])
+        
+        logger.info(f"Summary: {transaction_count} transactions, total ${total_expenses:.2f}")
         
         return {
             "status": "success",
-            "total_expenses": sum(totals),
-            "average_expense": sum(totals) / len(totals) if totals else 0,
-            "transaction_count": len(ok),
-            "by_category": by_cat,
+            "total_expenses": round(total_expenses, 2),
+            "average_expense": round(average_expense, 2),
+            "transaction_count": transaction_count,
+            "by_category": by_category,
+            "by_vendor": by_vendor,
         }
 
     # ==================================================================
-    # LLM extraction (simplified)
+    # Helper methods (simplified)
     # ==================================================================
 
     def _extract_with_llm(self, receipt_path: Path, source: str = 'vendor_receipt') -> Optional[Dict[str, Any]]:
@@ -366,7 +323,7 @@ class ExpensesAgent:
 Receipt:
 {content}
 
-Return: {{"vendor": "store name", "total": 0.00, "tax": 0.00, "category": "food/grocery/shopping/other", "date": "YYYY-MM-DD", "subtotal": 0.00, "tip": 0.00, "currency": "CAD", "payment_method": "credit", "card_last4": "0000"}}
+Return: {{"vendor": "store name", "total": 0.00, "tax": 0.00, "category": "food/grocery/shopping/service/other", "date": "YYYY-MM-DD", "subtotal": 0.00, "tip": 0.00, "currency": "CAD", "payment_method": "credit", "card_last4": "0000"}}
 """
         try:
             response = self.llm_client.generate(prompt)
@@ -457,22 +414,8 @@ Return: {{"vendor": "store name", "total": 0.00, "tax": 0.00, "category": "food/
                 return float(m.group(1))
         return 0.0
 
-    # ==================================================================
-    # File I/O
-    # ==================================================================
-
-    def _ocr_available(self) -> bool:
-        try:
-            import pytesseract
-            from PIL import Image
-            return True
-        except ImportError:
-            return False
-
     def _get_receipt_files(self) -> List[Path]:
         extensions = self.TEXT_EXTENSIONS[:]
-        if self._ocr_available():
-            extensions.extend(self.IMAGE_EXTENSIONS)
         all_files = [f for ext in extensions for f in self.receipts_dir.glob(ext)]
         done = {f.name for d in (self.processed_dir, self.failed_dir) if d.exists() for f in d.glob('*')}
         return [f for f in all_files if f.name not in done]
@@ -493,13 +436,6 @@ Return: {{"vendor": "store name", "total": 0.00, "tax": 0.00, "category": "food/
                     return text
                 except ImportError:
                     return ''
-            elif suffix in ('.jpg', '.jpeg', '.png'):
-                try:
-                    import pytesseract
-                    from PIL import Image
-                    return pytesseract.image_to_string(Image.open(file_path))
-                except ImportError:
-                    return ''
             return ''
         except Exception as e:
             logger.error(f"Read error: {e}")
@@ -517,10 +453,7 @@ Return: {{"vendor": "store name", "total": 0.00, "tax": 0.00, "category": "food/
         row = {field: data.get(field, '') for field in CSV_FIELDS}
         with open(csv_path, 'a', newline='', encoding='utf-8') as f:
             csv.DictWriter(f, fieldnames=CSV_FIELDS).writerow(row)
-
-    def _read_csv(self, csv_path: Path) -> List[Dict]:
-        with open(csv_path, encoding='utf-8', newline='') as f:
-            return list(csv.DictReader(f))
+        logger.info(f"Saved {data.get('receipt_number')} to {csv_path.name}")
 
     def _move(self, receipt_path: Path, success: bool):
         dest = (self.processed_dir if success else self.failed_dir) / receipt_path.name
