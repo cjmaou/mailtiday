@@ -1,18 +1,14 @@
 
-
 python -c "
-from pathlib import Path
-import csv
+from config.settings import Settings
+from agents.credit_card_agent import CreditCardAgent
+from utils.llm_utils import LLMClient
 
-# Check the CSV file
-csv_file = Path('output/expenses/credit_details_2026_05.csv')
-if csv_file.exists():
-    banks = {}
-    with open(csv_file, 'r') as f:
-        reader = csv.DictReader(f)
-        for row in reader:
-            bank = row.get('bank', 'Unknown')
-            amount = float(row.get('amount', 0))
-            banks[bank] = banks.get(bank, 0) + amount
-    print('Banks in CSV:', banks)
+settings = Settings()
+llm = LLMClient(settings)
+agent = CreditCardAgent(settings, llm)
+
+# Clean existing CSV files
+result = agent.clean_existing_csv()
+print(result)
 "

@@ -1,0 +1,42 @@
+{
+  "fce7021a3259022705cd98ea5613f4cb": {
+    "filename": "rbc2026-05-11.pdf",
+    "date": "2026-05-19T18:06:37.069513",
+    "bank": "rbc",
+    "transaction_count": 32,
+    "total_amount": 2142.7,
+    "hash": "fce7021a3259022705cd98ea5613f4cb"
+  },
+  "a6e91b607ebba0878fe799fa07ed75f1": {
+    "filename": "rbc2026-04-10.pdf",
+    "date": "2026-05-19T18:06:38.359880",
+    "bank": "rbc",
+    "transaction_count": 18,
+    "total_amount": 1545.35,
+    "hash": "a6e91b607ebba0878fe799fa07ed75f1"
+  },
+  "7fb11146d352ae7496bd77167b808cef": {
+    "filename": "capitalone-2026-05.pdf",
+    "date": "2026-05-19T18:06:39.259950",
+    "bank": "capital_one",
+    "transaction_count": 12,
+    "total_amount": 169.83,
+    "hash": "7fb11146d352ae7496bd77167b808cef"
+  },
+  "24311429ec041855d3e1663ba95db48e": {
+    "filename": "rbc2026-05-11.pdf",
+    "date": "2026-05-19T18:31:24.883856",
+    "bank": "rbc",
+    "transaction_count": 32,
+    "total_amount": 2142.7,
+    "hash": "24311429ec041855d3e1663ba95db48e"
+  },
+  "40cb9725a2e5bc97cae9b4f6213e7ef2": {
+    "filename": "rbc2026-04-10.pdf",
+    "date": "2026-05-19T18:31:26.109901",
+    "bank": "rbc",
+    "transaction_count": 18,
+    "total_amount": 1545.35,
+    "hash": "40cb9725a2e5bc97cae9b4f6213e7ef2"
+  }
+}

@@ -28,15 +28,15 @@ class CapitalOneParser(BaseParser):
         
         lines = content.split('\n')
         
-        # Find the transaction table - look for "CHANGJIANGMAO#1576:Transactions"
+        # Find the transaction table - look for "MAO#1576:Transactions"
         in_transaction_section = False
         transaction_lines = []
         
         for i, line in enumerate(lines):
             line = line.strip()
             
-            # Start capturing after "CHANGJIANGMAO#1576:Transactions"
-            if 'CHANGJIANGMAO#1576:Transactions' in line or 'CHANGJIANG MAO #1576:Transactions' in line:
+            # Start capturing after "MAO#1576:Transactions"
+            if 'MAO#1576:Transactions' in line or 'MAO #1576:Transactions' in line:
                 in_transaction_section = True
                 continue
             
