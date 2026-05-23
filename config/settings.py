@@ -6,7 +6,7 @@
 import logging
 from functools import lru_cache
 from pathlib import Path
-
+import os
 from pydantic import Field, SecretStr, computed_field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -30,7 +30,7 @@ class Settings(BaseSettings):
     """
 
     model_config = SettingsConfigDict(
-        env_file=".env",
+        env_file=".env.yaml",
         env_file_encoding="utf-8",
         extra="ignore",          # change to "forbid" to enforce strict .env discipline
         case_sensitive=False,    # LLM_HOST and llm_host both work
@@ -84,6 +84,13 @@ class Settings(BaseSettings):
     credit_cards_validation_tolerance: float = 2.00  # Add this line
 
     # ------------------------------------------------------------------
+    triage_max_results:       int  = Field(default_factory=lambda: int(os.getenv("TRIAGE_MAX_RESULTS", "100")))
+    triage_mark_read:         bool = Field(default_factory=lambda: os.getenv("TRIAGE_MARK_READ", "true").strip().lower() in ("true", "1", "yes"))
+    triage_skip_labels:       str  = Field(default_factory=lambda: os.getenv("TRIAGE_SKIP_LABELS", "IMPORTANT"))
+    triage_important_domains: str  = Field(default_factory=lambda: os.getenv("TRIAGE_IMPORTANT_DOMAINS", ""))
+    triage_llm_batch_size:    int  = Field(default_factory=lambda: int(os.getenv("TRIAGE_LLM_BATCH_SIZE", "5")))
+    triage_run_time:          str  = Field(default_factory=lambda: os.getenv("TRIAGE_RUN_TIME", "08:00"))
+
     # Credit card processing
     # ------------------------------------------------------------------
     credit_cards_auto_categorize: bool = Field(
@@ -144,6 +151,14 @@ class Settings(BaseSettings):
         return str(path)
 
     # --- canonical agent-facing aliases --------------------------------
+
+    @computed_field
+    @property
+    def output_credits_dir(self) -> str:
+        """Output directory for credit card CSV/JSON files."""
+        path = self.base_dir / "output" / "credits"
+        path.mkdir(parents=True, exist_ok=True)
+        return str(path)
 
     @computed_field
     @property

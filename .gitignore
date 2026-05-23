@@ -11,6 +11,7 @@ __pycache__/
 env/
 venv/
 .env
+.env.yaml
 .venv
 
 # Project specific data (keep structure but ignore content)

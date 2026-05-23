@@ -10,6 +10,7 @@ from langgraph.graph import END, StateGraph
 
 from agents.gmail_agent import GmailAgent
 from agents.gmail_subgraph import build_gmail_subgraph
+from agents.gmail_triage_agent import GmailTriageAgent
 from agents.credit_card_agent import CreditCardAgent
 from agents.notes_agent import NotesAgent
 from agents.expenses_agent import ExpensesAgent
@@ -58,6 +59,7 @@ class MasterAgent:
 
         # Gmail processing subgraph (built after both agents are ready)
         self.gmail_subgraph    = None
+        self.gmail_triage      = None
         self.credit_card_agent = None
 
         self._initialize_gmail_agent()
@@ -66,6 +68,7 @@ class MasterAgent:
         self._initialize_gmail_subgraph()   # depends on gmail + expenses
 
         self._initialize_credit_card_agent()
+        self._initialize_gmail_triage()
         self.workflow = self._build_workflow()
         self.processing_history: list = []
 
@@ -143,6 +146,19 @@ class MasterAgent:
         except Exception as e:
             logger.error(f"CreditCardAgent init failed: {e}", exc_info=True)
             self.credit_card_agent = None
+
+    def _initialize_gmail_triage(self):
+        if not self.gmail_agent:
+            logger.warning("GmailTriageAgent skipped — GmailAgent unavailable")
+            return
+        try:
+            self.gmail_triage = GmailTriageAgent(
+                self.settings, self.gmail_agent, self.llm_client
+            )
+            logger.info("✅ GmailTriageAgent initialised")
+        except Exception as e:
+            logger.error(f"GmailTriageAgent init failed: {e}", exc_info=True)
+            self.gmail_triage = None
 
     def _build_workflow(self):
         workflow = StateGraph(AgentState)
@@ -223,11 +239,14 @@ class MasterAgent:
 
     def _handle_gmail(self, state: AgentState) -> Dict:
         """
-        Prefer the new gmail_subgraph.  Fall back to the legacy
-        gmail_agent.process_emails() if the subgraph is not available.
+        Step 1 — gmail_subgraph: download receipts, generate bank receipts, dedup.
+        Step 2 — gmail_triage:   classify remaining unread emails, mark non-important as read.
+        Both results are merged and returned.
         """
         logger.info("Handling Gmail operation")
+        combined: Dict[str, Any] = {}
 
+        # ── Step 1: receipt subgraph ────────────────────────────────────
         if self.gmail_subgraph:
             try:
                 max_results = (
@@ -237,21 +256,34 @@ class MasterAgent:
                          .get("max_results", 50)
                 )
                 result = self.gmail_subgraph.invoke({"max_results": max_results})
-                # The subgraph stores its summary under the 'result' key via collect_results
-                return {"result": result.get("result", result)}
+                combined.update(result.get("result", result))
             except Exception as e:
                 logger.error(f"gmail_subgraph error: {e}", exc_info=True)
-                return {"error": str(e)}
-
-        # Legacy fallback
-        if self.gmail_agent:
+                combined["subgraph_error"] = str(e)
+        elif self.gmail_agent:
+            # Legacy fallback
             try:
-                return {"result": self.gmail_agent.process_emails()}
+                combined.update(self.gmail_agent.process_emails())
             except Exception as e:
                 logger.error(f"gmail_agent.process_emails error: {e}")
                 return {"error": str(e)}
+        else:
+            return {"error": "No Gmail agent available", "result": None}
 
-        return {"error": "No Gmail agent available", "result": None}
+        # ── Step 2: triage ──────────────────────────────────────────────
+        if self.gmail_triage:
+            try:
+                triage = self.gmail_triage.run()
+                combined["triage"] = triage
+                logger.info(
+                    f"Triage: {triage.get('marked_read', 0)} marked read, "
+                    f"{triage.get('important', 0)} kept important"
+                )
+            except Exception as e:
+                logger.error(f"gmail_triage error: {e}", exc_info=True)
+                combined["triage_error"] = str(e)
+
+        return {"result": combined}
 
     def _handle_notes(self, state: AgentState) -> Dict:
         logger.info("Handling Notes operation")
@@ -342,6 +374,7 @@ class MasterAgent:
                 "notes":          self.notes_agent       is not None,
                 "expenses":       self.expenses_agent    is not None,
                 "credit_cards":   self.credit_card_agent is not None,
+                "gmail_triage":    self.gmail_triage      is not None,
             },
             "history_count": len(self.processing_history),
         }
@@ -370,7 +403,6 @@ class MasterAgent:
             logger.info(f"Scheduled receipts every {receipts_interval} min")
 
         if emails_interval > 0 and (self.gmail_subgraph or self.gmail_agent):
-            # Wrap subgraph in a callable the scheduler can call
             def _email_task():
                 if self.gmail_subgraph:
                     return self.gmail_subgraph.invoke({"max_results": 50})
@@ -383,6 +415,45 @@ class MasterAgent:
                 enabled=True,
             )
             logger.info(f"Scheduled emails every {emails_interval} min")
+
+        # Triage: daily at TRIAGE_RUN_TIME via APScheduler cron trigger
+        if self.gmail_triage:
+            self._schedule_triage_daily()
+
+    def _schedule_triage_daily(self):
+        """Register a daily cron job for gmail triage at TRIAGE_RUN_TIME."""
+        try:
+            run_time = getattr(self.settings, "triage_run_time", "08:00")
+            hour, minute = (int(x) for x in run_time.split(":"))
+
+            # Use APScheduler directly if available, otherwise interval fallback
+            try:
+                from apscheduler.triggers.cron import CronTrigger
+                self.scheduler.scheduler.add_job(
+                    func     = self.gmail_triage.run,
+                    trigger  = CronTrigger(hour=hour, minute=minute),
+                    id       = "gmail_triage_daily",
+                    name     = "Gmail Triage (daily)",
+                    replace_existing = True,
+                )
+                logger.info(f"Gmail triage scheduled daily at {run_time}")
+            except (ImportError, AttributeError):
+                # Fallback: 24-hour interval task via existing scheduler
+                self.scheduler.add_task(
+                    name             = "gmail_triage",
+                    interval_minutes = 1440,
+                    func             = self.gmail_triage.run,
+                    enabled          = True,
+                )
+                logger.info("Gmail triage scheduled every 24 hours (cron unavailable)")
+        except Exception as e:
+            logger.error(f"Could not schedule gmail triage: {e}")
+
+    def run_triage_now(self) -> Dict[str, Any]:
+        """Public method for Telegram /triage command."""
+        if not self.gmail_triage:
+            return {"status": "error", "message": "GmailTriageAgent not initialised"}
+        return self.gmail_triage.run()
 
     def start_scheduler(self):
         if self.scheduler.tasks:

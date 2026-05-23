@@ -46,6 +46,9 @@ class TelegramAgent:
         self.application.add_handler(CommandHandler("scheduler_enable", self.scheduler_enable_command))
         self.application.add_handler(CommandHandler("scheduler_disable", self.scheduler_disable_command))
         
+        # Triage handler
+        self.application.add_handler(CommandHandler("triage", self.triage_command))
+
         # Callback handler for button clicks
         self.application.add_handler(CallbackQueryHandler(self.button_callback))
         
@@ -81,11 +84,12 @@ class TelegramAgent:
                 InlineKeyboardButton("🏷️ Credit Categories", callback_data="cmd_credit_categories"),
             ],
             [
-                InlineKeyboardButton("📊 Status", callback_data="cmd_status"),
-                InlineKeyboardButton("⏰ Scheduler Status", callback_data="cmd_scheduler_status"),
+                InlineKeyboardButton("📬 Triage Inbox",     callback_data="cmd_triage"),
+                InlineKeyboardButton("📊 Status",           callback_data="cmd_status"),
             ],
             [
-                InlineKeyboardButton("❓ Help", callback_data="cmd_help"),
+                InlineKeyboardButton("⏰ Scheduler Status", callback_data="cmd_scheduler_status"),
+                InlineKeyboardButton("❓ Help",             callback_data="cmd_help"),
             ]
         ]
         
@@ -95,7 +99,8 @@ class TelegramAgent:
             "🤖 *AI Agent Commands*\n\n"
             "*Click any button below to execute a command:*\n\n"
             "📧 *Email Commands:*\n"
-            "• `/process_emails` - Check Gmail\n\n"
+            "• `/process_emails` - Check Gmail + download receipts\n"
+            "• `/triage` - Triage inbox (mark non-important as read)\n\n"
             "📝 *Notes Commands:*\n"
             "• `/process_notes` - Process notes folder\n\n"
             "🧾 *Receipt Commands:*\n"
@@ -141,6 +146,8 @@ class TelegramAgent:
             await self.credit_details_callback(query)
         elif command == "credit_categories":
             await self.credit_categories_callback(query)
+        elif command == "triage":
+            await self.triage_callback(query)
         elif command == "scheduler_status":
             await self.scheduler_status_callback(query)
         else:
@@ -166,7 +173,10 @@ class TelegramAgent:
                 InlineKeyboardButton("🏷️ Credit Categories", callback_data="cmd_credit_categories"),
             ],
             [
-                InlineKeyboardButton("📊 Status", callback_data="cmd_status"),
+                InlineKeyboardButton("📬 Triage Inbox",     callback_data="cmd_triage"),
+                InlineKeyboardButton("📊 Status",           callback_data="cmd_status"),
+            ],
+            [
                 InlineKeyboardButton("⏰ Scheduler Status", callback_data="cmd_scheduler_status"),
             ],
             [
@@ -858,6 +868,47 @@ class TelegramAgent:
             logger.error(f"Scheduler disable error: {e}")
             await update.message.reply_text(f"❌ Error: {str(e)}")
     
+    # ========== TRIAGE COMMAND HANDLERS ==========
+
+    def _fmt_triage(self, result: dict) -> str:
+        """Format triage result for Telegram."""
+        if result.get("status") == "error":
+            return "\u274c *Triage error*\n" + result.get("message", "")
+        if result.get("status") == "skipped":
+            return "\u23ed\ufe0f Triage already running \u2014 skipped."
+        dry   = result.get("dry_run", False)
+        lines = [
+            "\U0001f4ec *Inbox Triage Complete*",
+            "",
+            f"\U0001f4e7 Scanned: {result.get('scanned', 0)}",
+            f"\U0001f6e1\ufe0f Protected (kept): {result.get('filtered_out', 0)}",
+            f"\u2705 Important: {result.get('important', 0)}",
+            f"\U0001f5d1\ufe0f Marked read: {result.get('marked_read', 0)}",
+        ]
+        if dry:
+            lines.append("_Dry-run \u2014 no changes made_")
+        return "\n".join(lines)
+
+    async def triage_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
+        """Handle /triage command — run inbox triage immediately."""
+        await update.message.reply_text("📬 Running inbox triage... Please wait.")
+        try:
+            result = self.master_agent.run_triage_now()
+            await update.message.reply_text(self._fmt_triage(result), parse_mode="Markdown")
+        except Exception as e:
+            logger.error(f"Triage command error: {e}")
+            await update.message.reply_text(f"❌ Error: {str(e)}")
+
+    async def triage_callback(self, query):
+        """Handle triage button callback."""
+        await query.edit_message_text("📬 Running inbox triage... Please wait.")
+        try:
+            result = self.master_agent.run_triage_now()
+            await query.edit_message_text(self._fmt_triage(result), parse_mode="Markdown")
+        except Exception as e:
+            logger.error(f"Triage callback error: {e}")
+            await query.edit_message_text(f"❌ Error: {str(e)}")
+
     async def unknown_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
         """Handle unknown commands"""
         await update.message.reply_text(
