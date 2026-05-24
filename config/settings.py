@@ -167,13 +167,7 @@ class Settings(BaseSettings):
         path = self.base_dir / "input" / "credit_cards"
         path.mkdir(parents=True, exist_ok=True)
         return str(path)
-    @computed_field
-    @property
-    def output_credits_dir(self) -> str:
-        """Output directory for credit card CSV/JSON files."""
-        path = self.base_dir / "output" / "credits"
-        path.mkdir(parents=True, exist_ok=True)
-        return str(path)
+  
         
     @computed_field
     @property

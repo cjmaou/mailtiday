@@ -152,10 +152,7 @@ def main():
         master_agent.start_scheduler()
         logger.info("✅ Background scheduler started")
 
-        # 2.b Fire gmail triage immediately on startup (non-blocking background thread)
-        if hasattr(master_agent, 'gmail_triage') and master_agent.gmail_triage:
-            master_agent.gmail_triage.run_in_background()
-            logger.info("✅ Gmail triage startup run dispatched")
+
 
         # 3. Check initialization status
         status = master_agent.get_status()

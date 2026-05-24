@@ -1,14 +1,19 @@
-
 python -c "
 from config.settings import Settings
-from agents.credit_card_agent import CreditCardAgent
+from agents.gmail_agent import GmailAgent
+from agents.expenses_agent import ExpensesAgent
+from agents.gmail_unified_agent import UnifiedGmailAgent
 from utils.llm_utils import LLMClient
+import logging
+
+logging.basicConfig(level=logging.INFO)
 
 settings = Settings()
 llm = LLMClient(settings)
-agent = CreditCardAgent(settings, llm)
+gmail = GmailAgent(settings, llm)
+expenses = ExpensesAgent(settings, llm)
+unified = UnifiedGmailAgent(settings, gmail, expenses, llm)
 
-# Clean existing CSV files
-result = agent.clean_existing_csv()
-print(result)
+result = unified.run()
+print(f'\nResult: {result}')
 "

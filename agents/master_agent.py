@@ -9,12 +9,10 @@ from typing import Any, Dict, Optional, TypedDict
 from langgraph.graph import END, StateGraph
 
 from agents.gmail_agent import GmailAgent
-from agents.gmail_subgraph import build_gmail_subgraph
-from agents.gmail_triage_agent import GmailTriageAgent
 from agents.credit_card_agent import CreditCardAgent
 from agents.notes_agent import NotesAgent
 from agents.expenses_agent import ExpensesAgent
-
+from agents.gmail_unified_agent import UnifiedGmailAgent
 from utils.llm_utils import LLMClient
 from utils.file_utils import FileManager
 from utils.email_utils import EmailProcessor
@@ -22,7 +20,7 @@ from utils.scheduler import (
     AgentScheduler,
     create_process_notes_task,
     create_process_receipts_task,
-    create_process_emails_task,
+    create_gmail_task
 )
 
 logger = logging.getLogger(__name__)
@@ -65,12 +63,20 @@ class MasterAgent:
         self._initialize_gmail_agent()
         self._initialize_notes_agent()
         self._initialize_expenses_agent()
-        self._initialize_gmail_subgraph()   # depends on gmail + expenses
+        #self._initialize_gmail_subgraph()   # depends on gmail + expenses
 
         self._initialize_credit_card_agent()
-        self._initialize_gmail_triage()
+        #self._initialize_gmail_triage()
         self.workflow = self._build_workflow()
         self.processing_history: list = []
+        # Replace gmail_subgraph and gmail_triage_agent with unified agent
+        if self.gmail_agent and self.expenses_agent:
+            self.gmail_unified = UnifiedGmailAgent(
+                settings, self.gmail_agent, self.expenses_agent, self.llm_client
+            )
+            logger.info("✅ Unified Gmail agent initialized")
+        else:
+            self.gmail_unified = None
 
         logger.info("Master Agent initialised")
         logger.info(f"  gmail_agent    : {self.gmail_agent    is not None}")
@@ -416,9 +422,7 @@ class MasterAgent:
             )
             logger.info(f"Scheduled emails every {emails_interval} min")
 
-        # Triage: daily at TRIAGE_RUN_TIME via APScheduler cron trigger
-        if self.gmail_triage:
-            self._schedule_triage_daily()
+
 
     def _schedule_triage_daily(self):
         """Register a daily cron job for gmail triage at TRIAGE_RUN_TIME."""
