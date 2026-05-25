@@ -148,7 +148,7 @@ def main():
         master_agent = MasterAgent(settings) 
         logger.info("✅ Master Agent initialized")
 
-        #2.a # Start the background scheduler
+        # 2a. Start scheduler (tasks registered inside MasterAgent.__init__)
         master_agent.start_scheduler()
         logger.info("✅ Background scheduler started")
 

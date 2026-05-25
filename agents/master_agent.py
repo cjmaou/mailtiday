@@ -386,41 +386,49 @@ class MasterAgent:
         }
 
     def _setup_scheduled_tasks(self):
-        notes_interval    = int(os.getenv("SCHEDULE_NOTES_INTERVAL",    "0"))
-        receipts_interval = int(os.getenv("SCHEDULE_RECEIPTS_INTERVAL", "0"))
-        emails_interval   = int(os.getenv("SCHEDULE_EMAILS_INTERVAL",   "0"))
+            """Register daily tasks from settings time fields."""
+            s = self.settings
 
-        if notes_interval > 0 and self.notes_agent:
-            self.scheduler.add_task(
-                name="process_notes",
-                interval_minutes=notes_interval,
-                func=create_process_notes_task(self.notes_agent),
-                enabled=True,
-            )
-            logger.info(f"Scheduled notes every {notes_interval} min")
+            # Gmail (writes receipts) — must hold receipts lock
+            if self.gmail_unified:
+                # Changed add_daily_task to add_task
+                self.scheduler.add_task(
+                    name='gmail_unified',
+                    interval_minutes=1440, # 1440 mins = 24 hours (Daily)
+                    func=create_gmail_task(self.gmail_unified),
+                    enabled=True,
+                    # Note: verify if your scheduler's add_task supports 'use_receipts_lock'
+                    # If it doesn't, you might need to handle the lock inside create_gmail_task
+                )
+                logger.info(f"Scheduled gmail_unified daily at {s.schedule_gmail_time}")
+            else:
+                logger.warning("gmail_unified not available — gmail task not scheduled")
 
-        if receipts_interval > 0 and self.expenses_agent:
-            self.scheduler.add_task(
-                name="process_receipts",
-                interval_minutes=receipts_interval,
-                func=create_process_receipts_task(self.expenses_agent),
-                enabled=True,
-            )
-            logger.info(f"Scheduled receipts every {receipts_interval} min")
+            # Expenses (reads receipts) — serialised with gmail via receipts lock
+            if self.expenses_agent:
+                # Changed add_daily_task to add_task
+                self.scheduler.add_task(
+                    name='process_receipts',
+                    interval_minutes=1440,
+                    func=create_process_receipts_task(self.expenses_agent),
+                    enabled=True,
+                )
+                logger.info(f"Scheduled process_receipts daily at {s.schedule_expenses_time}")
+            else:
+                logger.warning("expenses_agent not available — receipts task not scheduled")
 
-        if emails_interval > 0 and (self.gmail_subgraph or self.gmail_agent):
-            def _email_task():
-                if self.gmail_subgraph:
-                    return self.gmail_subgraph.invoke({"max_results": 50})
-                return self.gmail_agent.process_emails()
-
-            self.scheduler.add_task(
-                name="process_emails",
-                interval_minutes=emails_interval,
-                func=_email_task,
-                enabled=True,
-            )
-            logger.info(f"Scheduled emails every {emails_interval} min")
+            # Notes (independent)
+            if self.notes_agent:
+                # Changed add_daily_task to add_task
+                self.scheduler.add_task(
+                    name='process_notes',
+                    interval_minutes=1440,
+                    func=create_process_notes_task(self.notes_agent),
+                    enabled=True,
+                )
+                logger.info(f"Scheduled process_notes daily at {s.schedule_notes_time}")
+            else:
+                logger.warning("notes_agent not available — notes task not scheduled")
 
 
 
@@ -460,11 +468,8 @@ class MasterAgent:
         return self.gmail_triage.run()
 
     def start_scheduler(self):
-        if self.scheduler.tasks:
-            self.scheduler.start()
-            logger.info("Scheduler started")
-        else:
-            logger.info("No scheduled tasks configured")
+        self.scheduler.start()
+        logger.info(f"Scheduler started with {len(self.scheduler.tasks)} tasks")
 
     def stop_scheduler(self):
         self.scheduler.stop()

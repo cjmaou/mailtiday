@@ -77,9 +77,11 @@ class Settings(BaseSettings):
     # ------------------------------------------------------------------
     # Scheduler (minutes; 0 = disabled)
     # ------------------------------------------------------------------
-    schedule_notes_interval:    int = 0
-    schedule_receipts_interval: int = 0
-    schedule_emails_interval:   int = 0
+    # config/settings.py  (add inside the Settings / BaseSettings class)
+    schedule_gmail_time: str = "08:00"     # HH:MM 24-hour local time
+    schedule_expenses_time: str = "08:30"  # must be AFTER gmail finishes
+    schedule_notes_time: str = "09:00"
+
 
     credit_cards_validation_tolerance: float = 2.00  # Add this line
 
@@ -240,9 +242,9 @@ class Settings(BaseSettings):
         logger.debug(f"  mark_non_important_as_read : {self.mark_non_important_as_read}")
         logger.debug(f"  telegram_bot_token         : {self.telegram_bot_token}")  # prints "**********"
         logger.debug(f"  telegram_user_id           : {self.telegram_user_id or '(not set)'}")
-        logger.debug(f"  schedule_notes_interval    : {self.schedule_notes_interval} min")
-        logger.debug(f"  schedule_receipts_interval : {self.schedule_receipts_interval} min")
-        logger.debug(f"  schedule_emails_interval   : {self.schedule_emails_interval} min")
+        logger.debug(f"  schedule_gmail_time        : {self.schedule_gmail_time}")
+        logger.debug(f"  schedule_expenses_time     : {self.schedule_expenses_time}")
+        logger.debug(f"  schedule_notes_time        : {self.schedule_notes_time}")
         logger.debug(f"  log_level                  : {self.log_level}")
         logger.debug(f"  receipts_dir               : {self.receipts_dir}")
         logger.debug(f"  expenses_dir               : {self.expenses_dir}")
