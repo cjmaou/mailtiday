@@ -2,6 +2,9 @@
 
 import logging
 from typing import Optional
+from .marketing_handler import MarketingHandler, DeadlineReminderHandler
+
+
 
 logger = logging.getLogger(__name__)
 
@@ -43,6 +46,20 @@ class BankRegistry:
             logger.info("Capital One handler registered")
         except ImportError as e:
             logger.warning(f"Could not load Capital One handler: {e}")
+
+        # Register Marketing handlers
+        try:
+            from .marketing_handler import MarketingHandler, NewsletterHandler, PromotionalHandler, DeadlineReminderHandler
+            self.register(DeadlineReminderHandler())  # Most specific first
+            self.register(PromotionalHandler())
+            self.register(NewsletterHandler())
+            self.register(MarketingHandler())  # Most general last
+            logger.info("Marketing handlers registered")
+        except ImportError as e:
+            logger.warning(f"Could not load Marketing handlers: {e}")
+
+
+
         logger.info(f"Bank registry initialized with {len(self._handlers)} handlers")
     
     def register(self, handler):
