@@ -153,17 +153,25 @@ class ExpensesAgent:
                         continue
                     existing_date = row.get('date', '')[:10]
                     
-                    # Check for exact match
-                    if (existing_vendor == vendor_clean and 
-                        abs(existing_total - total_rounded) < 0.05 and 
+                    # Exact match: same vendor + amount + date
+                    if (existing_vendor == vendor_clean and
+                        abs(existing_total - total_rounded) < 0.05 and
                         existing_date == date_str):
                         logger.info(f"Duplicate found: {vendor_clean} - ${total_rounded:.2f} on {date_str}")
                         return True, row.get('receipt_number', 'unknown')
-                    
-                    # Check for same vendor and amount (ignore date)
-                    if existing_vendor == vendor_clean and abs(existing_total - total_rounded) < 0.05:
-                        logger.info(f"Duplicate found (same vendor/amount): {vendor_clean} - ${total_rounded:.2f}")
-                        return True, row.get('receipt_number', 'unknown')
+
+                    # Near-date match: same vendor + amount within 3 days
+                    # (catches double-charges / delayed posts, not recurring purchases)
+                    try:
+                        d1 = datetime.strptime(existing_date, '%Y-%m-%d')
+                        d2 = datetime.strptime(date_str, '%Y-%m-%d')
+                        if (existing_vendor == vendor_clean and
+                                abs(existing_total - total_rounded) < 0.05 and
+                                abs((d1 - d2).days) <= 3):
+                            logger.info(f"Duplicate found (within 3 days): {vendor_clean} - ${total_rounded:.2f} on {date_str}")
+                            return True, row.get('receipt_number', 'unknown')
+                    except ValueError:
+                        pass
         except Exception as e:
             logger.error(f"Error checking duplicate: {e}")
         

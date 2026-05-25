@@ -36,7 +36,13 @@ class BankRegistry:
         #     self.register(TDHandler())
         # except ImportError:
         #     pass
-        
+        # Register Capital1 handler
+        try:
+            from .bank_capital1 import CapitalOneHandler
+            self.register(CapitalOneHandler())
+            logger.info("Capital One handler registered")
+        except ImportError as e:
+            logger.warning(f"Could not load Capital One handler: {e}")
         logger.info(f"Bank registry initialized with {len(self._handlers)} handlers")
     
     def register(self, handler):

@@ -56,7 +56,7 @@ class RBCHandler(BaseBankHandler):
         # Extract vendor
         vendor_patterns = [
             r'towards\s+(.+?)(?:\.|$)',
-            r'at\s+(.+?)(?:\.|$)',
+            r'at\s+([A-Za-z][^.\n]+?)(?:\.|$)',
             r'merchant:\s*(.+?)(?:\n|$)',
         ]
         for pattern in vendor_patterns:

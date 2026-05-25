@@ -46,19 +46,40 @@ def _get_header(msg: Dict, name: str) -> str:
 
 
 def _get_email_body(msg: Dict, max_chars: int = 1500) -> str:
-    """Extract plain-text body from Gmail message."""
+    """Extract plain-text body from Gmail message, walking nested multipart trees."""
+
+    # Invisible/zero-width unicode characters that clog HTML email text parts
+    _STRIP_CHARS = re.compile(
+        r'[­​‌‍ ⁠ ﻿͏͏]+', re.UNICODE
+    )
+
+    def _walk_parts(parts) -> str:
+        """Recursively collect all text/plain content from a parts tree."""
+        collected = []
+        for part in parts:
+            mime = part.get("mimeType", "")
+            if mime == "text/plain":
+                raw = part.get("body", {}).get("data", "")
+                if raw:
+                    text = base64.urlsafe_b64decode(raw).decode("utf-8", errors="ignore")
+                    text = _STRIP_CHARS.sub(" ", text).strip()
+                    if text:
+                        collected.append(text)
+            elif mime.startswith("multipart/") and "parts" in part:
+                sub = _walk_parts(part["parts"])
+                if sub:
+                    collected.append(sub)
+        return "\n".join(collected)
+
     body = ""
     try:
         payload = msg.get("payload", {})
         if "parts" in payload:
-            for part in payload["parts"]:
-                if part.get("mimeType") == "text/plain":
-                    raw = part.get("body", {}).get("data", "")
-                    if raw:
-                        body = base64.urlsafe_b64decode(raw).decode("utf-8", errors="ignore")
-                        break
+            body = _walk_parts(payload["parts"])
         elif "body" in payload and "data" in payload["body"]:
-            body = base64.urlsafe_b64decode(payload["body"]["data"]).decode("utf-8", errors="ignore")
+            raw = payload["body"]["data"]
+            body = base64.urlsafe_b64decode(raw).decode("utf-8", errors="ignore")
+            body = _STRIP_CHARS.sub(" ", body).strip()
     except Exception as e:
         logger.warning(f"Error extracting body: {e}")
     return body[:max_chars]
@@ -127,6 +148,25 @@ def _parse_json(text: str) -> dict:
             except json.JSONDecodeError:
                 pass
     return {}
+
+
+def _extract_forwarded_sender(body: str) -> str:
+    """Extract the original sender from a forwarded email body.
+    1. Strict: 'From:' immediately after a forwarded-message marker line.
+    2. Loose: 'From:' at the start of any line containing an email address
+       (catches plain-forwarded emails that omit the marker but include headers).
+    Ignores signature/footer lines that lack an @ address.
+    """
+    # Strict: preceded by a forward-marker line
+    match = re.search(
+        r'(?:[-]{3,}\s*(?:forwarded|original)\s+message\s*[-]{3,}|^>+)\s*\nFrom:\s*(.+)',
+        body, re.IGNORECASE | re.MULTILINE
+    )
+    if match:
+        return match.group(1).strip()
+    # Loose: any line starting with 'From:' that contains an email address
+    match = re.search(r'^From:\s*(.+@.+)', body, re.IGNORECASE | re.MULTILINE)
+    return match.group(1).strip() if match else ""
 
 
 def _extract_amount_from_text(text: str) -> float:
@@ -203,9 +243,13 @@ def _make_classify_node(llm_client):
                 body = _get_email_body(msg, 1500)
                 has_attachment = _has_attachment(msg)
 
+                # For forwarded emails, surface the original sender for better classification
+                forwarded_sender = _extract_forwarded_sender(body)
+                effective_sender = forwarded_sender if forwarded_sender else sender
+
                 prompt = f"""Analyze this email and extract financial information. Return ONLY valid JSON.
 
-From: {sender}
+From: {effective_sender}
 Subject: {subject}
 Body: {body}
 
@@ -345,13 +389,14 @@ def _make_download_node(gmail_agent, settings):
 # ---------------------------------------------------------------------------
 # Node: generate (for bank_transaction)
 # ---------------------------------------------------------------------------
-def _make_generate_node(settings, gmail_agent):
+def _make_generate_node(settings, gmail_agent, llm_client):
     receipts_dir = Path(settings.receipts_dir)
     receipts_dir.mkdir(parents=True, exist_ok=True)
 
     def generate_receipts(state: GmailState) -> Dict:
         logger.info("unified_gmail › generate")
         generated = []
+        # Start from download's paths (already reset to [] by download node this run)
         paths = list(state.get("receipt_paths", []))
 
         for item in state.get("classified", []):
@@ -362,14 +407,22 @@ def _make_generate_node(settings, gmail_agent):
             msg = item.get("msg", {})
             sender = _get_header(msg, "From")
             subject = _get_header(msg, "Subject")
-            body = _get_email_body(msg, 2000)
+            body = _get_email_body(msg, 4000)
             
-            # Use modular bank handler
+            # Use modular bank handler; fall back to sender found inside body (forwarded emails)
             bank_handler = get_bank_handler(sender, subject, body)
-            
+            if not bank_handler:
+                forwarded_sender = _extract_forwarded_sender(body)
+                if forwarded_sender:
+                    bank_handler = get_bank_handler(forwarded_sender, subject, body)
+                    if bank_handler:
+                        logger.info(f"Matched bank handler via forwarded sender: {forwarded_sender}")
+
             if bank_handler:
-                # Extract transaction using bank-specific handler
-                extracted = bank_handler.extract_transaction(sender, subject, body)
+                # Give handler a chance to extract via targeted LLM prompt first
+                extracted = bank_handler.llm_extract(sender, subject, body, llm_client)
+                if not extracted:
+                    extracted = bank_handler.extract_transaction(sender, subject, body)
                 logger.info(f"Using {bank_handler.bank_name} handler: {extracted}")
                 bank_code = bank_handler.get_bank_code()
             else:
@@ -553,53 +606,34 @@ def _collect_results(state: GmailState) -> Dict:
 
 
 # ---------------------------------------------------------------------------
-# Routing
-# ---------------------------------------------------------------------------
-
-def _route_after_classify(state: GmailState) -> str:
-    actions = {c.get("action") for c in state.get("classified", [])}
-    
-    if "download" in actions:
-        return "download"
-    if "generate" in actions:
-        return "generate"
-    if "archive" in actions:
-        return "archive"
-    if "keep" in actions:
-        return "keep"
-    return "collect"
-
-
-# ---------------------------------------------------------------------------
-# Build unified graph
+# Build unified graph  (linear: all action nodes run every time)
 # ---------------------------------------------------------------------------
 
 def build_unified_gmail_graph(gmail_agent, expenses_agent, llm_client, settings):
-    """Build the complete unified Gmail processing graph."""
+    """Build the complete unified Gmail processing graph.
+    All action nodes run sequentially after classify so mixed batches
+    (e.g. a bank transaction + a newsletter in the same run) are each
+    handled correctly instead of only one branch executing.
+    """
     g = StateGraph(GmailState)
 
     g.add_node("fetch", _make_fetch_node(gmail_agent))
     g.add_node("classify", _make_classify_node(llm_client))
     g.add_node("download", _make_download_node(gmail_agent, settings))
-    g.add_node("generate", _make_generate_node(settings, gmail_agent))
+    g.add_node("generate", _make_generate_node(settings, gmail_agent, llm_client))
     g.add_node("process", _make_process_receipts_node(expenses_agent))
     g.add_node("archive", _make_archive_node(gmail_agent))
     g.add_node("keep", _make_keep_node())
     g.add_node("collect", _collect_results)
 
     g.set_entry_point("fetch")
+    # Linear pipeline: every node runs, each filters by its own action type
     g.add_edge("fetch", "classify")
-
-    g.add_conditional_edges(
-        "classify",
-        _route_after_classify,
-        {"download": "download", "generate": "generate", "archive": "archive", "keep": "keep", "collect": "collect"},
-    )
-
-    g.add_edge("download", "process")
+    g.add_edge("classify", "download")
+    g.add_edge("download", "generate")
     g.add_edge("generate", "process")
-    g.add_edge("process", "collect")
-    g.add_edge("archive", "collect")
+    g.add_edge("process", "archive")
+    g.add_edge("archive", "keep")
     g.add_edge("keep", "collect")
     g.add_edge("collect", END)
 
