@@ -4,7 +4,8 @@ from google_auth_oauthlib.flow import InstalledAppFlow
 SCOPES = ['https://www.googleapis.com/auth/gmail.modify']
 
 ##gmail account
-gaccount = "nych"  # Change this to the account name you want to authenticate
+#gaccount = "nych"  # Change this to the account name you want to authenticate
+gaccount = "cjm"  # Change this to the account name you want to authenticate
 flow = InstalledAppFlow.from_client_secrets_file(
     f'/home/john/myrepo/ai_agent/.credentials/{gaccount}_secret.json', SCOPES
 )

@@ -75,8 +75,9 @@ class GmailAgent:
                     
                     flow = InstalledAppFlow.from_client_secrets_file(
                         str(creds_path), self.SCOPES)
-                    creds = flow.run_local_server(port=0)
-                    logger.info("Gmail authentication completed")
+                    # CHANGED: Use port 8080 instead of dynamic port 0
+                    creds = flow.run_local_server(port=8080)
+                    logger.info("Gmail authentication completed on port 8080")
                 
                 # Save credentials using structured, native JSON output
                 with open(token_path, 'w') as token:

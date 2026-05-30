@@ -20,3 +20,7 @@ pip install apscheduler
 5. download json file
 6. add test user in the client, otherwise throw 403 error
 
+### to get cjm_token.json
+$ python xgmail_token.py 
+### add more gmail account
+update gmail_account_manager.py

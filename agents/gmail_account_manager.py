@@ -96,6 +96,11 @@ GMAIL_ACCOUNTS: List[GmailAccountConfig] = [
         credentials=".credentials/hyaubry_secret.json",
         token=".credentials/hyaubry_token.json",  
     ),
+    GmailAccountConfig(
+        account_name="cjm",
+        credentials=".credentials/cjm_secret.json",
+        token=".credentials/cjmc_token.json",  
+    ),
     # ── Add more accounts here ──────────────────────────────────────────────
     # GmailAccountConfig(
     #     account_name="side_project",
