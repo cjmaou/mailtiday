@@ -1,8 +1,9 @@
 # ai_agent/agents/gmail_agent.py
 import os
-import pickle
+import json
 import base64
 import logging
+import pickle
 from typing import List, Dict, Optional, Any
 from pathlib import Path
 from datetime import datetime
@@ -26,22 +27,41 @@ class GmailAgent:
         self._authenticate()
     
     def _authenticate(self):
-        """Authenticate with Gmail API"""
+        """Authenticate with Gmail API using secure JSON token structure"""
         creds = None
         
-        # Check if token file exists
         token_path = Path(self.settings.gmail_token)
         creds_path = Path(self.settings.gmail_credentials)
         
+        # Backwards-compatibility fallback block:
+        # If config is expecting a .json token but only a legacy .pickle token exists,
+        # extract, safely migrate the state to .json format, and clean up the old pickle.
+        if token_path.suffix == '.json' and not token_path.exists():
+            legacy_pickle_path = token_path.with_suffix('.pickle')
+            if legacy_pickle_path.exists():
+                try:
+                    logger.info(f"Migrating legacy session data from {legacy_pickle_path.name} to JSON format...")
+                    with open(legacy_pickle_path, 'rb') as old_token:
+                        creds = pickle.load(old_token)
+                    
+                    if creds and creds.valid:
+                        with open(token_path, 'w') as new_token:
+                            new_token.write(creds.to_json())
+                        legacy_pickle_path.unlink()
+                        logger.info("Session state migrated to JSON safely. Removed legacy pickle file.")
+                except Exception as e:
+                    logger.warning(f"Could not convert legacy pickle configuration format: {e}")
+                    creds = None
+
+        # Standard Authentication Loop utilizing native JSON-based authorized user storage
         if token_path.exists():
             try:
-                with open(token_path, 'rb') as token:
-                    creds = pickle.load(token)
-                logger.info("Gmail credentials loaded from token")
+                creds = Credentials.from_authorized_user_file(str(token_path), self.SCOPES)
+                logger.info("Gmail credentials loaded from token JSON")
             except Exception as e:
-                logger.warning(f"Error loading token: {e}")
+                logger.warning(f"Error loading token from JSON: {e}")
         
-        # If no valid credentials, authenticate
+        # If no valid credentials, execute explicit OAuth interactive/refresh sequence
         if not creds or not creds.valid:
             try:
                 if creds and creds.expired and creds.refresh_token:
@@ -58,9 +78,10 @@ class GmailAgent:
                     creds = flow.run_local_server(port=0)
                     logger.info("Gmail authentication completed")
                 
-                # Save credentials
-                with open(token_path, 'wb') as token:
-                    pickle.dump(creds, token)
+                # Save credentials using structured, native JSON output
+                with open(token_path, 'w') as token:
+                    token.write(creds.to_json())
+                    logger.info("Saved fresh session context to token JSON")
                     
             except Exception as e:
                 logger.error(f"Authentication failed: {e}")

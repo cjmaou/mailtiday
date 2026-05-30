@@ -1,18 +1,15 @@
 # ai_agent/agents/master_agent.py
 
 import logging
-import os
 from datetime import datetime
-from pathlib import Path
 from typing import Any, Dict, Optional, TypedDict
 
 from langgraph.graph import END, StateGraph
 
-from agents.gmail_agent import GmailAgent
+from agents.gmail_account_manager import GmailAccountManager
 from agents.credit_card_agent import CreditCardAgent
 from agents.notes_agent import NotesAgent
 from agents.expenses_agent import ExpensesAgent
-from agents.gmail_unified_agent import UnifiedGmailAgent
 from utils.llm_utils import LLMClient
 from utils.file_utils import FileManager
 from utils.email_utils import EmailProcessor
@@ -20,14 +17,13 @@ from utils.scheduler import (
     AgentScheduler,
     create_process_notes_task,
     create_process_receipts_task,
-    create_gmail_task
 )
 
 logger = logging.getLogger(__name__)
 
 
 # ---------------------------------------------------------------------------
-# Master state — unchanged from original
+# Master state
 # ---------------------------------------------------------------------------
 
 class AgentState(TypedDict):
@@ -50,39 +46,28 @@ class MasterAgent:
         self.file_manager    = FileManager()
         self.email_processor = EmailProcessor(settings)
 
-        # Sub-agents
-        self.gmail_agent    = None
-        self.notes_agent    = None
-        self.expenses_agent = None
+        # ── Multi-account Gmail manager (replaces single gmail_agent + gmail_unified) ──
+        self.gmail_manager: Optional[GmailAccountManager] = None
+        self._initialize_gmail_manager()
 
-        # Gmail processing subgraph (built after both agents are ready)
-        self.gmail_subgraph    = None
-        self.gmail_triage      = None
-        self.credit_card_agent = None
+        # ── Other agents ────────────────────────────────────────────────
+        self.notes_agent:       Optional[NotesAgent]       = None
+        self.expenses_agent:    Optional[ExpensesAgent]    = None
+        self.credit_card_agent: Optional[CreditCardAgent]  = None
 
-        self._initialize_gmail_agent()
         self._initialize_notes_agent()
         self._initialize_expenses_agent()
-        #self._initialize_gmail_subgraph()   # depends on gmail + expenses
-
         self._initialize_credit_card_agent()
-        #self._initialize_gmail_triage()
+
         self.workflow = self._build_workflow()
         self.processing_history: list = []
-        # Replace gmail_subgraph and gmail_triage_agent with unified agent
-        if self.gmail_agent and self.expenses_agent:
-            self.gmail_unified = UnifiedGmailAgent(
-                settings, self.gmail_agent, self.expenses_agent, self.llm_client
-            )
-            logger.info("✅ Unified Gmail agent initialized")
-        else:
-            self.gmail_unified = None
 
         logger.info("Master Agent initialised")
-        logger.info(f"  gmail_agent    : {self.gmail_agent    is not None}")
+        logger.info(f"  gmail_manager  : {self.gmail_manager  is not None} "
+                    f"({len(self.gmail_manager) if self.gmail_manager else 0} accounts)")
         logger.info(f"  notes_agent    : {self.notes_agent    is not None}")
         logger.info(f"  expenses_agent : {self.expenses_agent is not None}")
-        logger.info(f"  gmail_subgraph : {self.gmail_subgraph is not None}")
+        logger.info(f"  credit_card_agent: {self.credit_card_agent is not None}")
 
         self.scheduler = AgentScheduler(self)
         self._setup_scheduled_tasks()
@@ -91,13 +76,15 @@ class MasterAgent:
     # Initialisation
     # ------------------------------------------------------------------
 
-    def _initialize_gmail_agent(self):
+    def _initialize_gmail_manager(self):
+        """Create the GmailAccountManager that owns all per-account GmailAgents."""
         try:
-            self.gmail_agent = GmailAgent(self.settings, self.llm_client)
-            logger.info("✅ GmailAgent initialised")
+            self.gmail_manager = GmailAccountManager(self.settings, self.llm_client)
+            logger.info(f"✅ GmailAccountManager initialised "
+                        f"({len(self.gmail_manager)} active account(s))")
         except Exception as e:
-            logger.error(f"GmailAgent init failed: {e}")
-            self.gmail_agent = None
+            logger.error(f"GmailAccountManager init failed: {e}", exc_info=True)
+            self.gmail_manager = None
 
     def _initialize_notes_agent(self):
         try:
@@ -117,34 +104,6 @@ class MasterAgent:
             logger.error(f"ExpensesAgent init failed: {e}", exc_info=True)
             self.expenses_agent = None
 
-    def _initialize_gmail_subgraph(self):
-        """
-        Build the gmail processing subgraph.
-        Requires both gmail_agent and expenses_agent to be available.
-        If either is missing the old GmailAgent.process_emails() fallback is used.
-        """
-        if self.gmail_agent is None:
-            logger.warning("gmail_subgraph skipped — GmailAgent unavailable")
-            return
-        if self.expenses_agent is None:
-            logger.warning("gmail_subgraph skipped — ExpensesAgent unavailable (no dedup)")
-
-        try:
-            self.gmail_subgraph = build_gmail_subgraph(
-                gmail_agent    = self.gmail_agent,
-                expenses_agent = self.expenses_agent,   # may be None; subgraph handles it
-                llm_client     = self.llm_client,
-                settings       = self.settings,
-            )
-            logger.info("✅ Gmail subgraph compiled")
-        except Exception as e:
-            logger.error(f"gmail_subgraph build failed: {e}", exc_info=True)
-            self.gmail_subgraph = None
-
-    # ------------------------------------------------------------------
-    # Workflow
-    # ------------------------------------------------------------------
-
     def _initialize_credit_card_agent(self):
         try:
             self.credit_card_agent = CreditCardAgent(self.settings, self.llm_client)
@@ -153,30 +112,21 @@ class MasterAgent:
             logger.error(f"CreditCardAgent init failed: {e}", exc_info=True)
             self.credit_card_agent = None
 
-    def _initialize_gmail_triage(self):
-        if not self.gmail_agent:
-            logger.warning("GmailTriageAgent skipped — GmailAgent unavailable")
-            return
-        try:
-            self.gmail_triage = GmailTriageAgent(
-                self.settings, self.gmail_agent, self.llm_client
-            )
-            logger.info("✅ GmailTriageAgent initialised")
-        except Exception as e:
-            logger.error(f"GmailTriageAgent init failed: {e}", exc_info=True)
-            self.gmail_triage = None
+    # ------------------------------------------------------------------
+    # Workflow
+    # ------------------------------------------------------------------
 
     def _build_workflow(self):
         workflow = StateGraph(AgentState)
 
-        workflow.add_node("process_command", self._process_command)
-        workflow.add_node("validate_inputs", self._validate_inputs)
-        workflow.add_node("gmail_task",         self._handle_gmail)
-        workflow.add_node("notes_task",         self._handle_notes)
-        workflow.add_node("expenses_task",      self._handle_expenses)
-        workflow.add_node("credit_cards_task",  self._handle_credit_cards)
-        workflow.add_node("generate_report", self._generate_report)
-        workflow.add_node("cleanup",         self._cleanup)
+        workflow.add_node("process_command",   self._process_command)
+        workflow.add_node("validate_inputs",   self._validate_inputs)
+        workflow.add_node("gmail_task",        self._handle_gmail)
+        workflow.add_node("notes_task",        self._handle_notes)
+        workflow.add_node("expenses_task",     self._handle_expenses)
+        workflow.add_node("credit_cards_task", self._handle_credit_cards)
+        workflow.add_node("generate_report",   self._generate_report)
+        workflow.add_node("cleanup",           self._cleanup)
 
         workflow.set_entry_point("process_command")
         workflow.add_edge("process_command", "validate_inputs")
@@ -193,12 +143,12 @@ class MasterAgent:
             },
         )
 
-        workflow.add_edge("gmail_task",    "generate_report")
-        workflow.add_edge("notes_task",    "generate_report")
+        workflow.add_edge("gmail_task",        "generate_report")
+        workflow.add_edge("notes_task",        "generate_report")
         workflow.add_edge("expenses_task",     "generate_report")
         workflow.add_edge("credit_cards_task", "generate_report")
-        workflow.add_edge("generate_report", "cleanup")
-        workflow.add_edge("cleanup", END)
+        workflow.add_edge("generate_report",   "cleanup")
+        workflow.add_edge("cleanup",           END)
 
         return workflow.compile()
 
@@ -240,56 +190,51 @@ class MasterAgent:
 
     def _route_command(self, state: AgentState) -> str:
         action = state.get("data", {}).get("parsed_command", {}).get("action", "")
-        routes = {"gmail": "gmail", "notes": "notes", "expenses": "expenses", "credit_cards": "credit_cards"}
+        routes = {
+            "gmail":        "gmail",
+            "notes":        "notes",
+            "expenses":     "expenses",
+            "credit_cards": "credit_cards",
+        }
         return routes.get(action, "end")
 
     def _handle_gmail(self, state: AgentState) -> Dict:
-        """
-        Step 1 — gmail_subgraph: download receipts, generate bank receipts, dedup.
-        Step 2 — gmail_triage:   classify remaining unread emails, mark non-important as read.
-        Both results are merged and returned.
-        """
-        logger.info("Handling Gmail operation")
-        combined: Dict[str, Any] = {}
+        """Run process_all() across every configured Gmail account."""
+        logger.info("Handling Gmail operation (multi-account)")
 
-        # ── Step 1: receipt subgraph ────────────────────────────────────
-        if self.gmail_subgraph:
-            try:
-                max_results = (
-                    state.get("data", {})
-                         .get("parsed_command", {})
-                         .get("options", {})
-                         .get("max_results", 50)
-                )
-                result = self.gmail_subgraph.invoke({"max_results": max_results})
-                combined.update(result.get("result", result))
-            except Exception as e:
-                logger.error(f"gmail_subgraph error: {e}", exc_info=True)
-                combined["subgraph_error"] = str(e)
-        elif self.gmail_agent:
-            # Legacy fallback
-            try:
-                combined.update(self.gmail_agent.process_emails())
-            except Exception as e:
-                logger.error(f"gmail_agent.process_emails error: {e}")
-                return {"error": str(e)}
-        else:
-            return {"error": "No Gmail agent available", "result": None}
+        if not self.gmail_manager:
+            return {"error": "GmailAccountManager not available", "result": None}
 
-        # ── Step 2: triage ──────────────────────────────────────────────
-        if self.gmail_triage:
-            try:
-                triage = self.gmail_triage.run()
-                combined["triage"] = triage
-                logger.info(
-                    f"Triage: {triage.get('marked_read', 0)} marked read, "
-                    f"{triage.get('important', 0)} kept important"
-                )
-            except Exception as e:
-                logger.error(f"gmail_triage error: {e}", exc_info=True)
-                combined["triage_error"] = str(e)
+        max_results = (
+            state.get("data", {})
+                 .get("parsed_command", {})
+                 .get("options", {})
+                 .get("max_results", 50)
+        )
 
-        return {"result": combined}
+        try:
+            results = self.gmail_manager.process_all(max_results=max_results)
+            # Aggregate totals for callers that only care about the summary numbers
+            total_processed  = sum(r.get("processed",   0) for r in results.values())
+            total_marked     = sum(r.get("marked_read", 0) for r in results.values())
+            return {
+                "result": {
+                    "status":         "success",
+                    "accounts":       results,
+                    "processed":      total_processed,
+                    "marked_read":    total_marked,
+                    "scanned":        total_processed,
+                    "expenses_total": 0,   # populated downstream if receipts are extracted
+                    "message": (
+                        f"Processed {total_processed} emails across "
+                        f"{len(results)} account(s), "
+                        f"marked {total_marked} as read"
+                    ),
+                }
+            }
+        except Exception as e:
+            logger.error(f"GmailAccountManager.process_all error: {e}", exc_info=True)
+            return {"error": str(e), "result": None}
 
     def _handle_notes(self, state: AgentState) -> Dict:
         logger.info("Handling Notes operation")
@@ -305,7 +250,7 @@ class MasterAgent:
         logger.info("Handling Expenses operation")
         if not self.expenses_agent:
             return {
-                "error": "Expenses agent not initialised",
+                "error":  "Expenses agent not initialised",
                 "result": {"status": "error", "message": "ExpensesAgent unavailable"},
             }
         try:
@@ -322,8 +267,7 @@ class MasterAgent:
         if not self.credit_card_agent:
             return {"error": "CreditCardAgent not initialised", "result": None}
         try:
-            result = self.credit_card_agent.process_statements()
-            return {"result": result}
+            return {"result": self.credit_card_agent.process_statements()}
         except Exception as e:
             logger.error(f"Credit cards error: {e}", exc_info=True)
             return {"error": str(e)}
@@ -368,104 +312,64 @@ class MasterAgent:
             return {"success": False, "result": None, "error": str(e)}
 
     # ------------------------------------------------------------------
-    # Status / scheduler (unchanged from original)
+    # Status / scheduler
     # ------------------------------------------------------------------
 
     def get_status(self) -> Dict[str, Any]:
+        gmail_accounts = (
+            self.gmail_manager.list_accounts() if self.gmail_manager else []
+        )
         return {
             "initialized": True,
             "agents": {
-                "gmail":          self.gmail_agent       is not None,
-                "gmail_subgraph": self.gmail_subgraph    is not None,
-                "notes":          self.notes_agent       is not None,
-                "expenses":       self.expenses_agent    is not None,
-                "credit_cards":   self.credit_card_agent is not None,
-                "gmail_triage":    self.gmail_triage      is not None,
+                "gmail":        self.gmail_manager    is not None,
+                "notes":        self.notes_agent      is not None,
+                "expenses":     self.expenses_agent   is not None,
+                "credit_cards": self.credit_card_agent is not None,
             },
+            "gmail_accounts": gmail_accounts,
             "history_count": len(self.processing_history),
         }
 
     def _setup_scheduled_tasks(self):
-            """Register daily tasks from settings time fields."""
-            s = self.settings
+        """Register daily tasks."""
+        s = self.settings
 
-            # Gmail (writes receipts) — must hold receipts lock
-            if self.gmail_unified:
-                # Changed add_daily_task to add_task
-                self.scheduler.add_task(
-                    name='gmail_unified',
-                    interval_minutes=1440, # 1440 mins = 24 hours (Daily)
-                    func=create_gmail_task(self.gmail_unified),
-                    enabled=True,
-                    # Note: verify if your scheduler's add_task supports 'use_receipts_lock'
-                    # If it doesn't, you might need to handle the lock inside create_gmail_task
-                )
-                logger.info(f"Scheduled gmail_unified daily at {s.schedule_gmail_time}")
-            else:
-                logger.warning("gmail_unified not available — gmail task not scheduled")
+        # Gmail — all accounts via GmailAccountManager
+        if self.gmail_manager:
+            self.scheduler.add_task(
+                name="gmail_all_accounts",
+                interval_minutes=1440,
+                func=lambda: self.gmail_manager.process_all(max_results=50),
+                enabled=True,
+            )
+            logger.info(f"Scheduled gmail_all_accounts daily at {s.schedule_gmail_time}")
+        else:
+            logger.warning("gmail_manager not available — gmail task not scheduled")
 
-            # Expenses (reads receipts) — serialised with gmail via receipts lock
-            if self.expenses_agent:
-                # Changed add_daily_task to add_task
-                self.scheduler.add_task(
-                    name='process_receipts',
-                    interval_minutes=1440,
-                    func=create_process_receipts_task(self.expenses_agent),
-                    enabled=True,
-                )
-                logger.info(f"Scheduled process_receipts daily at {s.schedule_expenses_time}")
-            else:
-                logger.warning("expenses_agent not available — receipts task not scheduled")
+        # Expenses
+        if self.expenses_agent:
+            self.scheduler.add_task(
+                name="process_receipts",
+                interval_minutes=1440,
+                func=create_process_receipts_task(self.expenses_agent),
+                enabled=True,
+            )
+            logger.info(f"Scheduled process_receipts daily at {s.schedule_expenses_time}")
+        else:
+            logger.warning("expenses_agent not available — receipts task not scheduled")
 
-            # Notes (independent)
-            if self.notes_agent:
-                # Changed add_daily_task to add_task
-                self.scheduler.add_task(
-                    name='process_notes',
-                    interval_minutes=1440,
-                    func=create_process_notes_task(self.notes_agent),
-                    enabled=True,
-                )
-                logger.info(f"Scheduled process_notes daily at {s.schedule_notes_time}")
-            else:
-                logger.warning("notes_agent not available — notes task not scheduled")
-
-
-
-    def _schedule_triage_daily(self):
-        """Register a daily cron job for gmail triage at TRIAGE_RUN_TIME."""
-        try:
-            run_time = getattr(self.settings, "triage_run_time", "08:00")
-            hour, minute = (int(x) for x in run_time.split(":"))
-
-            # Use APScheduler directly if available, otherwise interval fallback
-            try:
-                from apscheduler.triggers.cron import CronTrigger
-                self.scheduler.scheduler.add_job(
-                    func     = self.gmail_triage.run,
-                    trigger  = CronTrigger(hour=hour, minute=minute),
-                    id       = "gmail_triage_daily",
-                    name     = "Gmail Triage (daily)",
-                    replace_existing = True,
-                )
-                logger.info(f"Gmail triage scheduled daily at {run_time}")
-            except (ImportError, AttributeError):
-                # Fallback: 24-hour interval task via existing scheduler
-                self.scheduler.add_task(
-                    name             = "gmail_triage",
-                    interval_minutes = 1440,
-                    func             = self.gmail_triage.run,
-                    enabled          = True,
-                )
-                logger.info("Gmail triage scheduled every 24 hours (cron unavailable)")
-        except Exception as e:
-            logger.error(f"Could not schedule gmail triage: {e}")
-
-    def run_triage_now(self) -> Dict[str, Any]:
-        """Public method for Telegram /triage command."""
-        if not self.gmail_triage:
-            return {"status": "error", "message": "GmailTriageAgent not initialised"}
-        return self.gmail_triage.run()
+        # Notes
+        if self.notes_agent:
+            self.scheduler.add_task(
+                name="process_notes",
+                interval_minutes=1440,
+                func=create_process_notes_task(self.notes_agent),
+                enabled=True,
+            )
+            logger.info(f"Scheduled process_notes daily at {s.schedule_notes_time}")
+        else:
+            logger.warning("notes_agent not available — notes task not scheduled")
 
     def start_scheduler(self):
         self.scheduler.start()
@@ -482,9 +386,7 @@ class MasterAgent:
         print("AVAILABLE COMMANDS")
         print("=" * 60)
         print("\n EMAIL COMMANDS:")
-        print("  process_emails    - Check Gmail: mark non-important as read,")
-        print("                      download receipts, generate bank receipts,")
-        print("                      deduplicate against vendor receipts")
+        print("  process_emails    - Process all Gmail accounts")
         print("\n NOTES COMMANDS:")
         print("  process_notes     - Summarize notes from input/notes/")
         print("\n EXPENSE COMMANDS:")

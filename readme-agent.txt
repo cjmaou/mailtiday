@@ -11,3 +11,12 @@ terminal.integrated.stickyScroll.enabled
 pip install pytest
 pip install langgraph
 pip install apscheduler
+
+###############gmail api key
+1. loging Google Cloud console: https://console.cloud.google.com/
+2. select APIs& Services
+3. select Credentials
+4. oauth client
+5. download json file
+6. add test user in the client, otherwise throw 403 error
+
