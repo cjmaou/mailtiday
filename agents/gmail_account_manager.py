@@ -155,7 +155,7 @@ class GmailAccountManager:
     >>> results = manager.process_all(max_results=50)
     """
 
-    def __init__(self, base_settings, llm_client, accounts: Optional[List[GmailAccountConfig]] = None):
+    def __init__(self, base_settings, llm_client, expenses_agent=None, accounts: Optional[List[GmailAccountConfig]] = None):
         """
         Parameters
         ----------
@@ -163,13 +163,18 @@ class GmailAccountManager:
             The global Settings singleton (from config.settings.get_settings()).
         llm_client:
             The LLM client instance shared by all agents.
+        expenses_agent:
+            The ExpensesAgent instance used by UnifiedGmailAgent for receipt processing.
+            If None, receipt/expense processing is skipped.
         accounts:
             Override the default GMAIL_ACCOUNTS list — useful in tests.
         """
         self._base_settings = base_settings
         self._llm_client = llm_client
+        self._expenses_agent = expenses_agent
         self._account_configs: List[GmailAccountConfig] = accounts or GMAIL_ACCOUNTS
-        self._agents: Dict[str, Any] = {}  # name → GmailAgent (lazily populated)
+        self._agents: Dict[str, Any] = {}          # name → GmailAgent (lazily populated)
+        self._unified_agents: Dict[str, Any] = {}  # name → UnifiedGmailAgent (lazily populated)
 
         # Ensure .credentials/ directory exists
         Path(".credentials").mkdir(exist_ok=True)
@@ -197,6 +202,33 @@ class GmailAccountManager:
             logger.error(f"[{config.account_name}] GmailAgent init failed: {exc}")
             return None
 
+    def _build_unified_agent(self, config: GmailAccountConfig, gmail_agent):
+        """Instantiate a UnifiedGmailAgent for the given account."""
+        from agents.gmail.agent import UnifiedGmailAgent
+        account_settings = AccountSettings(self._base_settings, config)
+        try:
+            unified = UnifiedGmailAgent(
+                settings=account_settings,
+                gmail_agent=gmail_agent,
+                expenses_agent=self._expenses_agent,
+                llm_client=self._llm_client,
+            )
+            logger.info(f"[{config.account_name}] UnifiedGmailAgent ready ✓")
+            return unified
+        except Exception as exc:
+            logger.error(f"[{config.account_name}] UnifiedGmailAgent init failed: {exc}")
+            return None
+
+    def _get_unified_agent(self, config: GmailAccountConfig):
+        """Return (or lazily create) the UnifiedGmailAgent for this account."""
+        name = config.account_name
+        if name not in self._unified_agents:
+            gmail_agent = self._get_agent(config)
+            if gmail_agent is None:
+                return None
+            self._unified_agents[name] = self._build_unified_agent(config, gmail_agent)
+        return self._unified_agents[name]
+
     def _get_agent(self, config: GmailAccountConfig):
         """Return (or lazily create) the agent for this account config."""
         name = config.account_name
@@ -207,7 +239,13 @@ class GmailAccountManager:
     # ── Public API ───────────────────────────────────────────────────────────
 
     def process_all(self, max_results: int = 50) -> Dict[str, Dict]:
-        """Run process_emails() on every enabled account."""
+        """Run the full UnifiedGmailAgent pipeline on every enabled account.
+
+        Each account goes through: fetch → classify → download → generate →
+        process → unimportant → keep → collect.  Falls back to the legacy
+        process_emails() if UnifiedGmailAgent cannot be initialised (e.g.
+        expenses_agent not wired up yet).
+        """
         results: Dict[str, Dict] = {}
 
         for config in self._account_configs:
@@ -215,27 +253,42 @@ class GmailAccountManager:
                 logger.info(f"[{config.account_name}] Skipped (disabled)")
                 continue
 
-            agent = self._get_agent(config)
-            if agent is None:
-                results[config.account_name] = {
-                    "status": "error",
-                    "message": "Agent failed to initialise — check credentials",
-                    "processed": 0,
-                    "marked_read": 0,
-                }
-                continue
-
             logger.info(f"[{config.account_name}] Processing emails …")
             try:
-                result = agent.process_emails(max_results=max_results)
-                results[config.account_name] = result
-                logger.info(
-                    f"[{config.account_name}] Done — "
-                    f"processed={result.get('processed', '?')} "
-                    f"marked_read={result.get('marked_read', '?')}"
-                )
+                unified = self._get_unified_agent(config)
+                if unified is not None:
+                    result = unified.run(max_results=max_results)
+                    results[config.account_name] = result
+                    logger.info(
+                        f"[{config.account_name}] Done — "
+                        f"scanned={result.get('scanned', '?')} "
+                        f"receipts={result.get('receipts_saved', '?')} "
+                        f"expenses_total=${result.get('expenses_total', 0):.2f}"
+                    )
+                else:
+                    # Fallback: unified agent unavailable, run legacy pipeline
+                    logger.warning(
+                        f"[{config.account_name}] UnifiedGmailAgent unavailable, "
+                        "falling back to legacy process_emails()"
+                    )
+                    agent = self._get_agent(config)
+                    if agent is None:
+                        results[config.account_name] = {
+                            "status": "error",
+                            "message": "Agent failed to initialise — check credentials",
+                            "processed": 0,
+                            "marked_read": 0,
+                        }
+                        continue
+                    result = agent.process_emails(max_results=max_results)
+                    results[config.account_name] = result
+                    logger.info(
+                        f"[{config.account_name}] Done — "
+                        f"processed={result.get('processed', '?')} "
+                        f"marked_read={result.get('marked_read', '?')}"
+                    )
             except Exception as exc:
-                logger.error(f"[{config.account_name}] process_emails() raised: {exc}")
+                logger.error(f"[{config.account_name}] process_all() raised: {exc}", exc_info=True)
                 results[config.account_name] = {
                     "status": "error",
                     "message": str(exc),

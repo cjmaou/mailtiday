@@ -5,6 +5,7 @@ import json
 import re
 import logging
 from datetime import datetime
+from typing import Optional, Dict
 
 logger = logging.getLogger(__name__)
 
@@ -179,3 +180,9 @@ class CapitalOneHandler(BaseBankHandler):
 
     def get_bank_code(self) -> str:
         return "CAP1"
+    # In bank_rbc.py, bank_capital1.py, etc. - add this method:
+
+    def llm_extract(self, sender: str, subject: str, body: str, llm_client) -> Optional[Dict]:
+        """Extract transaction using LLM (preferred)."""
+        from .gmail.helpers  import extract_transaction_with_llm
+        return extract_transaction_with_llm(sender, subject, body, llm_client)

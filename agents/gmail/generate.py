@@ -1,5 +1,5 @@
 # ai_agent/agents/gmail/generate.py
-
+print("🟢 LOADING generate.py - VERSION WITH LLM EXTRACTION")  # Add this
 """Generate receipt files from bank transaction emails."""
 import logging
 import re
@@ -9,7 +9,11 @@ from typing import Dict
 import csv
 
 from .state import GmailState
-from .helpers import get_header, get_email_body, extract_amount_from_text, mark_email_read
+from .helpers import (
+    get_header, get_email_body, 
+    extract_transaction_with_llm,  # NEW: LLM-based extraction
+    mark_email_read
+)
 from ..bank_registry import get_bank_handler
 
 logger = logging.getLogger(__name__)
@@ -60,7 +64,7 @@ def create_generate_node(settings, gmail_agent, llm_client):
             subject = get_header(msg, "Subject")
             body = get_email_body(msg, 4000)
             
-            # Try bank handler
+            # STEP 1: Try bank handler first (if available)
             bank_handler = get_bank_handler(sender, subject, body)
             if bank_handler:
                 extracted = bank_handler.llm_extract(sender, subject, body, llm_client)
@@ -69,33 +73,47 @@ def create_generate_node(settings, gmail_agent, llm_client):
                 logger.info(f"Using {bank_handler.bank_name} handler")
                 bank_code = bank_handler.get_bank_code()
             else:
-                extracted = {
-                    "vendor": item.get("vendor", "Unknown"),
-                    "amount": item.get("amount", 0),
-                    "date": item.get("date", datetime.now().strftime("%Y-%m-%d")),
-                    "card_last4": item.get("card_last4", "0000")
-                }
-                bank_code = "BANK"
+                # STEP 2: Use LLM-based extraction (generic, works for any email)
+                logger.info(f"No bank handler found, using LLM extraction for {email_id[:10]}...")
+                extracted = extract_transaction_with_llm(sender, subject, body, llm_client)
+                bank_code = "LLM"  # Mark as LLM-extracted
             
-            vendor = extracted.get("vendor", "Unknown")
-            amount = extracted.get("amount", item.get("amount", 0))
-            date = extracted.get("date", item.get("date", datetime.now().strftime("%Y-%m-%d")))
-            card = extracted.get("card_last4", item.get("card_last4", "0000"))
+            # STEP 3: Fallback to item values if LLM didn't find anything
+            vendor = extracted.get("vendor") or item.get("vendor", "")
+            amount = extracted.get("amount") or item.get("amount", 0)
+            date = extracted.get("date") or item.get("date", datetime.now().strftime("%Y-%m-%d"))
+            card = extracted.get("card_last4") or item.get("card_last4", "0000")
+            description = extracted.get("description", "")
+            transaction_type = extracted.get("transaction_type", "purchase")
             
+            # STEP 4: Validate amount - if still 0, try one more LLM call with more context
             if amount <= 0:
-                amount = extract_amount_from_text(body)
-                if amount <= 0:
-                    logger.warning(f"No amount found - skipping email {email_id[:10]}...")
-                    mark_email_read(gmail_agent.service, email_id)
-                    continue
+                logger.warning(f"Amount still 0 after extraction, retrying with full body for {email_id[:10]}...")
+                full_body = get_email_body(msg, 8000)  # Get more content
+                extracted = extract_transaction_with_llm(sender, subject, full_body, llm_client, max_body_chars=6000)
+                amount = extracted.get("amount", 0)
+                if amount > 0:
+                    vendor = extracted.get("vendor") or vendor
+                    date = extracted.get("date") or date
+                    card = extracted.get("card_last4") or card
+                    description = extracted.get("description") or description
+                    logger.info(f"Retry succeeded: found amount ${amount:.2f}")
             
-            # Check for duplicate before generating
+            # STEP 5: If still no amount, skip this email
+            if amount <= 0:
+                logger.warning(f"No amount found after LLM extraction - skipping email {email_id[:10]}...")
+                logger.debug(f"Email subject: {subject}")
+                logger.debug(f"Email body preview: {body[:500]}")
+                mark_email_read(gmail_agent.service, email_id)
+                continue
+            
+            # STEP 6: Check for duplicate before generating
             if check_duplicate_transaction(vendor, amount, date, card, email_id):
                 logger.info(f"⏭️ Skipping duplicate - marking email {email_id[:10]}... as read")
                 mark_email_read(gmail_agent.service, email_id)
                 continue
             
-            # Create filename
+            # STEP 7: Create filename and generate receipt
             clean_vendor = re.sub(r'[^A-Za-z0-9]', '_', vendor)[:30]
             clean_vendor = re.sub(r'_+', '_', clean_vendor).strip('_')
             
@@ -118,22 +136,24 @@ def create_generate_node(settings, gmail_agent, llm_client):
                 filepath = receipts_dir / filename
                 counter += 1
             
-            content = f"""BANK TRANSACTION RECEIPT
+            # Create receipt content with extracted data
+            content = f"""TRANSACTION RECEIPT
 {'=' * 60}
 Receipt #: {receipt_number}
-Bank: {bank_code}
+Type: {transaction_type.upper()}
 Vendor: {vendor}
 Date: {date}
 Amount: ${amount:.2f}
 Card: ****{card if card != '0000' else '****'}
-Handler: {bank_handler.bank_name if bank_handler else 'Fallback'}
-Generated: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}
+Description: {description if description else 'No description available'}
 
-Transaction: Purchase of ${amount:.2f} at {vendor}
+Extraction Method: {bank_handler.bank_name if bank_handler else 'LLM (Generic)'}
+Generated: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}
+Original Email: {subject}
 {'=' * 60}
 """
             filepath.write_text(content)
-            generated.append({"vendor": vendor, "amount": amount, "path": str(filepath), "bank": bank_code})
+            generated.append({"vendor": vendor, "amount": amount, "path": str(filepath), "bank": bank_code, "type": transaction_type})
             paths.append(str(filepath))
             logger.info(f"✅ Generated: {filename} (${amount:.2f}) - Receipt #: {receipt_number}")
             

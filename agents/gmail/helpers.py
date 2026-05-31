@@ -1,5 +1,7 @@
 # ai_agent/agents/gmail/helpers.py
 """Helper functions for email parsing and extraction."""
+
+print("🟡 LOADING helpers.py - VERSION WITH extract_transaction_with_llm")  # Add this
 import base64
 import json
 import logging
@@ -9,17 +11,42 @@ from typing import Dict, List, Optional
 
 logger = logging.getLogger(__name__)
 
-# Compile regex patterns once
+# Compile regex patterns once (only for structural parsing, not amount/vendor)
 _STRIP_CHARS = re.compile(r'[­​‌‍ ⁠ ﻿͏͏]+', re.UNICODE)
-_AMOUNT_PATTERNS = [
-    r'\$\s*(\d+\.\d{2})',
-    r'purchase of [\$]?\s*(\d+\.\d{2})',
-    r'amount: [\$]?\s*(\d+\.\d{2})',
-    r'total: [\$]?\s*(\d+\.\d{2})',
-    r'charged [\$]?\s*(\d+\.\d{2})',
-    r'(\d+\.\d{2})\s*USD',
-    r'(\d+\.\d{2})\s*CAD',
-]
+
+# LLM extraction prompt
+TRANSACTION_EXTRACTION_PROMPT = """Extract transaction information from this email. Return ONLY valid JSON.
+
+From: {sender}
+Subject: {subject}
+Body: {body}
+
+Return EXACTLY this JSON structure (use null if not found):
+{{
+  "vendor": "",
+  "amount": 0.00,
+  "date": "",
+  "card_last4": "0000",
+  "description": "",
+  "transaction_type": "purchase"
+}}
+
+RULES:
+- vendor: The merchant/store/company name (e.g., "Amazon", "Wine & Beyond", "Account Payment")
+- amount: The total transaction amount as a number (e.g., 20.95). Use the YOUR TOTAL or Total: value if present.
+- date: Transaction date in YYYY-MM-DD format if available
+- card_last4: Last 4 digits of card used (if applicable)
+- description: Brief description of what was purchased/paid for
+- transaction_type: "purchase", "payment", "refund", or "transfer"
+
+Look for:
+- Dollar amounts ($XX.XX or XX.XX)
+- Total lines ("Total:", "YOUR TOTAL", "Amount Paid", "Amount Due")
+- Column-spaced table rows like: "Account Payment   1   $20.95   $20.95" — the rightmost dollar value is the total
+- Payment confirmation phrases ("payment has been received", "payment confirmed")
+- Payment method lines ("Payment Method: AMEX/VISA/MC") — these indicate a real transaction
+
+Return ONLY the JSON object, no other text."""
 
 
 def get_header(msg: Dict, name: str) -> str:
@@ -30,7 +57,7 @@ def get_header(msg: Dict, name: str) -> str:
     return ""
 
 
-def get_email_body(msg: Dict, max_chars: int = 1500) -> str:
+def get_email_body(msg: Dict, max_chars: int = 4000) -> str:
     """Extract plain-text body from Gmail message."""
     def _walk_parts(parts) -> str:
         collected = []
@@ -147,26 +174,115 @@ def extract_forwarded_sender(body: str) -> str:
     return match.group(1).strip() if match else ""
 
 
+def _normalize_table_body(body: str) -> str:
+    """
+    Collapse column-spaced table rows (e.g. invoice line items separated by many spaces)
+    into a more readable format so the LLM can reliably parse amounts and vendors.
+
+    Input:  "Account Payment                         1                        $20.95 ..."
+    Output: "Account Payment | 1 | $20.95 | $20.95"
+    """
+    lines = body.splitlines()
+    normalized = []
+    for line in lines:
+        # If a line has 3+ consecutive spaces, it's likely a table row — collapse runs
+        if re.search(r' {3,}', line):
+            # Split on 3+ spaces, strip each cell, rejoin with pipe separator
+            cells = [c.strip() for c in re.split(r' {3,}', line) if c.strip()]
+            if len(cells) >= 2:
+                normalized.append(" | ".join(cells))
+                continue
+        normalized.append(line)
+    return "\n".join(normalized)
+
+
+def extract_transaction_with_llm(sender: str, subject: str, body: str, llm_client, max_body_chars: int = 3000) -> Dict:
+    """
+    Extract transaction information using LLM.
+    Returns dict with vendor, amount, date, card_last4, description, transaction_type.
+    """
+    if not llm_client:
+        logger.warning("No LLM client provided for extraction")
+        return {"vendor": "", "amount": 0.0, "date": "", "card_last4": "0000", "description": "", "transaction_type": "purchase"}
+    
+    # Truncate body if too long, then normalise table formatting
+    truncated_body = body[:max_body_chars] if len(body) > max_body_chars else body
+    truncated_body = _normalize_table_body(truncated_body)
+    
+    prompt = TRANSACTION_EXTRACTION_PROMPT.format(
+        sender=sender[:200],
+        subject=subject[:200],
+        body=truncated_body
+    )
+    
+    try:
+        response = llm_client.generate(prompt)
+        logger.debug(f"LLM extraction response: {response[:300]}")
+        data = parse_json_response(response)
+        
+        # Validate and sanitize
+        result = {
+            "vendor": data.get("vendor", ""),
+            "amount": float(data.get("amount", 0.0)),
+            "date": data.get("date", ""),
+            "card_last4": str(data.get("card_last4", "0000"))[-4:],  # Ensure only last 4
+            "description": data.get("description", ""),
+            "transaction_type": data.get("transaction_type", "purchase")
+        }
+        
+        logger.info(f"LLM extracted: vendor='{result['vendor']}', amount=${result['amount']:.2f}")
+        return result
+        
+    except Exception as e:
+        logger.error(f"LLM extraction failed: {e}")
+        return {"vendor": "", "amount": 0.0, "date": "", "card_last4": "0000", "description": "", "transaction_type": "purchase"}
+
+
 def extract_amount_from_text(text: str) -> float:
-    """Extract dollar amount from text using regex."""
+    """
+    Legacy regex-based amount extraction (fallback when LLM not available).
+    Kept for backward compatibility.
+    """
     if not text:
         return 0.0
-    for pattern in _AMOUNT_PATTERNS:
-        match = re.search(pattern, text, re.IGNORECASE)
-        if match:
-            try:
-                return float(match.group(1))
-            except ValueError:
-                continue
+    
+    # Simple fallback - find any dollar amount
+    amounts = re.findall(r'\$\s*(\d+\.\d{2})', text)
+    if amounts:
+        try:
+            return max(float(a) for a in amounts)
+        except ValueError:
+            pass
+    
+    amounts = re.findall(r'(\d+\.\d{2})\s*(?:USD|CAD)', text)
+    if amounts:
+        try:
+            return max(float(a) for a in amounts)
+        except ValueError:
+            pass
+    
     return 0.0
 
 
 def extract_vendor_from_text(body: str) -> str:
-    """Extract vendor name from email body."""
+    """
+    Legacy regex-based vendor extraction (fallback when LLM not available).
+    Kept for backward compatibility.
+    """
     if not body:
         return ""
+    
+    # Try to find "towards VENDOR" pattern
     match = re.search(r'towards\s+(.+?)(?:\.|$)', body, re.IGNORECASE)
-    return match.group(1).strip() if match else ""
+    if match:
+        return match.group(1).strip()
+    
+    # Try to find "thank you for your payment to X"
+    match = re.search(r'Thank you for (?:your )?payment to ([^\n\.]+)', body, re.IGNORECASE)
+    if match:
+        return match.group(1).strip()
+    
+    return ""
 
 
 def mark_email_read(service, email_id: str) -> bool:

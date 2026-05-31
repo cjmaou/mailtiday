@@ -60,3 +60,4 @@ htmlcov/
 .tox/
 .credentials/
 __init__/
+**/*Zone.Identifier
