@@ -2,31 +2,84 @@
   {
     "description": "Credit card purchase alert",
     "snippet": "purchase of $271.42 was made towards WINE & BEYOND SIGNAL",
-    "result": {"category": "bank_transaction", "action": "generate", "amount": 271.42, "vendor": "WINE & BEYOND SIGNAL"}
+    "result": {
+      "category": "bank_transaction",
+      "action": "generate",
+      "amount": 271.42,
+      "vendor": "WINE & BEYOND SIGNAL"
+    }
   },
   {
     "description": "Vendor receipt with attachment",
     "snippet": "Your Amazon receipt (with PDF attachment)",
-    "result": {"category": "vendor_receipt", "action": "download", "vendor": "Amazon"}
+    "result": {
+      "category": "vendor_receipt",
+      "action": "download",
+      "vendor": "Amazon"
+    }
   },
   {
     "description": "Course enrollment marketing",
     "snippet": "Last Call: In 6 months, your speaking confidence could look like this — enrollment closes tonight",
-    "result": {"category": "marketing", "action": "read"}
+    "result": {
+      "category": "marketing",
+      "action": "read"
+    }
   },
   {
     "description": "Promotional sale email",
     "snippet": "50% off sale - limited time",
-    "result": {"category": "marketing", "action": "read"}
+    "result": {
+      "category": "marketing",
+      "action": "read"
+    }
   },
   {
     "description": "Personal email from a friend",
     "snippet": "Hey John, want to grab coffee?",
-    "result": {"category": "personal", "action": "keep"}
+    "result": {
+      "category": "personal",
+      "action": "keep"
+    }
   },
   {
     "description": "Payment confirmation with column-spaced invoice table",
     "snippet": "The payment has been received. Please log in to MyAccount to access your invoice. Account Payment  1  $20.95  $20.95  Total: $20.95  Payment Method: AMEX",
-    "result": {"category": "bank_transaction", "action": "generate", "amount": 20.95, "vendor": "Account Payment"}
+    "result": {
+      "category": "bank_transaction",
+      "action": "generate",
+      "amount": 20.95,
+      "vendor": "Account Payment"
+    }
+  },
+  {
+    "description": "Auto-learned: Amazon $146.95 via retry",
+    "snippet": "June 2026 Newsletter — <!DOCTYPE html PUBLIC \"-//W3C//DTD XHTML 1.0 Transitional//EN\" \"http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd\"",
+    "result": {
+      "category": "bank_transaction",
+      "action": "generate",
+      "amount": 146.95,
+      "vendor": "Amazon"
+    }
+  },
+  {
+    "description": "Auto-learned: Microsoft Corporation $30.33 via retry",
+    "snippet": "Status change of a transaction (Buy) — Dear customer,\r\n\r\n\r\n We would like to inform you that the following order in your account has been filled as of 2026/06/",
+    "result": {
+      "category": "bank_transaction",
+      "action": "generate",
+      "amount": 30.33,
+      "vendor": "Microsoft Corporation"
+    }
+  },
+  {
+    "description": "Auto-learned: CALG CO-OP GROCERY #21 $80.0 via retry",
+    "snippet": "You made a purchase. — &#847; &zwnj;   &#8199;  &#847; &zwnj;   &#8199;  &#847; &zwnj;   &#8199;  &#847; &zwnj;   &#8199;  &#847; &zwnj;   &#81",
+    "result": {
+      "category": "bank_transaction",
+      "action": "generate",
+      "amount": 80.0,
+      "vendor": "CALG CO-OP GROCERY #21"
+    }
   }
 ]

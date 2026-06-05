@@ -49,6 +49,21 @@ def create_generate_node(settings, gmail_agent, llm_client):
         
         return False
     
+    def _safe_str(value, default=""):
+        """Safely convert value to string, handling None."""
+        if value is None:
+            return default
+        return str(value).strip()
+    
+    def _safe_float(value, default=0.0):
+        """Safely convert value to float, handling None and invalid values."""
+        if value is None:
+            return default
+        try:
+            return float(value)
+        except (ValueError, TypeError):
+            return default
+    
     def generate_receipts(state: GmailState) -> Dict:
         logger.info("gmail.generate › generating receipts from bank transactions")
         generated = []
@@ -78,25 +93,25 @@ def create_generate_node(settings, gmail_agent, llm_client):
                 extracted = extract_transaction_with_llm(sender, subject, body, llm_client)
                 bank_code = "LLM"  # Mark as LLM-extracted
             
-            # STEP 3: Fallback to item values if LLM didn't find anything
-            vendor = extracted.get("vendor") or item.get("vendor", "")
-            amount = extracted.get("amount") or item.get("amount", 0)
-            date = extracted.get("date") or item.get("date", datetime.now().strftime("%Y-%m-%d"))
-            card = extracted.get("card_last4") or item.get("card_last4", "0000")
-            description = extracted.get("description", "")
-            transaction_type = extracted.get("transaction_type", "purchase")
+            # STEP 3: Safely extract values with None handling
+            vendor = _safe_str(extracted.get("vendor") or item.get("vendor", ""), "Unknown")
+            amount = _safe_float(extracted.get("amount") or item.get("amount", 0), 0.0)
+            date = _safe_str(extracted.get("date") or item.get("date", ""), datetime.now().strftime("%Y-%m-%d"))
+            card = _safe_str(extracted.get("card_last4") or item.get("card_last4", ""), "0000")
+            description = _safe_str(extracted.get("description", ""), "")
+            transaction_type = _safe_str(extracted.get("transaction_type", ""), "purchase")
             
             # STEP 4: Validate amount - if still 0, try one more LLM call with more context
             if amount <= 0:
                 logger.warning(f"Amount still 0 after extraction, retrying with full body for {email_id[:10]}...")
                 full_body = get_email_body(msg, 8000)  # Get more content
                 extracted = extract_transaction_with_llm(sender, subject, full_body, llm_client, max_body_chars=6000)
-                amount = extracted.get("amount", 0)
+                amount = _safe_float(extracted.get("amount", 0), 0.0)
                 if amount > 0:
-                    vendor = extracted.get("vendor") or vendor
-                    date = extracted.get("date") or date
-                    card = extracted.get("card_last4") or card
-                    description = extracted.get("description") or description
+                    vendor = _safe_str(extracted.get("vendor") or vendor, "Unknown")
+                    date = _safe_str(extracted.get("date") or date, datetime.now().strftime("%Y-%m-%d"))
+                    card = _safe_str(extracted.get("card_last4") or card, "0000")
+                    description = _safe_str(extracted.get("description") or description, "")
                     logger.info(f"Retry succeeded: found amount ${amount:.2f}")
             
             # STEP 5: If still no amount, skip this email
@@ -116,6 +131,10 @@ def create_generate_node(settings, gmail_agent, llm_client):
             # STEP 7: Create filename and generate receipt
             clean_vendor = re.sub(r'[^A-Za-z0-9]', '_', vendor)[:30]
             clean_vendor = re.sub(r'_+', '_', clean_vendor).strip('_')
+            
+            # Handle case where clean_vendor becomes empty
+            if not clean_vendor:
+                clean_vendor = "Unknown"
             
             try:
                 date_obj = datetime.strptime(date[:10], '%Y-%m-%d')
