@@ -476,11 +476,16 @@ class TelegramAgent:
     # ------------------------------------------------------------------
 
     def start(self):
+        """Start Telegram bot with built-in network resilience."""
         logger.info("Starting Telegram bot...")
+        
+        # Configure the application with better network settings
+        # The library already handles retries internally
         self.application.run_polling(
             allowed_updates=Update.ALL_TYPES,
-            poll_interval=2.0,
-            timeout=10,
+            poll_interval=3.0,
+            timeout=30,
+            drop_pending_updates=True,  # Skip old updates after reconnect
         )
 
 

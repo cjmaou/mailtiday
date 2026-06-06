@@ -81,5 +81,15 @@
       "amount": 80.0,
       "vendor": "CALG CO-OP GROCERY #21"
     }
+  },
+  {
+    "description": "Auto-learned: National Bank $1.0 via retry",
+    "snippet": "Your National Bank Direct Brokerage statement is available online — Dear customer,\r\n\r\n\r\n Your most recent National Bank Direct Brokerage statement is now available for review in the Docume",
+    "result": {
+      "category": "bank_transaction",
+      "action": "generate",
+      "amount": 1.0,
+      "vendor": "National Bank"
+    }
   }
 ]
