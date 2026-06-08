@@ -7,6 +7,7 @@ from telegram.ext import (
     Application, CommandHandler, MessageHandler,
     filters, ContextTypes, CallbackQueryHandler,
 )
+from telegram.error import NetworkError, TimedOut
 
 logger = logging.getLogger(__name__)
 
@@ -99,7 +100,6 @@ class TelegramAgent:
             InlineKeyboardButton("⏰ Scheduler", callback_data="cmd_scheduler_status"),
         ],
         [
-
             InlineKeyboardButton("❓ Help",      callback_data="cmd_help"),
         ],
     ]
@@ -472,20 +472,17 @@ class TelegramAgent:
         await update.message.reply_text("❓ Unknown command. Type /help to see available commands.")
 
     # ------------------------------------------------------------------
-    # Start
+    # Start - Simple version (library handles reconnection)
     # ------------------------------------------------------------------
 
     def start(self):
-        """Start Telegram bot with built-in network resilience."""
+        """Start Telegram bot - library handles reconnection automatically."""
         logger.info("Starting Telegram bot...")
-        
-        # Configure the application with better network settings
-        # The library already handles retries internally
         self.application.run_polling(
             allowed_updates=Update.ALL_TYPES,
             poll_interval=3.0,
             timeout=30,
-            drop_pending_updates=True,  # Skip old updates after reconnect
+            drop_pending_updates=True,
         )
 
 

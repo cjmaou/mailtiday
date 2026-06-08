@@ -18,13 +18,17 @@ def create_unimportant_node(gmail_agent):
         count = 0
         
         for item in state.get("classified", []):
-            # Handle both "archive" (old) and "read" (new) actions
-            if item.get("action") in ["archive", "read"]:
-                if mark_email_read(gmail_agent.service, item["id"]):
-                    count += 1
-                    logger.info(f"Marked email as read (kept in inbox): {item['id'][:10]}...")
+            # Handle 'read' action (marketing emails)
+            if item.get("action") == "read":
+                email_id = item.get("id", "")
+                if email_id and email_id != "unknown":
+                    if mark_email_read(gmail_agent.service, email_id):
+                        count += 1
+                        logger.info(f"Marked email as read: {email_id[:10]}...")
+                else:
+                    logger.warning(f"Skipping invalid email_id: {email_id}")
         
-        logger.info(f"Marked {count} unimportant emails as read")
+        logger.info(f"Marked {count} emails as read")
         return {"marked_read_count": count}
     
     return mark_unimportant_as_read

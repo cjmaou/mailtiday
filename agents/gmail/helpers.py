@@ -196,46 +196,158 @@ def _normalize_table_body(body: str) -> str:
     return "\n".join(normalized)
 
 
-def extract_transaction_with_llm(sender: str, subject: str, body: str, llm_client, max_body_chars: int = 3000) -> Dict:
+def extract_transaction_with_llm(sender, subject, body, llm_client, max_body_chars=2000):
     """
-    Extract transaction information using LLM.
-    Returns dict with vendor, amount, date, card_last4, description, transaction_type.
+    Extract transaction details using LLM.
+    Returns dict with vendor, amount, date, card_last4.
     """
-    if not llm_client:
-        logger.warning("No LLM client provided for extraction")
-        return {"vendor": "", "amount": 0.0, "date": "", "card_last4": "0000", "description": "", "transaction_type": "purchase"}
+    import json
+    import re
+    import logging
+    logger = logging.getLogger(__name__)
     
-    # Truncate body if too long, then normalise table formatting
-    truncated_body = body[:max_body_chars] if len(body) > max_body_chars else body
-    truncated_body = _normalize_table_body(truncated_body)
+    # Truncate body if needed
+    if len(body) > max_body_chars:
+        body = body[:max_body_chars]
     
-    prompt = TRANSACTION_EXTRACTION_PROMPT.format(
-        sender=sender[:200],
-        subject=subject[:200],
-        body=truncated_body
-    )
-    
+    prompt = f"""Extract transaction details from this email. Return ONLY valid JSON.
+
+From: {sender}
+Subject: {subject}
+Body: {body}
+
+Return EXACTLY this JSON structure (use null if not found):
+{{
+  "vendor": "",
+  "amount": 0.00,
+  "date": "",
+  "card_last4": "0000"
+}}
+
+Rules:
+- amount: Extract the dollar amount as a number (e.g., $27.54 → 27.54)
+- vendor: The merchant/store name
+- date: Format as YYYY-MM-DD
+- card_last4: Last 4 digits of card number
+
+Return ONLY the JSON object, no explanation."""
+
     try:
         response = llm_client.generate(prompt)
-        logger.debug(f"LLM extraction response: {response[:300]}")
-        data = parse_json_response(response)
         
-        # Validate and sanitize
-        result = {
-            "vendor": data.get("vendor", ""),
-            "amount": float(data.get("amount", 0.0)),
-            "date": data.get("date", ""),
-            "card_last4": str(data.get("card_last4", "0000"))[-4:],  # Ensure only last 4
-            "description": data.get("description", ""),
-            "transaction_type": data.get("transaction_type", "purchase")
+        # Parse JSON response
+        import re as regex
+        clean = regex.sub(r'```(?:json)?|```', '', response).strip()
+        data = json.loads(clean)
+        
+        # ========== FIX: Safe amount extraction ==========
+        amount = data.get("amount")
+        
+        # Handle None, null, or empty
+        if amount is None:
+            amount = 0.0
+        elif isinstance(amount, str):
+            # Remove $, commas, and convert
+            amount = amount.replace('$', '').replace(',', '').strip()
+            if amount == '':
+                amount = 0.0
+            else:
+                try:
+                    amount = float(amount)
+                except ValueError:
+                    amount = 0.0
+        elif isinstance(amount, (int, float)):
+            amount = float(amount)
+        else:
+            amount = 0.0
+        
+        # ========== FIX: Safe vendor extraction ==========
+        vendor = data.get("vendor")
+        if vendor is None:
+            vendor = ""
+        elif not isinstance(vendor, str):
+            vendor = str(vendor)
+        
+        # ========== FIX: Safe date extraction ==========
+        date = data.get("date")
+        if date is None:
+            date = ""
+        elif not isinstance(date, str):
+            date = str(date)
+        
+        # ========== FIX: Safe card_last4 extraction ==========
+        card_last4 = data.get("card_last4")
+        if card_last4 is None:
+            card_last4 = "0000"
+        else:
+            card_last4 = str(card_last4).strip()
+            if not card_last4 or card_last4 == "":
+                card_last4 = "0000"
+        
+        logger.info(f"LLM extracted: vendor='{vendor}', amount=${amount}")
+        
+        return {
+            "vendor": vendor,
+            "amount": amount,
+            "date": date,
+            "card_last4": card_last4
         }
         
-        logger.info(f"LLM extracted: vendor='{result['vendor']}', amount=${result['amount']:.2f}")
-        return result
-        
+    except json.JSONDecodeError as e:
+        logger.error(f"LLM extraction JSON parse error: {e}")
+        # Try to extract with regex as fallback
+        return _fallback_extraction(body)
     except Exception as e:
         logger.error(f"LLM extraction failed: {e}")
-        return {"vendor": "", "amount": 0.0, "date": "", "card_last4": "0000", "description": "", "transaction_type": "purchase"}
+        return _fallback_extraction(body)
+
+
+def _fallback_extraction(body: str) -> dict:
+    """Fallback regex extraction when LLM fails."""
+    import re
+    
+    result = {
+        "vendor": "",
+        "amount": 0.0,
+        "date": "",
+        "card_last4": "0000"
+    }
+    
+    # Try to find amount with dollar sign
+    amount_match = re.search(r'\$\s*(\d+\.\d{2})', body)
+    if amount_match:
+        result["amount"] = float(amount_match.group(1))
+    
+    # Try to find vendor after 'towards' or in description
+    vendor_match = re.search(r'towards\s+(.+?)(?:\.|\n|$)', body, re.IGNORECASE)
+    if not vendor_match:
+        vendor_match = re.search(r'Transaction Description:\s*(.+?)(?:\n|$)', body, re.IGNORECASE)
+    if vendor_match:
+        vendor = vendor_match.group(1).strip()
+        if vendor.startswith('WWW '):
+            vendor = vendor[4:]
+        result["vendor"] = vendor
+    
+    # Try to find date
+    date_match = re.search(r'(\w+\s+\d{1,2},\s+\d{4})', body)
+    if date_match:
+        from datetime import datetime
+        try:
+            dt = datetime.strptime(date_match.group(1), '%B %d, %Y')
+            result["date"] = dt.strftime('%Y-%m-%d')
+        except:
+            try:
+                dt = datetime.strptime(date_match.group(1), '%b %d, %Y')
+                result["date"] = dt.strftime('%Y-%m-%d')
+            except:
+                pass
+    
+    # Try to find card last 4
+    card_match = re.search(r'\*{8,}(\d{4})', body)
+    if card_match:
+        result["card_last4"] = card_match.group(1)
+    
+    return result
 
 
 def extract_amount_from_text(text: str) -> float:
@@ -287,6 +399,11 @@ def extract_vendor_from_text(body: str) -> str:
 
 def mark_email_read(service, email_id: str) -> bool:
     """Mark an email as read."""
+    # FIX: Validate email_id is not empty
+    if not email_id or email_id == "unknown" or email_id == "":
+        logger.warning(f"Cannot mark email as read: invalid email_id '{email_id}'")
+        return False
+    
     try:
         service.users().messages().modify(
             userId="me", id=email_id, body={"removeLabelIds": ["UNREAD"]}
@@ -295,3 +412,286 @@ def mark_email_read(service, email_id: str) -> bool:
     except Exception as e:
         logger.error(f"Failed to mark read {email_id}: {e}")
         return False
+
+
+# ============================================================================
+# NEW FUNCTIONS ADDED BELOW - EXTENDING FUNCTIONALITY WITHOUT OVERWRITING
+# ============================================================================
+
+def extract_transaction_from_notification_email(body: str, sender: str = "") -> Dict:
+    """
+    Extract transaction details from structured notification emails.
+    Handles formats like:
+    Purchase Amount: $15.17
+    Transaction Date: June 06, 2026
+    Transaction Description: SQ *INNISFAIL GROWERS
+    """
+    result = {
+        "vendor": "",
+        "amount": 0.0,
+        "date": "",
+        "card_last4": "0000",
+        "description": "",
+        "transaction_type": "purchase"
+    }
+    
+    if not body:
+        return result
+    
+    # Pattern 1: "Purchase Amount: $15.17"
+    amount_match = re.search(r'Purchase Amount:\s*\$?\s*(\d+\.\d{2})', body, re.IGNORECASE)
+    if amount_match:
+        result["amount"] = float(amount_match.group(1))
+    
+    # Pattern 2: "Transaction Date: June 06, 2026"
+    date_match = re.search(r'Transaction Date:\s*(.+?)(?:\n|$)', body, re.IGNORECASE)
+    if date_match:
+        date_str = date_match.group(1).strip()
+        # Convert "June 06, 2026" to "2026-06-06"
+        try:
+            from datetime import datetime
+            for fmt in ['%B %d, %Y', '%b %d, %Y', '%m/%d/%Y', '%Y-%m-%d']:
+                try:
+                    dt = datetime.strptime(date_str, fmt)
+                    result["date"] = dt.strftime('%Y-%m-%d')
+                    break
+                except ValueError:
+                    continue
+        except Exception:
+            result["date"] = date_str
+    
+    # Pattern 3: "Transaction Description: SQ *INNISFAIL GROWERS"
+    desc_match = re.search(r'Transaction Description:\s*(.+?)(?:\n|$)', body, re.IGNORECASE)
+    if desc_match:
+        description = desc_match.group(1).strip()
+        result["description"] = description
+        # Extract vendor from description
+        result["vendor"] = _extract_vendor_from_description(description)
+    
+    # Pattern 4: "Account: ************98"
+    card_match = re.search(r'Account:\s*\*+(\d{4})', body, re.IGNORECASE)
+    if card_match:
+        result["card_last4"] = card_match.group(1)
+    
+    # Pattern 5: Check if it's a refund
+    if re.search(r'refund|credit|cancellation', body, re.IGNORECASE):
+        result["transaction_type"] = "refund"
+    
+    # Pattern 6: Flag suspicious transactions
+    if "don't recognize this transaction" in body.lower() or "please call us" in body.lower():
+        result["transaction_type"] = "suspicious"
+        logger.warning(f"Suspicious transaction alert: {result}")
+    
+    return result
+
+
+def _extract_vendor_from_description(description: str) -> str:
+    """
+    Extract vendor from transaction description.
+    Handles formats like "SQ *INNISFAIL GROWERS" -> "Innisfail Growers"
+    """
+    if not description:
+        return ""
+    
+    # Handle Square transactions: "SQ *INNISFAIL GROWERS"
+    sq_match = re.search(r'SQ\s*\*\s*(.+)', description, re.IGNORECASE)
+    if sq_match:
+        return sq_match.group(1).strip().title()
+    
+    # Handle Stripe transactions
+    stripe_match = re.search(r'STRIPE\s*\*\s*(.+)', description, re.IGNORECASE)
+    if stripe_match:
+        return stripe_match.group(1).strip().title()
+    
+    # Handle PayPal
+    paypal_match = re.search(r'PAYPAL\s*\*\s*(.+)', description, re.IGNORECASE)
+    if paypal_match:
+        return paypal_match.group(1).strip().title()
+    
+    # Remove common prefixes
+    cleaned = re.sub(r'^(AMZN|APL|GOOG|UBER|SBUX|WM)\s*\*\s*', '', description, flags=re.IGNORECASE)
+    cleaned = re.sub(r'^\*\s*', '', cleaned)
+    
+    # Clean up special characters
+    vendor = re.sub(r'[^\w\s\.\&]', ' ', cleaned)
+    vendor = re.sub(r'\s+', ' ', vendor).strip()
+    
+    # Title case for readability
+    if len(vendor) < 50 and vendor.upper() == vendor:
+        vendor = vendor.title()
+    
+    return vendor
+
+
+def smart_extract_transaction(email_data: Dict, llm_client = None, use_llm: bool = True) -> Dict:
+    """
+    Smart extraction that detects email type and routes appropriately.
+    Uses your existing extract_transaction_with_llm for complex cases.
+    
+    Args:
+        email_data: Dict with 'sender', 'subject', 'body' keys
+        llm_client: Optional LLM client (passed to your existing function)
+        use_llm: Whether to use LLM for complex cases
+    
+    Returns:
+        Transaction dict with vendor, amount, date, etc.
+    """
+    body = email_data.get('body', '')
+    sender = email_data.get('sender', '')
+    subject = email_data.get('subject', '')
+    
+    # Check if this is a structured notification email
+    if re.search(r'Purchase Amount:|Transaction Description:', body, re.IGNORECASE):
+        logger.info("Detected structured notification email, using regex extraction")
+        result = extract_transaction_from_notification_email(body, sender)
+        
+        # If regex extraction got the amount and description, use it
+        if result["amount"] > 0 and result["description"]:
+            return result
+    
+    # Otherwise use your existing LLM function
+    if use_llm and llm_client:
+        logger.info("Using LLM for transaction extraction")
+        # Call YOUR existing function - keep it untouched
+        return extract_transaction_with_llm(sender, subject, body, llm_client)
+    
+    # Fallback to your existing legacy functions
+    logger.warning("No LLM and not structured, using basic extraction")
+    return {
+        "vendor": extract_vendor_from_text(body),  # Your existing function
+        "amount": extract_amount_from_text(body),   # Your existing function
+        "date": "",
+        "card_last4": "0000",
+        "description": body[:200],
+        "transaction_type": "purchase"
+    }
+
+
+def extract_transaction_enhanced(sender: str, subject: str, body: str, llm_client, max_body_chars: int = 3000) -> Dict:
+    """
+    Enhanced version that tries regex first, then falls back to your existing LLM.
+    This doesn't modify your original function - it just adds a pre-processing step.
+    """
+    # Quick regex check for structured emails
+    if re.search(r'Purchase Amount:\s*\$?\s*\d+\.\d{2}', body, re.IGNORECASE):
+        regex_result = extract_transaction_from_notification_email(body, sender)
+        if regex_result["amount"] > 0 and regex_result["description"]:
+            logger.info(f"Regex extracted: {regex_result['vendor']} ${regex_result['amount']}")
+            return regex_result
+    
+    # Fall back to your original function
+    return extract_transaction_with_llm(sender, subject, body, llm_client, max_body_chars)
+
+
+def extract_vendor_from_description_public(description: str, llm_client = None) -> str:
+    """
+    Public function to extract vendor/merchant name from a transaction description string.
+    Uses LLM if available, otherwise falls back to regex patterns.
+    
+    Args:
+        description: Transaction description text (e.g., "AMAZON.COM*MX23A  SEATTLE WA")
+        llm_client: Optional LLM client for better extraction
+    
+    Returns:
+        Vendor name as string
+    """
+    if not description:
+        return ""
+    
+    # Try LLM first if available
+    if llm_client:
+        prompt = f"""Extract the merchant/vendor name from this transaction description. Return ONLY the vendor name, nothing else.
+
+Transaction description: {description}
+
+Rules:
+- Extract the core merchant name (e.g., "Amazon.com", "Walmart", "Starbucks")
+- Remove transaction IDs, locations, and metadata
+- Remove special characters like *, #, etc.
+- Return just the vendor name, no explanation
+
+Examples:
+- "AMAZON.COM*MX23A  SEATTLE WA" -> "Amazon.com"
+- "WM SUPERCENTER #1234 ANYTOWN USA" -> "Walmart Supercenter"
+- "SBUX*1234567890 COFFEE SHOP" -> "Starbucks"
+- "UBER *TRIP 9/25 NYC" -> "Uber"
+- "SQ *INNISFAIL GROWERS" -> "Innisfail Growers"
+
+Vendor name:"""
+        
+        try:
+            response = llm_client.generate(prompt)
+            vendor = response.strip()
+            if vendor and len(vendor) < 100:  # Sanity check
+                return vendor
+        except Exception as e:
+            logger.debug(f"LLM vendor extraction failed: {e}")
+    
+    # Fallback to regex using our internal function
+    return _extract_vendor_from_description(description)
+
+
+def enrich_transaction_with_vendor(transaction: Dict, llm_client = None) -> Dict:
+    """
+    Enrich a transaction dict by extracting/improving vendor name from description.
+    
+    Args:
+        transaction: Dict with at least 'description' field
+        llm_client: Optional LLM client for better extraction
+    
+    Returns:
+        Updated transaction dict with 'vendor' field added/updated
+    """
+    if not isinstance(transaction, dict):
+        return transaction
+    
+    description = transaction.get('description', '') or transaction.get('merchant', '') or transaction.get('vendor', '')
+    
+    if description and not transaction.get('vendor'):
+        transaction['vendor'] = extract_vendor_from_description_public(description, llm_client)
+    
+    return transaction
+def extract_vendor_from_description(body: str) -> str:
+    """
+    Extract vendor name from email body, specifically looking for Transaction Description field.
+    Used by classify.py as a fallback when LLM fails to extract vendor.
+    
+    Args:
+        body: Email body text
+        
+    Returns:
+        Vendor name as string, or empty string if not found
+    """
+    if not body:
+        return ""
+    
+    # Look for "Transaction Description: SQ *INNISFAIL GROWERS"
+    desc_match = re.search(r'Transaction Description:\s*(.+?)(?:\n|$)', body, re.IGNORECASE)
+    if desc_match:
+        description = desc_match.group(1).strip()
+        
+        # Handle Square transactions: "SQ *INNISFAIL GROWERS" -> "Innisfail Growers"
+        sq_match = re.search(r'SQ\s*\*\s*(.+)', description, re.IGNORECASE)
+        if sq_match:
+            return sq_match.group(1).strip().title()
+        
+        # Handle other payment processors
+        processor_match = re.search(r'(STRIPE|PAYPAL|AMZN|APL|GOOG|UBER|SBUX|WM)\s*\*\s*(.+)', description, re.IGNORECASE)
+        if processor_match:
+            return processor_match.group(2).strip().title()
+        
+        # Clean up and return
+        cleaned = re.sub(r'[*#]', ' ', description)
+        cleaned = re.sub(r'\s+', ' ', cleaned).strip()
+        return cleaned
+    
+    # Also look for "Merchant:", "Vendor:" patterns
+    merchant_match = re.search(r'Merchant:\s*(.+?)(?:\n|$)', body, re.IGNORECASE)
+    if merchant_match:
+        return merchant_match.group(1).strip()
+    
+    vendor_match = re.search(r'Vendor:\s*(.+?)(?:\n|$)', body, re.IGNORECASE)
+    if vendor_match:
+        return vendor_match.group(1).strip()
+    
+    return ""

@@ -49,6 +49,31 @@ class CapitalOneHandler(BaseBankHandler):
             r'savor\s*card',
         ]
 
+    def _safe_float(self, value, default=0.0) -> float:
+        """Safely convert value to float."""
+        if value is None:
+            return default
+        if isinstance(value, (int, float)):
+            return float(value)
+        if isinstance(value, str):
+            # Remove $, commas, and clean
+            cleaned = value.replace('$', '').replace(',', '').strip()
+            if cleaned == '' or cleaned == 'null':
+                return default
+            try:
+                return float(cleaned)
+            except ValueError:
+                return default
+        return default
+
+    def _safe_str(self, value, default="") -> str:
+        """Safely convert value to string."""
+        if value is None:
+            return default
+        if isinstance(value, str):
+            return value.strip()
+        return str(value)
+
     def can_handle(self, sender: str, subject: str, body: str) -> bool:
         combined = f"{sender} {subject} {body}".lower()
         for pattern in self.bank_patterns:
@@ -57,7 +82,7 @@ class CapitalOneHandler(BaseBankHandler):
                 return True
         return False
 
-    def llm_extract(self, sender: str, subject: str, body: str, llm_client) -> dict | None:
+    def llm_extract(self, sender: str, subject: str, body: str, llm_client) -> Optional[Dict]:
         """Extract via a targeted LLM prompt. Returns dict on success, None on failure."""
         try:
             prompt = _EXTRACT_PROMPT.format(body=body[:2000])
@@ -65,15 +90,20 @@ class CapitalOneHandler(BaseBankHandler):
             # Strip markdown fences if present
             clean = re.sub(r'```(?:json)?|```', '', response).strip()
             data = json.loads(clean)
-            amount = float(data.get("amount", 0) or 0)
+            
+            # Safe amount extraction
+            amount = data.get("amount", 0)
+            amount = self._safe_float(amount)
+            
             if amount <= 0:
                 logger.warning("CapitalOne LLM extract returned amount=0, will fall back to regex")
                 return None
+            
             result = {
-                "vendor": str(data.get("vendor", "Unknown") or "Unknown").strip(),
+                "vendor": self._safe_str(data.get("vendor", "Unknown"), "Unknown"),
                 "amount": amount,
-                "date": str(data.get("date", "") or "").strip(),
-                "card_last4": str(data.get("card_last4", "0000") or "0000").strip(),
+                "date": self._safe_str(data.get("date", "")),
+                "card_last4": self._safe_str(data.get("card_last4", "0000"), "0000"),
             }
             logger.info(f"CapitalOne LLM extracted: {result}")
             return result
@@ -84,71 +114,75 @@ class CapitalOneHandler(BaseBankHandler):
     def extract_transaction(self, sender: str, subject: str, body: str) -> dict:
         """Regex fallback extraction from Capital One email - CONSISTENT version."""
         result = {
-            "vendor": "Unknown",  # Default to "Unknown" instead of empty string
+            "vendor": "Unknown",
             "amount": 0.0,
             "date": "",
             "card_last4": "0000",
         }
 
+        if not body:
+            return result
+
         # First, try to find the merchant name - it's usually a line by itself after the amount
-        # Look for patterns where merchant is on its own line
         merchant_patterns = [
-            # Merchant on its own line after the amount line
             r'amount of\s+\$?\d+\.\d{2}.*?\n\s*([A-Z][A-Z\s&\'\-]+?)(?:\n|$)',
-            # Merchant after "at" or "towards"
             r'(?:at|towards)\s+([A-Z][A-Z\s&\'\-]+?)(?:\.|\n|$)',
-            # Merchant line with all caps (common in Capital One emails)
             r'\n\s*([A-Z][A-Z\s&\'\-]{3,})\s*\n',
-            # "MERCHANT: Name" pattern
             r'MERCHANT:\s*(.+?)(?:\n|$)',
+            r'Transaction Description:\s*(.+?)(?:\n|$)',
         ]
         
         for pattern in merchant_patterns:
             match = re.search(pattern, body, re.IGNORECASE | re.MULTILINE)
             if match:
                 vendor_raw = re.sub(r'\s+', ' ', match.group(1).strip())
-                # Clean up common issues
                 vendor_raw = re.sub(r'[^\w\s\&\-]', '', vendor_raw)
-                if len(vendor_raw) > 2 and vendor_raw.upper() != vendor_raw:  # Not just all caps abbreviations
-                    result["vendor"] = vendor_raw.title()
-                else:
-                    result["vendor"] = vendor_raw
-                logger.debug(f"CapitalOne vendor found: {result['vendor']}")
-                break
+                if vendor_raw:
+                    if len(vendor_raw) > 2 and vendor_raw.upper() != vendor_raw:
+                        result["vendor"] = vendor_raw.title()
+                    else:
+                        result["vendor"] = vendor_raw
+                    logger.debug(f"CapitalOne vendor found: {result['vendor']}")
+                    break
 
-        # Amount - multiple patterns to ensure we catch it
+        # Amount extraction with safe conversion
         amount_patterns = [
             r'same amount of\s+\$?(\d+\.\d{2})',
             r'amount of\s+\$?(\d+\.\d{2})',
             r'\$(\d+\.\d{2})\s+(?:was|has been|charged)',
             r'charged\s+\$?(\d+\.\d{2})',
             r'(\d+\.\d{2})\s+USD',
+            r'Purchase Amount:\s*\$?\s*(\d+\.\d{2})',
         ]
         for pattern in amount_patterns:
             match = re.search(pattern, body, re.IGNORECASE)
             if match:
-                result["amount"] = float(match.group(1))
-                logger.debug(f"CapitalOne amount found: ${result['amount']}")
-                break
+                result["amount"] = self._safe_float(match.group(1))
+                if result["amount"] > 0:
+                    logger.debug(f"CapitalOne amount found: ${result['amount']}")
+                    break
 
-        # Card last 4
+        # Card last 4 extraction with safe conversion
         card_patterns = [
             r'ending\s+in\s+(\d{4})',
             r'\.\.\.(\d{4})',
             r'\*{4}(\d{4})',
+            r'\*{8,}(\d{4})',
             r'card[:\s]+[*\d]*(\d{4})',
         ]
         for pattern in card_patterns:
             match = re.search(pattern, body, re.IGNORECASE)
             if match:
-                result["card_last4"] = match.group(1)
-                logger.debug(f"CapitalOne card found: ****{result['card_last4']}")
-                break
+                result["card_last4"] = self._safe_str(match.group(1), "0000")
+                if result["card_last4"] and result["card_last4"] != "0000":
+                    logger.debug(f"CapitalOne card found: ****{result['card_last4']}")
+                    break
 
-        # Date
+        # Date extraction with safe conversion
         date_patterns = [
             r'on\s+(\w+\.?\s+\d{1,2},\s+\d{4})',
             r'(\w+\.?\s+\d{1,2},\s+\d{4})',
+            r'Transaction Date:\s*(\w+\s+\d{1,2},\s+\d{4})',
             r'(\d{4}-\d{2}-\d{2})',
         ]
         for pattern in date_patterns:
@@ -157,7 +191,8 @@ class CapitalOneHandler(BaseBankHandler):
                 date_str = re.sub(r'\.\s', ' ', match.group(1).strip()).rstrip('.')
                 for fmt in ('%b %d, %Y', '%B %d, %Y', '%Y-%m-%d'):
                     try:
-                        result["date"] = datetime.strptime(date_str, fmt).strftime('%Y-%m-%d')
+                        dt = datetime.strptime(date_str, fmt)
+                        result["date"] = dt.strftime('%Y-%m-%d')
                         break
                     except ValueError:
                         continue
@@ -167,10 +202,9 @@ class CapitalOneHandler(BaseBankHandler):
 
         # If vendor is still "Unknown" but we have a subject line with merchant info
         if result["vendor"] == "Unknown" and subject:
-            # Try to extract from subject
             subject_match = re.search(r'(?:purchase|charge|transaction)(?:\s+at)?\s+(\w+)', subject, re.IGNORECASE)
             if subject_match:
-                result["vendor"] = subject_match.group(1).title()
+                result["vendor"] = self._safe_str(subject_match.group(1), "Unknown").title()
 
         logger.info(
             f"CapitalOne regex extracted: vendor={result['vendor']}, "
@@ -180,9 +214,3 @@ class CapitalOneHandler(BaseBankHandler):
 
     def get_bank_code(self) -> str:
         return "CAP1"
-    # In bank_rbc.py, bank_capital1.py, etc. - add this method:
-
-    def llm_extract(self, sender: str, subject: str, body: str, llm_client) -> Optional[Dict]:
-        """Extract transaction using LLM (preferred)."""
-        from .gmail.helpers  import extract_transaction_with_llm
-        return extract_transaction_with_llm(sender, subject, body, llm_client)

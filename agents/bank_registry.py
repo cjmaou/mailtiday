@@ -116,10 +116,9 @@ class BankRegistry:
 
         # Register Marketing handlers (these return None for transactions)
         try:
-            from .marketing_handler import MarketingHandler, NewsletterHandler, PromotionalHandler, DeadlineReminderHandler
+            from .marketing_handler import MarketingHandler, DeadlineReminderHandler
             self.register(DeadlineReminderHandler())  # Most specific first
-            self.register(PromotionalHandler())
-            self.register(NewsletterHandler())
+
             self.register(MarketingHandler())  # Most general last
             logger.info("Marketing handlers registered")
         except ImportError as e:

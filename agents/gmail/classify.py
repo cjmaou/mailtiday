@@ -1,48 +1,64 @@
 # ai_agent/agents/gmail/classify.py
 
-"""LLM-based email classification node."""
+"""LLM-based email classification node with self-learning pattern cache."""
+
 import json
 import logging
+import re
+from datetime import datetime
 from pathlib import Path
-from typing import Dict
+from typing import Dict, List, Optional
 
 from .state import GmailState
 from .helpers import (
     get_header, get_email_body, has_attachment,
     extract_forwarded_sender, parse_json_response,
-    _normalize_table_body,
+    _normalize_table_body, extract_vendor_from_description,
 )
+from .secure_pattern_cache import get_pattern_cache
+from .secure_loader import get_prompt, get_tier
+from .secure_loader import SecureLoader
+from .classification_chain import create_classification_chain
+
+_secure_loader = SecureLoader()
+
+
 
 logger = logging.getLogger(__name__)
 
 # Examples live in a JSON file next to this module so they accumulate over time
-# without requiring code edits. Path is resolved relative to this file.
 _EXAMPLES_FILE = Path(__file__).parent / "classification_examples.json"
+
+# Initialize pattern cache for self-learning
+_pattern_cache = get_pattern_cache()
 
 
 def _load_examples() -> list:
-    """Load classification examples from disk. Returns empty list if missing."""
-    try:
-        return json.loads(_EXAMPLES_FILE.read_text(encoding="utf-8"))
-    except Exception as e:
-        logger.warning(f"Could not load classification examples: {e}")
-        return []
+    """Load classification examples from secure storage."""
+    return _secure_loader.load_examples()
 
 
 def _save_example(snippet: str, description: str, result: dict) -> None:
-    """Append a new confirmed example to the examples file."""
+    """Append a new confirmed example to secure storage."""
     examples = _load_examples()
+    
     # Avoid exact duplicates
     if any(e.get("snippet") == snippet for e in examples):
         return
-    examples.append({"description": description, "snippet": snippet, "result": result})
-    try:
-        _EXAMPLES_FILE.write_text(
-            json.dumps(examples, indent=2, ensure_ascii=False), encoding="utf-8"
-        )
-        logger.info(f"Saved new classification example: {description}")
-    except Exception as e:
-        logger.warning(f"Could not save classification example: {e}")
+    
+    examples.append({
+        "description": description, 
+        "snippet": snippet, 
+        "result": result,
+        "created": datetime.now().isoformat()
+    })
+    
+    # Keep only last 500 examples to prevent file bloat
+    if len(examples) > 500:
+        examples = examples[-500:]
+    
+    _secure_loader.save_examples(examples)
+    logger.info(f"Saved new classification example: {description}")
 
 
 def _build_examples_block() -> str:
@@ -57,7 +73,13 @@ def _build_examples_block() -> str:
     return "\n".join(lines)
 
 
-_CLASSIFICATION_PROMPT_TEMPLATE = """Analyze this email and extract information. Return ONLY valid JSON.
+# Load prompts from secure loader (supports dev/community/pro/enterprise tiers)
+CLASSIFICATION_PROMPT_TEMPLATE = get_prompt('classification')
+EXTRACTION_RETRY_PROMPT = get_prompt('extraction_retry')
+
+# Fallback prompts if secure loader fails (development only)
+if not CLASSIFICATION_PROMPT_TEMPLATE:
+    CLASSIFICATION_PROMPT_TEMPLATE = """Analyze this email and extract information. Return ONLY valid JSON.
 
 From: {sender}
 Subject: {subject}
@@ -75,9 +97,9 @@ Return EXACTLY this JSON structure (use null if not found):
 
 RULES:
 - category:
-  * "bank_transaction" for credit card alerts, purchase notifications, bank statements, payment confirmations, invoice payments, billing receipts showing a dollar amount paid (even if phrased as "payment received" or "your invoice")
+  * "bank_transaction" for credit card alerts, purchase notifications, bank statements, payment confirmations
   * "vendor_receipt" for emails with PDF/image attachments that are receipts
-  * "marketing" for newsletters, promotions, course enrollments, sales, "last chance" emails, webinar invites, educational content trying to sell something
+  * "marketing" for newsletters, promotions, course enrollments, sales, "last chance" emails
   * "personal" for real people emailing you personally (non-promotional)
 
 - action:
@@ -86,18 +108,18 @@ RULES:
   * "read" for marketing (mark as read but keep in inbox)
   * "keep" for personal (leave unread)
 
-- amount: Extract the dollar amount (e.g., $271.42 → 271.42) — ONLY for bank_transaction
+- amount: Extract the dollar amount (e.g., $271.42 → 271.42)
 - vendor: Store name (e.g., "WINE & BEYOND SIGNAL", "Amazon", "Starbucks")
 
 EXAMPLES:
 {examples}
 
-IMPORTANT: Marketing emails (newsletters, promotions, course deadlines, sales) should have action="read".
+IMPORTANT: Marketing emails should have action="read".
 
 Return ONLY the JSON object."""
 
-
-EXTRACTION_RETRY_PROMPT = """An email was classified as a bank transaction but the amount or vendor could not be extracted.
+if not EXTRACTION_RETRY_PROMPT:
+    EXTRACTION_RETRY_PROMPT = """An email was classified as a bank transaction but the amount or vendor could not be extracted.
 Look carefully at the email body and extract the missing fields. Return ONLY valid JSON.
 
 From: {sender}
@@ -113,19 +135,27 @@ Return EXACTLY this JSON structure (use null if not found):
 }}
 
 Tips:
-- amount: look for Total:, YOUR TOTAL, Amount Paid, or any $X.XX value
-- vendor: the merchant or service description (e.g. "Account Payment", "Amazon", "Starbucks")
-- Column-spaced rows like "Account Payment   1   $20.95   $20.95" — rightmost dollar value is the total
-- "Payment Method: AMEX/VISA" confirms this is a real payment
+- amount: look for "Purchase Amount:", "Total:", "YOUR TOTAL", "Amount Paid:", or any $X.XX value
+- vendor: look for "Transaction Description:", "Merchant:", "Vendor:", "towards", or the merchant name
+- date: look for "Transaction Date:", "Date:", or date patterns like "June 05, 2026"
+- card_last4: look for "************" followed by 4 digits
+- For RBC emails: "Purchase Amount:" field contains the dollar amount
+- For RBC emails: "Transaction Description:" field contains the vendor name
 
 Return ONLY the JSON object."""
 
 
 def create_classify_node(llm_client):
-    """Create node that classifies emails using LLM."""
-
+    """Create node that classifies emails using Chain of Responsibility with LLM fallback."""
+    
+    # Initialize the classification chain
+    classification_chain = create_classification_chain(llm_client)
+    
+    # Keep reference to LLM client for fallback
+    _llm_client = llm_client
+    
     def classify_email(state: GmailState) -> Dict:
-        logger.info("gmail.classify › classifying emails with LLM")
+        logger.info("gmail.classify › classifying emails with Chain of Responsibility + LLM fallback")
         classified = []
         errors = []
 
@@ -139,82 +169,75 @@ def create_classify_node(llm_client):
                 forwarded_sender = extract_forwarded_sender(body)
                 effective_sender = forwarded_sender if forwarded_sender else sender
 
-                # Build prompt with current examples loaded fresh from disk each batch
-                prompt = _CLASSIFICATION_PROMPT_TEMPLATE.format(
-                    sender=effective_sender[:200],
-                    subject=subject[:200],
-                    body=body[:1500],
-                    examples=_build_examples_block(),
-                )
-
-                response = llm_client.generate(prompt)
-                logger.debug(f"LLM response: {response[:300]}")
-                data = parse_json_response(response)
-
-                amount = data.get("amount", 0)
-                try:
-                    amount = float(amount)
-                except (ValueError, TypeError):
-                    amount = 0
-
-                category = data.get("category", "other")
-                action = data.get("action", "")
-                vendor = data.get("vendor", "")
-
-                # If classified as a transaction but amount or vendor is missing,
-                # make a second focused LLM call — no regex fallback.
-                if category == "bank_transaction" and (amount == 0 or not vendor):
-                    logger.info("Missing fields after classify, retrying with extraction prompt...")
-                    retry_body = _normalize_table_body(get_email_body(msg, 3000))
-                    retry_prompt = EXTRACTION_RETRY_PROMPT.format(
+                # ============================================================
+                # STEP 1: Try Chain of Responsibility first
+                # ============================================================
+                email_data = {
+                    "sender": effective_sender,
+                    "subject": subject,
+                    "body": body,
+                    "has_attachment": has_att,
+                }
+                
+                chain_result = classification_chain.classify(email_data)
+                
+                category = chain_result.get("category", "other")
+                action = chain_result.get("action", "keep")
+                vendor = chain_result.get("vendor", "")
+                amount = chain_result.get("amount", 0)
+                date = chain_result.get("date", "")
+                card_last4 = chain_result.get("card_last4", "0000")
+                reason = chain_result.get("reason", "")
+                
+                # ============================================================
+                # STEP 2: If chain didn't get amount for bank_transaction, use LLM
+                # ============================================================
+                if category == "bank_transaction" and amount == 0:
+                    logger.info("Chain didn't extract amount, falling back to LLM")
+                    
+                    # Build prompt with examples
+                    prompt = CLASSIFICATION_PROMPT_TEMPLATE.format(
                         sender=effective_sender[:200],
                         subject=subject[:200],
-                        body=retry_body[:3000],
+                        body=body[:1500],
+                        examples=_build_examples_block(),
                     )
-                    retry_response = llm_client.generate(retry_prompt)
-                    retry_data = parse_json_response(retry_response)
-
-                    retry_amount = 0
-                    if amount == 0:
-                        try:
-                            retry_amount = float(retry_data.get("amount", 0) or 0)
-                        except (ValueError, TypeError):
-                            retry_amount = 0
-                        if retry_amount > 0:
-                            amount = retry_amount
-                            logger.info(f"LLM retry found amount: ${amount}")
-
-                    retry_vendor = ""
-                    if not vendor:
-                        retry_vendor = retry_data.get("vendor", "") or ""
-                        if retry_vendor:
-                            vendor = retry_vendor
-                            logger.info(f"LLM retry found vendor: {vendor}")
-
-                    # Fill in any other missing fields from the retry
-                    if not data.get("date") and retry_data.get("date"):
-                        data["date"] = retry_data["date"]
-                    if data.get("card_last4", "0000") == "0000" and retry_data.get("card_last4"):
-                        data["card_last4"] = retry_data["card_last4"]
-
-                    # Persist as a new example so this pattern is recognised next time
-                    # without needing a retry call at all.
+                    
+                    response = _llm_client.generate(prompt)
+                    logger.debug(f"LLM response: {response[:300]}")
+                    data = parse_json_response(response)
+                    
+                    amount = data.get("amount", 0)
+                    try:
+                        amount = float(amount)
+                    except (ValueError, TypeError):
+                        amount = 0
+                    
+                    vendor = data.get("vendor", "") or vendor
+                    category = data.get("category", category)
+                    action = data.get("action", action)
+                    date = data.get("date", date)
+                    card_last4 = data.get("card_last4", card_last4)
+                    reason = f"llm_fallback_{reason}"
+                    
+                    # If LLM succeeded, learn the pattern for next time
                     if amount > 0 and vendor:
-                        snippet = f"{subject} — {body[:120].strip()}"
-                        _save_example(
-                            snippet=snippet,
-                            description=f"Auto-learned: {vendor} ${amount} via retry",
-                            result={
-                                "category": "bank_transaction",
-                                "action": "generate",
-                                "amount": amount,
-                                "vendor": vendor,
-                            },
-                        )
-
-                # Ensure marketing emails get read action (mark as read, not archive)
+                        from .secure_pattern_cache import get_pattern_cache
+                        pattern_cache = get_pattern_cache()
+                        pattern_cache.learn(body, subject, {
+                            "vendor": vendor,
+                            "amount": amount,
+                            "category": category,
+                            "action": action,
+                            "date": date,
+                            "card_last4": card_last4
+                        })
+                        logger.info(f"📚 Learned pattern from LLM: {vendor} ${amount}")
+                
+                # ============================================================
+                # STEP 3: Ensure correct actions
+                # ============================================================
                 if category == "marketing" and action != "read":
-                    logger.info(f"Overriding action: {action} -> read for marketing email")
                     action = "read"
 
                 if not action:
@@ -225,7 +248,10 @@ def create_classify_node(llm_client):
                         "personal": "keep",
                     }
                     action = action_map.get(category, "read")
-
+                
+                # ============================================================
+                # STEP 4: Build classified entry
+                # ============================================================
                 classified.append({
                     "id": msg["id"],
                     "msg": msg,
@@ -235,12 +261,12 @@ def create_classify_node(llm_client):
                     "action": action,
                     "vendor": vendor,
                     "amount": amount,
-                    "date": data.get("date", ""),
-                    "card_last4": str(data.get("card_last4", "0000")),
-                    "reason": data.get("reason", ""),
+                    "date": date,
+                    "card_last4": str(card_last4),
+                    "reason": reason,
                 })
 
-                logger.info(f"📧 {msg['id'][:10]}... → category={category}, action={action}, amount=${amount:.2f}")
+                logger.info(f"📧 {msg['id'][:10]}... → {category}/{action} (${amount:.2f}) - {reason}")
 
             except Exception as e:
                 logger.error(f"Classify error: {e}")
