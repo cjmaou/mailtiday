@@ -334,7 +334,11 @@ class ReceiptGenerator(TransactionHandler):
         receipts_dir.mkdir(parents=True, exist_ok=True)
         
         # Clean vendor name for filename
-        clean_vendor = re.sub(r'[^A-Za-z0-9]', '_', context.vendor)[:30]
+        if context.vendor is None:
+            context.vendor = "Unknown"
+        clean_vendor = re.sub(r'[^A-Za-z0-9]', '_', str(context.vendor))[:30]
+        
+        
         clean_vendor = re.sub(r'_+', '_', clean_vendor).strip('_')
         
         if not clean_vendor:

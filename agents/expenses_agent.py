@@ -458,6 +458,14 @@ Return: {{"vendor": "store name", "total": 0.00, "tax": 0.00, "category": "food/
         return csv_path
 
     def _save_to_csv(self, data: Dict, csv_path: Path):
+        # Create file with headers if it doesn't exist
+        if not csv_path.exists():
+            with open(csv_path, 'w', newline='', encoding='utf-8') as f:
+                writer = csv.DictWriter(f, fieldnames=CSV_FIELDS)
+                writer.writeheader()
+            logger.info(f"Created new CSV file: {csv_path.name}")
+        
+        # Append the row
         row = {field: data.get(field, '') for field in CSV_FIELDS}
         with open(csv_path, 'a', newline='', encoding='utf-8') as f:
             csv.DictWriter(f, fieldnames=CSV_FIELDS).writerow(row)

@@ -24,3 +24,40 @@ pip install apscheduler
 $ python xgmail_token.py 
 ### add more gmail account
 update gmail_account_manager.py
+
+###
+python scripts/rebuild_prompts_enc.py
+CLASSIFICATION_PROMPT length: 1614
+EXTRACTION_RETRY_PROMPT length: 386
+✅ Updated /home/john/myrepo/ai_agent/agents/gmail/prompts.enc (3064 bytes)
+rm -f /home/john/myrepo/ai_agent/agents/gmail/structured_patterns.enc
+###
+# AI Agent Documentation
+
+## Contents
+
+- [PROMPT_EVOLUTION.md](PROMPT_EVOLUTION.md) - Evolution of the classification prompts
+- [ARCHITECTURE.md](ARCHITECTURE.md) - System architecture (to be added)
+- [TROUBLESHOOTING.md](TROUBLESHOOTING.md) - Common issues and fixes (to be added)
+
+## Key Learnings
+
+### Trade Confirmations vs Bank Transactions
+
+The system now correctly distinguishes between:
+- **Trade confirmations** (stocks, investments) → marketing/read, no receipt
+- **Bank transactions** (actual purchases) → bank_transaction/generate, receipt created
+
+### Prompt Structure
+
+Effective prompts need:
+1. Clear priority order (RULE 1, 2, 3...)
+2. Specific keywords for each category
+3. Concrete examples
+4. Explicit default behavior
+
+### Files Not in Git (Keep Local)
+
+- `prompts-license.env` - Your full prompts (IP)
+- `.env` - Configuration with encryption key
+- `*.enc` files - Machine-specific encrypted caches

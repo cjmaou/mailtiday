@@ -5,9 +5,7 @@ import logging
 from abc import ABC, abstractmethod
 from typing import Dict, Optional
 
-from .secure_pattern_cache import get_pattern_cache
-from .secure_pattern_loader import get_pattern_loader
-
+from .structured_pattern_cache import get_structured_cache
 
 logger = logging.getLogger(__name__)
 
@@ -36,164 +34,60 @@ class EmailHandler(ABC):
         pass
 
 
-class PatternCacheHandler(EmailHandler):
-    """Check pattern cache first (fast path, no LLM)."""
-    
-    def __init__(self, pattern_cache):
-        super().__init__()
-        self.pattern_cache = pattern_cache
-    
-    def _process(self, email_data: Dict) -> Optional[Dict]:
-        body = email_data.get("body", "")
-        subject = email_data.get("subject", "")
-        
-        cached = self.pattern_cache.get(body, subject)
-        if cached and cached.get("amount", 0) > 0:
-            logger.info(f"📚 CACHE HIT: {cached.get('vendor')} ${cached.get('amount')}")
-            return {
-                "category": cached.get("category", "bank_transaction"),
-                "action": cached.get("action", "generate"),
-                "vendor": cached.get("vendor", ""),
-                "amount": cached.get("amount", 0),
-                "date": cached.get("date", ""),
-                "card_last4": cached.get("card_last4", "0000"),
-                "reason": "cache_hit"
-            }
-        return None
-
-
-class TradeConfirmationHandler(EmailHandler):
-    """Skip trade confirmations - patterns from encrypted storage."""
+class StructuredPatternHandler(EmailHandler):
+    """Match email by STRUCTURE and extract using regex."""
     
     def __init__(self):
         super().__init__()
-        self.pattern_loader = get_pattern_loader()
-        self._config = None
-    
-    @property
-    def config(self):
-        if self._config is None:
-            self._config = self.pattern_loader.get_patterns("trade_confirmation")
-        return self._config
+        self.structured_cache = get_structured_cache()
     
     def _process(self, email_data: Dict) -> Optional[Dict]:
-        if not self.config:
+        sender = email_data.get("sender", "")
+        subject = email_data.get("subject", "")
+        body = email_data.get("body", "")
+        
+        pattern, extraction = self.structured_cache.get_pattern_with_fallback(sender, subject, body)
+        
+        if not pattern:
             return None
-            
-        body = email_data.get("body", "").lower()
-        subject = email_data.get("subject", "").lower()
-        combined = f"{subject} {body}"
         
-        # Check patterns
-        for pattern in self.config.get("patterns", []):
-            if re.search(pattern, combined):
-                logger.info(f"📊 Trade confirmation detected")
-                return {
-                    "category": self.config.get("category", "marketing"),
-                    "action": self.config.get("action", "read"),
-                    "vendor": "",
-                    "amount": 0.0,
-                    "date": "",
-                    "card_last4": "0000",
-                    "reason": "trade_confirmation"
-                }
+        if extraction.success and extraction.amount > 0:
+            logger.info(f"📐 STRUCTURED PATTERN: amount=${extraction.amount}, vendor={extraction.vendor}")
+            return {
+                "category": "bank_transaction",
+                "action": "generate",
+                "vendor": extraction.vendor,
+                "amount": extraction.amount,
+                "date": extraction.date,
+                "card_last4": extraction.card_last4,
+                "description": f"{extraction.vendor} ${extraction.amount:.2f}",
+                "reason": "structured_pattern_hit"
+            }
         
-        # Check phrases
-        for phrase in self.config.get("phrases", []):
-            if phrase in combined:
-                logger.info(f"📊 Trade confirmation detected (phrase)")
-                return {
-                    "category": self.config.get("category", "marketing"),
-                    "action": self.config.get("action", "read"),
-                    "vendor": "",
-                    "amount": 0.0,
-                    "date": "",
-                    "card_last4": "0000",
-                    "reason": "trade_confirmation_phrase"
-                }
-        
-        return None
+        # Pattern matched but no amount found (like marketing emails)
+        logger.info(f"📐 STRUCTURED PATTERN (no amount): {pattern.pattern_id}")
+        return {
+            "category": "marketing",
+            "action": "read",
+            "vendor": "",
+            "amount": 0.0,
+            "date": "",
+            "card_last4": "0000",
+            "description": "",
+            "reason": "structured_pattern_no_amount"
+        }
 
 
-class OrderConfirmationHandler(EmailHandler):
-    """Skip order confirmations without attachments."""
-    
-    PATTERNS = [
-        r'order\s*[#:]\s*\d+',
-        r'confirmation\s*[#:]\s*\d+',
-        r'thank you for your order',
-    ]
-    
-    def _process(self, email_data: Dict) -> Optional[Dict]:
-        body = email_data.get("body", "").lower()
-        subject = email_data.get("subject", "").lower()
-        has_attachment = email_data.get("has_attachment", False)
-        combined = f"{subject} {body}"
-        
-        for pattern in self.PATTERNS:
-            if re.search(pattern, combined):
-                if has_attachment:
-                    return {
-                        "category": "vendor_receipt",
-                        "action": "download",
-                        "vendor": "",
-                        "amount": 0.0,
-                        "date": "",
-                        "card_last4": "0000",
-                        "reason": "order_with_attachment"
-                    }
-                else:
-                    return {
-                        "category": "marketing",
-                        "action": "read",
-                        "vendor": "",
-                        "amount": 0.0,
-                        "date": "",
-                        "card_last4": "0000",
-                        "reason": "order_no_attachment"
-                    }
-        return None
 
-
-class MarketingEmailHandler(EmailHandler):
-    """Skip marketing/promotional emails."""
-    
-    PATTERNS = [
-        r'unsubscribe',
-        r'newsletter',
-        r'limited time',
-        r'last chance',
-        r'enrollment closes',
-        r'click here to join',
-    ]
-    
-    def _process(self, email_data: Dict) -> Optional[Dict]:
-        body = email_data.get("body", "").lower()
-        subject = email_data.get("subject", "").lower()
-        combined = f"{subject} {body}"
-        
-        for pattern in self.PATTERNS:
-            if re.search(pattern, combined):
-                logger.info(f"📧 Marketing email detected")
-                return {
-                    "category": "marketing",
-                    "action": "read",
-                    "vendor": "",
-                    "amount": 0.0,
-                    "date": "",
-                    "card_last4": "0000",
-                    "reason": "marketing"
-                }
-        return None
 
 
 class LLMFallbackHandler(EmailHandler):
     """Last resort - use LLM and learn from it."""
     
-    def __init__(self, llm_client, pattern_cache):
+    def __init__(self, llm_client, structured_cache):
         super().__init__()
         self.llm_client = llm_client
-        self.pattern_cache = pattern_cache
+        self.structured_cache = structured_cache
     
     def _process(self, email_data: Dict) -> Optional[Dict]:
         from .helpers import extract_transaction_with_llm
@@ -207,21 +101,21 @@ class LLMFallbackHandler(EmailHandler):
             self.llm_client
         )
         
-        # Learn from successful extraction
+        # Learn from successful extraction - store as structured pattern
         if result.get("amount", 0) > 0 and result.get("vendor"):
-            self.pattern_cache.learn(
-                email_data.get("body", ""),
-                email_data.get("subject", ""),
-                {
-                    "vendor": result.get("vendor"),
-                    "amount": result.get("amount"),
-                    "category": "bank_transaction",
-                    "action": "generate",
-                    "date": result.get("date", ""),
-                    "card_last4": result.get("card_last4", "0000")
-                }
+            # Create regex patterns based on where values were found
+            body = email_data.get("body", "")
+            amount_pattern = self._create_amount_pattern(body, result.get("amount", 0))
+            vendor_pattern = self._create_vendor_pattern(body, result.get("vendor", ""))
+            
+            self.structured_cache.learn_pattern(
+                sender=email_data.get("sender", ""),
+                subject=email_data.get("subject", ""),
+                body=body,
+                amount_pattern=amount_pattern,
+                vendor_pattern=vendor_pattern
             )
-            logger.info(f"📚 Learned new pattern: {result.get('vendor')} ${result.get('amount')}")
+            logger.info(f"📚 Learned new structured pattern: {result.get('vendor')} ${result.get('amount')}")
         
         return {
             "category": "bank_transaction" if result.get("amount", 0) > 0 else "other",
@@ -232,6 +126,33 @@ class LLMFallbackHandler(EmailHandler):
             "card_last4": result.get("card_last4", "0000"),
             "reason": "llm_fallback"
         }
+    
+    def _create_amount_pattern(self, body: str, amount: float) -> str:
+        """Create regex pattern to find amount in similar emails."""
+        amount_str = f"{amount:.2f}"
+        if amount_str in body:
+            idx = body.find(amount_str)
+            context = body[max(0, idx-40):min(len(body), idx+40)]
+            if 'Purchase Amount:' in context:
+                return r'Purchase Amount:\s*\$?(\d+\.\d{2})'
+            elif 'charged' in context:
+                return r'charged\s*\$?(\d+\.\d{2})'
+            elif 'Total:' in context:
+                return r'Total:\s*\$?(\d+\.\d{2})'
+        return r'\$\s*(\d+\.\d{2})'
+    
+    def _create_vendor_pattern(self, body: str, vendor: str) -> str:
+        """Create regex pattern to find vendor in similar emails."""
+        if vendor and vendor in body:
+            idx = body.find(vendor)
+            context = body[max(0, idx-50):min(len(body), idx+30)]
+            if 'Transaction Description:' in context:
+                return r'Transaction Description:\s*(.+?)(?:\n|$)'
+            elif 'Merchant:' in context:
+                return r'Merchant:\s*(.+?)(?:\n|$)'
+            elif 'towards' in context:
+                return r'towards\s+(.+?)(?:\.|\n|$)'
+        return r''
 
 
 class ClassificationChain:
@@ -239,29 +160,27 @@ class ClassificationChain:
     
     def __init__(self, llm_client=None):
         self.llm_client = llm_client
-        self.pattern_cache = get_pattern_cache()
+        self.structured_cache = get_structured_cache()
         self._chain = self._build_chain()
     
     def _build_chain(self):
-        pattern_handler = PatternCacheHandler(self.pattern_cache)
-        trade_handler = TradeConfirmationHandler()
-        order_handler = OrderConfirmationHandler()
-        marketing_handler = MarketingEmailHandler()
-        llm_handler = LLMFallbackHandler(self.llm_client, self.pattern_cache)
+        # Structured pattern handler (learns ALL email types)
+        structured_handler = StructuredPatternHandler()
         
-        pattern_handler.set_next(trade_handler)\
-                     .set_next(order_handler)\
-                     .set_next(marketing_handler)\
-                     .set_next(llm_handler)
+        # LLM fallback (last resort - also learns)
+        llm_handler = LLMFallbackHandler(self.llm_client, self.structured_cache)
         
-        return pattern_handler
+        # Simple chain
+        structured_handler.set_next(llm_handler)
+        
+        return structured_handler
     
     def classify(self, email_data: Dict) -> Dict:
         result = self._chain.handle(email_data)
         
         defaults = {
             "category": "other",
-            "action": "keep",
+            "action": "read",
             "vendor": "",
             "amount": 0.0,
             "date": "",

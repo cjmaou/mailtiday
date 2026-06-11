@@ -17,6 +17,8 @@ from pathlib import Path
 import os
 from pydantic import Field, SecretStr, computed_field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+from typing import Optional
+
 
 logger = logging.getLogger(__name__)
 
@@ -38,7 +40,7 @@ class Settings(BaseSettings):
     """
 
     model_config = SettingsConfigDict(
-        env_file=".env.yaml",
+        env_file=".env",
         env_file_encoding="utf-8",
         extra="ignore",
         case_sensitive=False,
@@ -95,7 +97,9 @@ class Settings(BaseSettings):
     schedule_notes_time:    str = "09:00"
 
     credit_cards_validation_tolerance: float = 2.00
-
+    encryption_key: str = ""
+    
+    
     # ------------------------------------------------------------------
     # Triage
     # ------------------------------------------------------------------

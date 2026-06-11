@@ -3,61 +3,36 @@
 import json
 import base64
 import logging
-import hashlib
-import platform
-import uuid
 from pathlib import Path
-from typing import Optional, Dict, List
+from typing import Dict, List, Optional
 from cryptography.fernet import Fernet
-from cryptography.hazmat.primitives import hashes
-from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
 
 logger = logging.getLogger(__name__)
 
 
 class SecureLoader:
-    """
-    Secure loader for ALL data:
-    - Prompts (prompts.enc)
-    - Classification examples (examples.enc)
-    - Patterns (classification_patterns.enc)
-    """
+    """Secure loader for prompts and examples using encryption key from settings."""
     
     def __init__(self):
         self.base_dir = Path(__file__).parent
-        self.machine_id = self._get_machine_id()
         self.cipher = self._get_cipher()
         self.tier = self._detect_tier()
         logger.info(f"SecureLoader initialized: tier={self.tier}")
     
-    def _get_machine_id(self) -> str:
-        """Get unique machine identifier."""
-        identifiers = [
-            platform.node(),
-            str(uuid.getnode()),
-            platform.machine(),
-        ]
-        try:
-            with open('/etc/machine-id', 'r') as f:
-                identifiers.append(f.read().strip())
-            logger.debug("Added machine-id from /etc/machine-id")
-        except:
-            pass
-        combined = "|".join(identifiers)
-        return hashlib.sha256(combined.encode()).hexdigest()[:32]
-    
     def _get_cipher(self) -> Fernet:
-        """Derive encryption key from machine ID."""
-        salt = b'ai_agent_permanent_salt_v2'
-        
-        kdf = PBKDF2HMAC(
-            algorithm=hashes.SHA256(),
-            length=32,
-            salt=salt,
-            iterations=100000,
-        )
-        key = base64.urlsafe_b64encode(kdf.derive(self.machine_id.encode()))
-        return Fernet(key)
+        """Get encryption cipher from settings."""
+        try:
+            from config.settings import get_settings
+            settings = get_settings()
+            key = settings.encryption_key
+            
+            if not key:
+                raise ValueError("ENCRYPTION_KEY not found in settings")
+            
+            return Fernet(key.encode())
+        except Exception as e:
+            logger.error(f"Failed to get encryption key: {e}")
+            raise
     
     def _detect_tier(self) -> str:
         """Detect tier based on license file."""
@@ -66,57 +41,6 @@ class SecureLoader:
         if Path.home().joinpath(".ai_agent/pro.license").exists():
             return "pro"
         return "community"
-    
-    # ========== PROMPTS ==========
-    
-    def load_prompt(self, name: str) -> str:
-        """Load a prompt by name."""
-        prompts = self._load_encrypted_file("prompts")
-        return prompts.get(name, "")
-    
-    def save_prompts(self, prompts: Dict):
-        """Save prompts to encrypted storage."""
-        self._save_encrypted_file("prompts", prompts)
-    
-    # ========== EXAMPLES (classification_examples.json) ==========
-    
-    def load_examples(self) -> List[Dict]:
-        """Load classification examples from encrypted storage."""
-        return self._load_encrypted_file("examples", default=[])
-    
-    def save_examples(self, examples: List[Dict]):
-        """Save classification examples to encrypted storage."""
-        self._save_encrypted_file("examples", examples)
-        logger.info(f"Saved encrypted examples ({len(examples)} entries)")
-    
-    def add_example(self, snippet: str, description: str, result: dict):
-        """Add a single example to encrypted storage."""
-        examples = self.load_examples()
-        
-        # Avoid duplicates
-        if any(e.get("snippet") == snippet for e in examples):
-            return
-        
-        examples.append({
-            "description": description,
-            "snippet": snippet,
-            "result": result,
-            "created": str(datetime.now())
-        })
-        
-        # Keep last 500 examples
-        if len(examples) > 500:
-            examples = examples[-500:]
-        
-        self.save_examples(examples)
-    
-    # ========== PATTERNS ==========
-    
-    def load_patterns(self) -> Dict:
-        """Load classification patterns from encrypted storage."""
-        return self._load_encrypted_file("classification_patterns", default={})
-    
-    # ========== INTERNAL METHODS ==========
     
     def _get_storage_path(self, base_name: str) -> Path:
         """Get storage path for encrypted file."""
@@ -150,16 +74,71 @@ class SecureLoader:
         except Exception as e:
             logger.error(f"Failed to save {name}: {e}")
     
-    # ========== BUILT-IN FALLBACKS ==========
+    # ========== Prompts ==========
     
     def _get_builtin_prompts(self) -> Dict:
-        """Fallback built-in prompts."""
+        """Built-in minimal prompts (only used if encrypted file is missing)."""
         return {
-            'classification': "Analyze this email. Return JSON with: category, vendor, amount, date, card_last4",
-            'extraction_retry': "Extract vendor and amount from this email. Return JSON."
+            'classification': 'Analyze this email. Return JSON with: category, action, vendor, amount, date, card_last4, description',
+            'extraction_retry': 'Extract vendor, amount, date, card_last4, description from this email. Return JSON.'
         }
     
-    # ========== FEATURE DETECTION ==========
+    def load_prompt(self, name: str) -> str:
+        """Load a prompt by name."""
+        # Try encrypted file first
+        encrypted_prompts = self._load_encrypted_file("prompts")
+        if encrypted_prompts and name in encrypted_prompts:
+            prompt = encrypted_prompts[name]
+            if prompt:
+                logger.debug(f"Loaded prompt '{name}' from encrypted file ({len(prompt)} chars)")
+                return prompt
+        
+        # Fallback to built-in (for development)
+        builtin = self._get_builtin_prompts()
+        result = builtin.get(name, "")
+        if result:
+            logger.warning(f"Using built-in prompt for '{name}' (encrypted file not found)")
+        return result
+    
+    def save_prompts(self, prompts: Dict):
+        """Save prompts to encrypted storage."""
+        self._save_encrypted_file("prompts", prompts)
+        logger.info(f"Saved encrypted prompts")
+    
+    # ========== Examples ==========
+    
+    def load_examples(self) -> List[Dict]:
+        """Load classification examples from encrypted storage."""
+        return self._load_encrypted_file("examples", default=[])
+    
+    def save_examples(self, examples: List[Dict]):
+        """Save classification examples to encrypted storage."""
+        self._save_encrypted_file("examples", examples)
+        logger.info(f"Saved encrypted examples ({len(examples)} entries)")
+    
+    def add_example(self, snippet: str, description: str, result: dict):
+        """Add a single example to encrypted storage."""
+        examples = self.load_examples()
+        
+        # Avoid duplicates
+        if any(e.get("snippet") == snippet for e in examples):
+            return
+        
+        from datetime import datetime
+        examples.append({
+            "description": description,
+            "snippet": snippet,
+            "result": result,
+            "created": datetime.now().isoformat()
+        })
+        
+        # Keep last 500 examples
+        if len(examples) > 500:
+            examples = examples[-500:]
+        
+        self.save_examples(examples)
+    
+    # ========== Feature Detection ==========
     
     def get_max_accounts(self) -> int:
         return {"community": 1, "pro": 5, "enterprise": 999}.get(self.tier, 1)
@@ -185,24 +164,25 @@ def get_secure_loader() -> SecureLoader:
 
 # Convenience functions
 def get_prompt(name: str) -> str:
+    """Get a protected prompt."""
     return get_secure_loader().load_prompt(name)
 
 
 def get_examples() -> List[Dict]:
+    """Get protected classification examples."""
     return get_secure_loader().load_examples()
 
 
 def save_examples(examples: List[Dict]):
+    """Save protected classification examples."""
     get_secure_loader().save_examples(examples)
 
 
 def add_example(snippet: str, description: str, result: dict):
+    """Add a new example to secure storage."""
     get_secure_loader().add_example(snippet, description, result)
 
 
-def get_patterns() -> Dict:
-    return get_secure_loader().load_patterns()
-
-
 def get_tier() -> str:
+    """Get current deployment tier."""
     return get_secure_loader().tier

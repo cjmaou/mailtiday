@@ -695,3 +695,9 @@ def extract_vendor_from_description(body: str) -> str:
         return vendor_match.group(1).strip()
     
     return ""
+def extract_description(data: dict) -> str:
+    """Safely extract description from LLM response."""
+    description = data.get("description", "")
+    if description is None:
+        return ""
+    return str(description).strip()
