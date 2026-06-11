@@ -13,6 +13,14 @@ find . -type f -name "*.pyc" -delete
 # find and delete windows files not needed
 find . -type f -name "*:Zone.Identifier" -delete
 
+## Amending a commit creates a brand new commit ID in your local history, while the remote server still holds your original, unamended commit.
+git add  . && git commit --amend --no-edit 
+###
+git push origin main --force-with-lease
+## or for shared with otherwise
+git pull origin main --rebase
+
+
 
 ###warning ignore
 PYTHONWARNINGS="ignore::langchain.utils.interactive_py.LangChainPendingDeprecationWarning" python3 -m unittest discover tests

@@ -13,6 +13,16 @@ logger = logging.getLogger(__name__)
 
 
 class TelegramAgent:
+
+    async def _error_handler(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
+        """Log errors without crashing the bot."""
+        error = context.error
+        if isinstance(error, (NetworkError, TimedOut, ConnectionError)):
+            logger.warning(f"Network error in Telegram bot: {error}")
+        else:
+            logger.error(f"Telegram bot error: {error}", exc_info=error)
+        return True
+
     """Telegram bot agent for receiving commands and sending results."""
 
     def __init__(self, settings, master_agent):
@@ -21,6 +31,7 @@ class TelegramAgent:
 
         self.application = Application.builder().token(self.settings.telegram_token).build()
         self.setup_handlers()
+        self.application.add_error_handler(self._error_handler)
         logger.info("TelegramAgent initialized successfully")
 
     # ------------------------------------------------------------------
