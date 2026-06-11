@@ -195,7 +195,7 @@ class GmailAccountManager:
         logger.info(f"[{config.account_name}] Initialising GmailAgent …")
 
         try:
-            agent = GmailAgent(account_settings, self._llm_client)
+            agent = GmailAgent(account_settings, self._llm_client, account_email=config.account_name, credentials_path=config.credentials)
             logger.info(f"[{config.account_name}] GmailAgent ready ✓")
             return agent
         except Exception as exc:
@@ -332,14 +332,23 @@ class GmailAccountManager:
 
     def list_accounts(self) -> List[Dict]:
         """Return a summary list useful for status/health checks."""
+        from .encrypted_token_manager import get_gmail_token
+        from pathlib import Path
+        
         summary = []
         for config in self._account_configs:
             token_path = Path(config.token)
             legacy_pickle_path = Path(config.token.replace('.json', '.pickle'))
             
-            # Count the account as authenticated if either the modern json or old pickle token exists
-            token_exists = token_path.exists() or legacy_pickle_path.exists()
+            # Check encrypted token first
+            encrypted_token = get_gmail_token(config.account_name)
+            token_exists = encrypted_token is not None
             creds_exist = Path(config.credentials).exists()
+            
+            # If encrypted token exists, consider it authenticated
+            # Otherwise check legacy tokens
+            if not token_exists:
+                token_exists = token_path.exists() or legacy_pickle_path.exists()
             
             summary.append({
                 "name": config.account_name,

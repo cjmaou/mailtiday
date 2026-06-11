@@ -1,7 +1,9 @@
-cd /home/john/myrepo/ai_agent/agents/gmail
+# Check if token was created
+ls -la ~/.ai_agent/tokens/cjm.enc
 
-# Add "purchase of $" to RULE 3
-sed -i 's/"purchase at"/"purchase at", "purchase of \\$"/g' prompts-license.env
-
-# Verify the change
-grep -n "purchase of" prompts-license.env
+# Check token content
+python -c "
+from agents.encrypted_token_manager import get_gmail_token
+token = get_gmail_token('cjm')
+print('Token keys:', list(token.keys()) if token else 'No token')
+"

@@ -4,6 +4,15 @@ $ for num in $(history | grep -E "git push|git pull" | awk '{print $1}' | sort -
 $ for num in $(history | grep -E "checkout|^[[:space:]]*[0-9]+[[:space:]]+ls" | awk '{print $1}' | sort -nr); do history -d  $num; done &&history
 # Install missing Google packages
 pip install --upgrade google-api-python-client google-auth-httplib2 google-auth-oauthlib
+# Find and delete all local __pycache__ folders
+find . -type d -name "__pycache__" -delete
+
+# Find and delete all local .pyc files
+find . -type f -name "*.pyc" -delete
+
+# find and delete windows files not needed
+find . -type f -name "*:Zone.Identifier" -delete
+
 
 ###warning ignore
 PYTHONWARNINGS="ignore::langchain.utils.interactive_py.LangChainPendingDeprecationWarning" python3 -m unittest discover tests

@@ -12,6 +12,8 @@ from google.oauth2.credentials import Credentials
 from google_auth_oauthlib.flow import InstalledAppFlow
 from googleapiclient.discovery import build
 from googleapiclient.errors import HttpError
+from .encrypted_token_manager import get_gmail_token, save_gmail_token
+
 
 logger = logging.getLogger(__name__)
 
@@ -20,9 +22,12 @@ class GmailAgent:
     
     SCOPES = ['https://www.googleapis.com/auth/gmail.modify']
     
-    def __init__(self, settings, llm_client):
+    def __init__(self, settings, llm_client, account_email=None, credentials_path=None):
         self.settings = settings
         self.llm_client = llm_client
+        self.account_email = account_email
+        self.credentials_path = credentials_path
+        self.credentials_path = credentials_path
         self.service = None
         self._authenticate()
     
@@ -31,7 +36,7 @@ class GmailAgent:
         creds = None
         
         token_path = Path(self.settings.gmail_token)
-        creds_path = Path(self.settings.gmail_credentials)
+        creds_path = Path(self.credentials_path) if self.credentials_path else Path(self.settings.gmail_credentials)
         
         # Backwards-compatibility fallback block:
         # If config is expecting a .json token but only a legacy .pickle token exists,
@@ -54,12 +59,37 @@ class GmailAgent:
                     creds = None
 
         # Standard Authentication Loop utilizing native JSON-based authorized user storage
-        if token_path.exists():
+        # Try encrypted token first
+        creds = None
+        encrypted_token = get_gmail_token(self.account_email)
+        
+        if encrypted_token:
+            try:
+                creds = Credentials.from_authorized_user_info(encrypted_token)
+                logger.info(f"✅ Gmail credentials loaded from encrypted storage for {self.account_email}")
+            except Exception as e:
+                logger.warning(f"Error loading encrypted token: {e}")
+        
+        # Fallback to file token (for migration)
+        if not creds and token_path.exists():
             try:
                 creds = Credentials.from_authorized_user_file(str(token_path), self.SCOPES)
-                logger.info("Gmail credentials loaded from token JSON")
+                logger.info("Gmail credentials loaded from token JSON (fallback)")
+                # Migrate to encrypted storage
+                if creds:
+                    token_info = {
+                        'token': creds.token,
+                        'refresh_token': creds.refresh_token,
+                        'token_uri': creds.token_uri,
+                        'client_id': creds.client_id,
+                        'client_secret': creds.client_secret,
+                        'scopes': creds.scopes,
+                    }
+                    save_gmail_token(self.account_email, token_info)
+                    logger.info(f"✅ Migrated token to encrypted storage for {self.account_email}")
             except Exception as e:
                 logger.warning(f"Error loading token from JSON: {e}")
+                creds = None
         
         # If no valid credentials, execute explicit OAuth interactive/refresh sequence
         if not creds or not creds.valid:
@@ -79,10 +109,23 @@ class GmailAgent:
                     creds = flow.run_local_server(port=8080)
                     logger.info("Gmail authentication completed on port 8080")
                 
-                # Save credentials using structured, native JSON output
+                # 
+                # Save to encrypted storage
+                token_info = {
+                    'token': creds.token,
+                    'refresh_token': creds.refresh_token,
+                    'token_uri': creds.token_uri,
+                    'client_id': creds.client_id,
+                    'client_secret': creds.client_secret,
+                    'scopes': creds.scopes,
+                }
+                save_gmail_token(self.account_email, token_info)
+                logger.info(f"✅ Saved encrypted token for {self.account_email}")
+                
+                # Also save to file for backward compatibility (optional)
                 with open(token_path, 'w') as token:
                     token.write(creds.to_json())
-                    logger.info("Saved fresh session context to token JSON")
+                    logger.info("Saved fallback token JSON")
                     
             except Exception as e:
                 logger.error(f"Authentication failed: {e}")
