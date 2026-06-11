@@ -21,6 +21,8 @@ git push origin main --force-with-lease
 git pull origin main --rebase
 
 
+### copy my file from wsl to host windows
+$ cpwin readme-agent.txt 
 
 ###warning ignore
 PYTHONWARNINGS="ignore::langchain.utils.interactive_py.LangChainPendingDeprecationWarning" python3 -m unittest discover tests
