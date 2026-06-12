@@ -11,10 +11,7 @@ from typing import Dict, List, Any
 
 from .credit_card_models import Transaction
 from .credit_card_base_parser import BaseParser
-from .credit_card_rbc_parser import RBCParser
-from .credit_card_capitalone_parser import CapitalOneParser
-from .credit_card_amex_parser import AmexParser
-from .credit_card_rogers_parser import RogersParser
+from .credit_card_chain import create_credit_card_chain
 from .credit_card_utils import categorize_transaction
 from .credit_card_snapshot import SnapshotDeduplicator
 from .credit_card_summary import CreditCardSummary
@@ -40,6 +37,7 @@ class CreditCardAgent:
         self.processed_dir = self.input_dir / 'processed'
         self.failed_dir = self.input_dir / 'failed'
         self.auto_categorize = getattr(settings, 'credit_cards_auto_categorize', True)
+        self.chain = create_credit_card_chain(self.llm_client)
 
         for d in (self.input_dir, self.output_dir, self.processed_dir, self.failed_dir):
             d.mkdir(parents=True, exist_ok=True)
@@ -48,13 +46,6 @@ class CreditCardAgent:
         self.billing = BillingPeriodHandler()
         
         # Initialize parsers
-        self.parsers = {
-            'rbc': RBCParser(),
-            'capital_one': CapitalOneParser(),
-            'capitalone': CapitalOneParser(),
-            'amex': AmexParser(),
-            'rogers': RogersParser(),
-        }
         
         # Initialize snapshot deduplicator
         tracking_file = self.output_dir / "processed_statements_snapshot.json"
@@ -273,42 +264,45 @@ class CreditCardAgent:
             return ""
 
     def _parse_statement(self, pdf_path: Path) -> List[Transaction]:
-        """Parse PDF using appropriate bank parser with cleaning"""
-        bank = self.billing.detect_bank(pdf_path)
+        """Parse PDF using chain of responsibility (self-learning)"""
         content = self._extract_pdf_text(pdf_path)
+        raw_content = self._extract_pdf_text_raw(pdf_path)
         
-        if not content:
+        if not content and not raw_content:
             logger.warning(f"No text extracted from {pdf_path.name}")
             return []
         
-        # Try to detect bank from content if filename detection failed
-        if bank == 'unknown':
-            if 'Capital One' in content or 'capitalone' in content.lower():
-                bank = 'capital_one'
-            elif 'RBC' in content or 'royal bank' in content.lower():
-                bank = 'rbc'
+        # Use raw content for LLM (preserves merchant names)
+        llm_content = raw_content if raw_content else content
         
-        parser = self.parsers.get(bank)
-        if parser:
-            transactions = parser.parse(content, pdf_path.name)
-            
-            # Clean merchant names in all transactions
-            for tx in transactions:
-                tx.merchant = self._clean_merchant_name(tx.merchant)
-                tx.original_description = self._remove_all_special_chars(tx.original_description)
+        results = self.chain.process_pdf(llm_content, pdf_path.name)
+        
+        if not results:
+            logger.warning(f"No transactions extracted from {pdf_path.name}")
+            return []
+        
+        # Convert TransactionResult to Transaction objects
+        transactions = []
+        for result in results:
+            if result.success and result.amount > 0:
+                tx = Transaction(
+                    date=result.date,
+                    bank=result.bank if hasattr(result, 'bank') else self._detect_bank(content, pdf_path.name),
+                    merchant=self._clean_merchant_name(result.merchant),
+                    category='other',
+                    amount=result.amount,
+                    currency=result.currency,
+                    original_description=self._remove_all_special_chars(result.original_description),
+                    is_credit=result.is_credit,
+                )
+                
                 if self.auto_categorize:
                     tx.category = self._clean_category(categorize_transaction(tx.merchant, tx.original_description))
-            
-            logger.info(f"{parser.get_bank_name()}: parsed {len(transactions)} transactions")
-            return transactions
-        else:
-            logger.warning(f"No parser found for bank: {bank} (file: {pdf_path.name})")
-            return []
-
-    # =========================================================
-    # SAVE TO CSV (WITH CLEANING)
-    # =========================================================
-
+                
+                transactions.append(tx)
+        
+        logger.info(f"Extracted {len(transactions)} transactions from {pdf_path.name}")
+        return transactions
     def _save_transactions(self, transactions: List[Transaction], year: int, month: int):
         """Save transactions to CSV with full cleaning"""
         out = self.output_dir / f"credit_details_{year}_{month:02d}.csv"
@@ -501,6 +495,26 @@ class CreditCardAgent:
         if summary.get('status') == 'success':
             return summary_generator.export_summary(summary)
         return None
+
+
+
+    def _extract_pdf_text_raw(self, pdf_path: Path) -> str:
+        """Extract raw text from PDF (no cleaning) for LLM parsing"""
+        if not PDFPLUMBER_AVAILABLE:
+            return ""
+        
+        try:
+            with pdfplumber.open(pdf_path) as pdf:
+                text = ""
+                for page in pdf.pages:
+                    page_text = page.extract_text()
+                    if page_text:
+                        # NO cleaning - keep raw for LLM
+                        text += page_text + "\n"
+                return text
+        except Exception as e:
+            logger.error(f"PDF extraction failed for {pdf_path.name}: {e}")
+            return ""
 
 
 __all__ = ['CreditCardAgent']

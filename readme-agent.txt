@@ -80,3 +80,11 @@ Effective prompts need:
 - `prompts-license.env` - Your full prompts (IP)
 - `.env` - Configuration with encryption key
 - `*.enc` files - Machine-specific encrypted caches
+
+### print first 3 lines
+import sys
+# Print script identification
+print("\n" + "=" * 60)
+with open(__file__) as f:
+    print(''.join(f.readlines()[:4]), end='')
+print("=" * 60 + "\n")
