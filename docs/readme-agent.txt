@@ -105,3 +105,9 @@ print("=" * 60 + "\n")
 2026-06-12 21:41:49,678 - __main__ - INFO -   Gmail [cjm]: ⚠️  needs first-time auth
 2026-06-12 21:41:49,678 - utils.scheduler - INFO - Scheduler loop started
 
+######################encrypted IP
+File	                            Used For	        Purpose
+agents/gmail/prompts.enc	        Gmail Agent	        Classifying emails (bank_transaction, marketing, etc.) and extracting transaction details
+agents/bank_prompt.enc	            Credit Card Agent	Parsing PDF bank statements (Amex, RBC, Capital One, Rogers)
+agents/credit_card_patterns.enc	    Credit Card Agent	Regex patterns for PDF parsing (fallback/backup)
+agents/classification_patterns.enc	Gmail Agent	        Trade confirmation detection patterns
