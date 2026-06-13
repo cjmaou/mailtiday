@@ -111,3 +111,22 @@ agents/gmail/prompts.enc	        Gmail Agent	        Classifying emails (bank_tr
 agents/bank_prompt.enc	            Credit Card Agent	Parsing PDF bank statements (Amex, RBC, Capital One, Rogers)
 agents/credit_card_patterns.enc	    Credit Card Agent	Regex patterns for PDF parsing (fallback/backup)
 agents/classification_patterns.enc	Gmail Agent	        Trade confirmation detection patterns
+
+=======
+#######
+Email Receipt (Gmail)
+    ↓
+agents/gmail/prompts.enc  ← Used here
+    ↓
+Extract vendor, amount, date
+    ↓
+Generate receipt file
+
+Credit Card PDF Statement
+    ↓
+agents/bank_prompt.enc  ← Used here
+    ↓
+Extract transactions from PDF
+    ↓
+Save to CSV
+########################
