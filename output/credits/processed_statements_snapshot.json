@@ -1,7 +1,7 @@
 {
   "613792e95fb2ff7acb4d9255bc9c135f": {
     "filename": "rbc2026-05-11.pdf",
-    "date": "2026-06-12T15:42:07.902328",
+    "date": "2026-06-12T22:00:27.157722",
     "bank": "rbc",
     "transaction_count": 32,
     "total_amount": 2142.7,
@@ -9,7 +9,7 @@
   },
   "e3d614d78ddbdc6ff2ed1260603957ae": {
     "filename": "capitalone-2026-05.pdf",
-    "date": "2026-06-12T15:42:08.406399",
+    "date": "2026-06-12T22:00:27.611524",
     "bank": "capital_one",
     "transaction_count": 12,
     "total_amount": 169.83,
@@ -17,7 +17,7 @@
   },
   "94379e35a4051c8f10cae98ece011ce0": {
     "filename": "rbc-MasterCard Statement-0698 2026-04-10.pdf",
-    "date": "2026-06-12T15:42:09.247866",
+    "date": "2026-06-12T22:00:28.427295",
     "bank": "rbc",
     "transaction_count": 18,
     "total_amount": 1545.35,
@@ -25,7 +25,7 @@
   },
   "4dd152500c45a487f3bd26cebcac4109": {
     "filename": "2026-05-14.pdf",
-    "date": "2026-06-12T15:42:10.526975",
+    "date": "2026-06-12T22:00:29.699758",
     "bank": "unknown",
     "transaction_count": 6,
     "total_amount": 397.76,

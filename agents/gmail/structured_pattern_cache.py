@@ -304,7 +304,7 @@ class StructuredPatternCache:
         else:
             result.success = False
             result.errors.append(f"Amount extraction failed: {missing_fields}")
-            logger.warning(f"❌ Pattern extraction failed: {missing_fields}")
+            logger.debug(f"Pattern extraction failed: {missing_fields}")
         
         return result
     

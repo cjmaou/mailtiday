@@ -63,8 +63,9 @@ class GmailAccountConfig:
 
     def __post_init__(self):
         # Normalise to absolute Path objects for consistent comparisons
-        self.credentials = str(Path(self.credentials).resolve())
-        self.token = str(Path(self.token).resolve())
+        # Expand the ~ symbol to the user home directory before resolving
+        self.credentials = str(Path(self.credentials).expanduser().resolve())
+        self.token = str(Path(self.token).expanduser().resolve())
 
         # Backwards compatibility fallback: if a legacy .pickle token exists
         # but the modern .json token doesn't, we can gracefully swap paths if handled downstream,
@@ -88,24 +89,24 @@ class GmailAccountConfig:
 GMAIL_ACCOUNTS: List[GmailAccountConfig] = [
     GmailAccountConfig(
         account_name="nych",
-        credentials=".credentials/nych_secret.json",
-        token=".credentials/nych_token.json",  # Swapped from .pickle to .json
+        credentials="~/.ai_agent/credentials/nych_secret.json",
+        token="~/.ai_agent/tokens/nych_token.json",  # Swapped from .pickle to .json
     ),
     GmailAccountConfig(
         account_name="hyaubry",
-        credentials=".credentials/hyaubry_secret.json",
-        token=".credentials/hyaubry_token.json",  
+        credentials="~/.ai_agent/credentials/hyaubry_secret.json",
+        token="~/.ai_agent/tokens/hyaubry_token.json",  
     ),
     GmailAccountConfig(
         account_name="cjm",
-        credentials=".credentials/cjm_secret.json",
-        token=".credentials/cjmc_token.json",  
+        credentials="~/.ai_agent/credentials/cjm_secret.json",
+        token="~/.ai_agent/tokens/cjmc_token.json",  
     ),
     # ── Add more accounts here ──────────────────────────────────────────────
     # GmailAccountConfig(
     #     account_name="side_project",
-    #     credentials=".credentials/account_side_project_credentials.json",
-    #     token=".credentials/account_side_project_token.json",
+    #     credentials="~/.ai_agent/credentials/account_side_project_credentials.json",
+    #     token="~/.ai_agent/tokens/account_side_project_token.json",
     # ),
 ]
 
@@ -146,6 +147,22 @@ class AccountSettings:
 # ──────────────────────────────────────────────────────────────────────────────
 
 class GmailAccountManager:
+
+    def auth_successful(self) -> bool:
+        """Return True if all authentication succeeded"""
+        return not self._auth_failed
+
+
+    def _validate_credentials(self, config: GmailAccountConfig) -> bool:
+        """Check if credentials file exists and log error if missing"""
+        creds_path = Path(config.credentials)
+        if not creds_path.exists():
+            logger.error(f"❌ MISSING CREDENTIALS for account '{config.account_name}'")
+            logger.error(f"   Expected: {creds_path}")
+            logger.error(f"   Please download OAuth client secret JSON from Google Cloud Console")
+            raise FileNotFoundError(f"Credentials file not found: {creds_path}")
+        return True
+
     """
     Manages one GmailAgent instance per configured account.
 
@@ -174,10 +191,11 @@ class GmailAccountManager:
         self._expenses_agent = expenses_agent
         self._account_configs: List[GmailAccountConfig] = accounts or GMAIL_ACCOUNTS
         self._agents: Dict[str, Any] = {}          # name → GmailAgent (lazily populated)
-        self._unified_agents: Dict[str, Any] = {}  # name → UnifiedGmailAgent (lazily populated)
+        self._unified_agents: Dict[str, Any] = {}
+        self._auth_failed = False  # name → UnifiedGmailAgent (lazily populated)
 
         # Ensure .credentials/ directory exists
-        Path(".credentials").mkdir(exist_ok=True)
+        # Path(".credentials").mkdir(exist_ok=True)  # Moved to ~/.ai_agent/credentials
 
         logger.info(
             f"GmailAccountManager initialised with {len(self._account_configs)} account(s): "
@@ -195,12 +213,14 @@ class GmailAccountManager:
         logger.info(f"[{config.account_name}] Initialising GmailAgent …")
 
         try:
+            logger.debug(f'Creating GmailAgent for {config.account_name} with credentials: {config.credentials}')
             agent = GmailAgent(account_settings, self._llm_client, account_email=config.account_name, credentials_path=config.credentials)
             logger.info(f"[{config.account_name}] GmailAgent ready ✓")
             return agent
         except Exception as exc:
-            logger.error(f"[{config.account_name}] GmailAgent init failed: {exc}")
-            return None
+            logger.error(f"❌ CRITICAL: GmailAgent init failed for {config.account_name}: {exc}")
+            self._auth_failed = True
+            raise RuntimeError(f"Gmail authentication failed for {config.account_name}: {exc}")
 
     def _build_unified_agent(self, config: GmailAccountConfig, gmail_agent):
         """Instantiate a UnifiedGmailAgent for the given account."""

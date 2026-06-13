@@ -23,6 +23,11 @@ git pull origin main --rebase
 
 ### copy my file from wsl to host windows
 $ cpwin readme-agent.txt 
+############################
+/home/john/myrepo/ai_agent/.credentials/hyaubry_secret.json
+/home/john/myrepo/ai_agent/.credentials/nych_secret.json
+/home/john/myrepo/ai_agent/.credentials/cjm_secret.json
+
 
 ###warning ignore
 PYTHONWARNINGS="ignore::langchain.utils.interactive_py.LangChainPendingDeprecationWarning" python3 -m unittest discover tests
@@ -81,6 +86,9 @@ Effective prompts need:
 - `.env` - Configuration with encryption key
 - `*.enc` files - Machine-specific encrypted caches
 
+###bash top 5 lines
+head -n 5 "$0"
+
 ### print first 3 lines
 import sys
 # Print script identification
@@ -88,3 +96,12 @@ print("\n" + "=" * 60)
 with open(__file__) as f:
     print(''.join(f.readlines()[:4]), end='')
 print("=" * 60 + "\n")
+
+
+#########################
+2026-06-12 21:41:49,676 - agents.encrypted_token_manager - INFO - Token manager initialized: /home/john/.ai_agent/tokens
+2026-06-12 21:41:49,678 - __main__ - INFO -   Gmail [nych]: ✓  authenticated
+2026-06-12 21:41:49,678 - __main__ - INFO -   Gmail [hyaubry]: ⚠️  needs first-time auth
+2026-06-12 21:41:49,678 - __main__ - INFO -   Gmail [cjm]: ⚠️  needs first-time auth
+2026-06-12 21:41:49,678 - utils.scheduler - INFO - Scheduler loop started
+

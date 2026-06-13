@@ -24,6 +24,16 @@ logger = logging.getLogger(__name__)
 
 
 class Settings(BaseSettings):
+
+    @property
+    def gmail_accounts(self) -> list:
+        """Parse GMAIL_ACCOUNTS JSON string."""
+        import json
+        try:
+            return json.loads(self.GMAIL_ACCOUNTS)
+        except:
+            return []
+
     """
     Central configuration for the AI Agent.
 
@@ -135,6 +145,7 @@ class Settings(BaseSettings):
     # Logging
     # ------------------------------------------------------------------
     log_level: str = "INFO"
+    GMAIL_ACCOUNTS: str = "[]"
     log_file:  str = "./logs/ai_agent.log"
 
     # ------------------------------------------------------------------
