@@ -21,9 +21,12 @@
 # Adding a new account
 # ────────────────────
 # 1. Drop <name>_credentials.json into .credentials/
-# 2. Add an entry to GMAIL_ACCOUNTS below (or load from .env / settings).
+# 2. Add an entry to GMAIL_ACCOUNTS in .env (JSON array — see load_accounts_from_settings).
 # 3. On the next run, run_local_server() will open a browser tab for that
 #    account only and save the token — existing tokens are untouched.
+#
+# Accounts are loaded exclusively via Settings (pydantic-settings reads
+# GMAIL_ACCOUNTS from .env).  No hardcoded list; no direct os.getenv() here.
 
 import logging
 import os
@@ -81,34 +84,82 @@ class GmailAccountConfig:
 
 
 # ──────────────────────────────────────────────────────────────────────────────
-# Canonical account list
+# Load accounts — single source of truth: Settings.gmail_accounts
 # ──────────────────────────────────────────────────────────────────────────────
-# Edit this list to add, remove, or disable accounts.
-# Paths are relative to the project root; __post_init__ resolves them.
 
-GMAIL_ACCOUNTS: List[GmailAccountConfig] = [
-    GmailAccountConfig(
-        account_name="nych",
-        credentials="~/.ai_agent/credentials/nych_secret.json",
-        token="~/.ai_agent/tokens/nych_token.json",  # Swapped from .pickle to .json
-    ),
-    GmailAccountConfig(
-        account_name="hyaubry",
-        credentials="~/.ai_agent/credentials/hyaubry_secret.json",
-        token="~/.ai_agent/tokens/hyaubry_token.json",  
-    ),
-    GmailAccountConfig(
-        account_name="cjm",
-        credentials="~/.ai_agent/credentials/cjm_secret.json",
-        token="~/.ai_agent/tokens/cjmc_token.json",  
-    ),
-    # ── Add more accounts here ──────────────────────────────────────────────
-    # GmailAccountConfig(
-    #     account_name="side_project",
-    #     credentials="~/.ai_agent/credentials/account_side_project_credentials.json",
-    #     token="~/.ai_agent/tokens/account_side_project_token.json",
-    # ),
-]
+def load_accounts_from_settings() -> List["GmailAccountConfig"]:
+    """
+    Build the canonical GmailAccountConfig list from Settings.
+
+    Settings.gmail_accounts parses the GMAIL_ACCOUNTS JSON string from .env:
+
+        GMAIL_ACCOUNTS='[
+          {"name":"personal","credentials":".credentials/personal_credentials.json","token":".credentials/personal_token.json"},
+          {"name":"work","credentials":".credentials/work_credentials.json","token":".credentials/work_token.json","enabled":false}
+        ]'
+
+    Note: Both "name" and "account_name" keys are accepted for backward compatibility.
+
+    No other env-var fallback is needed — pydantic-settings already handles
+    reading from .env, environment, and any secrets backend you configure.
+    """
+    from config.settings import get_settings
+
+    try:
+        settings = get_settings()
+    except Exception as exc:
+        logger.error(f"❌ Failed to load settings: {exc}")
+        return []
+
+    raw: list = settings.gmail_accounts  # already parsed from JSON by the property
+    if not raw:
+        logger.warning(
+            "⚠️  No Gmail accounts found in settings.\n"
+            "    Add GMAIL_ACCOUNTS JSON to your .env, for example:\n"
+            '    GMAIL_ACCOUNTS=\'[{"name":"personal","credentials":".credentials/personal_credentials.json",'
+            '"token":".credentials/personal_token.json"}]\''
+        )
+        return []
+
+    accounts: List[GmailAccountConfig] = []
+    for entry in raw:
+        try:
+            # Support both 'name' and 'account_name' keys for backward compatibility
+            name = entry.get("name") or entry.get("account_name")
+            if not name:
+                logger.error(f"❌ Skipping account entry: missing 'name' or 'account_name' key: {entry}")
+                continue
+            
+            credentials = entry.get("credentials")
+            token = entry.get("token")
+            
+            if not credentials:
+                logger.error(f"❌ Skipping account '{name}': missing 'credentials' key")
+                continue
+                
+            if not token:
+                logger.error(f"❌ Skipping account '{name}': missing 'token' key")
+                continue
+                
+            accounts.append(
+                GmailAccountConfig(
+                    account_name=name,
+                    credentials=credentials,
+                    token=token,
+                    enabled=entry.get("enabled", True),
+                )
+            )
+            logger.debug(f"✅ Loaded account: {name} (enabled={entry.get('enabled', True)})")
+            
+        except Exception as exc:
+            logger.error(f"❌ Skipping malformed account entry: {exc} - {entry}")
+
+    logger.info(f"✅ Loaded {len(accounts)} Gmail account(s) from settings: "
+                f"{[a.account_name for a in accounts]}")
+    return accounts
+
+
+GMAIL_ACCOUNTS: List[GmailAccountConfig] = load_accounts_from_settings()
 
 
 # ──────────────────────────────────────────────────────────────────────────────
@@ -147,22 +198,6 @@ class AccountSettings:
 # ──────────────────────────────────────────────────────────────────────────────
 
 class GmailAccountManager:
-
-    def auth_successful(self) -> bool:
-        """Return True if all authentication succeeded"""
-        return not self._auth_failed
-
-
-    def _validate_credentials(self, config: GmailAccountConfig) -> bool:
-        """Check if credentials file exists and log error if missing"""
-        creds_path = Path(config.credentials)
-        if not creds_path.exists():
-            logger.error(f"❌ MISSING CREDENTIALS for account '{config.account_name}'")
-            logger.error(f"   Expected: {creds_path}")
-            logger.error(f"   Please download OAuth client secret JSON from Google Cloud Console")
-            raise FileNotFoundError(f"Credentials file not found: {creds_path}")
-        return True
-
     """
     Manages one GmailAgent instance per configured account.
 
@@ -192,15 +227,26 @@ class GmailAccountManager:
         self._account_configs: List[GmailAccountConfig] = accounts or GMAIL_ACCOUNTS
         self._agents: Dict[str, Any] = {}          # name → GmailAgent (lazily populated)
         self._unified_agents: Dict[str, Any] = {}
-        self._auth_failed = False  # name → UnifiedGmailAgent (lazily populated)
-
-        # Ensure .credentials/ directory exists
-        # Path(".credentials").mkdir(exist_ok=True)  # Moved to ~/.ai_agent/credentials
+        self._auth_failed = False
 
         logger.info(
             f"GmailAccountManager initialised with {len(self._account_configs)} account(s): "
             f"{[c.account_name for c in self._account_configs]}"
         )
+
+    def auth_successful(self) -> bool:
+        """Return True if all authentication succeeded"""
+        return not self._auth_failed
+
+    def _validate_credentials(self, config: GmailAccountConfig) -> bool:
+        """Check if credentials file exists and log error if missing"""
+        creds_path = Path(config.credentials)
+        if not creds_path.exists():
+            logger.error(f"❌ MISSING CREDENTIALS for account '{config.account_name}'")
+            logger.error(f"   Expected: {creds_path}")
+            logger.error(f"   Please download OAuth client secret JSON from Google Cloud Console")
+            raise FileNotFoundError(f"Credentials file not found: {creds_path}")
+        return True
 
     # ── Internal helpers ─────────────────────────────────────────────────────
 
