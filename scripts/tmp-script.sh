@@ -1,92 +1,107 @@
-cat > /home/john/myrepo/ai_agent/scripts/view_enc_content.py << 'EOF'
+cat > /home/john/myrepo/ai_agent/scripts/show_patterns.py << 'EOF'
 #!/usr/bin/env python3
 # ============================================================
-# Script: view_enc_content.py
-# Purpose: Select and view decrypted content of .enc files
+# Script: show_patterns.py
+# Purpose: Display all cached patterns (classification, bank, structured)
 # ============================================================
-
-import sys
-print("\n" + "=" * 60)
-with open(__file__) as f:
-    print(''.join(f.readlines()[:5]), end='')
-print("=" * 60 + "\n")
 
 import sys
 sys.path.insert(0, '/home/john/myrepo/ai_agent')
 
 from pathlib import Path
-from config.settings import get_settings
-from cryptography.fernet import Fernet
 import json
+from cryptography.fernet import Fernet
+from config.settings import get_settings
 
-settings = get_settings()
-key = settings.encryption_key
-
-if not key:
-    print("❌ ENCRYPTION_KEY not found in settings")
-    sys.exit(1)
-
-cipher = Fernet(key.encode())
-
-# Find all .enc files
-enc_files = []
-for pattern in ['**/*.enc', '**/*.enc']:
-    enc_files.extend(Path('/home/john/myrepo/ai_agent/agents').glob(pattern))
-    enc_files.extend(Path('/home/john/myrepo/ai_agent/agents/gmail').glob(pattern))
-    enc_files.extend(Path('/home/john/.ai_agent/tokens').glob('*.enc'))
-
-# Remove duplicates
-enc_files = list(set(enc_files))
-
-print("📁 AVAILABLE .ENC FILES\n" + "-" * 40)
-for i, f in enumerate(enc_files):
-    rel_path = f.relative_to('/home/john/myrepo/ai_agent') if '/home/john/myrepo/ai_agent' in str(f) else f
-    size = f.stat().st_size
-    print(f"{i+1:2}. {rel_path} ({size} bytes)")
-
-print("\n" + "-" * 40)
-choice = input(f"Enter file number (1-{len(enc_files)}) or 'q' to quit: ").strip()
-
-if choice.lower() == 'q':
-    sys.exit(0)
-
-try:
-    idx = int(choice) - 1
-    if idx < 0 or idx >= len(enc_files):
-        print("❌ Invalid selection")
-        sys.exit(1)
+def main():
+    settings = get_settings()
+    key = settings.encryption_key
+    cipher = Fernet(key.encode())
     
-    enc_file = enc_files[idx]
-    print(f"\n📄 Decrypting: {enc_file.name}\n" + "=" * 60)
+    # 1. Classification Patterns (Trade Confirmation Detection)
+    print('=' * 60)
+    print('CLASSIFICATION PATTERNS (Trade Confirmation Detection)')
+    print('=' * 60)
     
-    encrypted = enc_file.read_bytes()
-    decrypted = cipher.decrypt(encrypted)
-    
-    # Try to parse as JSON
-    try:
+    patterns_file = Path('agents/classification_patterns.enc')
+    if patterns_file.exists():
+        encrypted = patterns_file.read_bytes()
+        decrypted = cipher.decrypt(encrypted)
         data = json.loads(decrypted)
-        print(json.dumps(data, indent=2, default=str))
-    except json.JSONDecodeError:
-        # Not JSON, show as text
-        print(decrypted.decode('utf-8', errors='ignore'))
+        
+        for cat, patterns in data.items():
+            print(f'\nCategory: {cat}')
+            print(f'  Action: {patterns.get("action", "read")}')
+            print(f'  Patterns:')
+            for p in patterns.get('patterns', []):
+                print(f'    - {p}')
+            print(f'  Phrases:')
+            for p in patterns.get('phrases', []):
+                print(f'    - {p}')
+    else:
+        print('No classification patterns file')
     
-    print("\n" + "=" * 60)
+    # 2. Bank Patterns (Credit Card Statement Parsing)
+    print('\n' + '=' * 60)
+    print('BANK PATTERNS (Credit Card Statement Parsing)')
+    print('=' * 60)
     
-    # Ask if user wants to save to file
-    save = input("Save to file? (y/n): ").strip().lower()
-    if save == 'y':
-        output_file = Path(f"/tmp/{enc_file.stem}_decrypted.txt")
-        with open(output_file, 'w') as f:
-            try:
-                json.dump(data, f, indent=2, default=str)
-            except:
-                f.write(decrypted.decode('utf-8', errors='ignore'))
-        print(f"✅ Saved to {output_file}")
+    bank_file = Path('agents/credit_card_patterns.enc')
+    if bank_file.exists():
+        encrypted = bank_file.read_bytes()
+        decrypted = cipher.decrypt(encrypted)
+        data = json.loads(decrypted)
+        
+        for bank, patterns in data.items():
+            print(f'\nBank: {bank.upper()}')
+            print(f'  Currency: {patterns.get("currency", "CAD")}')
+            print(f'  Patterns:')
+            for p in patterns.get('patterns', []):
+                print(f'    - {p[:80]}...')
+    else:
+        print('No bank patterns file')
     
-except Exception as e:
-    print(f"❌ Error: {e}")
+    # 3. Structured Patterns (Self-Learned from LLM)
+    print('\n' + '=' * 60)
+    print('STRUCTURED PATTERNS (Self-Learned from LLM)')
+    print('=' * 60)
+    
+    cache_file = Path('gmail/structured_patterns.enc')
+    if cache_file.exists():
+        try:
+            encrypted = cache_file.read_bytes()
+            decrypted = cipher.decrypt(encrypted)
+            data = json.loads(decrypted)
+            patterns = data.get('patterns', [])
+            
+            if patterns:
+                print(f'Total learned patterns: {len(patterns)}')
+                for i, p in enumerate(patterns[:5]):
+                    print(f'\nPattern {i+1}:')
+                    print(f'  Pattern ID: {p.get("pattern_id", "unknown")}')
+                    print(f'  Bank: {p.get("bank_name", "unknown")}')
+                    print(f'  Indicators: {p.get("indicators", [])}')
+                    print(f'  Uses: {p.get("uses", 0)}')
+                    print(f'  Confidence: {p.get("confidence", 0)}')
+                if len(patterns) > 5:
+                    print(f'\n... and {len(patterns) - 5} more patterns')
+            else:
+                print('No learned patterns yet - will populate as LLM succeeds')
+        except Exception as e:
+            print(f'Could not decrypt structured patterns: {e}')
+    else:
+        print('No structured patterns file yet - will be created on first LLM success')
+    
+    print('\n' + '=' * 60)
+    print('SUMMARY: Agent can work without LLM using these patterns!')
+    print('=' * 60)
+
+if __name__ == "__main__":
+    main()
 EOF
 
-chmod +x /home/john/myrepo/ai_agent/scripts/view_enc_content.py
+chmod +x /home/john/myrepo/ai_agent/scripts/show_patterns.py
 
-python3 /home/john/myrepo/ai_agent/scripts/view_enc_content.py
+echo "✅ Script saved to: /home/john/myrepo/ai_agent/scripts/show_patterns.py"
+echo ""
+echo "Run it with: python scripts/show_patterns.py"

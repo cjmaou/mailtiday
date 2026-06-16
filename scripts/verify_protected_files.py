@@ -75,7 +75,7 @@ else:
 # Also verify the agent can load them
 print("\n📖 TESTING AGENT LOADING...")
 try:
-    from agents.gmail.secure_loader import get_prompt
+    from gmail.secure_loader import get_prompt
     prompt = get_prompt("classification")
     print(f"✅ Gmail prompt loaded: {len(prompt)} chars")
 except Exception as e:

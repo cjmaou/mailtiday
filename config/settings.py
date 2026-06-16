@@ -1,39 +1,19 @@
 # ai_agent/config/settings.py
 #
 # Requires: pip install pydantic-settings
-# (already present if you have langchain/langgraph installed)
-#
-# Multi-account Gmail note
-# ────────────────────────
-# Per-account credentials & token paths now live in GmailAccountConfig
-# (agents/gmail_account_manager.py).  The two legacy shims gmail_credentials
-# and gmail_token are kept here for any code that still references them, but
-# the canonical source of truth for multi-account work is the GMAIL_ACCOUNTS
-# list in gmail_account_manager.py.
 
+import json
 import logging
 from functools import lru_cache
 from pathlib import Path
 import os
 from pydantic import Field, SecretStr, computed_field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
-from typing import Optional
-
 
 logger = logging.getLogger(__name__)
 
 
 class Settings(BaseSettings):
-
-    @property
-    def gmail_accounts(self) -> list:
-        """Parse GMAIL_ACCOUNTS JSON string."""
-        import json
-        try:
-            return json.loads(self.GMAIL_ACCOUNTS)
-        except:
-            return []
-
     """
     Central configuration for the AI Agent.
 
@@ -76,16 +56,20 @@ class Settings(BaseSettings):
     llm_timeout_summary: int = 120
 
     # ------------------------------------------------------------------
-    # Gmail — legacy single-account fields (kept for backward compat).
-    # Multi-account work uses GmailAccountConfig in gmail_account_manager.py.
     # ------------------------------------------------------------------
-    gmail_credentials_file: str = "credentials.json"
-    gmail_token_file:       str = "token.pickle"
+    # Encryption
+    # ------------------------------------------------------------------
+    encryption_key: str = ""
 
-    # Directory that holds all per-account credential files.
-    # GmailAccountConfig paths are resolved relative to CWD, so this is
-    # informational / can be used by scripts that drop new credential files.
-    gmail_credentials_dir:  str = ".credentials"
+    # ------------------------------------------------------------------
+    # Gmail — account list, loaded from .env as a JSON array string.
+    # ------------------------------------------------------------------
+    # Format in .env (single line or multi-line with line continuation):
+    #
+    #   GMAIL_ACCOUNTS=[{"account_name":"nych","credentials":"/home/john/.ai_agent/credentials/nych_secret.json","token":"/home/john/.ai_agent/tokens/nych.enc","enabled":true},{"account_name":"hyaubry","credentials":"/home/john/.ai_agent/credentials/hyaubry_secret.json","token":"/home/john/.ai_agent/tokens/hyaubry.enc","enabled":true}]
+    #
+    # To disable an account without removing it, set "enabled": false.
+    gmail_accounts: str = "[]"
 
     # ------------------------------------------------------------------
     # Email processing behaviour
@@ -107,9 +91,7 @@ class Settings(BaseSettings):
     schedule_notes_time:    str = "09:00"
 
     credit_cards_validation_tolerance: float = 2.00
-    encryption_key: str = ""
-    
-    
+
     # ------------------------------------------------------------------
     # Triage
     # ------------------------------------------------------------------
@@ -145,7 +127,6 @@ class Settings(BaseSettings):
     # Logging
     # ------------------------------------------------------------------
     log_level: str = "INFO"
-    GMAIL_ACCOUNTS: str = "[]"
     log_file:  str = "./logs/ai_agent.log"
 
     # ------------------------------------------------------------------
@@ -209,11 +190,22 @@ class Settings(BaseSettings):
 
     @computed_field
     @property
-    def credentials_dir(self) -> str:
-        """Absolute path to the shared .credentials/ directory."""
-        path = Path(self.gmail_credentials_dir).resolve()
-        path.mkdir(parents=True, exist_ok=True)
-        return str(path)
+    def gmail_account_configs(self) -> list[dict]:
+        """
+        Parse GMAIL_ACCOUNTS from .env and return a list of account dicts.
+
+        Each dict has keys: account_name, credentials, token, enabled.
+        Used by GmailAccountManager to build GmailAccountConfig instances.
+        """
+        try:
+            parsed = json.loads(self.gmail_accounts)
+            if not isinstance(parsed, list):
+                logger.error("GMAIL_ACCOUNTS must be a JSON array — got %s", type(parsed))
+                return []
+            return parsed
+        except json.JSONDecodeError as e:
+            logger.error("Failed to parse GMAIL_ACCOUNTS from .env: %s", e)
+            return []
 
     # ── Canonical agent-facing aliases ──────────────────────────────────────
 
@@ -226,24 +218,6 @@ class Settings(BaseSettings):
     @property
     def expenses_dir(self) -> str:
         return self.output_expenses_dir
-
-    # ── Legacy single-account shims (backward compat) ────────────────────────
-
-    @property
-    def gmail_credentials(self) -> str:
-        """
-        Legacy shim — returns the default single-account credentials path.
-        Prefer GmailAccountConfig.credentials for multi-account work.
-        """
-        return self.gmail_credentials_file
-
-    @property
-    def gmail_token(self) -> str:
-        """
-        Legacy shim — returns the default single-account token path.
-        Prefer GmailAccountConfig.token for multi-account work.
-        """
-        return self.gmail_token_file
 
     @property
     def telegram_token(self) -> str:
@@ -285,7 +259,7 @@ class Settings(BaseSettings):
         logger.debug("Settings loaded:")
         logger.debug(f"  llm_url                    : {self.llm_url}")
         logger.debug(f"  llm_model                  : {self.llm_model}")
-        logger.debug(f"  gmail_credentials_dir      : {self.gmail_credentials_dir}")
+        logger.debug(f"  gmail_accounts count       : {len(self.gmail_account_configs)}")
         logger.debug(f"  email_check_interval       : {self.email_check_interval}s")
         logger.debug(f"  mark_non_important_as_read : {self.mark_non_important_as_read}")
         logger.debug(f"  telegram_bot_token         : {self.telegram_bot_token}")

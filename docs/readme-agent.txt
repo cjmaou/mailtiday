@@ -13,6 +13,9 @@ find . -type f -name "*.pyc" -delete
 # find and delete windows files not needed
 find . -type f -name "*:Zone.Identifier" -delete
 
+find . \( -type d -name "__pycache__" -o -type f -name "*.pyc" -o -type f -name "*:Zone.Identifier" \) -delete
+
+
 ## Amending a commit creates a brand new commit ID in your local history, while the remote server still holds your original, unamended commit.
 git add  . && git commit --amend --no-edit 
 ###

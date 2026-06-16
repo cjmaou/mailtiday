@@ -15,7 +15,7 @@ from .helpers import (
     extract_transaction_with_llm,
     mark_email_read, extract_amount_from_text
 )
-from ..bank_registry import get_bank_handler
+from agents.bank_registry import get_bank_handler
 
 logger = logging.getLogger(__name__)
 

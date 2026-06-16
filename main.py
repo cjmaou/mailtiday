@@ -7,9 +7,9 @@ from pathlib import Path
 from logging.handlers import RotatingFileHandler
 
 from config.settings import get_settings
-from agents.master_agent import MasterAgent
+from master_agent import MasterAgent
 from agents.telegram_agent import TelegramAgent
-from agents.gmail_account_manager import GmailAccountManager
+from gmail import GmailAccountManager
 
 # Suppress verbose httpx and telegram logs
 logging.getLogger("httpx").setLevel(logging.WARNING)
@@ -190,7 +190,6 @@ def main() -> None:
         logger.info(f"LLM URL            : {settings.llm_url}")
         logger.info(f"Notes directory    : {settings.notes_input_dir}")
         logger.info(f"Receipts directory : {settings.receipts_dir}")
-        logger.info(f"Credentials dir    : {settings.credentials_dir}")
 
         # 2. Master agent
         master_agent = MasterAgent(settings)

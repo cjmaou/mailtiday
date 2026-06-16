@@ -21,12 +21,9 @@
 # Adding a new account
 # ────────────────────
 # 1. Drop <name>_credentials.json into .credentials/
-# 2. Add an entry to GMAIL_ACCOUNTS in .env (JSON array — see load_accounts_from_settings).
+# 2. Add an entry to GMAIL_ACCOUNTS below (or load from .env / settings).
 # 3. On the next run, run_local_server() will open a browser tab for that
 #    account only and save the token — existing tokens are untouched.
-#
-# Accounts are loaded exclusively via Settings (pydantic-settings reads
-# GMAIL_ACCOUNTS from .env).  No hardcoded list; no direct os.getenv() here.
 
 import logging
 import os
@@ -66,9 +63,8 @@ class GmailAccountConfig:
 
     def __post_init__(self):
         # Normalise to absolute Path objects for consistent comparisons
-        # Expand the ~ symbol to the user home directory before resolving
-        self.credentials = str(Path(self.credentials).expanduser().resolve())
-        self.token = str(Path(self.token).expanduser().resolve())
+        self.credentials = str(Path(self.credentials).resolve())
+        self.token = str(Path(self.token).resolve())
 
         # Backwards compatibility fallback: if a legacy .pickle token exists
         # but the modern .json token doesn't, we can gracefully swap paths if handled downstream,
@@ -84,82 +80,54 @@ class GmailAccountConfig:
 
 
 # ──────────────────────────────────────────────────────────────────────────────
-# Load accounts — single source of truth: Settings.gmail_accounts
+# Account list — built from settings, not hardcoded
 # ──────────────────────────────────────────────────────────────────────────────
+# Accounts are defined in .env as GMAIL_ACCOUNTS (JSON array).
+# See config/settings.py → gmail_account_configs for the format.
+# GmailAccountManager.build_from_settings() reads them at runtime.
 
-def load_accounts_from_settings() -> List["GmailAccountConfig"]:
+def build_account_configs(settings) -> List[GmailAccountConfig]:
     """
-    Build the canonical GmailAccountConfig list from Settings.
+    Build GmailAccountConfig list from settings.gmail_account_configs.
 
-    Settings.gmail_accounts parses the GMAIL_ACCOUNTS JSON string from .env:
-
-        GMAIL_ACCOUNTS='[
-          {"name":"personal","credentials":".credentials/personal_credentials.json","token":".credentials/personal_token.json"},
-          {"name":"work","credentials":".credentials/work_credentials.json","token":".credentials/work_token.json","enabled":false}
-        ]'
-
-    Note: Both "name" and "account_name" keys are accepted for backward compatibility.
-
-    No other env-var fallback is needed — pydantic-settings already handles
-    reading from .env, environment, and any secrets backend you configure.
+    Each entry in GMAIL_ACCOUNTS (.env) must have:
+      account_name  — short label ("nych", "hyaubry", …)
+      credentials   — absolute path to the OAuth client-secret JSON
+      token         — absolute path where the token JSON will be cached
+      enabled       — true/false (optional, defaults to true)
     """
-    from config.settings import get_settings
+    configs = []
+    raw = settings.gmail_account_configs  # already parsed list[dict]
 
-    try:
-        settings = get_settings()
-    except Exception as exc:
-        logger.error(f"❌ Failed to load settings: {exc}")
-        return []
-
-    raw: list = settings.gmail_accounts  # already parsed from JSON by the property
     if not raw:
         logger.warning(
-            "⚠️  No Gmail accounts found in settings.\n"
-            "    Add GMAIL_ACCOUNTS JSON to your .env, for example:\n"
-            '    GMAIL_ACCOUNTS=\'[{"name":"personal","credentials":".credentials/personal_credentials.json",'
-            '"token":".credentials/personal_token.json"}]\''
+            "GMAIL_ACCOUNTS is empty in .env — no Gmail accounts will be loaded. "
+            "Add at least one account to enable Gmail processing."
         )
-        return []
+        return configs
 
-    accounts: List[GmailAccountConfig] = []
     for entry in raw:
-        try:
-            # Support both 'name' and 'account_name' keys for backward compatibility
-            name = entry.get("name") or entry.get("account_name")
-            if not name:
-                logger.error(f"❌ Skipping account entry: missing 'name' or 'account_name' key: {entry}")
-                continue
-            
-            credentials = entry.get("credentials")
-            token = entry.get("token")
-            
-            if not credentials:
-                logger.error(f"❌ Skipping account '{name}': missing 'credentials' key")
-                continue
-                
-            if not token:
-                logger.error(f"❌ Skipping account '{name}': missing 'token' key")
-                continue
-                
-            accounts.append(
-                GmailAccountConfig(
-                    account_name=name,
-                    credentials=credentials,
-                    token=token,
-                    enabled=entry.get("enabled", True),
-                )
+        name = entry.get("account_name", "").strip()
+        creds = entry.get("credentials", "").strip()
+        token = entry.get("token", "").strip()
+        enabled = entry.get("enabled", True)
+
+        if not name or not creds or not token:
+            logger.warning(
+                "Skipping malformed GMAIL_ACCOUNTS entry (missing account_name, "
+                "credentials, or token): %s", entry
             )
-            logger.debug(f"✅ Loaded account: {name} (enabled={entry.get('enabled', True)})")
-            
-        except Exception as exc:
-            logger.error(f"❌ Skipping malformed account entry: {exc} - {entry}")
+            continue
 
-    logger.info(f"✅ Loaded {len(accounts)} Gmail account(s) from settings: "
-                f"{[a.account_name for a in accounts]}")
-    return accounts
+        configs.append(GmailAccountConfig(
+            account_name=name,
+            credentials=creds,
+            token=token,
+            enabled=enabled,
+        ))
+        logger.debug("Loaded Gmail account config: %s (enabled=%s)", name, enabled)
 
-
-GMAIL_ACCOUNTS: List[GmailAccountConfig] = load_accounts_from_settings()
+    return configs
 
 
 # ──────────────────────────────────────────────────────────────────────────────
@@ -207,7 +175,7 @@ class GmailAccountManager:
     >>> results = manager.process_all(max_results=50)
     """
 
-    def __init__(self, base_settings, llm_client, expenses_agent=None, accounts: Optional[List[GmailAccountConfig]] = None):
+    def __init__(self, base_settings, llm_client, accounts: Optional[List[GmailAccountConfig]] = None):
         """
         Parameters
         ----------
@@ -215,85 +183,40 @@ class GmailAccountManager:
             The global Settings singleton (from config.settings.get_settings()).
         llm_client:
             The LLM client instance shared by all agents.
-        expenses_agent:
-            The ExpensesAgent instance used by UnifiedGmailAgent for receipt processing.
-            If None, receipt/expense processing is skipped.
         accounts:
-            Override the default GMAIL_ACCOUNTS list — useful in tests.
+            Override account list — useful in tests. When None, accounts are
+            loaded from GMAIL_ACCOUNTS in .env via base_settings.
         """
         self._base_settings = base_settings
         self._llm_client = llm_client
-        self._expenses_agent = expenses_agent
-        self._account_configs: List[GmailAccountConfig] = accounts or GMAIL_ACCOUNTS
-        self._agents: Dict[str, Any] = {}          # name → GmailAgent (lazily populated)
-        self._unified_agents: Dict[str, Any] = {}
-        self._auth_failed = False
+        self._account_configs: List[GmailAccountConfig] = (
+            accounts if accounts is not None
+            else build_account_configs(base_settings)
+        )
+        self._agents: Dict[str, Any] = {}
 
         logger.info(
             f"GmailAccountManager initialised with {len(self._account_configs)} account(s): "
             f"{[c.account_name for c in self._account_configs]}"
         )
 
-    def auth_successful(self) -> bool:
-        """Return True if all authentication succeeded"""
-        return not self._auth_failed
-
-    def _validate_credentials(self, config: GmailAccountConfig) -> bool:
-        """Check if credentials file exists and log error if missing"""
-        creds_path = Path(config.credentials)
-        if not creds_path.exists():
-            logger.error(f"❌ MISSING CREDENTIALS for account '{config.account_name}'")
-            logger.error(f"   Expected: {creds_path}")
-            logger.error(f"   Please download OAuth client secret JSON from Google Cloud Console")
-            raise FileNotFoundError(f"Credentials file not found: {creds_path}")
-        return True
-
     # ── Internal helpers ─────────────────────────────────────────────────────
 
     def _build_agent(self, config: GmailAccountConfig):
         """Instantiate (and authenticate) a GmailAgent for the given config."""
         # Import here to avoid circular imports at module level
-        from agents.gmail_agent import GmailAgent
+        from gmail.gmail_agent import GmailAgent
 
         account_settings = AccountSettings(self._base_settings, config)
         logger.info(f"[{config.account_name}] Initialising GmailAgent …")
 
         try:
-            logger.debug(f'Creating GmailAgent for {config.account_name} with credentials: {config.credentials}')
-            agent = GmailAgent(account_settings, self._llm_client, account_email=config.account_name, credentials_path=config.credentials)
+            agent = GmailAgent(account_settings, self._llm_client)
             logger.info(f"[{config.account_name}] GmailAgent ready ✓")
             return agent
         except Exception as exc:
-            logger.error(f"❌ CRITICAL: GmailAgent init failed for {config.account_name}: {exc}")
-            self._auth_failed = True
-            raise RuntimeError(f"Gmail authentication failed for {config.account_name}: {exc}")
-
-    def _build_unified_agent(self, config: GmailAccountConfig, gmail_agent):
-        """Instantiate a UnifiedGmailAgent for the given account."""
-        from agents.gmail.agent import UnifiedGmailAgent
-        account_settings = AccountSettings(self._base_settings, config)
-        try:
-            unified = UnifiedGmailAgent(
-                settings=account_settings,
-                gmail_agent=gmail_agent,
-                expenses_agent=self._expenses_agent,
-                llm_client=self._llm_client,
-            )
-            logger.info(f"[{config.account_name}] UnifiedGmailAgent ready ✓")
-            return unified
-        except Exception as exc:
-            logger.error(f"[{config.account_name}] UnifiedGmailAgent init failed: {exc}")
+            logger.error(f"[{config.account_name}] GmailAgent init failed: {exc}")
             return None
-
-    def _get_unified_agent(self, config: GmailAccountConfig):
-        """Return (or lazily create) the UnifiedGmailAgent for this account."""
-        name = config.account_name
-        if name not in self._unified_agents:
-            gmail_agent = self._get_agent(config)
-            if gmail_agent is None:
-                return None
-            self._unified_agents[name] = self._build_unified_agent(config, gmail_agent)
-        return self._unified_agents[name]
 
     def _get_agent(self, config: GmailAccountConfig):
         """Return (or lazily create) the agent for this account config."""
@@ -305,13 +228,7 @@ class GmailAccountManager:
     # ── Public API ───────────────────────────────────────────────────────────
 
     def process_all(self, max_results: int = 50) -> Dict[str, Dict]:
-        """Run the full UnifiedGmailAgent pipeline on every enabled account.
-
-        Each account goes through: fetch → classify → download → generate →
-        process → unimportant → keep → collect.  Falls back to the legacy
-        process_emails() if UnifiedGmailAgent cannot be initialised (e.g.
-        expenses_agent not wired up yet).
-        """
+        """Run process_emails() on every enabled account."""
         results: Dict[str, Dict] = {}
 
         for config in self._account_configs:
@@ -319,42 +236,27 @@ class GmailAccountManager:
                 logger.info(f"[{config.account_name}] Skipped (disabled)")
                 continue
 
+            agent = self._get_agent(config)
+            if agent is None:
+                results[config.account_name] = {
+                    "status": "error",
+                    "message": "Agent failed to initialise — check credentials",
+                    "processed": 0,
+                    "marked_read": 0,
+                }
+                continue
+
             logger.info(f"[{config.account_name}] Processing emails …")
             try:
-                unified = self._get_unified_agent(config)
-                if unified is not None:
-                    result = unified.run(max_results=max_results)
-                    results[config.account_name] = result
-                    logger.info(
-                        f"[{config.account_name}] Done — "
-                        f"scanned={result.get('scanned', '?')} "
-                        f"receipts={result.get('receipts_saved', '?')} "
-                        f"expenses_total=${result.get('expenses_total', 0):.2f}"
-                    )
-                else:
-                    # Fallback: unified agent unavailable, run legacy pipeline
-                    logger.warning(
-                        f"[{config.account_name}] UnifiedGmailAgent unavailable, "
-                        "falling back to legacy process_emails()"
-                    )
-                    agent = self._get_agent(config)
-                    if agent is None:
-                        results[config.account_name] = {
-                            "status": "error",
-                            "message": "Agent failed to initialise — check credentials",
-                            "processed": 0,
-                            "marked_read": 0,
-                        }
-                        continue
-                    result = agent.process_emails(max_results=max_results)
-                    results[config.account_name] = result
-                    logger.info(
-                        f"[{config.account_name}] Done — "
-                        f"processed={result.get('processed', '?')} "
-                        f"marked_read={result.get('marked_read', '?')}"
-                    )
+                result = agent.process_emails(max_results=max_results)
+                results[config.account_name] = result
+                logger.info(
+                    f"[{config.account_name}] Done — "
+                    f"processed={result.get('processed', '?')} "
+                    f"marked_read={result.get('marked_read', '?')}"
+                )
             except Exception as exc:
-                logger.error(f"[{config.account_name}] process_all() raised: {exc}", exc_info=True)
+                logger.error(f"[{config.account_name}] process_emails() raised: {exc}")
                 results[config.account_name] = {
                     "status": "error",
                     "message": str(exc),
@@ -398,23 +300,14 @@ class GmailAccountManager:
 
     def list_accounts(self) -> List[Dict]:
         """Return a summary list useful for status/health checks."""
-        from .encrypted_token_manager import get_gmail_token
-        from pathlib import Path
-        
         summary = []
         for config in self._account_configs:
             token_path = Path(config.token)
             legacy_pickle_path = Path(config.token.replace('.json', '.pickle'))
             
-            # Check encrypted token first
-            encrypted_token = get_gmail_token(config.account_name)
-            token_exists = encrypted_token is not None
+            # Count the account as authenticated if either the modern json or old pickle token exists
+            token_exists = token_path.exists() or legacy_pickle_path.exists()
             creds_exist = Path(config.credentials).exists()
-            
-            # If encrypted token exists, consider it authenticated
-            # Otherwise check legacy tokens
-            if not token_exists:
-                token_exists = token_path.exists() or legacy_pickle_path.exists()
             
             summary.append({
                 "name": config.account_name,
