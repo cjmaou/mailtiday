@@ -82,14 +82,14 @@ except Exception as e:
     print(f"❌ Failed to load Gmail prompt: {e}")
 
 try:
-    from agents.secure_bank_loader import get_bank_prompt
+    from credit_cards.secure_bank_loader import get_bank_prompt
     bank_prompt = get_bank_prompt("extraction")
     print(f"✅ Bank prompt loaded: {len(bank_prompt)} chars")
 except Exception as e:
     print(f"❌ Failed to load bank prompt: {e}")
 
 try:
-    from agents.bank_pattern_loader import get_bank_pattern_loader
+    from credit_cards.bank_pattern_loader import get_bank_pattern_loader
     patterns = get_bank_pattern_loader()
     print(f"✅ Bank patterns loaded: {len(patterns.get_all_patterns())} banks")
 except Exception as e:

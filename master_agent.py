@@ -7,7 +7,7 @@ from typing import Any, Dict, Optional, TypedDict
 from langgraph.graph import END, StateGraph
 
 from gmail import GmailAccountManager
-from agents.credit_card_agent import CreditCardAgent
+from credit_cards import CreditCardAgent
 from agents.notes_agent import NotesAgent
 from agents.expenses_agent import ExpensesAgent
 from utils.llm_utils import LLMClient

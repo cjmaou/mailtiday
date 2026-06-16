@@ -60,3 +60,6 @@ htmlcov/
 .credentials/
 __init__/
 **/*Zone.Identifier
+**/*.zip
+**/*.tar.gz
+
