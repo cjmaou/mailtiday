@@ -8,8 +8,8 @@ from langgraph.graph import END, StateGraph
 
 from gmail import GmailAccountManager
 from credit_cards import CreditCardAgent
-from agents.notes_agent import NotesAgent
-from agents.expenses_agent import ExpensesAgent
+from notes import NotesAgent
+from expenses import ExpensesAgent
 from utils.llm_utils import LLMClient
 from utils.file_utils import FileManager
 from utils.email_utils import EmailProcessor
