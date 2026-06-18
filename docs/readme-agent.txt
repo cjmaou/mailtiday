@@ -15,6 +15,7 @@ find . -type f -name "*:Zone.Identifier" -delete
 
 find . \( -type d -name "__pycache__" -o -type f -name "*.pyc" -o -type f -name "*:Zone.Identifier" \) -delete
 
+tree -I "scripts|input|output|tests|logs|docs|__init*"
 
 ## Amending a commit creates a brand new commit ID in your local history, while the remote server still holds your original, unamended commit.
 git add  . && git commit --amend --no-edit 
@@ -23,6 +24,8 @@ git push origin main --force-with-lease
 ## or for shared with otherwise
 git pull origin main --rebase
 
+###bash top 5 lines
+head -n 5 "$0" 
 
 ### copy my file from wsl to host windows
 $ cpwin readme-agent.txt 
@@ -89,8 +92,7 @@ Effective prompts need:
 - `.env` - Configuration with encryption key
 - `*.enc` files - Machine-specific encrypted caches
 
-###bash top 5 lines
-head -n 5 "$0"
+
 
 ### print first 3 lines
 import sys
@@ -133,3 +135,29 @@ Extract transactions from PDF
     ↓
 Save to CSV
 ########################
+python scripts/show_prompts.py --add \
+    --name "Security Alerts" \
+    --patterns "security alert,suspicious activity,login attempt,password change,2fa code" \
+    --description "Security-related notifications" \
+    --action mark_read \
+    --priority 5
+
+python scripts/show_prompts.py --add \
+    --name "Account Notifications" \
+    --patterns "account notification,service alert,maintenance notice,payment reminder" \
+    --description "Account service notifications" \
+    --action mark_read \
+    --priority 5
+
+python scripts/show_prompts.py --add \
+    --name "System Updates" \
+    --patterns "software update,system upgrade,new version,feature update" \
+    --description "Software system updates" \
+    --action mark_read \
+    --priority 5
+python scripts/show_prompts.py --edit \
+    --id Google_Security_Alerts \
+    --patterns "Google Account,sign-in to your Google Account,Windows device,secure your account,new sign-in,Google security,Google alert,Google sign-in,Google login" \
+    --description "Google account security notifications - mark as read" \
+    --action mark_read \
+    --priority 3

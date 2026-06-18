@@ -62,9 +62,11 @@ class GmailAccountConfig:
     enabled: bool = True
 
     def __post_init__(self):
-        # Normalise to absolute Path objects for consistent comparisons
-        self.credentials = str(Path(self.credentials).resolve())
-        self.token = str(Path(self.token).resolve())
+        # expanduser first so ~ resolves, then resolve() makes it absolute.
+        # This handles paths like ~/.ai_agent/credentials/account_personal_token.json
+        # coming straight from .env without modification.
+        self.credentials = str(Path(self.credentials).expanduser().resolve())
+        self.token = str(Path(self.token).expanduser().resolve())
 
         # Backwards compatibility fallback: if a legacy .pickle token exists
         # but the modern .json token doesn't, we can gracefully swap paths if handled downstream,
@@ -148,6 +150,7 @@ class AccountSettings:
         self._config = account_config
 
     # ── Fields GmailAgent reads directly ────────────────────────────────────
+
     @property
     def gmail_credentials(self) -> str:
         return self._config.credentials
@@ -156,7 +159,21 @@ class AccountSettings:
     def gmail_token(self) -> str:
         return self._config.token
 
+    @property
+    def gmail_sender_cache(self) -> str:
+        """
+        Per-account sender importance cache under ~/.ai_agent/credentials/.
+        Derived robustly from the token filename so "token" appearing elsewhere
+        in the path never causes a double-replace.
+
+        e.g. ~/.ai_agent/credentials/account_personal_token.json
+          →  ~/.ai_agent/credentials/account_personal_token_sender_cache.json
+        """
+        token = Path(self._config.token).expanduser().resolve()
+        return str(token.parent / f"{token.stem}_sender_cache{token.suffix}")
+
     # ── Forward everything else to the real settings object ─────────────────
+
     def __getattr__(self, name: str):
         return getattr(self._base, name)
 
@@ -204,8 +221,10 @@ class GmailAccountManager:
 
     def _build_agent(self, config: GmailAccountConfig):
         """Instantiate (and authenticate) a GmailAgent for the given config."""
-        # Import here to avoid circular imports at module level
-        from gmail.gmail_agent import GmailAgent
+        # Relative import avoids depending on how the package root is named.
+        # If this file lives at ai_agent/agents/gmail_account_manager.py and
+        # gmail_agent.py is at ai_agent/agents/gmail_agent.py, this is correct.
+        from .gmail_agent import GmailAgent
 
         account_settings = AccountSettings(self._base_settings, config)
         logger.info(f"[{config.account_name}] Initialising GmailAgent …")

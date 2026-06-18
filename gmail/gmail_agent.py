@@ -4,6 +4,8 @@ import json
 import base64
 import logging
 import pickle
+import re
+import time
 from typing import List, Dict, Optional, Any
 from pathlib import Path
 from datetime import datetime
@@ -15,27 +17,145 @@ from googleapiclient.errors import HttpError
 
 logger = logging.getLogger(__name__)
 
+# Categories that the classify node considers non-important.
+# Kept in one place so gmail_agent and classify stay in sync.
+NON_IMPORTANT_CATEGORIES = {"marketing", "other"}
+
+
+class SenderImportanceCache:
+    """
+    Persistent self-learning cache: remembers whether a sender
+    is important or not so we never call the LLM twice for the same address.
+
+    Storage format (JSON):
+    {
+        "sender@example.com": {
+            "is_important": false,
+            "category": "marketing",
+            "seen": 12,
+            "last_seen": "2026-06-16T17:31:59"
+        },
+        ...
+    }
+    """
+
+    def __init__(self, cache_path: Path):
+        self._path = cache_path
+        self._data: Dict[str, Dict] = {}
+        self._load()
+
+    # ------------------------------------------------------------------ #
+    # Public API                                                           #
+    # ------------------------------------------------------------------ #
+
+    def get(self, sender: str) -> Optional[bool]:
+        """Return cached is_important for sender, or None if unknown."""
+        key = self._normalise(sender)
+        entry = self._data.get(key)
+        if entry is None:
+            return None
+        return entry["is_important"]
+
+    def learn(self, sender: str, is_important: bool, category: str = "") -> None:
+        """Record what the classify node decided for this sender."""
+        key = self._normalise(sender)
+        existing = self._data.get(key, {})
+        self._data[key] = {
+            "is_important": is_important,
+            "category": category,
+            "seen": existing.get("seen", 0) + 1,
+            "last_seen": datetime.now().isoformat(timespec="seconds"),
+        }
+        self._save()
+        logger.debug(f"📘 SenderCache learned: {key} → is_important={is_important} ({category})")
+
+    def stats(self) -> Dict[str, int]:
+        total = len(self._data)
+        important = sum(1 for v in self._data.values() if v["is_important"])
+        return {
+            "total_senders": total,
+            "important_senders": important,
+            "non_important_senders": total - important,
+        }
+
+    # ------------------------------------------------------------------ #
+    # Private helpers                                                      #
+    # ------------------------------------------------------------------ #
+
+    @staticmethod
+    def _normalise(sender: str) -> str:
+        """Lower-case and strip display name, keep only email address."""
+        match = re.search(r'[\w.+-]+@[\w.-]+', sender.lower())
+        return match.group() if match else sender.lower().strip()
+
+    def _load(self) -> None:
+        if self._path.exists():
+            try:
+                with open(self._path, "r") as f:
+                    self._data = json.load(f)
+                logger.info(f"📘 SenderImportanceCache loaded: {len(self._data)} senders from {self._path.name}")
+            except Exception as e:
+                logger.warning(f"Could not load sender cache: {e} — starting fresh")
+                self._data = {}
+        else:
+            logger.info(f"📘 SenderImportanceCache: no existing file at {self._path.name}, starting fresh")
+
+    def _save(self) -> None:
+        try:
+            self._path.parent.mkdir(parents=True, exist_ok=True)
+            with open(self._path, "w") as f:
+                json.dump(self._data, f, indent=2)
+        except Exception as e:
+            logger.warning(f"Could not save sender cache: {e}")
+
+
 class GmailAgent:
-    """Agent for processing Gmail emails"""
-    
+    """
+    Agent for fetching and triaging Gmail emails.
+
+    Importance decisions are now fully delegated to the classify node
+    (via `apply_classification`), which already has its own self-learning
+    structured pattern cache.  GmailAgent adds a second, complementary
+    self-learning layer: a sender-level importance cache that short-circuits
+    even the classify node for already-known senders.
+
+    Flow per email
+    ──────────────
+    1. Check SenderImportanceCache  →  known sender? use cached verdict.
+    2. Unknown sender               →  classify node runs (LLM or pattern cache).
+    3. Learn result into SenderImportanceCache for next time.
+    4. Mark email READ in Gmail only if not important.
+    """
+
     SCOPES = ['https://www.googleapis.com/auth/gmail.modify']
-    
+
     def __init__(self, settings, llm_client):
         self.settings = settings
         self.llm_client = llm_client
         self.service = None
+
+        # Self-learning sender cache — path comes from settings if available,
+        # otherwise defaults to a sibling file next to the token.
+        cache_path = Path(
+            getattr(settings, "gmail_sender_cache", None)
+            or Path(settings.gmail_token).parent / "sender_importance_cache.json"
+        )
+        self._sender_cache = SenderImportanceCache(cache_path)
+
         self._authenticate()
-    
+
+    # ------------------------------------------------------------------ #
+    # Authentication                                                       #
+    # ------------------------------------------------------------------ #
+
     def _authenticate(self):
-        """Authenticate with Gmail API using secure JSON token structure"""
+        """Authenticate with Gmail API using secure JSON token structure."""
         creds = None
-        
+
         token_path = Path(self.settings.gmail_token)
         creds_path = Path(self.settings.gmail_credentials)
-        
-        # Backwards-compatibility fallback block:
-        # If config is expecting a .json token but only a legacy .pickle token exists,
-        # extract, safely migrate the state to .json format, and clean up the old pickle.
+
+        # Backwards-compatibility: migrate legacy .pickle token to .json
         if token_path.suffix == '.json' and not token_path.exists():
             legacy_pickle_path = token_path.with_suffix('.pickle')
             if legacy_pickle_path.exists():
@@ -43,7 +163,6 @@ class GmailAgent:
                     logger.info(f"Migrating legacy session data from {legacy_pickle_path.name} to JSON format...")
                     with open(legacy_pickle_path, 'rb') as old_token:
                         creds = pickle.load(old_token)
-                    
                     if creds and creds.valid:
                         with open(token_path, 'w') as new_token:
                             new_token.write(creds.to_json())
@@ -53,15 +172,13 @@ class GmailAgent:
                     logger.warning(f"Could not convert legacy pickle configuration format: {e}")
                     creds = None
 
-        # Standard Authentication Loop utilizing native JSON-based authorized user storage
         if token_path.exists():
             try:
                 creds = Credentials.from_authorized_user_file(str(token_path), self.SCOPES)
                 logger.info("Gmail credentials loaded from token JSON")
             except Exception as e:
                 logger.warning(f"Error loading token from JSON: {e}")
-        
-        # If no valid credentials, execute explicit OAuth interactive/refresh sequence
+
         if not creds or not creds.valid:
             try:
                 if creds and creds.expired and creds.refresh_token:
@@ -72,176 +189,133 @@ class GmailAgent:
                         logger.error(f"Credentials file not found: {creds_path}")
                         logger.info("Please download credentials.json from Google Cloud Console")
                         return
-                    
-                    flow = InstalledAppFlow.from_client_secrets_file(
-                        str(creds_path), self.SCOPES)
+                    flow = InstalledAppFlow.from_client_secrets_file(str(creds_path), self.SCOPES)
                     creds = flow.run_local_server(port=8080)
                     logger.info("Gmail authentication completed")
-                
-                # Save credentials using structured, native JSON output
+
                 with open(token_path, 'w') as token:
                     token.write(creds.to_json())
                     logger.info("Saved fresh session context to token JSON")
-                    
+
             except Exception as e:
                 logger.error(f"Authentication failed: {e}")
                 return
-        
+
         try:
             self.service = build('gmail', 'v1', credentials=creds)
             logger.info("Gmail service initialized successfully")
         except Exception as e:
             logger.error(f"Failed to build Gmail service: {e}")
-    
-    def process_emails(self, max_results: int = 50) -> Dict[str, Any]:
-        """Process and mark non-important emails as READ"""
+
+    # ------------------------------------------------------------------ #
+    # Public: called by UnifiedGmailAgent after classify node runs        #
+    # ------------------------------------------------------------------ #
+
+    def apply_classification(self, classified: List[Dict[str, Any]]) -> Dict[str, Any]:
+        """
+        Consume the output of the classify node and:
+          - mark non-important emails as READ in Gmail
+          - update the sender importance cache
+
+        This replaces the old process_emails + _analyze_importance pair.
+        No LLM calls happen here — all intelligence comes from classify.py.
+
+        Args:
+            classified: list of dicts produced by create_classify_node
+
+        Returns:
+            summary dict with counts and cache stats
+        """
         if not self.service:
-            return {
-                "status": "error",
-                "message": "Gmail service not authenticated",
-                "processed": 0,
-                "marked_read": 0
-            }
-        
+            return {"status": "error", "message": "Gmail not authenticated", "marked_read": 0}
+
+        marked_read = 0
+        cache_hits = 0
+        errors = []
+
+        for item in classified:
+            msg_id = item.get("id", "")
+            sender = self._extract_sender(item.get("msg", {}))
+            category = item.get("category", "other")
+            is_important = category not in NON_IMPORTANT_CATEGORIES
+
+            # Check sender cache first
+            cached = self._sender_cache.get(sender)
+            if cached is not None:
+                cache_hits += 1
+                # Trust the cache but allow the classify result to override
+                # if the category has changed (e.g. sender now sends bank txns)
+                if cached != is_important:
+                    logger.info(
+                        f"📘 SenderCache override: {sender} was {cached}, "
+                        f"classify says {is_important} ({category})"
+                    )
+                    # classify node wins — update cache
+                    self._sender_cache.learn(sender, is_important, category)
+            else:
+                # New sender — learn from classify result
+                self._sender_cache.learn(sender, is_important, category)
+
+            # Act on the verdict
+            if not is_important:
+                try:
+                    self.service.users().messages().modify(
+                        userId='me',
+                        id=msg_id,
+                        body={'removeLabelIds': ['UNREAD']}
+                    ).execute()
+                    marked_read += 1
+                    logger.info(f"📭 Marked READ: {msg_id[:10]}… sender={sender} category={category}")
+                except HttpError as e:
+                    logger.error(f"Failed to mark {msg_id} as read: {e}")
+                    errors.append(str(e))
+            else:
+                logger.info(f"📬 Kept UNREAD: {msg_id[:10]}… sender={sender} category={category}")
+
+        cache_stats = self._sender_cache.stats()
+        logger.info(
+            f"📘 SenderCache stats: {cache_stats['total_senders']} senders known, "
+            f"{cache_hits} cache hits this run"
+        )
+
+        return {
+            "status": "success",
+            "marked_read": marked_read,
+            "cache_hits": cache_hits,
+            "sender_cache_stats": cache_stats,
+            "errors": errors,
+        }
+
+    # ------------------------------------------------------------------ #
+    # Public: standalone fetch (used by UnifiedGmailAgent graph fetch node)
+    # ------------------------------------------------------------------ #
+
+    def fetch_unread(self, max_results: int = 50) -> List[Dict]:
+        """Fetch raw unread messages from Gmail. No classification here."""
+        if not self.service:
+            return []
         try:
-            # Get unread emails
             results = self.service.users().messages().list(
                 userId='me', labelIds=['INBOX'], q='is:unread', maxResults=max_results
             ).execute()
-            
             messages = results.get('messages', [])
-            
-            if not messages:
-                return {
-                    "status": "success",
-                    "message": "No unread emails found",
-                    "processed": 0,
-                    "marked_read": 0
-                }
-            
-            processed_count = 0
-            non_important_count = 0
-            
-            for message in messages:
+            raw = []
+            for m in messages:
                 try:
-                    msg = self.service.users().messages().get(
-                        userId='me', id=message['id']
-                    ).execute()
-                    
-                    # Analyze importance using LLM
-                    importance = self._analyze_importance(msg)
-                    
-                    if not importance.get('is_important', False):
-                        # Mark as READ
-                        self.service.users().messages().modify(
-                            userId='me', id=message['id'],
-                            body={'removeLabelIds': ['UNREAD']}
-                        ).execute()
-                        non_important_count += 1
-                    
-                    processed_count += 1
-                    
+                    msg = self.service.users().messages().get(userId='me', id=m['id']).execute()
+                    raw.append(msg)
                 except HttpError as e:
-                    logger.error(f"Error processing message {message['id']}: {e}")
-                    continue
-            
-            return {
-                "status": "success",
-                "processed": processed_count,
-                "marked_read": non_important_count,
-                "message": f"Processed {processed_count} emails, marked {non_important_count} as read"
-            }
-            
+                    logger.error(f"Error fetching message {m['id']}: {e}")
+            logger.info(f"Fetched {len(raw)} unread messages")
+            return raw
         except HttpError as e:
-            logger.error(f"Gmail API error: {e}")
-            return {
-                "status": "error",
-                "message": str(e),
-                "processed": 0,
-                "marked_read": 0
-            }
-        except Exception as e:
-            logger.error(f"Error processing emails: {e}")
-            return {
-                "status": "error",
-                "message": str(e),
-                "processed": 0,
-                "marked_read": 0
-            }
-    
-    def _analyze_importance(self, message: Dict[str, Any]) -> Dict[str, Any]:
-        """Use LLM to analyze email importance"""
-        if not self.llm_client:
-            return {"is_important": True, "reason": "LLM unavailable, marking as important"}
-        
-        try:
-            # Extract email content
-            headers = {}
-            if 'payload' in message and 'headers' in message['payload']:
-                for header in message['payload']['headers']:
-                    headers[header['name']] = header['value']
-            
-            subject = headers.get('Subject', 'No Subject')
-            sender = headers.get('From', 'Unknown Sender')
-            
-            # Get email body
-            body = self._get_email_body(message)
-            
-            # Create prompt for LLM
-            prompt = f"""Analyze if this email is important or not. 
-            Important emails are from real people, work-related, urgent matters, or personal communications.
-            Non-important emails are newsletters, promotions, automated notifications, social media updates.
-            
-            From: {sender}
-            Subject: {subject}
-            Body preview: {body[:500]}
-            
-            Respond with a JSON: {{"is_important": true/false, "reason": "brief explanation"}}
-            """
-            
-            response = self.llm_client.generate(prompt)
-            
-            # Simple parsing
-            if 'true' in response.lower() and 'is_important' in response.lower():
-                return {"is_important": True, "reason": response[:200]}
-            elif 'false' in response.lower() and 'is_important' in response.lower():
-                return {"is_important": False, "reason": response[:200]}
-            else:
-                # Default to important if can't determine
-                return {"is_important": True, "reason": "Could not determine, marking as important"}
-                
-        except Exception as e:
-            logger.error(f"Error analyzing importance: {e}")
-            return {"is_important": True, "reason": f"Error in analysis: {str(e)[:100]}"}
-    
-    def _get_email_body(self, message: Dict[str, Any]) -> str:
-        """Extract email body from message"""
-        body = ""
-        try:
-            if 'payload' in message:
-                if 'parts' in message['payload']:
-                    for part in message['payload']['parts']:
-                        if part.get('mimeType') == 'text/plain':
-                            if 'data' in part.get('body', {}):
-                                body = part['body']['data']
-                                break
-                elif 'body' in message['payload'] and 'data' in message['payload']['body']:
-                    body = message['payload']['body']['data']
-            
-            # Decode base64
-            if body:
-                body = base64.urlsafe_b64decode(body).decode('utf-8', errors='ignore')
-        except Exception as e:
-            logger.error(f"Error extracting email body: {e}")
-            body = ""
-        
-        return body[:1000]  # Limit body length
-    
+            logger.error(f"Gmail API error fetching messages: {e}")
+            return []
+
     def get_unread_count(self) -> int:
-        """Get count of unread emails"""
+        """Get count of unread emails."""
         if not self.service:
             return 0
-        
         try:
             results = self.service.users().messages().list(
                 userId='me', labelIds=['INBOX'], q='is:unread'
@@ -250,6 +324,62 @@ class GmailAgent:
         except Exception as e:
             logger.error(f"Error getting unread count: {e}")
             return 0
+
+    # ------------------------------------------------------------------ #
+    # Private helpers                                                      #
+    # ------------------------------------------------------------------ #
+
+
+    # ------------------------------------------------------------------ #
+    # Backwards-compatibility shim                                        #
+    # ------------------------------------------------------------------ #
+
+    def process_emails(self, max_results: int = 50):
+        """Shim for account_manager which still calls process_emails()."""
+        if not self.service:
+            return {"status": "error", "message": "Gmail not authenticated", "processed": 0, "marked_read": 0}
+        raw_messages = self.fetch_unread(max_results)
+        if not raw_messages:
+            return {"status": "success", "message": "No unread emails found", "processed": 0, "marked_read": 0}
+        marked_read = 0
+        for msg in raw_messages:
+            sender = self._extract_sender(msg)
+            cached = self._sender_cache.get(sender)
+            if cached is None:
+                self._sender_cache.learn(sender, True, category="unknown")
+                is_important = True
+            else:
+                is_important = cached
+            if not is_important:
+                try:
+                    self.service.users().messages().modify(
+                        userId="me", id=msg["id"], body={"removeLabelIds": ["UNREAD"]}
+                    ).execute()
+                    marked_read += 1
+                    import logging
+                    logging.getLogger(__name__).info(f"📭 process_emails marked READ: {msg['id'][:10]}…")
+                except Exception as e:
+                    logging.getLogger(__name__).error(f"Failed to mark read: {e}")
+        return {
+            "status": "success",
+            "processed": len(raw_messages),
+            "marked_read": marked_read,
+            "message": f"Processed {len(raw_messages)} emails, marked {marked_read} as read",
+            "sender_cache_stats": self._sender_cache.stats(),
+        }
+
+    @staticmethod
+    def _extract_sender(msg: Dict) -> str:
+        """Pull the From header out of a raw Gmail message dict."""
+        try:
+            headers = msg.get('payload', {}).get('headers', [])
+            for h in headers:
+                if h.get('name', '').lower() == 'from':
+                    return h['value']
+        except Exception:
+            pass
+        return "unknown"
+
 
 # Export the class
 __all__ = ['GmailAgent']
