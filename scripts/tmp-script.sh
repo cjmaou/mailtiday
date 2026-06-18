@@ -1,21 +1,36 @@
-head -n 5 "$0"
 cd /home/john/myrepo/ai_agent
 
-# Extract the system prompt
-python -c "
+python3 << 'EOF'
 import sys
 sys.path.insert(0, '.')
-from gmail.classify import _CLASSIFICATION_SYSTEM_PROMPT, _FEW_SHOT_EXAMPLES
-import json
-import os
+from pathlib import Path
 
-# Save prompt
-with open('scripts/system_prompt.json', 'w') as f:
-    json.dump({'prompt': _CLASSIFICATION_SYSTEM_PROMPT}, f, indent=2)
-print('✅ Saved system prompt to scripts/system_prompt.json')
+gmail_agent_file = Path('gmail/gmail_agent.py')
+content = gmail_agent_file.read_text()
 
-# Save examples
-with open('scripts/few_shot_examples.json', 'w') as f:
-    json.dump(_FEW_SHOT_EXAMPLES, f, indent=2)
-print('✅ Saved few-shot examples to scripts/few_shot_examples.json')
-"
+# Replace the modify call with error handling
+old_code = '''                if action == "read":
+                    self.service.users().messages().modify(
+                        userId="me", id=msg["id"], body={"removeLabelIds": ["UNREAD"]}
+                    )
+                    marked_read += 1
+                    logger.info(f"📖 READ: {subject[:50]} ({result.get('primary_category', '')}/{result.get('subcategory', '')})")
+                else:'''
+
+new_code = '''                if action == "read":
+                    try:
+                        api_result = self.service.users().messages().modify(
+                            userId="me", id=msg["id"], body={"removeLabelIds": ["UNREAD"]}
+                        ).execute()
+                        marked_read += 1
+                        logger.info(f"📖 READ: {subject[:50]} ({result.get('primary_category', '')}/{result.get('subcategory', '')})")
+                        logger.info(f"   API Response: {api_result.get('id', '')} - Labels: {api_result.get('labelIds', [])}")
+                    except Exception as e:
+                        logger.error(f"❌ Failed to mark as READ: {e}")
+                        # Don't increment marked_read
+                else:'''
+
+content = content.replace(old_code, new_code)
+gmail_agent_file.write_text(content)
+print('✅ Added error handling to modify call')
+EOF

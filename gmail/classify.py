@@ -29,147 +29,54 @@ logger = logging.getLogger(__name__)
 
 # ── Prompt + dataset loaded once at import time ────────────────────────────────
 
-_CLASSIFICATION_SYSTEM_PROMPT = """You are an email classification engine.
+# Loaded from encrypted file
+def _load_system_prompt():
+    """Load system prompt from encrypted file."""
+    try:
+        from pathlib import Path
+        from cryptography.fernet import Fernet
+        from config.settings import get_settings
+        import json
+        import logging
+        
+        settings = get_settings()
+        cipher = Fernet(settings.encryption_key.encode())
+        prompts_file = Path("gmail/classification_prompts.enc")
+        
+        if prompts_file.exists():
+            encrypted = prompts_file.read_bytes()
+            decrypted = cipher.decrypt(encrypted)
+            data = json.loads(decrypted)
+            return data.get("system_prompt", "")
+    except Exception as e:
+        logging.error(f"Failed to load system prompt: {e}")
+    return ""
 
-Classify the email into ONE primary category from this taxonomy:
+def _load_few_shot_examples():
+    """Load few-shot examples from encrypted file."""
+    try:
+        from pathlib import Path
+        from cryptography.fernet import Fernet
+        from config.settings import get_settings
+        import json
+        import logging
+        
+        settings = get_settings()
+        cipher = Fernet(settings.encryption_key.encode())
+        prompts_file = Path("gmail/classification_prompts.enc")
+        
+        if prompts_file.exists():
+            encrypted = prompts_file.read_bytes()
+            decrypted = cipher.decrypt(encrypted)
+            data = json.loads(decrypted)
+            return data.get("few_shot_examples", [])
+    except Exception as e:
+        logging.error(f"Failed to load few-shot examples: {e}")
+    return []
 
-PERSONAL: family, friends, relationships, invitations, events, travel_personal,
-          photos_memories, hobbies, communities, newsletters_personal
+_CLASSIFICATION_SYSTEM_PROMPT = _load_system_prompt()
+_FEW_SHOT_EXAMPLES = _load_few_shot_examples()
 
-WORK: work_general, meetings, tasks, project_updates, hr, recruiting,
-      payroll, legal, internal_announcements
-
-FINANCE: billing, invoices, receipts, taxes, banking, investments,
-         insurance, subscriptions, payment_reminders
-
-SHOPPING: orders, shipping, returns, promotions, coupons, product_updates
-
-SUPPORT: customer_support, technical_support, complaints, refund_requests, account_help
-
-SALES_MARKETING: sales, lead_generation, cold_outreach, partnerships,
-                 affiliate_marketing, upsell, newsletters_business
-
-ACCOUNT_SECURITY: verification_codes, password_reset, login_alerts,
-                  security_alerts, privacy_updates
-
-SOCIAL_MEDIA: social_notifications, comments_replies, mentions,
-              content_updates, streaming_updates
-
-EDUCATION: school, courses, assignments, certifications, webinars, research
-
-TRAVEL: flight, hotel, itinerary, ride_sharing, booking_confirmations, visa_passport
-
-HEALTH: appointments, prescriptions, lab_results, fitness, wellness
-
-GOVERNMENT_LEGAL: government, taxes_government, court, licenses, immigration
-
-AUTOMATED: alerts, reports, monitoring, system_notifications, backups
-
-SPAM_ABUSE: spam, phishing, scams, malware, advertisements_unwanted
-
-OTHER: unknown, uncategorized
-
-Return ONLY valid JSON with this exact structure:
-{
-  "primary_category": "CATEGORY_NAME",
-  "subcategory": "subcategory_name",
-  "priority": "high|medium|low",
-  "requires_action": true or false,
-  "reason": "one sentence explanation"
-}
-
-requires_action=true  → email needs human attention (reply, payment, decision, alert)
-requires_action=false → informational only (newsletter, notification, receipt, marketing)
-"""
-
-# Few-shot examples built from the dataset
-_FEW_SHOT_EXAMPLES = [
-    {
-        "email": {"subject": "Invoice #48291 is due", "from": "billing@adobe.com",
-                  "body": "Your monthly subscription invoice is attached."},
-        "output": {"primary_category": "FINANCE", "subcategory": "billing",
-                   "priority": "medium", "requires_action": True,
-                   "reason": "Invoice requires payment action."}
-    },
-    {
-        "email": {"subject": "Your Amazon package has shipped", "from": "shipment-tracking@amazon.com",
-                  "body": "Your order will arrive tomorrow."},
-        "output": {"primary_category": "SHOPPING", "subcategory": "shipping",
-                   "priority": "low", "requires_action": False,
-                   "reason": "Informational shipping update, no action needed."}
-    },
-    {
-        "email": {"subject": "Reset your password", "from": "security@github.com",
-                  "body": "Click here to reset your password."},
-        "output": {"primary_category": "ACCOUNT_SECURITY", "subcategory": "password_reset",
-                   "priority": "high", "requires_action": True,
-                   "reason": "Security action required immediately."}
-    },
-    {
-        "email": {"subject": "Lunch this Saturday?", "from": "alex@gmail.com",
-                  "body": "Want to grab sushi this weekend?"},
-        "output": {"primary_category": "PERSONAL", "subcategory": "friends",
-                   "priority": "low", "requires_action": True,
-                   "reason": "Personal invitation requires a reply."}
-    },
-    {
-        "email": {"subject": "You have a Zoom meeting tomorrow", "from": "no-reply@zoom.us",
-                  "body": "Team sync scheduled at 10:00 AM."},
-        "output": {"primary_category": "WORK", "subcategory": "meetings",
-                   "priority": "medium", "requires_action": True,
-                   "reason": "Meeting reminder requires attendance."}
-    },
-    {
-        "email": {"subject": "🔥 Earn $10,000 per week from home", "from": "fastcash@randomsite.biz",
-                  "body": "Limited time opportunity. Click now."},
-        "output": {"primary_category": "SPAM_ABUSE", "subcategory": "spam",
-                   "priority": "low", "requires_action": False,
-                   "reason": "Spam/scam email, no action needed."}
-    },
-    {
-        "email": {"subject": "Suspicious login attempt detected", "from": "security@paypal.com",
-                  "body": "We detected a login from a new device."},
-        "output": {"primary_category": "ACCOUNT_SECURITY", "subcategory": "login_alerts",
-                   "priority": "high", "requires_action": True,
-                   "reason": "Security alert requires immediate review."}
-    },
-    {
-        "email": {"subject": "Your hotel booking confirmation", "from": "booking@marriott.com",
-                  "body": "Reservation confirmed for June 24."},
-        "output": {"primary_category": "TRAVEL", "subcategory": "booking_confirmations",
-                   "priority": "medium", "requires_action": False,
-                   "reason": "Booking confirmation, informational only."}
-    },
-    {
-        "email": {"subject": "Weekly AI newsletter", "from": "newsletter@techdaily.ai",
-                  "body": "Top AI news for this week."},
-        "output": {"primary_category": "PERSONAL", "subcategory": "newsletters_personal",
-                   "priority": "low", "requires_action": False,
-                   "reason": "Newsletter, no action required."}
-    },
-    {
-        "email": {"subject": "50% OFF Summer Sale Ends Tonight", "from": "promo@nike.com",
-                  "body": "Huge discounts available now."},
-        "output": {"primary_category": "SHOPPING", "subcategory": "promotions",
-                   "priority": "low", "requires_action": False,
-                   "reason": "Promotional email, no action needed."}
-    },
-    {
-        "email": {"subject": "Your flight has been delayed", "from": "alerts@delta.com",
-                  "body": "Departure moved to 8:45 PM."},
-        "output": {"primary_category": "TRAVEL", "subcategory": "flight",
-                   "priority": "high", "requires_action": True,
-                   "reason": "Flight change requires rebooking or plan adjustment."}
-    },
-    {
-        "email": {"subject": "Payment failed for your Netflix subscription",
-                  "from": "billing@netflix.com",
-                  "body": "Please update your payment method."},
-        "output": {"primary_category": "FINANCE", "subcategory": "billing",
-                   "priority": "high", "requires_action": True,
-                   "reason": "Payment failure requires immediate action."}
-    },
-]
 
 # Categories where requires_action=false → mark as read
 _READ_CATEGORIES = {
