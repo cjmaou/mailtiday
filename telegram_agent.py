@@ -1,13 +1,20 @@
-# ai_agent/agents/telegram_agent.py
+# ai_agent/telegram_agent.py
+#
+# Moved from agents/telegram_agent.py — agents/ folder retired,
+# all real logic now lives in gmail/, credit_cards/, expenses/, notes/.
+# This file is an orchestration wrapper (Telegram I/O only), so it
+# stays plain Python — no IP to protect here.
 
 import logging
+import asyncio
+import httpx
 from datetime import datetime
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import (
     Application, CommandHandler, MessageHandler,
     filters, ContextTypes, CallbackQueryHandler,
 )
-from telegram.error import Forbidden, TimedOut, NetworkError
+from telegram.error import Forbidden, TimedOut, NetworkError, RetryAfter
 
 logger = logging.getLogger(__name__)
 
@@ -18,10 +25,25 @@ class TelegramAgent:
     def __init__(self, settings, master_agent):
         self.settings     = settings
         self.master_agent = master_agent
-
-        self.application = Application.builder().token(self.settings.telegram_token).build()
-        self.setup_handlers()
+        self.application = None
+        self._setup_application()
         logger.info("TelegramAgent initialized successfully")
+
+    def _setup_application(self):
+        """Setup the application with better error handling."""
+        builder = Application.builder().token(self.settings.telegram_token)
+        
+        # Add better connection settings
+        builder.connect_timeout(30.0)
+        builder.read_timeout(30.0)
+        builder.write_timeout(30.0)
+        builder.pool_timeout(30.0)
+        
+        self.application = builder.build()
+        self.setup_handlers()
+        
+        # Add error handler
+        self.application.add_error_handler(self.error_handler)
 
     # ------------------------------------------------------------------
     # Handler registration
@@ -46,9 +68,6 @@ class TelegramAgent:
         add(CallbackQueryHandler(self.button_callback))
         add(MessageHandler(filters.COMMAND, self.unknown_command))
 
-        # Add error handler
-        self.application.add_error_handler(self.error_handler)
-
         logger.info("Handlers registered")
 
     # ------------------------------------------------------------------
@@ -56,15 +75,30 @@ class TelegramAgent:
     # ------------------------------------------------------------------
 
     async def error_handler(self, update: object, context: ContextTypes.DEFAULT_TYPE) -> None:
-        """Handle errors gracefully."""
+        """Handle errors gracefully with reconnect logic."""
         error = context.error
         
         # Log the error
         logger.error(f"Update {update} caused error {error}")
         
-        # If it's a Forbidden error (bot blocked by user), just log it
+        # Handle specific errors
+        if isinstance(error, (httpx.ReadError, httpx.ConnectError, httpx.TimeoutException)):
+            logger.warning("Network error detected - will retry on next update")
+            # The bot will automatically retry on next poll
+            return
+        
         if isinstance(error, Forbidden):
             logger.warning(f"Bot was blocked by user. Update: {update}")
+            return
+        
+        if isinstance(error, RetryAfter):
+            retry_after = error.retry_after
+            logger.warning(f"Rate limited. Retry after {retry_after} seconds")
+            await asyncio.sleep(retry_after)
+            return
+        
+        if isinstance(error, TimedOut):
+            logger.warning("Timeout error - will retry on next poll")
             return
         
         # For other errors, try to notify the user if possible
@@ -73,9 +107,8 @@ class TelegramAgent:
                 await update.effective_message.reply_text(
                     "❌ An error occurred while processing your request."
                 )
-            except (Forbidden, TimedOut, NetworkError):
-                # User blocked or network issues - just log
-                logger.error("Could not send error notification to user")
+            except Exception:
+                pass
         
         # Log the full traceback for debugging
         logger.exception("Error in Telegram bot handler", exc_info=error)
@@ -89,42 +122,57 @@ class TelegramAgent:
         Safely send a message, handling common errors.
         Returns True if message was sent successfully, False otherwise.
         """
-        try:
-            await update.message.reply_text(text, **kwargs)
-            return True
-        except Forbidden:
-            logger.warning(f"Bot was blocked by user {update.effective_user.id}")
-            return False
-        except TimedOut:
-            logger.warning("Timeout when sending message")
-            return False
-        except NetworkError:
-            logger.warning("Network error when sending message")
-            return False
-        except Exception as e:
-            logger.error(f"Unexpected error sending message: {e}")
-            return False
+        max_retries = 3
+        for attempt in range(max_retries):
+            try:
+                await update.message.reply_text(text, **kwargs)
+                return True
+            except Forbidden:
+                logger.warning(f"Bot was blocked by user {update.effective_user.id}")
+                return False
+            except TimedOut:
+                logger.warning(f"Timeout when sending message (attempt {attempt + 1})")
+                if attempt < max_retries - 1:
+                    await asyncio.sleep(2 ** attempt)  # Exponential backoff
+                continue
+            except NetworkError:
+                logger.warning(f"Network error when sending message (attempt {attempt + 1})")
+                if attempt < max_retries - 1:
+                    await asyncio.sleep(2 ** attempt)
+                continue
+            except RetryAfter as e:
+                logger.warning(f"Rate limited. Retry after {e.retry_after} seconds")
+                await asyncio.sleep(e.retry_after)
+                continue
+            except Exception as e:
+                logger.error(f"Unexpected error sending message: {e}")
+                return False
+        return False
 
     async def _safe_edit_message(self, query, text: str, **kwargs) -> bool:
-        """
-        Safely edit a message, handling common errors.
-        Returns True if message was edited successfully, False otherwise.
-        """
-        try:
-            await query.edit_message_text(text, **kwargs)
-            return True
-        except Forbidden:
-            logger.warning(f"Bot was blocked by user {query.from_user.id}")
-            return False
-        except TimedOut:
-            logger.warning("Timeout when editing message")
-            return False
-        except NetworkError:
-            logger.warning("Network error when editing message")
-            return False
-        except Exception as e:
-            logger.error(f"Unexpected error editing message: {e}")
-            return False
+        """Safely edit a message, handling common errors."""
+        max_retries = 3
+        for attempt in range(max_retries):
+            try:
+                await query.edit_message_text(text, **kwargs)
+                return True
+            except Forbidden:
+                logger.warning(f"Bot was blocked by user {query.from_user.id}")
+                return False
+            except TimedOut:
+                logger.warning(f"Timeout when editing message (attempt {attempt + 1})")
+                if attempt < max_retries - 1:
+                    await asyncio.sleep(2 ** attempt)
+                continue
+            except NetworkError:
+                logger.warning(f"Network error when editing message (attempt {attempt + 1})")
+                if attempt < max_retries - 1:
+                    await asyncio.sleep(2 ** attempt)
+                continue
+            except Exception as e:
+                logger.error(f"Unexpected error editing message: {e}")
+                return False
+        return False
 
     # ------------------------------------------------------------------
     # Keyboard / help
@@ -216,14 +264,11 @@ class TelegramAgent:
             await self._safe_edit_message(query, f"❌ Unknown command: {cmd}")
 
     # ------------------------------------------------------------------
-    # Shared Gmail helper — used by both /gmail command and button
+    # Shared Gmail helper
     # ------------------------------------------------------------------
 
     async def _run_gmail(self) -> str:
-        """
-        Call GmailAccountManager.process_all() and return a formatted
-        result string suitable for both command and callback responses.
-        """
+        """Call GmailAccountManager.process_all() and return formatted result."""
         gm = self.master_agent.gmail_manager
         if not gm:
             return "❌ Gmail manager not available"
@@ -271,7 +316,6 @@ class TelegramAgent:
             status = self.master_agent.get_status()
             gm = self.master_agent.gmail_manager
 
-            # Per-account Gmail lines
             gmail_lines = ""
             if gm:
                 for info in gm.list_accounts():
@@ -390,8 +434,6 @@ class TelegramAgent:
             logger.error(f"Credit summary callback error: {e}")
             await self._safe_edit_message(query, f"❌ Error: {e}")
 
-    # credit_categories is now folded into credit_summary — button retained for
-    # backward compat but routes to the same full summary.
     async def _cb_credit_categories(self, query):
         await self._cb_credit_summary(query)
 
@@ -513,7 +555,6 @@ class TelegramAgent:
         except Exception as e:
             await self._safe_send_message(update, f"❌ Error: {e}")
 
-    # /credit_categories now shows the full summary (categories, merchants, months).
     async def credit_categories_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
         await self.credit_summary_command(update, context)
 
@@ -560,16 +601,34 @@ class TelegramAgent:
         await self._safe_send_message(update, "❓ Unknown command. Type /help to see available commands.")
 
     # ------------------------------------------------------------------
-    # Start
+    # Start with auto-reconnect
     # ------------------------------------------------------------------
 
     def start(self):
-        logger.info("Starting Telegram bot…")
-        self.application.run_polling(
-            allowed_updates=Update.ALL_TYPES,
-            poll_interval=2.0,
-            timeout=10,
-        )
+        """Start the Telegram bot with auto-reconnect and better error handling."""
+        logger.info("Starting Telegram bot with auto-reconnect…")
+        
+        # Run with better error handling
+        while True:
+            try:
+                self.application.run_polling(
+                    allowed_updates=Update.ALL_TYPES,
+                    poll_interval=2.0,
+                    timeout=30,
+                    drop_pending_updates=True,
+                )
+                break
+            except (httpx.ReadError, httpx.ConnectError, httpx.TimeoutException) as e:
+                logger.error(f"Connection error: {e}. Reconnecting in 10 seconds...")
+                import time
+                time.sleep(10)
+                continue
+            except Exception as e:
+                logger.error(f"Unexpected error: {e}. Restarting...")
+                import time
+                time.sleep(5)
+                continue
 
 
 __all__ = ["TelegramAgent"]
+

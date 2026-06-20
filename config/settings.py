@@ -130,12 +130,34 @@ class Settings(BaseSettings):
     log_file:  str = "./logs/ai_agent.log"
 
     # ------------------------------------------------------------------
-    # Base directory (resolved once; not from .env)
+    # Base directory for input/ and output/ data.
+    #
+    # Defaults to the ai_agent project folder (current behaviour), but can
+    # be overridden via .env so data can live anywhere on disk —
+    # useful for moving input/output to a different drive, a synced
+    # folder, or a path outside the repo entirely.
+    #
+    #   AI_AGENT_DATA_DIR=/home/john/ai_agent_data
+    #
+    # Leave unset to keep the original behaviour (data lives inside the
+    # project folder, next to config/, gmail/, etc.)
     # ------------------------------------------------------------------
+    ai_agent_data_dir: str = ""
+
     base_dir: Path = Field(
         default_factory=lambda: Path(__file__).parent.parent,
         exclude=True,
     )
+
+    @model_validator(mode="after")
+    def _resolve_base_dir(self) -> "Settings":
+        """Override base_dir if AI_AGENT_DATA_DIR is set in .env."""
+        if self.ai_agent_data_dir:
+            override = Path(self.ai_agent_data_dir).expanduser().resolve()
+            override.mkdir(parents=True, exist_ok=True)
+            self.base_dir = override
+            logger.info(f"base_dir overridden via AI_AGENT_DATA_DIR: {self.base_dir}")
+        return self
 
     # ==================================================================
     # Computed fields

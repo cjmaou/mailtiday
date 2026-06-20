@@ -1,36 +1,12 @@
-cd /home/john/myrepo/ai_agent
+#!/bin/bash
+sed -n '5,10p'  "${0}"
+export TELEGRAM_TOKEN="8734429256:AAGK3V451YpKcm-X10k1-YxzNLdZrXo0owE"
+export TELEGRAM_CHAT_ID="8720042636"
 
-python3 << 'EOF'
-import sys
-sys.path.insert(0, '.')
-from pathlib import Path
+ls -la gmail/gmail_agent.py
+python -c "import ast; ast.parse(open('gmail/gmail_agent.py').read()); print('syntax OK')"
+##
+ls -la gmail/ | grep -i gmail_agent
 
-gmail_agent_file = Path('gmail/gmail_agent.py')
-content = gmail_agent_file.read_text()
+ls -la gmail/gmail_agent.py
 
-# Replace the modify call with error handling
-old_code = '''                if action == "read":
-                    self.service.users().messages().modify(
-                        userId="me", id=msg["id"], body={"removeLabelIds": ["UNREAD"]}
-                    )
-                    marked_read += 1
-                    logger.info(f"📖 READ: {subject[:50]} ({result.get('primary_category', '')}/{result.get('subcategory', '')})")
-                else:'''
-
-new_code = '''                if action == "read":
-                    try:
-                        api_result = self.service.users().messages().modify(
-                            userId="me", id=msg["id"], body={"removeLabelIds": ["UNREAD"]}
-                        ).execute()
-                        marked_read += 1
-                        logger.info(f"📖 READ: {subject[:50]} ({result.get('primary_category', '')}/{result.get('subcategory', '')})")
-                        logger.info(f"   API Response: {api_result.get('id', '')} - Labels: {api_result.get('labelIds', [])}")
-                    except Exception as e:
-                        logger.error(f"❌ Failed to mark as READ: {e}")
-                        # Don't increment marked_read
-                else:'''
-
-content = content.replace(old_code, new_code)
-gmail_agent_file.write_text(content)
-print('✅ Added error handling to modify call')
-EOF

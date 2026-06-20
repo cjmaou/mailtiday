@@ -152,7 +152,7 @@ class RBCHandler(BaseBankHandler):
     
     def llm_extract(self, sender: str, subject: str, body: str, llm_client) -> Optional[Dict]:
         """Extract transaction using LLM (preferred)."""
-        from .gmail.helpers import extract_transaction_with_llm
+        from gmail.helpers import extract_transaction_with_llm
         result = extract_transaction_with_llm(sender, subject, body, llm_client)
         
         # Ensure safe values

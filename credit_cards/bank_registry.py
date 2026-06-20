@@ -75,7 +75,7 @@ class GenericTransactionHandler(BaseBankHandler):
     
     def llm_extract(self, sender: str, subject: str, body: str, llm_client) -> Optional[Dict]:
         """Extract transaction using LLM."""
-        from .gmail.helpers import extract_transaction_with_llm
+        from gmail.helpers import extract_transaction_with_llm
         return extract_transaction_with_llm(sender, subject, body, llm_client)
 
     def get_bank_code(self) -> str:

@@ -8,7 +8,7 @@ from logging.handlers import RotatingFileHandler
 
 from config.settings import get_settings
 from master_agent import MasterAgent
-from agents.telegram_agent import TelegramAgent
+from telegram_agent import TelegramAgent
 from gmail import GmailAccountManager
 
 # Suppress verbose httpx and telegram logs

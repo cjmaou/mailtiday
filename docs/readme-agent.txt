@@ -5,7 +5,9 @@ $ for num in $(history | grep -E "checkout|^[[:space:]]*[0-9]+[[:space:]]+ls" | 
 # Install missing Google packages
 pip install --upgrade google-api-python-client google-auth-httplib2 google-auth-oauthlib
 # Find and delete all local __pycache__ folders
-find . -type d -name "__pycache__" -delete
+find . -type d -name "__pycache__" -delete && find . -type f -name "*.pyc" -delete && find . -type f -name "*:Zone.Identifier" -delete
+find . -type f \( -name "*.pyc" -o -name "*:Zone.Identifier" \) -delete && find . -type d -name "__pycache__" -delete
+
 
 # Find and delete all local .pyc files
 find . -type f -name "*.pyc" -delete

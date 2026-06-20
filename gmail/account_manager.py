@@ -192,7 +192,8 @@ class GmailAccountManager:
     >>> results = manager.process_all(max_results=50)
     """
 
-    def __init__(self, base_settings, llm_client, accounts: Optional[List[GmailAccountConfig]] = None):
+    def __init__(self, base_settings, llm_client, expenses_agent=None,
+                 accounts: Optional[List[GmailAccountConfig]] = None):
         """
         Parameters
         ----------
@@ -200,12 +201,21 @@ class GmailAccountManager:
             The global Settings singleton (from config.settings.get_settings()).
         llm_client:
             The LLM client instance shared by all agents.
+        expenses_agent:
+            Shared ExpensesAgent instance, passed through to each account's
+            UnifiedGmailAgent. Not used directly by GmailAccountManager — the
+            full classify→receipt pipeline only needs gmail_agent.service and
+            apply_classification() to write receipt JSON files; expenses_agent
+            is wired through purely so the graph's optional downstream nodes
+            (attachment download, etc.) have it if they need it. Safe to leave
+            as None — the receipt-write step does not depend on it.
         accounts:
             Override account list — useful in tests. When None, accounts are
             loaded from GMAIL_ACCOUNTS in .env via base_settings.
         """
         self._base_settings = base_settings
         self._llm_client = llm_client
+        self._expenses_agent = expenses_agent
         self._account_configs: List[GmailAccountConfig] = (
             accounts if accounts is not None
             else build_account_configs(base_settings)
@@ -220,25 +230,47 @@ class GmailAccountManager:
     # ── Internal helpers ─────────────────────────────────────────────────────
 
     def _build_agent(self, config: GmailAccountConfig):
-        """Instantiate (and authenticate) a GmailAgent for the given config."""
-        # Relative import avoids depending on how the package root is named.
-        # If this file lives at ai_agent/agents/gmail_account_manager.py and
-        # gmail_agent.py is at ai_agent/agents/gmail_agent.py, this is correct.
+        """
+        Instantiate (and authenticate) a GmailAgent for the given config,
+        then wrap it in a UnifiedGmailAgent so process_all() runs the full
+        classify pipeline (structured pattern cache → LLM → receipt JSON
+        writing → sender cache) instead of the lightweight no-LLM shim.
+
+        Returns a tuple (raw_gmail_agent, unified_agent), or (None, None)
+        if authentication/init failed. The raw agent is kept accessible
+        via get_agent() for callers that only need get_unread_count() etc.
+        without running the full pipeline.
+        """
+        # Relative imports avoid depending on how the package root is named.
         from .gmail_agent import GmailAgent
+        from .agent import UnifiedGmailAgent
 
         account_settings = AccountSettings(self._base_settings, config)
         logger.info(f"[{config.account_name}] Initialising GmailAgent …")
 
         try:
-            agent = GmailAgent(account_settings, self._llm_client)
+            raw_agent = GmailAgent(account_settings, self._llm_client)
             logger.info(f"[{config.account_name}] GmailAgent ready ✓")
-            return agent
         except Exception as exc:
             logger.error(f"[{config.account_name}] GmailAgent init failed: {exc}")
-            return None
+            return None, None
+
+        try:
+            unified_agent = UnifiedGmailAgent(
+                settings=account_settings,
+                gmail_agent=raw_agent,
+                expenses_agent=self._expenses_agent,
+                llm_client=self._llm_client,
+            )
+            logger.info(f"[{config.account_name}] UnifiedGmailAgent ready ✓")
+        except Exception as exc:
+            logger.error(f"[{config.account_name}] UnifiedGmailAgent init failed: {exc}")
+            return raw_agent, None
+
+        return raw_agent, unified_agent
 
     def _get_agent(self, config: GmailAccountConfig):
-        """Return (or lazily create) the agent for this account config."""
+        """Return (or lazily create) the (raw_agent, unified_agent) pair for this account."""
         name = config.account_name
         if name not in self._agents:
             self._agents[name] = self._build_agent(config)
@@ -247,7 +279,17 @@ class GmailAccountManager:
     # ── Public API ───────────────────────────────────────────────────────────
 
     def process_all(self, max_results: int = 50) -> Dict[str, Dict]:
-        """Run process_emails() on every enabled account."""
+        """
+        Run the full classify→receipt pipeline (UnifiedGmailAgent.run())
+        on every enabled account.
+
+        This replaces the previous behaviour of calling the lightweight
+        agent.process_emails() shim directly — that shim only consulted
+        the sender cache with zero LLM calls and never produced receipt
+        files. The full pipeline (structured pattern cache → LLM →
+        action mapping → receipt JSON write → sender cache learning)
+        only runs through UnifiedGmailAgent.
+        """
         results: Dict[str, Dict] = {}
 
         for config in self._account_configs:
@@ -255,8 +297,8 @@ class GmailAccountManager:
                 logger.info(f"[{config.account_name}] Skipped (disabled)")
                 continue
 
-            agent = self._get_agent(config)
-            if agent is None:
+            raw_agent, unified_agent = self._get_agent(config)
+            if raw_agent is None:
                 results[config.account_name] = {
                     "status": "error",
                     "message": "Agent failed to initialise — check credentials",
@@ -265,17 +307,38 @@ class GmailAccountManager:
                 }
                 continue
 
-            logger.info(f"[{config.account_name}] Processing emails …")
+            if unified_agent is None:
+                # Raw agent authenticated but the graph/unified wrapper failed
+                # to build — fall back to the lightweight shim so the account
+                # still gets *something* done rather than nothing.
+                logger.warning(
+                    f"[{config.account_name}] UnifiedGmailAgent unavailable — "
+                    f"falling back to lightweight process_emails() shim "
+                    f"(no LLM classification, no receipts will be written)"
+                )
+                try:
+                    result = raw_agent.process_emails(max_results=max_results)
+                    results[config.account_name] = result
+                except Exception as exc:
+                    logger.error(f"[{config.account_name}] process_emails() fallback raised: {exc}")
+                    results[config.account_name] = {
+                        "status": "error", "message": str(exc),
+                        "processed": 0, "marked_read": 0,
+                    }
+                continue
+
+            logger.info(f"[{config.account_name}] Processing emails (full pipeline) …")
             try:
-                result = agent.process_emails(max_results=max_results)
+                result = unified_agent.run(max_results=max_results)
                 results[config.account_name] = result
                 logger.info(
                     f"[{config.account_name}] Done — "
-                    f"processed={result.get('processed', '?')} "
-                    f"marked_read={result.get('marked_read', '?')}"
+                    f"scanned={result.get('scanned', '?')} "
+                    f"marked_read={result.get('marked_read', '?')} "
+                    f"receipts_written={result.get('receipts_written', result.get('receipts_saved', '?'))}"
                 )
             except Exception as exc:
-                logger.error(f"[{config.account_name}] process_emails() raised: {exc}")
+                logger.error(f"[{config.account_name}] UnifiedGmailAgent.run() raised: {exc}", exc_info=True)
                 results[config.account_name] = {
                     "status": "error",
                     "message": str(exc),
@@ -291,18 +354,28 @@ class GmailAccountManager:
         for config in self._account_configs:
             if not config.enabled:
                 continue
-            agent = self._get_agent(config)
-            if agent is None:
+            raw_agent, _ = self._get_agent(config)
+            if raw_agent is None:
                 counts[config.account_name] = -1  # -1 signals auth failure
             else:
-                counts[config.account_name] = agent.get_unread_count()
+                counts[config.account_name] = raw_agent.get_unread_count()
         return counts
 
     def get_agent(self, account_name: str):
-        """Return a specific account's GmailAgent by name, or None."""
+        """Return a specific account's raw GmailAgent by name, or None."""
         for config in self._account_configs:
             if config.account_name == account_name:
-                return self._get_agent(config)
+                raw_agent, _ = self._get_agent(config)
+                return raw_agent
+        logger.warning(f"No account named '{account_name}' found")
+        return None
+
+    def get_unified_agent(self, account_name: str):
+        """Return a specific account's UnifiedGmailAgent by name, or None."""
+        for config in self._account_configs:
+            if config.account_name == account_name:
+                _, unified_agent = self._get_agent(config)
+                return unified_agent
         logger.warning(f"No account named '{account_name}' found")
         return None
 
@@ -341,10 +414,11 @@ class GmailAccountManager:
     # ── Iteration support ────────────────────────────────────────────────────
 
     def __iter__(self):
-        """Iterate as (account_name, agent) pairs (agents created on demand)."""
+        """Iterate as (account_name, raw_gmail_agent) pairs (agents created on demand)."""
         for config in self._account_configs:
             if config.enabled:
-                yield config.account_name, self._get_agent(config)
+                raw_agent, _ = self._get_agent(config)
+                yield config.account_name, raw_agent
 
     def __len__(self) -> int:
         return sum(1 for c in self._account_configs if c.enabled)

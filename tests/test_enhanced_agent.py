@@ -13,7 +13,7 @@ from dotenv import load_dotenv
 # new — change to this everywhere
 from config.settings import get_settings
 settings = get_settings()
-from agents.master_agent import MasterAgent  # Changed from EnhancedMasterAgent
+from master_agent import MasterAgent
 
 
 

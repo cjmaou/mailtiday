@@ -46,11 +46,10 @@ class MasterAgent:
         self.file_manager    = FileManager()
         self.email_processor = EmailProcessor(settings)
 
-        # ── Multi-account Gmail manager (replaces single gmail_agent + gmail_unified) ──
-        self.gmail_manager: Optional[GmailAccountManager] = None
-        self._initialize_gmail_manager()
-
-        # ── Other agents ────────────────────────────────────────────────
+        # ── Other agents (expenses must exist BEFORE gmail_manager — the
+        #    Gmail pipeline writes receipt JSON files that ExpensesAgent
+        #    needs to be constructed to provide receipts_dir/expenses_dir
+        #    for, and UnifiedGmailAgent takes expenses_agent as a param) ──
         self.notes_agent:       Optional[NotesAgent]       = None
         self.expenses_agent:    Optional[ExpensesAgent]    = None
         self.credit_card_agent: Optional[CreditCardAgent]  = None
@@ -58,6 +57,10 @@ class MasterAgent:
         self._initialize_notes_agent()
         self._initialize_expenses_agent()
         self._initialize_credit_card_agent()
+
+        # ── Multi-account Gmail manager (replaces single gmail_agent + gmail_unified) ──
+        self.gmail_manager: Optional[GmailAccountManager] = None
+        self._initialize_gmail_manager()
 
         self.workflow = self._build_workflow()
         self.processing_history: list = []
@@ -79,7 +82,11 @@ class MasterAgent:
     def _initialize_gmail_manager(self):
         """Create the GmailAccountManager that owns all per-account GmailAgents."""
         try:
-            self.gmail_manager = GmailAccountManager(self.settings, self.llm_client)
+            self.gmail_manager = GmailAccountManager(
+                self.settings,
+                self.llm_client,
+                expenses_agent=self.expenses_agent,
+            )
             logger.info(f"✅ GmailAccountManager initialised "
                         f"({len(self.gmail_manager)} active account(s))")
         except Exception as e:

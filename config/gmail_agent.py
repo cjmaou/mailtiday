@@ -142,6 +142,22 @@ class GmailAgent:
         )
         self._sender_cache = SenderImportanceCache(cache_path)
 
+        # Receipts drop folder — read from Settings (.env-driven via
+        # AI_AGENT_DATA_DIR / base_dir), never hardcoded. This is where
+        # FINANCE/"generate" emails get written as JSON receipts for
+        # ExpensesAgent to pick up on its next scheduled scan.
+        receipts_dir = getattr(settings, "receipts_dir", None)
+        if not receipts_dir:
+            logger.warning(
+                "settings.receipts_dir not found — falling back to "
+                "./input/receipts (relative to current working directory). "
+                "Set AI_AGENT_DATA_DIR in .env to control this explicitly."
+            )
+            receipts_dir = Path("input/receipts")
+        self.receipts_dir = Path(receipts_dir)
+        self.receipts_dir.mkdir(parents=True, exist_ok=True)
+        logger.info(f"Email receipt drop folder: {self.receipts_dir}")
+
         self._authenticate()
 
     # ------------------------------------------------------------------ #
@@ -214,6 +230,9 @@ class GmailAgent:
     def apply_classification(self, classified: List[Dict[str, Any]]) -> Dict[str, Any]:
         """
         Consume the output of the classify node and:
+          - write a JSON receipt file for any email with action="generate"
+            (bank transactions / purchases) so ExpensesAgent picks it up
+            on its next scheduled folder scan
           - mark non-important emails as READ in Gmail
           - update the sender importance cache
 
@@ -231,13 +250,30 @@ class GmailAgent:
 
         marked_read = 0
         cache_hits = 0
+        receipts_written = 0
         errors = []
 
         for item in classified:
             msg_id = item.get("id", "")
             sender = self._extract_sender(item.get("msg", {}))
             category = item.get("category", "other")
+            action = item.get("action", "")
             is_important = category not in NON_IMPORTANT_CATEGORIES
+
+            # ── Receipt generation: write JSON to receipts_dir ───────────
+            # This is the bridge that was missing — classify.py could
+            # already produce action="generate" but nothing ever acted
+            # on it. ExpensesAgent only watches the folder, so writing
+            # the file here is the entire fix.
+            if action == "generate":
+                try:
+                    written = self._write_receipt_json(item, sender)
+                    if written:
+                        receipts_written += 1
+                        logger.info(f"🧾 Receipt written: {written.name}")
+                except Exception as e:
+                    logger.error(f"Failed to write receipt for {msg_id[:10]}: {e}")
+                    errors.append(str(e))
 
             # Check sender cache first
             cached = self._sender_cache.get(sender)
@@ -277,14 +313,102 @@ class GmailAgent:
             f"📘 SenderCache stats: {cache_stats['total_senders']} senders known, "
             f"{cache_hits} cache hits this run"
         )
+        if receipts_written:
+            logger.info(f"🧾 {receipts_written} receipt(s) written to {self.receipts_dir}")
 
         return {
             "status": "success",
             "marked_read": marked_read,
             "cache_hits": cache_hits,
+            "receipts_written": receipts_written,
             "sender_cache_stats": cache_stats,
             "errors": errors,
         }
+
+    def _write_receipt_json(self, item: Dict[str, Any], sender: str) -> Optional[Path]:
+        """
+        Write a structured JSON receipt for an email classified with
+        action="generate" (bank transaction / purchase with a known amount).
+
+        The JSON carries the already-extracted vendor/amount/date from
+        classify.py's structured pattern cache directly — ExpensesAgent
+        can consume these fields without a second LLM extraction pass.
+        If a field is genuinely missing, ExpensesAgent falls back to LLM
+        extraction using raw_body_snippet as context.
+
+        Returns the path written, or None if skipped (e.g. zero amount).
+        """
+        amount = item.get("amount", 0) or 0
+        if amount <= 0:
+            logger.warning(
+                f"Skipping receipt write — action=generate but amount=0 "
+                f"for {item.get('id', '?')[:10]}"
+            )
+            return None
+
+        msg = item.get("msg", {})
+        subject = self._get_header_value(msg, "Subject")
+        email_id = item.get("id", "unknown")
+
+        receipt = {
+            "schema_version": "1.0",
+            "source": "email_receipt",
+            "email_id": email_id,
+            "sender": sender,
+            "subject": subject,
+            "is_forwarded": item.get("is_forwarded", False),
+            "extracted": {
+                "vendor": item.get("vendor", "") or "",
+                "amount": round(float(amount), 2),
+                "date": item.get("date", "") or "",
+                "card_last4": item.get("card_last4", "0000") or "0000",
+                "currency": item.get("currency", "CAD") or "CAD",
+                "category": item.get("category", "") or "",
+            },
+            "extraction_method": item.get("reason", "unknown"),
+            "raw_body_snippet": self._get_body_snippet(msg, max_chars=500),
+            "written_at": datetime.now().isoformat(timespec="seconds"),
+        }
+
+        # Filename: email_<id>.json — id is unique per Gmail message,
+        # so re-runs naturally overwrite rather than duplicate.
+        filename = f"email_{email_id}.json"
+        filepath = self.receipts_dir / filename
+
+        try:
+            with open(filepath, "w", encoding="utf-8") as f:
+                json.dump(receipt, f, indent=2, ensure_ascii=False)
+            return filepath
+        except Exception as e:
+            logger.error(f"Could not write receipt file {filepath}: {e}")
+            return None
+
+    @staticmethod
+    def _get_header_value(msg: Dict, header_name: str) -> str:
+        """Pull a header value out of a raw Gmail message dict."""
+        try:
+            headers = msg.get('payload', {}).get('headers', [])
+            for h in headers:
+                if h.get('name', '').lower() == header_name.lower():
+                    return h.get('value', '')
+        except Exception:
+            pass
+        return ""
+
+    @staticmethod
+    def _get_body_snippet(msg: Dict, max_chars: int = 500) -> str:
+        """
+        Best-effort plain-text body snippet for context, used only as a
+        fallback hint if ExpensesAgent needs to LLM-extract a missing field.
+        Does not attempt full MIME parsing — just enough for context.
+        """
+        try:
+            snippet = msg.get('snippet', '')
+            if snippet:
+                return snippet[:max_chars]
+        except Exception:
+            pass
+        return ""
 
     # ------------------------------------------------------------------ #
     # Public: standalone fetch (used by UnifiedGmailAgent graph fetch node)
@@ -328,6 +452,66 @@ class GmailAgent:
     # ------------------------------------------------------------------ #
     # Private helpers                                                      #
     # ------------------------------------------------------------------ #
+
+    # ------------------------------------------------------------------ #
+    # Backwards-compatibility shim                                        #
+    # ------------------------------------------------------------------ #
+
+    def process_emails(self, max_results: int = 50) -> Dict[str, Any]:
+        """
+        Shim for callers (e.g. account_manager) that still call process_emails().
+
+        Fetches unread messages, runs a lightweight self-contained importance
+        check using only the sender cache (no LLM), then marks non-important
+        emails as READ and updates the cache.
+
+        For full classify-node intelligence (pattern cache + LLM), use
+        UnifiedGmailAgent.run() instead.
+        """
+        if not self.service:
+            return {
+                "status": "error",
+                "message": "Gmail not authenticated",
+                "processed": 0,
+                "marked_read": 0,
+            }
+
+        raw_messages = self.fetch_unread(max_results)
+        if not raw_messages:
+            return {"status": "success", "message": "No unread emails found", "processed": 0, "marked_read": 0}
+
+        marked_read = 0
+        for msg in raw_messages:
+            sender = self._extract_sender(msg)
+            cached = self._sender_cache.get(sender)
+
+            if cached is None:
+                # Unknown sender — conservative default: keep unread until
+                # the full classify pipeline has seen and learned this sender.
+                is_important = True
+                self._sender_cache.learn(sender, is_important, category="unknown")
+            else:
+                is_important = cached
+
+            if not is_important:
+                try:
+                    self.service.users().messages().modify(
+                        userId='me',
+                        id=msg['id'],
+                        body={'removeLabelIds': ['UNREAD']}
+                    ).execute()
+                    marked_read += 1
+                    logger.info(f"📭 process_emails marked READ: {msg['id'][:10]}… ({sender})")
+                except HttpError as e:
+                    logger.error(f"Failed to mark {msg['id']} as read: {e}")
+
+        return {
+            "status": "success",
+            "processed": len(raw_messages),
+            "marked_read": marked_read,
+            "message": f"Processed {len(raw_messages)} emails, marked {marked_read} as read",
+            "sender_cache_stats": self._sender_cache.stats(),
+        }
 
     @staticmethod
     def _extract_sender(msg: Dict) -> str:
