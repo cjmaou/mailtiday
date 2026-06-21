@@ -1,9 +1,10 @@
-# ai_agent/agents/gmail/generate.py
+# ai_agent/gmail/generate.py - Updated imports and JSON receipt generation
 
 """Generate receipt files from bank transaction emails using Chain of Responsibility pattern."""
 import logging
 import re
 import csv
+import json
 from datetime import datetime
 from pathlib import Path
 from typing import Dict, Optional, List, Any
@@ -313,7 +314,13 @@ class DuplicateCheckHandler(TransactionHandler):
             with open(expenses_file, 'r', encoding='utf-8') as f:
                 reader = csv.DictReader(f)
                 for row in reader:
-                    if (row.get('amount') == str(context.amount) and
+                    # Convert to float for comparison
+                    try:
+                        row_amount = float(row.get('amount', 0))
+                    except (ValueError, TypeError):
+                        continue
+                    
+                    if (abs(row_amount - context.amount) < 0.01 and
                         row.get('vendor', '').lower() == context.vendor.lower() and
                         row.get('card_last4') == context.card and
                         row.get('date') == context.date):
@@ -326,8 +333,12 @@ class DuplicateCheckHandler(TransactionHandler):
         return None
 
 
+# ============================================================================
+# UPDATED: ReceiptGenerator - Write JSON instead of TXT
+# ============================================================================
+
 class ReceiptGenerator(TransactionHandler):
-    """Generate the receipt file."""
+    """Generate the receipt file as JSON."""
     
     def _process(self, context: TransactionContext) -> Optional[bool]:
         receipts_dir = Path(context.settings.receipts_dir)
@@ -337,8 +348,6 @@ class ReceiptGenerator(TransactionHandler):
         if context.vendor is None:
             context.vendor = "Unknown"
         clean_vendor = re.sub(r'[^A-Za-z0-9]', '_', str(context.vendor))[:30]
-        
-        
         clean_vendor = re.sub(r'_+', '_', clean_vendor).strip('_')
         
         if not clean_vendor:
@@ -351,41 +360,49 @@ class ReceiptGenerator(TransactionHandler):
         except (ValueError, TypeError):
             date_str = datetime.now().strftime('%Y%m%d')
         
-        # Generate receipt number
-        receipt_number = f"{context.bank_code}{date_str}-{context.card}-{int(context.amount * 100):03d}"
+        # Generate receipt number (matches the format in expense-rbc.json)
+        # Format: BANKYYYYMMDD-XXXX-AMOUNT
+        receipt_number = f"{context.bank_code}{date_str}-{context.card if context.card != '0000' else '****'}-{int(context.amount * 100):03d}"
         
-        # Create filename
-        filename = f"{context.bank_code}-{clean_vendor}_{date_str}.txt"
+        # Create filename with .json extension
+        filename = f"{context.bank_code}-{clean_vendor}_{date_str}.json"
         filename = re.sub(r'_{2,}', '_', filename)
         filepath = receipts_dir / filename
         
         # Handle duplicates
         counter = 1
         while filepath.exists():
-            filename = f"{context.bank_code}-{clean_vendor}_{date_str}_{counter}.txt"
+            filename = f"{context.bank_code}-{clean_vendor}_{date_str}_{counter}.json"
             filepath = receipts_dir / filename
             counter += 1
         
-        # Generate receipt content
-        content = f"""TRANSACTION RECEIPT
-{'=' * 60}
-Receipt #: {receipt_number}
-Type: {context.transaction_type.upper() if context.transaction_type else 'PURCHASE'}
-Vendor: {context.vendor}
-Date: {context.date}
-Amount: ${context.amount:.2f}
-Card: ****{context.card if context.card != '0000' else '****'}
-Description: {context.description if context.description else 'No description available'}
-
-Extraction Method: {context.bank_handler.bank_name if context.bank_handler else 'LLM (Generic)'}
-Generated: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}
-Original Email: {context.subject}
-{'=' * 60}
-"""
-        filepath.write_text(content)
+        # ============================================================
+        # JSON receipt structure (matches expense-rbc.json schema)
+        # ============================================================
+        receipt_data = {
+            "receiptNumber": receipt_number,
+            "type": context.transaction_type.upper() if context.transaction_type else "PURCHASE",
+            "vendor": context.vendor,
+            "date": context.date[:10],  # Ensure YYYY-MM-DD format
+            "amount": round(context.amount, 2),
+            "card": f"****{context.card}" if context.card != '0000' else "****",
+            "description": context.description if context.description else None,
+            "metadata": {
+                "extractionMethod": context.bank_handler.bank_name if context.bank_handler else "LLM (Generic)",
+                "generated": datetime.now().isoformat() + "Z",
+                "originalEmail": context.subject if context.subject else "Unknown",
+                "bankCode": context.bank_code,
+                "emailId": context.email_id
+            }
+        }
+        
+        # Write JSON file
+        with open(filepath, 'w', encoding='utf-8') as f:
+            json.dump(receipt_data, f, indent=2, ensure_ascii=False)
+        
         context.receipt_path = str(filepath)
         
-        logger.info(f"✅ Generated: {filename} (${context.amount:.2f}) - Receipt #: {receipt_number}")
+        logger.info(f"✅ Generated JSON receipt: {filename} (${context.amount:.2f}) - Receipt #: {receipt_number}")
         
         # Mark email as read
         context.mark_read()

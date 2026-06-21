@@ -1,4 +1,4 @@
-# ai_agent/agents/expenses_agent.py - Prevent duplicates before saving
+# ai_agent/expenses/expenses_agent.py - Prevent duplicates before saving
 
 import csv
 import hashlib
@@ -77,6 +77,9 @@ VENDOR_MAP = {
     'TOPS': 'Tops Supermarket',
     'T AND T': 'T&T Supermarket', 'T&T': 'T&T Supermarket',
     'HOME DEPOT': 'Home Depot',
+    'RBC': 'RBC Royal Bank',
+    'CO-OP': 'Co-op',
+    'COOP': 'Co-op',
 }
 
 _STRIP_PATTERNS = [
@@ -109,6 +112,7 @@ class ExpensesAgent:
 
     TEXT_EXTENSIONS = ['*.txt', '*.pdf']
     IMAGE_EXTENSIONS = ['*.jpg', '*.jpeg', '*.png']
+    JSON_EXTENSIONS = ['*.json']  # Support JSON receipts
 
     def __init__(self, settings, llm_client):
         self.settings = settings
@@ -161,7 +165,6 @@ class ExpensesAgent:
                         return True, row.get('receipt_number', 'unknown')
 
                     # Near-date match: same vendor + amount within 3 days
-                    # (catches double-charges / delayed posts, not recurring purchases)
                     try:
                         d1 = datetime.strptime(existing_date, '%Y-%m-%d')
                         d2 = datetime.strptime(date_str, '%Y-%m-%d')
@@ -176,6 +179,73 @@ class ExpensesAgent:
             logger.error(f"Error checking duplicate: {e}")
         
         return False, ""
+
+    # ==================================================================
+    # JSON receipt fast path
+    # ==================================================================
+
+    def _extract_from_json(self, file_path: Path) -> Optional[Dict[str, Any]]:
+        """
+        Extract receipt info from JSON file (fast path - no LLM call).
+        Expects the JSON schema from generate.py.
+        """
+        try:
+            with open(file_path, 'r', encoding='utf-8') as f:
+                data = json.load(f)
+            
+            # Map JSON fields to expenses_agent format
+            vendor = clean_vendor(str(data.get('vendor', 'Unknown')))
+            total = float(data.get('amount', 0))
+            date_val = str(data.get('date', '')).strip()
+            if not date_val or date_val.lower() == 'null':
+                date_val = datetime.now().strftime('%Y-%m-%d')
+            date_val = date_val[:10]
+            
+            # Extract card_last4 from card field (format: "****0698")
+            card = data.get('card', '****0000')
+            card_last4 = re.sub(r'\D', '', card)[-4:].zfill(4) if card else '0000'
+            
+            # Determine category
+            category = 'other'
+            if any(word in vendor.lower() for word in ['grocery', 'market', 'supermarket', 'co-op', 'save', 'food']):
+                category = 'grocery'
+            elif any(word in vendor.lower() for word in ['restaurant', 'cafe', 'coffee', 'tim', 'starbucks', 'mcdonald']):
+                category = 'food'
+            elif any(word in vendor.lower() for word in ['uber', 'taxi', 'transit', 'gas']):
+                category = 'transport'
+            elif any(word in vendor.lower() for word in ['walmart', 'target', 'costco', 'home depot']):
+                category = 'shopping'
+            
+            receipt_number = data.get('receiptNumber', _make_receipt_number(vendor, date_val, card_last4))
+            conf = 'high' if total > 0 and vendor != 'Unknown' else 'medium'
+            
+            return {
+                'receipt_number': receipt_number,
+                'date': date_val,
+                'vendor': vendor,
+                'subtotal': round(total, 2),
+                'tax': 0.0,
+                'tip': 0.0,
+                'total': round(total, 2),
+                'currency': 'CAD',
+                'category': category,
+                'payment_method': 'credit',
+                'card_last4': card_last4,
+                'source': data.get('metadata', {}).get('extractionMethod', 'json_receipt'),
+                'status': 'success',
+                'duplicate_of': '',
+                'confidence': conf,
+                'manually_reviewed': 'false',
+                'receipt_file': file_path.name,
+                'processed_date': datetime.now().isoformat(),
+                'notes': f"JSON receipt from {data.get('metadata', {}).get('originalEmail', 'email')}",
+            }
+        except json.JSONDecodeError as e:
+            logger.error(f"Invalid JSON in {file_path.name}: {e}")
+            return None
+        except Exception as e:
+            logger.error(f"Error extracting from JSON {file_path.name}: {e}")
+            return None
 
     # ==================================================================
     # Public API - ONLY save if NOT duplicate
@@ -200,7 +270,17 @@ class ExpensesAgent:
         for receipt in receipts:
             try:
                 logger.info(f"--- {receipt.name} ---")
-                extracted = self._extract_with_llm(receipt, source)
+                
+                # FAST PATH: Try JSON extraction first (no LLM call)
+                extracted = None
+                if receipt.suffix.lower() == '.json':
+                    extracted = self._extract_from_json(receipt)
+                    if extracted:
+                        logger.info(f"✅ JSON fast path: extracted {extracted.get('vendor')} - ${extracted.get('total'):.2f}")
+                
+                # FALLBACK: Use LLM extraction for TXT/PDF or if JSON failed
+                if not extracted:
+                    extracted = self._extract_with_llm(receipt, source)
 
                 if not extracted or extracted.get('total', 0) <= 0:
                     failed.append({"file": receipt.name, "error": "Could not extract total"})
@@ -211,14 +291,12 @@ class ExpensesAgent:
                 total = extracted.get('total', 0)
                 date = extracted.get('date', datetime.now().strftime("%Y-%m-%d"))
                 
-                # Determine which monthly CSV this belongs to
                 csv_path = self._get_monthly_csv(date, create=False)
                 
                 # Check for duplicate BEFORE saving
                 is_dup, dup_ref = self._is_duplicate(vendor, total, date, csv_path)
 
                 if is_dup:
-                    # Duplicate - DO NOT SAVE, just move file
                     duplicates.append({
                         "file": receipt.name,
                         "vendor": vendor,
@@ -229,7 +307,6 @@ class ExpensesAgent:
                     logger.info(f"⏭️ SKIPPED duplicate: {vendor} - ${total:.2f} (already exists as {dup_ref})")
                     continue
 
-                # NOT a duplicate - save to CSV
                 csv_path = self._get_monthly_csv(date, create=True)
                 extracted['status'] = 'success'
                 self._save_to_csv(extracted, csv_path)
@@ -260,7 +337,6 @@ class ExpensesAgent:
     def get_expense_summary(self) -> Dict[str, Any]:
         """Simple summary - ONLY counts successful transactions (no duplicates)"""
         import pandas as pd
-        from datetime import datetime, timedelta
         
         all_transactions = []
         csv_files = sorted(self.expenses_dir.glob('expenses_*.csv'))
@@ -273,7 +349,6 @@ class ExpensesAgent:
                 with open(csv_path, 'r', encoding='utf-8') as f:
                     reader = csv.DictReader(f)
                     for row in reader:
-                        # Only count successful transactions (no duplicates in CSV)
                         if row.get('status') == 'success':
                             try:
                                 total = float(row.get('total', 0))
@@ -317,8 +392,24 @@ class ExpensesAgent:
         }
 
     # ==================================================================
-    # Helper methods (simplified)
+    # Helper methods
     # ==================================================================
+
+    def _get_receipt_files(self) -> List[Path]:
+        """Get all unprocessed receipt files from the receipts directory."""
+        # Get all extensions
+        extensions = self.TEXT_EXTENSIONS + self.JSON_EXTENSIONS
+        all_files = []
+        for ext in extensions:
+            all_files.extend(self.receipts_dir.glob(ext))
+        
+        # Exclude files already in processed or failed directories
+        done = set()
+        for d in (self.processed_dir, self.failed_dir):
+            if d.exists():
+                done.update(f.name for f in d.glob('*'))
+        
+        return [f for f in all_files if f.name not in done]
 
     def _extract_with_llm(self, receipt_path: Path, source: str = 'vendor_receipt') -> Optional[Dict[str, Any]]:
         content = self._read_file_content(receipt_path)
@@ -422,12 +513,6 @@ Return: {{"vendor": "store name", "total": 0.00, "tax": 0.00, "category": "food/
                 return float(m.group(1))
         return 0.0
 
-    def _get_receipt_files(self) -> List[Path]:
-        extensions = self.TEXT_EXTENSIONS[:]
-        all_files = [f for ext in extensions for f in self.receipts_dir.glob(ext)]
-        done = {f.name for d in (self.processed_dir, self.failed_dir) if d.exists() for f in d.glob('*')}
-        return [f for f in all_files if f.name not in done]
-
     def _read_file_content(self, file_path: Path) -> str:
         try:
             suffix = file_path.suffix.lower()
@@ -458,14 +543,12 @@ Return: {{"vendor": "store name", "total": 0.00, "tax": 0.00, "category": "food/
         return csv_path
 
     def _save_to_csv(self, data: Dict, csv_path: Path):
-        # Create file with headers if it doesn't exist
         if not csv_path.exists():
             with open(csv_path, 'w', newline='', encoding='utf-8') as f:
                 writer = csv.DictWriter(f, fieldnames=CSV_FIELDS)
                 writer.writeheader()
             logger.info(f"Created new CSV file: {csv_path.name}")
         
-        # Append the row
         row = {field: data.get(field, '') for field in CSV_FIELDS}
         with open(csv_path, 'a', newline='', encoding='utf-8') as f:
             csv.DictWriter(f, fieldnames=CSV_FIELDS).writerow(row)
