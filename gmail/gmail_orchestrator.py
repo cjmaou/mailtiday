@@ -1,5 +1,5 @@
 # ai_agent/agents/gmail/agent.py
-"""UnifiedGmailAgent wrapper class."""
+"""UnifiedGmailAPI wrapper class."""
 import logging
 import threading
 from typing import Any, Dict
@@ -10,7 +10,7 @@ from .graph import build_unified_gmail_graph
 logger = logging.getLogger(__name__)
 
 
-class UnifiedGmailAgent:
+class UnifiedGmailAPI:
     """
     Single agent for all Gmail processing.
 
@@ -29,7 +29,7 @@ class UnifiedGmailAgent:
         self.llm_client = llm_client
         self._graph = build_unified_gmail_graph(gmail_agent, expenses_agent, llm_client, settings)
         self._lock = threading.Lock()
-        logger.info("UnifiedGmailAgent ready")
+        logger.info("UnifiedGmailAPI ready")
 
     def run(self, max_results: int = 50) -> Dict[str, Any]:
         """Run complete Gmail processing pipeline."""

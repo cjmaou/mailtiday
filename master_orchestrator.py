@@ -35,10 +35,10 @@ class AgentState(TypedDict):
 
 
 # ---------------------------------------------------------------------------
-# MasterAgent
+# MasterOrchestrator
 # ---------------------------------------------------------------------------
 
-class MasterAgent:
+class MasterOrchestrator:
     def __init__(self, settings):
         self.settings = settings
         self.llm_client = LLMClient(settings)
@@ -49,7 +49,7 @@ class MasterAgent:
         # ── Other agents (expenses must exist BEFORE gmail_manager — the
         #    Gmail pipeline writes receipt JSON files that ExpensesAgent
         #    needs to be constructed to provide receipts_dir/expenses_dir
-        #    for, and UnifiedGmailAgent takes expenses_agent as a param) ──
+        #    for, and UnifiedGmailAPI takes expenses_agent as a param) ──
         self.notes_agent:       Optional[NotesAgent]       = None
         self.expenses_agent:    Optional[ExpensesAgent]    = None
         self.credit_card_agent: Optional[CreditCardAgent]  = None
@@ -80,7 +80,7 @@ class MasterAgent:
     # ------------------------------------------------------------------
 
     def _initialize_gmail_manager(self):
-        """Create the GmailAccountManager that owns all per-account GmailAgents."""
+        """Create the GmailAccountManager that owns all per-account GmailAPIs."""
         try:
             self.gmail_manager = GmailAccountManager(
                 self.settings,
@@ -408,4 +408,4 @@ class MasterAgent:
         print("=" * 60)
 
 
-__all__ = ["MasterAgent", "AgentState"]
+__all__ = ["MasterOrchestrator", "AgentState"]

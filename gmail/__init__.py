@@ -5,9 +5,9 @@ Gmail package — all Gmail functionality in one place.
 Layout
 ------
 gmail/
-  gmail_agent.py          — thin OAuth wrapper (GmailAgent)
+  gmail_agent.py          — thin OAuth wrapper (GmailAPI)
   account_manager.py      — multi-account orchestrator (GmailAccountManager)
-  agent.py                — LangGraph UnifiedGmailAgent entry point
+  agent.py                — LangGraph UnifiedGmailAPI entry point
   graph.py                — LangGraph graph builder
   state.py                — GmailState TypedDict
   fetch.py                — fetch node
@@ -30,18 +30,18 @@ Moved from agents/
   agents/gmail_unified_agent.py   → DELETED (was a stub re-export)
 """
 
-from .agent import UnifiedGmailAgent
+from .gmail_orchestrator import UnifiedGmailAPI
 from .state import GmailState, create_initial_state
 from .graph import build_unified_gmail_graph
-from .gmail_agent import GmailAgent
+from .gmail_api import GmailAPI
 from .account_manager import GmailAccountManager, GmailAccountConfig, build_account_configs
 
 __all__ = [
-    "UnifiedGmailAgent",
+    "UnifiedGmailAPI",
     "GmailState",
     "create_initial_state",
     "build_unified_gmail_graph",
-    "GmailAgent",
+    "GmailAPI",
     "GmailAccountManager",
     "GmailAccountConfig",
     "build_account_configs",

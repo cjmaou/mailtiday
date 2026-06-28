@@ -5,7 +5,7 @@
 # Responsibilities
 # ────────────────
 # • Hold the canonical list of Gmail account configs (name, credentials, token).
-# • Spin up one GmailAgent instance per account, lazily on first use.
+# • Spin up one GmailAPI instance per account, lazily on first use.
 # • Authenticate new accounts interactively on first run (run_local_server),
 #   without disturbing already-authenticated accounts.
 # • Expose a single process_all() method used by the scheduler / CLI.
@@ -139,17 +139,17 @@ def build_account_configs(settings) -> List[GmailAccountConfig]:
 class AccountSettings:
     """
     Thin wrapper that makes a GmailAccountConfig look like the Settings object
-    that GmailAgent.__init__ expects (specifically .gmail_credentials and
+    that GmailAPI.__init__ expects (specifically .gmail_credentials and
     .gmail_token), while forwarding every other attribute to the real settings.
 
-    This lets GmailAgent remain unchanged.
+    This lets GmailAPI remain unchanged.
     """
 
     def __init__(self, base_settings, account_config: GmailAccountConfig):
         self._base = base_settings
         self._config = account_config
 
-    # ── Fields GmailAgent reads directly ────────────────────────────────────
+    # ── Fields GmailAPI reads directly ────────────────────────────────────
 
     @property
     def gmail_credentials(self) -> str:
@@ -184,7 +184,7 @@ class AccountSettings:
 
 class GmailAccountManager:
     """
-    Manages one GmailAgent instance per configured account.
+    Manages one GmailAPI instance per configured account.
 
     Usage
     -----
@@ -203,7 +203,7 @@ class GmailAccountManager:
             The LLM client instance shared by all agents.
         expenses_agent:
             Shared ExpensesAgent instance, passed through to each account's
-            UnifiedGmailAgent. Not used directly by GmailAccountManager — the
+            UnifiedGmailAPI. Not used directly by GmailAccountManager — the
             full classify→receipt pipeline only needs gmail_agent.service and
             apply_classification() to write receipt JSON files; expenses_agent
             is wired through purely so the graph's optional downstream nodes
@@ -231,8 +231,8 @@ class GmailAccountManager:
 
     def _build_agent(self, config: GmailAccountConfig):
         """
-        Instantiate (and authenticate) a GmailAgent for the given config,
-        then wrap it in a UnifiedGmailAgent so process_all() runs the full
+        Instantiate (and authenticate) a GmailAPI for the given config,
+        then wrap it in a UnifiedGmailAPI so process_all() runs the full
         classify pipeline (structured pattern cache → LLM → receipt JSON
         writing → sender cache) instead of the lightweight no-LLM shim.
 
@@ -242,29 +242,29 @@ class GmailAccountManager:
         without running the full pipeline.
         """
         # Relative imports avoid depending on how the package root is named.
-        from .gmail_agent import GmailAgent
-        from .agent import UnifiedGmailAgent
+        from .gmail_api import GmailAPI
+        from .gmail_orchestrator import UnifiedGmailAPI
 
         account_settings = AccountSettings(self._base_settings, config)
-        logger.info(f"[{config.account_name}] Initialising GmailAgent …")
+        logger.info(f"[{config.account_name}] Initialising GmailAPI …")
 
         try:
-            raw_agent = GmailAgent(account_settings, self._llm_client)
-            logger.info(f"[{config.account_name}] GmailAgent ready ✓")
+            raw_agent = GmailAPI(account_settings, self._llm_client)
+            logger.info(f"[{config.account_name}] GmailAPI ready ✓")
         except Exception as exc:
-            logger.error(f"[{config.account_name}] GmailAgent init failed: {exc}")
+            logger.error(f"[{config.account_name}] GmailAPI init failed: {exc}")
             return None, None
 
         try:
-            unified_agent = UnifiedGmailAgent(
+            unified_agent = UnifiedGmailAPI(
                 settings=account_settings,
                 gmail_agent=raw_agent,
                 expenses_agent=self._expenses_agent,
                 llm_client=self._llm_client,
             )
-            logger.info(f"[{config.account_name}] UnifiedGmailAgent ready ✓")
+            logger.info(f"[{config.account_name}] UnifiedGmailAPI ready ✓")
         except Exception as exc:
-            logger.error(f"[{config.account_name}] UnifiedGmailAgent init failed: {exc}")
+            logger.error(f"[{config.account_name}] UnifiedGmailAPI init failed: {exc}")
             return raw_agent, None
 
         return raw_agent, unified_agent
@@ -280,7 +280,7 @@ class GmailAccountManager:
 
     def process_all(self, max_results: int = 50) -> Dict[str, Dict]:
         """
-        Run the full classify→receipt pipeline (UnifiedGmailAgent.run())
+        Run the full classify→receipt pipeline (UnifiedGmailAPI.run())
         on every enabled account.
 
         This replaces the previous behaviour of calling the lightweight
@@ -288,7 +288,7 @@ class GmailAccountManager:
         the sender cache with zero LLM calls and never produced receipt
         files. The full pipeline (structured pattern cache → LLM →
         action mapping → receipt JSON write → sender cache learning)
-        only runs through UnifiedGmailAgent.
+        only runs through UnifiedGmailAPI.
         """
         results: Dict[str, Dict] = {}
 
@@ -312,7 +312,7 @@ class GmailAccountManager:
                 # to build — fall back to the lightweight shim so the account
                 # still gets *something* done rather than nothing.
                 logger.warning(
-                    f"[{config.account_name}] UnifiedGmailAgent unavailable — "
+                    f"[{config.account_name}] UnifiedGmailAPI unavailable — "
                     f"falling back to lightweight process_emails() shim "
                     f"(no LLM classification, no receipts will be written)"
                 )
@@ -338,7 +338,7 @@ class GmailAccountManager:
                     f"receipts_written={result.get('receipts_written', result.get('receipts_saved', '?'))}"
                 )
             except Exception as exc:
-                logger.error(f"[{config.account_name}] UnifiedGmailAgent.run() raised: {exc}", exc_info=True)
+                logger.error(f"[{config.account_name}] UnifiedGmailAPI.run() raised: {exc}", exc_info=True)
                 results[config.account_name] = {
                     "status": "error",
                     "message": str(exc),
@@ -362,7 +362,7 @@ class GmailAccountManager:
         return counts
 
     def get_agent(self, account_name: str):
-        """Return a specific account's raw GmailAgent by name, or None."""
+        """Return a specific account's raw GmailAPI by name, or None."""
         for config in self._account_configs:
             if config.account_name == account_name:
                 raw_agent, _ = self._get_agent(config)
@@ -371,7 +371,7 @@ class GmailAccountManager:
         return None
 
     def get_unified_agent(self, account_name: str):
-        """Return a specific account's UnifiedGmailAgent by name, or None."""
+        """Return a specific account's UnifiedGmailAPI by name, or None."""
         for config in self._account_configs:
             if config.account_name == account_name:
                 _, unified_agent = self._get_agent(config)

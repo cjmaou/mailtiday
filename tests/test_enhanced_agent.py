@@ -1,6 +1,6 @@
 # ai_agent/tests/test_enhanced_agent.py
 #!/usr/bin/env python
-"""Test script for EnhancedMasterAgent"""
+"""Test script for EnhancedMasterOrchestrator"""
 
 import os
 import sys
@@ -13,7 +13,7 @@ from dotenv import load_dotenv
 # new — change to this everywhere
 from config.settings import get_settings
 settings = get_settings()
-from master_agent import MasterAgent
+from master_orchestrator import MasterOrchestrator
 
 
 
@@ -33,7 +33,7 @@ def test_enhanced_agent():
     # Initialize enhanced master agent
     print("\n1. Initializing Enhanced Master Agent...")
     # Rest of the code remains the same
-    master_agent = MasterAgent(settings)
+    master_agent = MasterOrchestrator(settings)
     
     # Get status
     print("\n2. Checking agent status...")

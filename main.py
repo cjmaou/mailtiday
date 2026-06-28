@@ -7,7 +7,7 @@ from pathlib import Path
 from logging.handlers import RotatingFileHandler
 
 from config.settings import get_settings
-from master_agent import MasterAgent
+from master_orchestrator import MasterOrchestrator
 from telegram_agent import TelegramAgent
 from gmail import GmailAccountManager
 
@@ -192,12 +192,12 @@ def main() -> None:
         logger.info(f"Receipts directory : {settings.receipts_dir}")
 
         # 2. Master agent
-        master_agent = MasterAgent(settings)
+        master_agent = MasterOrchestrator(settings)
         logger.info("✅ Master Agent initialised")
 
         # 3. Multi-account Gmail manager
-        #    llm_client is whatever MasterAgent exposes — adjust attribute name
-        #    if your MasterAgent stores it under a different name.
+        #    llm_client is whatever MasterOrchestrator exposes — adjust attribute name
+        #    if your MasterOrchestrator stores it under a different name.
         llm_client = getattr(master_agent, "llm_client", None)
         gmail_manager = GmailAccountManager(settings, llm_client)
 
@@ -209,7 +209,7 @@ def main() -> None:
         #    process_all() instead of a single-account method.
         master_agent.start_scheduler()
 
-        #    Patch the scheduler's Gmail job if MasterAgent exposes a way
+        #    Patch the scheduler's Gmail job if MasterOrchestrator exposes a way
         #    to register callable tasks.  If your scheduler is APScheduler
         #    you can do:
         #
@@ -222,7 +222,7 @@ def main() -> None:
         #          replace_existing=True,
         #      )
         #
-        #    Leave the above commented until you verify MasterAgent's
+        #    Leave the above commented until you verify MasterOrchestrator's
         #    scheduler object is accessible here.
         logger.info("✅ Background scheduler started")
 

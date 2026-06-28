@@ -109,13 +109,13 @@ class SenderImportanceCache:
             logger.warning(f"Could not save sender cache: {e}")
 
 
-class GmailAgent:
+class GmailAPI:
     """
     Agent for fetching and triaging Gmail emails.
 
     Importance decisions are now fully delegated to the classify node
     (via `apply_classification`), which already has its own self-learning
-    structured pattern cache.  GmailAgent adds a second, complementary
+    structured pattern cache.  GmailAPI adds a second, complementary
     self-learning layer: a sender-level importance cache that short-circuits
     even the classify node for already-known senders.
 
@@ -224,7 +224,7 @@ class GmailAgent:
             logger.error(f"Failed to build Gmail service: {e}")
 
     # ------------------------------------------------------------------ #
-    # Public: called by UnifiedGmailAgent after classify node runs        #
+    # Public: called by UnifiedGmailAPI after classify node runs        #
     # ------------------------------------------------------------------ #
 
     def apply_classification(self, classified: List[Dict[str, Any]]) -> Dict[str, Any]:
@@ -411,7 +411,7 @@ class GmailAgent:
         return ""
 
     # ------------------------------------------------------------------ #
-    # Public: standalone fetch (used by UnifiedGmailAgent graph fetch node)
+    # Public: standalone fetch (used by UnifiedGmailAPI graph fetch node)
     # ------------------------------------------------------------------ #
 
     def fetch_unread(self, max_results: int = 50) -> List[Dict]:
@@ -466,7 +466,7 @@ class GmailAgent:
         emails as READ and updates the cache.
 
         For full classify-node intelligence (pattern cache + LLM), use
-        UnifiedGmailAgent.run() instead.
+        UnifiedGmailAPI.run() instead.
         """
         if not self.service:
             return {
@@ -527,4 +527,4 @@ class GmailAgent:
 
 
 # Export the class
-__all__ = ['GmailAgent']
+__all__ = ['GmailAPI']

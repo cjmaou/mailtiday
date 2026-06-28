@@ -1,23 +1,74 @@
-ai_agent/gmail/
-├── prompt_secure.py              # Prompt encryption/decryption (was prompt_secure_cache.py)
-├── prompt_loader.py              # Default prompts and utilities
-├── prompt_new.txt                # Source prompt file
-├── cache_pattern.py              # Pattern cache (was structured_pattern_cache.py)
-├── cache_sender.py               # Sender cache (was sender_importance_cache.py)
-├── classify.py                   # Classification (updated imports)
-├── state.py                      # State definitions
-├── graph.py                      # Graph builder
-├── gmail_agent.py                # Main agent (updated imports)
-├── fetch.py                      # Fetch node
-├── download.py                   # Download node
-├── generate.py                   # Generate node
-├── process.py                    # Process node
-├── unimportant.py                # Unimportant node
-├── keep.py                       # Keep node
-├── collect.py                    # Collect node
-├── preprocessor.py               # Preprocessor
-├── helpers.py                    # Helpers
-└── settings.py                   # Settings (optional)
+LangGraph is a powerful framework for orchestrating complex workflows, allowing you to define sequences of operations (nodes) and 
+how they connect (edges) to form a complete application. It’s particularly adept at managing interactions between various components, 
+including Large Language Models (LLMs), external APIs, and custom functions.
+
+Correct Gmail Folder Structure (Flat Structure)
+
+You're right! There are no secondary folders. Here's the accurate summary of your flat gmail/ structure:
+text
+
+gmail/
+├── __init__.py                     # Package exports
+├── account_manager.py              # Multi-account management
+├── cache_pattern.py                # Pattern cache manager
+├── cache_sender.py                 # Sender importance cache
+├── classify.py                     # Classification node
+├── collect.py                      # Collect results node
+├── download.py                     # Download attachments node
+├── fetch.py                        # Fetch emails node
+├── generate.py                     # Generate receipts node
+├── gmail_api.py                    # Gmail API operations
+├── gmail_orchestrator.py           # Gmail orchestrator
+├── graph.py                        # LangGraph workflow definition
+├── helpers.py                      # Utility functions
+├── keep.py                         # Keep unread node
+├── preprocessor.py                 # Email preprocessing
+├── process.py                      # Process expenses node
+├── prompt_loader.py                # Default prompts
+├── prompt_new.txt                  # Source prompt file
+├── prompt_secure.py                # Prompt encryption
+├── state.py                        # State definitions
+└── unimportant.py                  # Mark unimportant node
+
+File Categories (Flat Structure)
+Category	Files
+Core (5)	__init__.py, gmail_orchestrator.py, gmail_api.py, graph.py, state.py
+Nodes (8)	fetch.py, classify.py, download.py, generate.py, process.py, unimportant.py, keep.py, collect.py
+Caches (2)	cache_pattern.py, cache_sender.py
+Prompts (3)	prompt_secure.py, prompt_loader.py, prompt_new.txt
+Helpers (2)	helpers.py, preprocessor.py
+Account (1)	account_manager.py
+File Roles
+File	Role
+__init__.py	Package exports
+account_manager.py	Multi-account management
+cache_pattern.py	Self-learning pattern cache
+cache_sender.py	Self-learning sender cache
+classify.py	Email classification node
+collect.py	Results aggregation node
+download.py	Attachment download node
+fetch.py	Email fetch node
+generate.py	Receipt generation node
+gmail_api.py	Gmail API operations
+gmail_orchestrator.py	Gmail orchestrator
+graph.py	LangGraph workflow
+helpers.py	Utility functions
+keep.py	Keep unread node
+preprocessor.py	Email preprocessing
+process.py	Expense processing node
+prompt_loader.py	Default prompts
+prompt_new.txt	Source prompt
+prompt_secure.py	Prompt encryption
+state.py	State definitions
+unimportant.py	Mark unimportant node
+Summary
+Aspect	Details
+Total Files	21
+Structure	Flat (no subfolders)
+Categories	Core, Nodes, Caches, Prompts, Helpers, Account
+Status	✅ Clean and organized
+
+All 21 files are in the same directory with clear, descriptive names!
 
 ~/.ai_agent/
 ├── credentials/
@@ -30,50 +81,446 @@ ai_agent/gmail/
 ├── license.json
 └── license_salt.bin
 
-
-══════════════════════════════════════════════════════════════════════════════
-                    RENAME SUMMARY
+##################################################################################### architecture
+═══════════════════════════════════════════════════════════════════════════════
+                    GMAIL AGENT LANGGRAPH ARCHITECTURE
 ═══════════════════════════════════════════════════════════════════════════════
 
-┌────────────────────────────────────┬─────────────────────────────────────┐
-│ OLD NAME                           │ NEW NAME                            │
-├────────────────────────────────────┼─────────────────────────────────────┤
-│ prompt_secure_cache.py             │ prompt_secure.py                    │
-│ structured_pattern_cache.py        │ cache_pattern.py                    │
-│ sender_importance_cache.py         │ cache_sender.py                     │
-│ prompt_cache.enc / prompt.enc      │ cache_gmail_prompt.enc              │
-│ pattern_cache.enc                  │ cache_gmail_pattern.enc             │
-│ sender_cache.json                  │ cache_gmail_sender.json             │
-└────────────────────────────────────┴─────────────────────────────────────┘
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                         MASTER ORCHESTRATOR                               │
+│                         master_orchestrator.py                            │
+│                                                                             │
+│  ┌─────────────────────────────────────────────────────────────────────┐   │
+│  │  Top-Level LangGraph                                                │   │
+│  │  - Routes commands: "gmail", "expenses", "notes", "credit_cards"   │   │
+│  │  - Conditional routing based on command                             │   │
+│  └─────────────────────────────────────────────────────────────────────┘   │
+│                                    │                                        │
+│                              /gmail command                                │
+│                                    ▼                                        │
+└─────────────────────────────────────────────────────────────────────────────┘
 
 ═══════════════════════════════════════════════════════════════════════════════
-                    KEY BENEFITS
+
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                    GMAIL ORCHESTRATOR                                      │
+│                    gmail/gmail_orchestrator.py                            │
+│                                                                             │
+│  ┌─────────────────────────────────────────────────────────────────────┐   │
+│  │  Second-Level Orchestrator                                          │   │
+│  │  - Wraps the compiled LangGraph workflow                           │   │
+│  │  - Manages dependencies (GmailAPI, ExpensesAgent, LLM client)     │   │
+│  │  - Provides run() method as entry point                            │   │
+│  │  - Creates initial GmailState                                      │   │
+│  └─────────────────────────────────────────────────────────────────────┘   │
+│                                    │                                        │
+│                                    ▼                                        │
+└─────────────────────────────────────────────────────────────────────────────┘
+
 ═══════════════════════════════════════════════════════════════════════════════
 
-✅ All cache files start with "cache_" for easy identification
-✅ All cache files in ~/.ai_agent/ (no second-level folders)
-✅ Prompt cache is separate from learning caches
-✅ Easy to clear learning caches without deleting prompts
-✅ Environment variables control all cache locations
-✅ Machine binding for security (prompt.enc is encrypted)
-✅ Self-learning enabled by default (GMAIL_SELF_LEARN=true)
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                    GMAIL SUB-GRAPH                                         │
+│                    gmail/graph.py                                          │
+│                                                                             │
+│  ┌─────────────────────────────────────────────────────────────────────┐   │
+│  │  StateGraph(GmailState)                                             │   │
+│  │                                                                      │   │
+│  │  NODES:                                                              │   │
+│  │  ┌─────────────────────────────────────────────────────────────────┐ │   │
+│  │  │  1. fetch        → Fetch unread emails from Gmail API          │ │   │
+│  │  │  2. classify     → Classify emails (pattern cache + LLM)      │ │   │
+│  │  │  3. download     → Download attachments (if any)              │ │   │
+│  │  │  4. generate     → Generate expense receipts                  │ │   │
+│  │  │  5. process      → Process through expenses agent             │ │   │
+│  │  │  6. unimportant   → Mark as READ (archive)                    │ │   │
+│  │  │  7. keep         → Keep UNREAD (human review)                │ │   │
+│  │  │  8. collect      → Aggregate results                          │ │   │
+│  │  └─────────────────────────────────────────────────────────────────┘ │   │
+│  └─────────────────────────────────────────────────────────────────────┘   │
+│                                                                             │
+│  ENTRY POINT: fetch                                                         │
+│                                                                             │
+│  FLOW:                                                                      │
+│  ┌─────────────────────────────────────────────────────────────────────┐   │
+│  │                                                                      │   │
+│  │  [fetch] ──→ [classify] ──→ [download] ──→ [generate] ──→ [process]│   │
+│  │                                              │                       │   │
+│  │                                              ▼                       │   │
+│  │                                        [unimportant] ──→ [keep]    │   │
+│  │                                              │                       │   │
+│  │                                              ▼                       │   │
+│  │                                         [collect] ──→ [END]        │   │
+│  │                                                                      │   │
+│  └─────────────────────────────────────────────────────────────────────┘   │
+│                                                                             │
+│  CONDITIONAL ROUTING: (Action-Based)                                       │
+│  ┌─────────────────────────────────────────────────────────────────────┐   │
+│  │                                                                      │   │
+│  │  classify → route_by_action → {                                     │   │
+│  │      "generate": generate_receipts,                                  │   │
+│  │      "download": download_attachments,                              │   │
+│  │      "keep": keep_important,                                        │   │
+│  │      "read": mark_unimportant,                                      │   │
+│  │      "end": cleanup                                                 │   │
+│  │  }                                                                   │   │
+│  │                                                                      │   │
+│  └─────────────────────────────────────────────────────────────────────┘   │
+│                                                                             │
+└─────────────────────────────────────────────────────────────────────────────┘
 
-# ─── CLEAR LEARNING CACHES (KEEP PROMPT) ──────────────────────────────────
+═══════════════════════════════════════════════════════════════════════════════
 
-rm -f ~/.ai_agent/cache_gmail_*
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                    STATE DEFINITION                                        │
+│                    gmail/state.py                                          │
+│                                                                             │
+│  ┌─────────────────────────────────────────────────────────────────────┐   │
+│  │  GmailState(TypedDict):                                             │   │
+│  │                                                                      │   │
+│  │  ┌─────────────────────────────────────────────────────────────────┐ │   │
+│  │  │  COMMAND & CONTROL                                              │ │   │
+│  │  │  - command: str                                                 │ │   │
+│  │  │  - data: Dict[str, Any]                                         │ │   │
+│  │  │  - result: Optional[Dict[str, Any]]                            │ │   │
+│  │  │  - error: Optional[str]                                         │ │   │
+│  │  │  - timestamp: str                                               │ │   │
+│  │  └─────────────────────────────────────────────────────────────────┘ │   │
+│  │                                                                      │   │
+│  │  ┌─────────────────────────────────────────────────────────────────┐ │   │
+│  │  │  INPUTS                                                         │ │   │
+│  │  │  - max_results: int                                             │ │   │
+│  │  │  - raw_messages: List[Dict]                                    │ │   │
+│  │  └─────────────────────────────────────────────────────────────────┘ │   │
+│  │                                                                      │   │
+│  │  ┌─────────────────────────────────────────────────────────────────┐ │   │
+│  │  │  AI CLASSIFICATION OUTPUTS (Dynamic)                           │ │   │
+│  │  │  - classified: List[Dict]                                      │ │   │
+│  │  │    - category: str (FINANCE, PERSONAL, MARKETING, etc.)        │ │   │
+│  │  │    - action: str (GENERATE, KEEP, READ, DELETE)               │ │   │
+│  │  │    - vendor: str                                               │ │   │
+│  │  │    - amount: float                                             │ │   │
+│  │  │    - date: str                                                 │ │   │
+│  │  │    - card_last4: str                                           │ │   │
+│  │  │    - requires_action: bool                                     │ │   │
+│  │  │    - priority: str                                             │ │   │
+│  │  │    - reason: str                                               │ │   │
+│  │  └─────────────────────────────────────────────────────────────────┘ │   │
+│  │                                                                      │   │
+│  │  ┌─────────────────────────────────────────────────────────────────┐ │   │
+│  │  │  EXECUTION METRICS                                              │ │   │
+│  │  │  - receipt_paths: List[str]                                    │ │   │
+│  │  │  - generated_receipts: List[Dict]                              │ │   │
+│  │  │  - expenses_result: Dict[str, Any]                             │ │   │
+│  │  │  - marked_read_count: int                                      │ │   │
+│  │  │  - kept_unread_count: int                                      │ │   │
+│  │  │  - errors: List[str]                                           │ │   │
+│  │  └─────────────────────────────────────────────────────────────────┘ │   │
+│  │                                                                      │   │
+│  │  ┌─────────────────────────────────────────────────────────────────┐ │   │
+│  │  │  PROCESSING METADATA                                            │ │   │
+│  │  │  - processing_stage: str                                        │ │   │
+│  │  │  - total_emails: int                                            │ │   │
+│  │  │  - processed_count: int                                         │ │   │
+│  │  └─────────────────────────────────────────────────────────────────┘ │   │
+│  └─────────────────────────────────────────────────────────────────────┘   │
+│                                                                             │
+└─────────────────────────────────────────────────────────────────────────────┘
 
-# ─── VIEW PROMPT ────────────────────────────────────────────────────────────
+═══════════════════════════════════════════════════════════════════════════════
 
-python -c "from gmail.prompt_secure import get_prompt_cache; print(get_prompt_cache().get_stats())"
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                    NODE DETAILS                                            │
+│                                                                             │
+│  ┌─────────────────────────────────────────────────────────────────────┐   │
+│  │  NODE 1: fetch (gmail/fetch.py)                                     │   │
+│  │  ────────────────────────────────────────────────────────────────── │   │
+│  │  Input:  state.raw_messages = []                                   │   │
+│  │  Output: state.raw_messages = [...]                               │   │
+│  │  Action: Fetch unread emails from Gmail API                       │   │
+│  └─────────────────────────────────────────────────────────────────────┘   │
+│                                    │                                        │
+│                                    ▼                                        │
+│  ┌─────────────────────────────────────────────────────────────────────┐   │
+│  │  NODE 2: classify (gmail/classify.py)                               │   │
+│  │  ────────────────────────────────────────────────────────────────── │   │
+│  │  Input:  state.raw_messages                                        │   │
+│  │  Output: state.classified                                          │   │
+│  │  Action:                                                           │   │
+│  │    1. Preprocess (unwrap forwarded)                               │   │
+│  │    2. Pattern cache check (fast path)                             │   │
+│  │    3. LLM classification (slow path)                              │   │
+│  │    4. Action mapping (GENERATE, KEEP, READ)                      │   │
+│  │    5. Learn pattern for next time                                 │   │
+│  └─────────────────────────────────────────────────────────────────────┘   │
+│                                    │                                        │
+│                                    ▼                                        │
+│  ┌─────────────────────────────────────────────────────────────────────┐   │
+│  │  NODE 3: route_by_action (in graph.py)                             │   │
+│  │  ────────────────────────────────────────────────────────────────── │   │
+│  │  Input:  state.classified                                          │   │
+│  │  Output: Next node based on action                                │   │
+│  │  Action: Conditional routing                                       │   │
+│  │    - GENERATE → generate                                          │   │
+│  │    - DOWNLOAD → download                                          │   │
+│  │    - KEEP → keep                                                  │   │
+│  │    - READ → unimportant                                           │   │
+│  └─────────────────────────────────────────────────────────────────────┘   │
+│                                    │                                        │
+│                    ┌───────────────┼───────────────┐                       │
+│                    │               │               │                       │
+│                    ▼               ▼               ▼                       │
+│  ┌─────────────────────┐ ┌─────────────────┐ ┌─────────────────────────┐   │
+│  │  NODE 4: download   │ │ NODE 5: generate│ │ NODE 6: unimportant     │   │
+│  │  (download.py)      │ │ (generate.py)   │ │ (unimportant.py)        │   │
+│  │  ───────────────────│ │ ─────────────── │ │ ─────────────────────── │   │
+│  │  Action:            │ │ Action:         │ │ Action:                 │   │
+│  │  Download           │ │ Create expense  │ │ Mark as READ           │   │
+│  │  attachments        │ │ receipts        │ │ in Gmail               │   │
+│  └─────────────────────┘ └─────────────────┘ └─────────────────────────┘   │
+│           │                      │                      │                   │
+│           ▼                      ▼                      ▼                   │
+│  ┌─────────────────────┐ ┌─────────────────┐ ┌─────────────────────────┐   │
+│  │  NODE 7: process    │ │ NODE 8: keep    │ │ NODE 9: collect         │   │
+│  │  (process.py)       │ │ (keep.py)       │ │ (collect.py)            │   │
+│  │  ───────────────────│ │ ─────────────── │ │ ─────────────────────── │   │
+│  │  Action:            │ │ Action:         │ │ Action:                 │   │
+│  │  Process expenses   │ │ Keep UNREAD     │ │ Aggregate results       │   │
+│  │  through expenses   │ │ in Gmail        │ │ → END                  │   │
+│  │  agent              │ │                  │ │                         │   │
+│  └─────────────────────┘ └─────────────────┘ └─────────────────────────┘   │
+│                                                                             │
+└─────────────────────────────────────────────────────────────────────────────┘
 
-# ─── VIEW PATTERN CACHE ────────────────────────────────────────────────────
+═══════════════════════════════════════════════════════════════════════════════
 
-python -c "from gmail.cache_pattern import get_pattern_cache; print(get_pattern_cache().get_stats())"
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                    CACHE SYSTEM                                             │
+│                                                                             │
+│  ┌─────────────────────────────────────────────────────────────────────┐   │
+│  │  PATTERN CACHE (gmail/cache_pattern.py)                             │   │
+│  │  ────────────────────────────────────────────────────────────────── │   │
+│  │  Purpose: Store learned extraction patterns                        │   │
+│  │  Storage: ~/.ai_agent/cache_gmail_pattern.enc                      │   │
+│  │  Methods:                                                          │   │
+│  │    - get(sender, subject, body) → (pattern, extraction)           │   │
+│  │    - learn_pattern(sender, subject, body, amount_pattern, ...)    │   │
+│  │    - get_stats() → {...}                                          │   │
+│  │    - clear()                                                       │   │
+│  │                                                                      │   │
+│  │  Flow:                                                              │   │
+│  │    1. classify.py checks pattern cache first                       │   │
+│  │    2. If found → use cached extraction (skip LLM)                 │   │
+│  │    3. If not found → use LLM, then learn pattern                  │   │
+│  └─────────────────────────────────────────────────────────────────────┘   │
+│                                                                             │
+│  ┌─────────────────────────────────────────────────────────────────────┐   │
+│  │  SENDER CACHE (gmail/cache_sender.py)                               │   │
+│  │  ────────────────────────────────────────────────────────────────── │   │
+│  │  Purpose: Store sender importance                                  │   │
+│  │  Storage: ~/.ai_agent/cache_gmail_sender.json                      │   │
+│  │  Methods:                                                          │   │
+│  │    - get(sender) → is_important                                   │   │
+│  │    - learn(sender, is_important, category)                        │   │
+│  │    - stats() → {...}                                              │   │
+│  │    - clear()                                                       │   │
+│  │                                                                      │   │
+│  │  Flow:                                                              │   │
+│  │    1. classify.py checks sender cache                              │   │
+│  │    2. If known → use cached importance                            │   │
+│  │    3. If unknown → classify, then learn                           │   │
+│  └─────────────────────────────────────────────────────────────────────┘   │
+│                                                                             │
+└─────────────────────────────────────────────────────────────────────────────┘
 
-# ─── VIEW SENDER CACHE ─────────────────────────────────────────────────────
+═══════════════════════════════════════════════════════════════════════════════
 
-python -c "from gmail.cache_sender import SenderCache; print(SenderCache().stats())"
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                    PROMPT SYSTEM                                            │
+│                                                                             │
+│  ┌─────────────────────────────────────────────────────────────────────┐   │
+│  │  PROMPT SECURE (gmail/prompt_secure.py)                             │   │
+│  │  ────────────────────────────────────────────────────────────────── │   │
+│  │  Purpose: Encrypted prompt storage with machine binding            │   │
+│  │  Storage: ~/.ai_agent/gmail_prompt.enc                             │   │
+│  │  Methods:                                                          │   │
+│  │    - get_prompt() → system_prompt                                 │   │
+│  │    - get_examples() → few-shot examples                           │   │
+│  │    - load_prompts(prompt_data)                                    │   │
+│  │    - get_stats() → {...}                                          │   │
+│  │                                                                      │   │
+│  │  Security:                                                          │   │
+│  │    - AES-256 encryption                                            │   │
+│  │    - Machine binding (PBKDF2HMAC)                                  │   │
+│  │    - 600 permissions on file                                      │   │
+│  │                                                                      │   │
+│  │  Flow:                                                              │   │
+│  │    1. classify.py calls get_prompt_secure()                        │   │
+│  │    2. Returns encrypted prompt                                    │   │
+│  │    3. Falls back to default if corrupted                          │   │
+│  └─────────────────────────────────────────────────────────────────────┘   │
+│                                                                             │
+│  ┌─────────────────────────────────────────────────────────────────────┐   │
+│  │  PROMPT LOADER (gmail/prompt_loader.py)                             │   │
+│  │  ────────────────────────────────────────────────────────────────── │   │
+│  │  Purpose: Default prompts and utilities                            │   │
+│  │  Methods:                                                          │   │
+│  │    - get_default_prompt() → default system prompt                  │   │
+│  │    - get_default_examples() → default few-shot examples            │   │
+│  │    - load_prompt_from_file(file_path)                              │   │
+│  │    - load_examples_from_file(file_path)                            │   │
+│  └─────────────────────────────────────────────────────────────────────┘   │
+│                                                                             │
+└─────────────────────────────────────────────────────────────────────────────┘
 
-# ─── RUN MAIN ──────────────────────────────────────────────────────────────
+═══════════════════════════════════════════════════════════════════════════════
 
-python main.py
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                    ACTION ROUTING MAP                                       │
+│                                                                             │
+│  ┌─────────────────────────────────────────────────────────────────────┐   │
+│  │  CLASSIFICATION → ACTION → NODE                                     │   │
+│  │  ────────────────────────────────────────────────────────────────── │   │
+│  │                                                                      │   │
+│  │  FINANCE + amount > 0    → GENERATE  → generate_receipts            │   │
+│  │  SPAM_ABUSE              → READ      → mark_unimportant             │   │
+│  │  SALES_MARKETING         → READ      → mark_unimportant             │   │
+│  │  AUTOMATED               → READ      → mark_unimportant             │   │
+│  │  SOCIAL_MEDIA            → READ      → mark_unimportant             │   │
+│  │  OTHER                   → KEEP      → keep_important               │   │
+│  │  PERSONAL + requires     → KEEP      → keep_important               │   │
+│  │  WORK + requires         → KEEP      → keep_important               │   │
+│  │  FINANCE (informational) → READ      → mark_unimportant             │   │
+│  │  PERSONAL (informational)→ READ      → mark_unimportant             │   │
+│  │  WORK (informational)    → READ      → mark_unimportant             │   │
+│  │                                                                      │   │
+│  │  DEFAULT:                                                           │   │
+│  │    If requires_action = True  → KEEP                               │   │
+│  │    If requires_action = False → READ                               │   │
+│  │                                                                      │   │
+│  └─────────────────────────────────────────────────────────────────────┘   │
+│                                                                             │
+└─────────────────────────────────────────────────────────────────────────────┘
+
+═══════════════════════════════════════════════════════════════════════════════
+
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                    COMPLETE DATA FLOW                                      │
+│                                                                             │
+│  ┌─────────────────────────────────────────────────────────────────────┐   │
+│  │                                                                      │   │
+│  │  USER COMMAND: /gmail                                               │   │
+│  │       │                                                             │   │
+│  │       ▼                                                             │   │
+│  │  MASTER ORCHESTRATOR                                                │   │
+│  │       │                                                             │   │
+│  │       ▼                                                             │   │
+│  │  GMAIL ORCHESTRATOR.run(max_results=50)                            │   │
+│  │       │                                                             │   │
+│  │       ▼                                                             │   │
+│  │  ┌─────────────────────────────────────────────────────────────────┐ │   │
+│  │  │  GMAIL STATE                                                    │ │   │
+│  │  │  {                                                              │ │   │
+│  │  │    "max_results": 50,                                           │ │   │
+│  │  │    "raw_messages": [],                                          │ │   │
+│  │  │    "classified": [],                                            │ │   │
+│  │  │    "receipt_paths": [],                                         │ │   │
+│  │  │    "generated_receipts": [],                                   │ │   │
+│  │  │    "marked_read_count": 0,                                      │ │   │
+│  │  │    "kept_unread_count": 0,                                      │ │   │
+│  │  │    "errors": []                                                 │ │   │
+│  │  │  }                                                              │ │   │
+│  │  └─────────────────────────────────────────────────────────────────┘ │   │
+│  │       │                                                             │   │
+│  │       ▼                                                             │   │
+│  │  ┌─────────────────────────────────────────────────────────────────┐ │   │
+│  │  │  LANGGRAPH WORKFLOW                                             │ │   │
+│  │  │                                                                  │ │   │
+│  │  │  [fetch]                                                        │ │   │
+│  │  │    │                                                             │ │   │
+│  │  │    ▼                                                             │ │   │
+│  │  │  [classify]                                                     │ │   │
+│  │  │    │                                                             │ │   │
+│  │  │    ▼                                                             │ │   │
+│  │  │  [route_by_action]                                              │ │   │
+│  │  │    │                                                             │ │   │
+│  │  │    ├── GENERATE → [generate] → [process] → [unimportant]       │ │   │
+│  │  │    ├── DOWNLOAD → [download] → [unimportant]                   │ │   │
+│  │  │    ├── KEEP     → [keep]                                       │ │   │
+│  │  │    └── READ     → [unimportant]                                │ │   │
+│  │  │                                                                  │ │   │
+│  │  │    ▼                                                             │ │   │
+│  │  │  [collect]                                                      │ │   │
+│  │  │    │                                                             │ │   │
+│  │  │    ▼                                                             │ │   │
+│  │  │  [END]                                                          │ │   │
+│  │  └─────────────────────────────────────────────────────────────────┘ │   │
+│  │       │                                                             │   │
+│  │       ▼                                                             │   │
+│  │  ┌─────────────────────────────────────────────────────────────────┐ │   │
+│  │  │  RESULT                                                         │ │   │
+│  │  │  {                                                              │ │   │
+│  │  │    "total_emails": 8,                                           │ │   │
+│  │  │    "processed_count": 8,                                        │ │   │
+│  │  │    "marked_read_count": 5,                                      │ │   │
+│  │  │    "kept_unread_count": 3,                                      │ │   │
+│  │  │    "receipts_generated": 3,                                     │ │   │
+│  │  │    "errors": []                                                 │ │   │
+│  │  │  }                                                              │ │   │
+│  │  └─────────────────────────────────────────────────────────────────┘ │   │
+│  │       │                                                             │   │
+│  │       ▼                                                             │   │
+│  │  RETURN TO MASTER ORCHESTRATOR                                      │   │
+│  │       │                                                             │   │
+│  │       ▼                                                             │   │
+│  │  RETURN TO USER                                                     │   │
+│  │                                                                      │   │
+│  └─────────────────────────────────────────────────────────────────────┘   │
+│                                                                             │
+└─────────────────────────────────────────────────────────────────────────────┘
+
+═══════════════════════════════════════════════════════════════════════════════
+
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                    FILE DEPENDENCIES                                        │
+│                                                                             │
+│  ┌─────────────────────────────────────────────────────────────────────┐   │
+│  │  gmail_orchestrator.py                                              │   │
+│  │    ├── gmail_api.py                                                 │   │
+│  │    ├── graph.py                                                     │   │
+│  │    ├── state.py                                                     │   │
+│  │    └── account_manager.py                                           │   │
+│  │                                                                      │   │
+│  │  graph.py                                                           │   │
+│  │    ├── fetch.py                                                     │   │
+│  │    ├── classify.py                                                  │   │
+│  │    ├── download.py                                                  │   │
+│  │    ├── generate.py                                                  │   │
+│  │    ├── process.py                                                   │   │
+│  │    ├── unimportant.py                                               │   │
+│  │    ├── keep.py                                                      │   │
+│  │    └── collect.py                                                   │   │
+│  │                                                                      │   │
+│  │  classify.py                                                        │   │
+│  │    ├── cache_pattern.py                                             │   │
+│  │    ├── cache_sender.py                                              │   │
+│  │    ├── prompt_secure.py                                             │   │
+│  │    ├── prompt_loader.py                                             │   │
+│  │    ├── helpers.py                                                   │   │
+│  │    └── preprocessor.py                                              │   │
+│  │                                                                      │   │
+│  │  generate.py                                                        │   │
+│  │    └── helpers.py (extract_transaction_with_llm)                   │   │
+│  │                                                                      │   │
+│  │  gmail_api.py                                                       │   │
+│  │    └── account_manager.py                                           │   │
+│  │                                                                      │   │
+│  │  prompt_secure.py                                                   │   │
+│  │    ├── prompt_loader.py                                             │   │
+│  │    └── cryptography (Fernet, PBKDF2HMAC)                           │   │
+│  │                                                                      │   │
+│  └─────────────────────────────────────────────────────────────────────┘   │
+│                                                                             │
+└─────────────────────────────────────────────────────────────────────────────┘
+
+═══════════════════════════════════════════════════════════════════════════════
