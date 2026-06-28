@@ -15,11 +15,20 @@ from google_auth_oauthlib.flow import InstalledAppFlow
 from googleapiclient.discovery import build
 from googleapiclient.errors import HttpError
 
+from .cache_sender import SenderCache
+from .cache_pattern import get_pattern_cache
+from .prompt_secure import get_prompt_secure
+
+
 logger = logging.getLogger(__name__)
 
 # Categories that the classify node considers non-important.
 # Kept in one place so gmail_agent and classify stay in sync.
-NON_IMPORTANT_CATEGORIES = {"marketing", "other"}
+# FIXED: was {"marketing", "other"} — "other" is the generic catch-all
+# bucket, not marketing, and was getting the same auto-read default as
+# marketing. Only marketing should auto-default to read; everything else
+# (including "other") now defaults to important/keep.
+NON_IMPORTANT_CATEGORIES = {"marketing"}
 
 
 class SenderImportanceCache:

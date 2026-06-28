@@ -1,0 +1,79 @@
+ai_agent/gmail/
+├── prompt_secure.py              # Prompt encryption/decryption (was prompt_secure_cache.py)
+├── prompt_loader.py              # Default prompts and utilities
+├── prompt_new.txt                # Source prompt file
+├── cache_pattern.py              # Pattern cache (was structured_pattern_cache.py)
+├── cache_sender.py               # Sender cache (was sender_importance_cache.py)
+├── classify.py                   # Classification (updated imports)
+├── state.py                      # State definitions
+├── graph.py                      # Graph builder
+├── gmail_agent.py                # Main agent (updated imports)
+├── fetch.py                      # Fetch node
+├── download.py                   # Download node
+├── generate.py                   # Generate node
+├── process.py                    # Process node
+├── unimportant.py                # Unimportant node
+├── keep.py                       # Keep node
+├── collect.py                    # Collect node
+├── preprocessor.py               # Preprocessor
+├── helpers.py                    # Helpers
+└── settings.py                   # Settings (optional)
+
+~/.ai_agent/
+├── credentials/
+│   └── gmail_credentials.json
+├── tokens/
+│   └── gmail_token.json
+├── cache_gmail_prompt.enc        # ✅ Encrypted prompts
+├── cache_gmail_pattern.enc       # ✅ Pattern cache
+├── cache_gmail_sender.json       # ✅ Sender cache
+├── license.json
+└── license_salt.bin
+
+
+══════════════════════════════════════════════════════════════════════════════
+                    RENAME SUMMARY
+═══════════════════════════════════════════════════════════════════════════════
+
+┌────────────────────────────────────┬─────────────────────────────────────┐
+│ OLD NAME                           │ NEW NAME                            │
+├────────────────────────────────────┼─────────────────────────────────────┤
+│ prompt_secure_cache.py             │ prompt_secure.py                    │
+│ structured_pattern_cache.py        │ cache_pattern.py                    │
+│ sender_importance_cache.py         │ cache_sender.py                     │
+│ prompt_cache.enc / prompt.enc      │ cache_gmail_prompt.enc              │
+│ pattern_cache.enc                  │ cache_gmail_pattern.enc             │
+│ sender_cache.json                  │ cache_gmail_sender.json             │
+└────────────────────────────────────┴─────────────────────────────────────┘
+
+═══════════════════════════════════════════════════════════════════════════════
+                    KEY BENEFITS
+═══════════════════════════════════════════════════════════════════════════════
+
+✅ All cache files start with "cache_" for easy identification
+✅ All cache files in ~/.ai_agent/ (no second-level folders)
+✅ Prompt cache is separate from learning caches
+✅ Easy to clear learning caches without deleting prompts
+✅ Environment variables control all cache locations
+✅ Machine binding for security (prompt.enc is encrypted)
+✅ Self-learning enabled by default (GMAIL_SELF_LEARN=true)
+
+# ─── CLEAR LEARNING CACHES (KEEP PROMPT) ──────────────────────────────────
+
+rm -f ~/.ai_agent/cache_gmail_*
+
+# ─── VIEW PROMPT ────────────────────────────────────────────────────────────
+
+python -c "from gmail.prompt_secure import get_prompt_cache; print(get_prompt_cache().get_stats())"
+
+# ─── VIEW PATTERN CACHE ────────────────────────────────────────────────────
+
+python -c "from gmail.cache_pattern import get_pattern_cache; print(get_pattern_cache().get_stats())"
+
+# ─── VIEW SENDER CACHE ─────────────────────────────────────────────────────
+
+python -c "from gmail.cache_sender import SenderCache; print(SenderCache().stats())"
+
+# ─── RUN MAIN ──────────────────────────────────────────────────────────────
+
+python main.py
