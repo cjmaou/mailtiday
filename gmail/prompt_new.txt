@@ -171,21 +171,35 @@ KEEP
 
 # 7. FINANCE_INVESTMENT_ALERT
 Purpose:
-Investment or brokerage alerts.
+Investment or brokerage alerts and trade confirmations.
 
 Examples:
-- Margin call
-- Large portfolio movement
-- Rebalance alert
-- Price watch alert
+- Trade execution confirmation
+- Order filled notification
+- Buy/Sell confirmation
+- Stock trade alert
+- Portfolio transaction notification
 
 Default Action:
 READ
+
+Keywords to identify:
+- "trade was executed"
+- "order filled"
+- "Action: Sold/Bought"
+- "Symbol:"
+- "Quantity:"
+- "Executed quantity"
 
 Keep if:
 - margin call
 - unusual risk event
 - large account change
+- suspicious activity
+
+Example input:
+"Your trade was executed in your Schwab account ending in 001"
+"Action: Sold, Symbol: SGOV, Quantity: 5, Unit price: $100.67"
 
 --------------------------------------------------
 

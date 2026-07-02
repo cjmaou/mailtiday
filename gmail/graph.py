@@ -1,6 +1,7 @@
 # ai_agent/agents/gmail/graph.py
 
 """LangGraph builder for unified Gmail processing."""
+import logging
 from langgraph.graph import END, StateGraph
 
 from .state import GmailState
@@ -13,6 +14,8 @@ from .unimportant import create_unimportant_node
 from .keep import create_keep_node
 from .collect import collect_results
 
+logger = logging.getLogger(__name__)
+
 
 def build_unified_gmail_graph(gmail_agent, expenses_agent, llm_client, settings):
     """Build the complete unified Gmail processing graph.
@@ -20,6 +23,27 @@ def build_unified_gmail_graph(gmail_agent, expenses_agent, llm_client, settings)
     Linear pipeline: all action nodes run sequentially after classify,
     allowing mixed batches to be handled correctly.
     """
+    
+    # ─── DEBUG: Check LLM client ──────────────────────────────────────────
+    logger.info(f"📤 build_unified_gmail_graph received llm_client: {type(llm_client).__name__}")
+    logger.info(f"   Has generate method: {hasattr(llm_client, 'generate')}")
+    
+    if llm_client is None:
+        logger.error("❌ build_unified_gmail_graph: llm_client is None!")
+        raise ValueError("llm_client must be provided")
+    
+    if not hasattr(llm_client, 'generate'):
+        logger.error(f"❌ build_unified_gmail_graph: llm_client has no 'generate' method!")
+        logger.info(f"   Available methods: {[m for m in dir(llm_client) if not m.startswith('_')]}")
+        raise AttributeError("llm_client must have a 'generate' method")
+    
+    # Also check if it's the right LLMClient from utils
+    if hasattr(llm_client, 'base_url'):
+        logger.info(f"   LLM base_url: {llm_client.base_url}")
+    if hasattr(llm_client, 'model'):
+        logger.info(f"   LLM model: {llm_client.model}")
+    # ─── End debug ──────────────────────────────────────────────────────────
+    
     g = StateGraph(GmailState)
     
     # Add all nodes
@@ -42,5 +66,7 @@ def build_unified_gmail_graph(gmail_agent, expenses_agent, llm_client, settings)
     g.add_edge("unimportant", "keep")
     g.add_edge("keep", "collect")
     g.add_edge("collect", END)
+    
+    logger.info("✅ Unified Gmail graph built successfully")
     
     return g.compile()

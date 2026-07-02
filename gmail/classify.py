@@ -7,13 +7,14 @@ Pipeline per email
 1. preprocessor.preprocess_email()   — normalise / unwrap forwarded emails
 2. structured_pattern_cache          — fast path: known sender pattern → skip LLM
 3. LLM classification                — general taxonomy prompt + few-shot dataset
-4. Action mapping                    — requires_action + categories → action string
+4. Action mapping                    — Trust LLM's action, only safety overrides
 5. Pattern learning                  — teach cache from LLM result for next time
 """
 
 import json
 import logging
 import re
+import os
 from typing import Dict, Optional
 
 from .state import GmailState
@@ -26,13 +27,12 @@ from .helpers import (
     extract_amount_from_text,
 )
 from .preprocessor import preprocess_email
-
-# ✅ CORRECT IMPORTS
 from .prompt_secure import get_prompt_cache
 from .cache_pattern import get_pattern_cache
 from .cache_sender import SenderCache
 
 logger = logging.getLogger(__name__)
+
 
 # ─── PROMPT MANAGEMENT ──────────────────────────────────────────────────────
 
@@ -97,56 +97,80 @@ def _build_classification_prompt(sender: str, subject: str, body: str) -> str:
     )
 
 
-# ─── ACTION MAPPING RULES ──────────────────────────────────────────────────
+# ─── ACTION MAPPING (DYNAMIC - TRUSTS LLM) ──────────────────────────────────
 
-# These categories always get marked read regardless of requires_action
-_ALWAYS_READ_CATEGORIES = {
-    "SPAM_ABUSE", "SALES_MARKETING", "AUTOMATED", "SOCIAL_MEDIA",
+# Safety overrides (only for critical categories)
+_SAFETY_OVERRIDES = {
+    "ACCOUNT_SECURITY": "keep",   # Never auto-read security alerts
+    "OTHER": "keep",              # Uncategorized → human review
+    "SPAM_LOW_VALUE": "delete",   # Spam → delete
 }
 
-# These FINANCE subcategories are informational — mark read even though category is FINANCE
+# Finance subcategories that should always be READ
 _FINANCE_READ_SUBCATEGORIES = {
-    "investments", "receipts", "subscriptions",
+    "investments", "statements", "subscriptions", "investment_alert"
 }
 
-# Initialize caches
-_structured_cache = get_pattern_cache()  # ✅ Pattern cache for email patterns
-_prompt_cache = get_prompt_cache()       # ✅ Prompt cache for system prompts
-_sender_cache = SenderCache()            # ✅ Sender cache for importance
+
+def _map_to_action(primary_category: str, subcategory: str,
+                   requires_action: bool, amount: float = 0,
+                   llm_action: Optional[str] = None) -> str:
+    """
+    Map LLM output to pipeline action string.
+    
+    Design Philosophy:
+    - Trust the LLM's action by default
+    - Only override for safety/security reasons
+    - This keeps the system flexible and dynamic
+    
+    Args:
+        primary_category: Category from LLM
+        subcategory: Subcategory from LLM
+        requires_action: Whether action is required (from LLM)
+        amount: Extracted amount (for FINANCE_TRANSACTION)
+        llm_action: The action the LLM recommended (from JSON)
+    
+    Returns:
+        One of: generate, download, read, keep, delete
+    """
+    
+    # ─── SAFETY OVERRIDES (always apply) ──────────────────────────────────
+    
+    # Security alerts: ALWAYS keep, never auto-read
+    if primary_category == "ACCOUNT_SECURITY":
+        return "keep"
+    
+    # Uncategorized: keep for human review
+    if primary_category == "OTHER":
+        return "keep"
+    
+    # Spam: delete
+    if primary_category == "SPAM_LOW_VALUE":
+        return "delete"
+    
+    # ─── FINANCE TRANSACTION OVERRIDE ──────────────────────────────────────
+    
+    # If transaction has amount, always generate receipt
+    if amount > 0 and primary_category == "FINANCE_TRANSACTION":
+        return "generate"
+    
+    # ─── FINANCE INFORMATIONAL ──────────────────────────────────────────────
+    
+    # Certain finance subcategories should always be READ
+    if primary_category == "FINANCE" and subcategory in _FINANCE_READ_SUBCATEGORIES:
+        return "read"
+    
+    # ─── TRUST LLM'S ACTION ────────────────────────────────────────────────
+    
+    # If LLM provided an action, trust it
+    if llm_action and llm_action in ["generate", "download", "read", "keep", "delete"]:
+        return llm_action
+    
+    # Fallback: use requires_action flag
+    return "keep" if requires_action else "read"
 
 
 # ─── HELPERS ────────────────────────────────────────────────────────────────
-
-def _map_to_action(primary_category: str, subcategory: str,
-                   requires_action: bool, amount: float = 0) -> str:
-    """
-    Map LLM output to pipeline action string.
-
-    Actions:
-      generate  — create expense receipt (bank transaction with amount)
-      download  — download attachment receipt
-      read      — mark as read (not important)
-      keep      — keep unread (needs human attention)
-    """
-    # Bank transaction with extracted amount → expense pipeline
-    if amount > 0 and primary_category == "FINANCE":
-        return "generate"
-
-    # Always-read categories
-    if primary_category in _ALWAYS_READ_CATEGORIES:
-        return "read"
-
-    # Informational FINANCE subcategories (trade confirms, receipts, etc.)
-    if primary_category == "FINANCE" and subcategory in _FINANCE_READ_SUBCATEGORIES:
-        return "read"
-
-    # OTHER category: always keep unread (uncategorized needs human review)
-    if primary_category == "OTHER":
-        return "keep"
-
-    # Trust LLM for everything else
-    return "keep" if requires_action else "read"
-
 
 def _create_amount_pattern(body: str, amount: float) -> str:
     """Create regex pattern to find amount in similar emails."""
@@ -183,13 +207,11 @@ def _create_vendor_pattern(body: str, vendor: str) -> str:
 
 def _is_learning_enabled() -> bool:
     """Check if self-learning is enabled via .env."""
-    import os
     return os.getenv('GMAIL_SELF_LEARN', 'true').lower() == 'true'
 
 
 def _get_max_learn_patterns() -> int:
     """Get max patterns to learn from .env."""
-    import os
     try:
         return int(os.getenv('GMAIL_MAX_LEARN_PATTERNS', '1000'))
     except ValueError:
@@ -197,6 +219,11 @@ def _get_max_learn_patterns() -> int:
 
 
 # ─── NODE FACTORY ───────────────────────────────────────────────────────────
+
+# Initialize caches
+_structured_cache = get_pattern_cache()
+_sender_cache = SenderCache()
+
 
 def create_classify_node(llm_client):
     """Create the classification node for the Gmail processing graph."""
@@ -234,10 +261,7 @@ def create_classify_node(llm_client):
                     )
 
                 # ── STEP 2: Structured pattern cache (fast path) ─────────────
-                # ✅ Use _structured_cache (PatternCache) for pattern matching
-                pattern, extraction = _structured_cache.get(
-                    sender, subject, body
-                )
+                pattern, extraction = _structured_cache.get(sender, subject, body)
 
                 if pattern and extraction.success and extraction.amount > 0:
                     logger.info(
@@ -251,7 +275,7 @@ def create_classify_node(llm_client):
                         "is_forwarded":     is_fwd,
                         "importance":       "important",
                         "category":         "bank_transaction",
-                        "primary_category": "FINANCE",
+                        "primary_category": "FINANCE_TRANSACTION",
                         "subcategory":      "banking",
                         "action":           "generate",
                         "vendor":           extraction.vendor,
@@ -265,46 +289,59 @@ def create_classify_node(llm_client):
                     })
                     continue
 
-                if pattern and not extraction.success:
-                    logger.info(f"📐 Pattern hit (no amount): {pattern.pattern_id}")
-                    classified.append({
-                        "id":               msg["id"],
-                        "msg":              msg,
-                        "has_attachment":   has_att,
-                        "is_forwarded":     is_fwd,
-                        "importance":       False,
-                        "category":         "marketing",
-                        "primary_category": "SALES_MARKETING",
-                        "subcategory":      "newsletters_business",
-                        "action":           "read",
-                        "vendor":           "", "amount": 0.0, "date": "",
-                        "card_last4":       "0000", "description": "",
-                        "requires_action":  False,
-                        "priority":         "low",
-                        "reason":           "structured_pattern_no_amount",
-                    })
-                    continue
-
                 # ── STEP 3: LLM classification (slow path) ───────────────────
                 logger.info(f"🤖 LLM classifying: {sender[:50]} / {subject[:50]}")
                 prompt   = _build_classification_prompt(sender, subject, body)
+                
+                # ✅ Only log the prompt size, not the content
+                logger.info(f"📤 Prompt size: {len(prompt)} characters")
+                
                 response = llm_client.generate(prompt)
+                
+                # Log the response for debugging
+                logger.debug(f"📤 LLM Response: {response[:200]}...")
+                
                 data     = parse_json_response(response)
 
-                primary_category = data.get("primary_category", "OTHER")
+                # ── Parse required fields ─────────────────────────────────────
+                primary_category = data.get("category") or data.get("primary_category") or "OTHER"
+                primary_category = str(primary_category).strip().upper() or "OTHER"
                 subcategory      = data.get("subcategory", "uncategorized")
                 priority         = data.get("priority", "low")
-                requires_action  = bool(data.get("requires_action", False))
                 llm_reason       = data.get("reason", "")
+                
+                # ✅ Get the action directly from LLM
+                llm_action = data.get("action", "").lower()
+                
+                # Parse requires_action (default to True for security)
+                requires_action = data.get("requires_action", None)
+                if requires_action is None:
+                    # If LLM didn't return requires_action, determine based on category
+                    if primary_category in [
+                        "ACCOUNT_SECURITY",
+                        "URGENT_ACTION_REQUIRED",
+                        "PERSONAL",
+                        "WORK_IMPORTANT",
+                        "FINANCE_BILL_DUE",
+                        "FINANCE_TAX",
+                        "HEALTHCARE",
+                        "GOVERNMENT_LEGAL",
+                        "TRAVEL_BOOKING",
+                        "TRAVEL_STATUS",
+                        "HOME_SERVICES"
+                    ]:
+                        requires_action = True
+                    else:
+                        requires_action = False
 
-                # ── Amount/vendor/date/card extraction (FINANCE only) ────────
+                # ── Extract amount/vendor for FINANCE_TRANSACTION ────────────
                 amount      = 0.0
                 vendor      = ""
                 date        = ""
                 card_last4  = "0000"
                 description = ""
 
-                if primary_category == "FINANCE":
+                if primary_category == "FINANCE_TRANSACTION":
                     try:
                         amount = float(data.get("amount", 0) or 0)
                     except (ValueError, TypeError):
@@ -328,21 +365,26 @@ def create_classify_node(llm_client):
 
                     description = f"{vendor} — {subject}" if vendor else subject
 
-                action       = _map_to_action(primary_category, subcategory, requires_action, amount)
+                # ── STEP 4: Map to action (trusts LLM, only safety overrides) ─
+                action = _map_to_action(
+                    primary_category=primary_category,
+                    subcategory=subcategory,
+                    requires_action=requires_action,
+                    amount=amount,
+                    llm_action=llm_action  # ✅ Pass LLM's action through
+                )
+                
                 is_important = action in ("generate", "keep")
 
-                # ── STEP 4: Learn pattern for next time ──────────────────────
-                # Check if learning is enabled
+                # ── STEP 5: Learn pattern for next time ──────────────────────
                 learning_enabled = _is_learning_enabled()
                 max_patterns = _get_max_learn_patterns()
 
                 if learning_enabled and amount > 0 and vendor:
-                    # Check if we've reached max patterns
                     stats = _structured_cache.get_stats()
                     if stats.get('total_patterns', 0) < max_patterns:
                         amount_pattern = _create_amount_pattern(body, amount)
                         vendor_pattern = _create_vendor_pattern(body, vendor)
-                        # ✅ Use _structured_cache (PatternCache) for learning
                         _structured_cache.learn_pattern(
                             sender=sender, subject=subject, body=body,
                             amount_pattern=amount_pattern, vendor_pattern=vendor_pattern,
@@ -350,8 +392,6 @@ def create_classify_node(llm_client):
                         logger.info(f"📚 Learned new pattern: {vendor} ${amount}")
                     else:
                         logger.info(f"📚 Max patterns reached ({max_patterns}), skipping learning")
-                elif not learning_enabled:
-                    logger.debug("Self-learning disabled, skipping pattern learning")
 
                 classified.append({
                     "id":               msg["id"],
@@ -375,7 +415,8 @@ def create_classify_node(llm_client):
 
                 logger.info(
                     f"📧 {msg['id'][:10]}… → {primary_category}/{subcategory} "
-                    f"requires_action={requires_action} action={action}"
+                    f"action={action} (LLM suggested: {llm_action}) "
+                    f"requires_action={requires_action}"
                 )
 
             except Exception as e:

@@ -18,8 +18,20 @@ Return ONLY valid JSON:
   "category": "CATEGORY_NAME",
   "action": "KEEP | READ | GENERATE | DELETE | ESCALATE",
   "confidence": 0.0-1.0,
-  "reason": "short explanation"
+  "reason": "short explanation",
+  "amount": 0.00,
+  "vendor": "",
+  "date": "",
+  "card_last4": ""
 }
+
+amount/vendor/date/card_last4:
+- ONLY fill these in if category is FINANCE_TRANSACTION
+- amount: dollar amount as number (e.g., 45.20)
+- vendor: merchant or payee name (e.g., "CO-OP", "Amazon")
+- date: transaction date in YYYY-MM-DD format
+- card_last4: last 4 digits of card used
+- Leave as 0.00 / "" for all other categories
 
 --------------------------------------------------
 ACTION DEFINITIONS
@@ -57,8 +69,7 @@ Examples:
 - Suspicious activity
 - Account locked
 
-Default Action:
-KEEP
+Default Action: KEEP (← ALWAYS KEEP, NEVER GENERATE)
 
 Escalate if:
 - suspicious login
@@ -171,21 +182,41 @@ KEEP
 
 # 7. FINANCE_INVESTMENT_ALERT
 Purpose:
-Investment or brokerage alerts.
+Investment or brokerage alerts and trade confirmations.
 
 Examples:
 - Margin call
 - Large portfolio movement
 - Rebalance alert
 - Price watch alert
+- Trade execution confirmation
+- Order filled notification
+- Buy/Sell confirmation
 
 Default Action:
 READ
+
+Keywords that indicate this category:
+- "trade was executed"
+- "order filled"
+- "Action: Sold" / "Action: Bought"
+- "Symbol:"
+- "Quantity:"
+- "settlement date"
+- "unit price"
 
 Keep if:
 - margin call
 - unusual risk event
 - large account change
+
+Sample email:
+"We executed a trade in your account ending in 001.
+Settlement date: 07/01/2026
+Action: Sold
+Quantity: 5
+Symbol: SGOV
+Unit price: $100.6731"
 
 --------------------------------------------------
 
@@ -525,6 +556,6 @@ IMPORTANT INSTRUCTIONS
   choose KEEP.
 - Ignore unsubscribe links when classifying.
 - Focus on actual intent, not branding.
-- Marketing emails disguised as “updates” are still MARKETING.
+- Marketing emails disguised as "updates" are still MARKETING.
 - Automated notifications are usually READ unless urgent.
 - Return JSON only.

@@ -27,6 +27,21 @@ class UnifiedGmailAPI:
         self.gmail_agent = gmail_agent
         self.expenses_agent = expenses_agent
         self.llm_client = llm_client
+        
+        # ─── DEBUG: Log LLM client info ──────────────────────────────────────
+        logger.info(f"📤 UnifiedGmailAPI received llm_client: {type(llm_client).__name__}")
+        logger.info(f"   Has generate method: {hasattr(llm_client, 'generate')}")
+        
+        if llm_client is None:
+            logger.error("❌ llm_client is None!")
+            raise ValueError("llm_client must be provided")
+        
+        if not hasattr(llm_client, 'generate'):
+            logger.error(f"❌ llm_client has no 'generate' method!")
+            logger.info(f"   Available methods: {[m for m in dir(llm_client) if not m.startswith('_')]}")
+            raise AttributeError("llm_client must have a 'generate' method")
+        # ─── End debug ──────────────────────────────────────────────────────
+        
         self._graph = build_unified_gmail_graph(gmail_agent, expenses_agent, llm_client, settings)
         self._lock = threading.Lock()
         logger.info("UnifiedGmailAPI ready")
