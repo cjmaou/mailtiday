@@ -73,6 +73,9 @@ Examples:
 - Recovery email
 - Suspicious activity
 - Account locked
+- Withdrawal warning / unusual withdrawal alert (bank warns you about a withdrawal or asks you to review/verify it — this is a WARNING, not a purchase confirmation, so it belongs here or in URGENT_ACTION_REQUIRED, never in FINANCE_TRANSACTION)
+- "Unusual activity on your account" alerts
+- Large or unrecognized transaction "please verify" alerts
 
 Default Action:
 KEEP
@@ -81,6 +84,7 @@ Escalate if:
 - suspicious login
 - account compromise
 - password changed unexpectedly
+- large or unrecognized withdrawal/transaction that the bank is asking you to verify or warning you about
 
 --------------------------------------------------
 
@@ -110,7 +114,7 @@ Escalate if:
 
 # 3. FINANCE_TRANSACTION
 Purpose:
-Completed financial activity notifications for CONSUMER PURCHASES. IMPORTANT: This is for CONSUMER PURCHASES only, NOT investment trades.
+Completed financial activity notifications for CONSUMER PURCHASES. This is for CONSUMER PURCHASES only, NOT investment trades. Also NOT for offers, rebates, cash back promos, or warnings about withdrawals.
 
 Examples:
 - Credit card purchase at a store
@@ -145,12 +149,16 @@ EXCLUDES (DO NOT use FINANCE_TRANSACTION for):
 - Investment trades (stock buys/sells) → use FINANCE_INVESTMENT_ALERT
 - Account transfers → use FINANCE_STATEMENT
 - Bill due notices → use FINANCE_BILL_DUE
+- Cashback/rebate/claim your money back offers → use MARKETING
+- Withdrawal/transaction warnings or alerts → use ACCOUNT_SECURITY or URGENT_ACTION_REQUIRED
+- Any dollar figure that appears inside promotional, deadline, or warning language → use MARKETING or ACCOUNT_SECURITY
+- Any brokerage/trade confirmation, eNotification, or statement email (Schwab, Fidelity, Vanguard, E*TRADE, Robinhood, TD Ameritrade, etc.) → use FINANCE_INVESTMENT_ALERT, even if no dollar-keyword or merchant is obviously present, and even if the email doesn't literally say "trade executed"
 
 Default Action:
 GENERATE
 
 IMPORTANT:
-This is for CONSUMER PURCHASES only, NOT investment trades
+This is for CONSUMER PURCHASES only, NOT investment trades. If amount/vendor/date/card_last4 cannot be confidently identified from explicit confirmation language, do NOT guess — leave blank/0.00. If the email is from or about a brokerage account, it is never a consumer purchase — do not invent a vendor like "Unknown" or "other" to force it into FINANCE_TRANSACTION.
 
 --------------------------------------------------
 
@@ -249,6 +257,10 @@ Keywords:
 - "trade executed"
 - "Order filled"
 - "Executed quantity"
+- "Trade Confirmation"
+- "eNotification"
+- "account ending in"
+- Any brokerage name (Schwab, Fidelity, Vanguard, E*TRADE, Robinhood, TD Ameritrade, etc.) combined with "confirmation", "notification", "eNotification", or "statement"
 
 Default Action:
 READ
@@ -534,25 +546,26 @@ Examples:
 - Brand announcements
 - "Claim Your $X Back" emails
 - Promotional offers from banks
-- "Save on travel with your card" emails
+- Save on travel with your card emails
 
 Keywords:
-- "LAST DAY"
-- "extra savings"
-- "discount code"
-- "promotional offer"
-- "limited time"
-- "exclusive offer"
-- "save up to"
-- "bonus points"
-- "member offer"
-- "promo code"
+- LAST DAY
+- extra savings
+- discount code
+- promotional offer
+- limited time
+- exclusive offer
+- save up to
+- bonus points
+- member offer
+- promo code
 
 Default Action:
 READ
 
 IMPORTANT:
 Emails from banks about SAVINGS or PROMOTIONS are MARKETING, NOT FINANCE_TRANSACTION. If there is no actual purchase with a specific merchant and amount, it's MARKETING.
+
 
 --------------------------------------------------
 
