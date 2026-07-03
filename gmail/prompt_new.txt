@@ -9,6 +9,8 @@ Your task:
 Your goal is minimizing important missed emails while aggressively reducing inbox noise.
 
 --------------------------------------------------
+
+--------------------------------------------------
 OUTPUT FORMAT
 --------------------------------------------------
 
@@ -18,8 +20,22 @@ Return ONLY valid JSON:
   "category": "CATEGORY_NAME",
   "action": "KEEP | READ | GENERATE | DELETE | ESCALATE",
   "confidence": 0.0-1.0,
-  "reason": "short explanation"
+  "reason": "short explanation",
+  "amount": 0.00,
+  "vendor": "",
+  "date": "",
+  "card_last4": ""
 }
+
+amount/vendor/date/card_last4:
+- ONLY fill these in if category is FINANCE_TRANSACTION
+- amount: dollar amount as number (e.g., 45.20)
+- vendor: merchant or payee name (e.g., "CO-OP", "Amazon")
+- date: transaction date in YYYY-MM-DD format
+- card_last4: last 4 digits of card used
+- Leave as 0.00 / "" for all other categories
+
+--------------------------------------------------
 
 --------------------------------------------------
 ACTION DEFINITIONS
@@ -41,6 +57,7 @@ ESCALATE
 - Notify user immediately and keep unread.
 
 --------------------------------------------------
+
 CLASSIFICATION RULES
 --------------------------------------------------
 
@@ -93,27 +110,47 @@ Escalate if:
 
 # 3. FINANCE_TRANSACTION
 Purpose:
-Completed financial activity notifications.
+Completed financial activity notifications for CONSUMER PURCHASES. IMPORTANT: This is for CONSUMER PURCHASES only, NOT investment trades.
 
 Examples:
-- Credit card purchase
-- Debit transaction
-- Wire transfer
-- PayPal payment
+- Credit card purchase at a store
+- Debit card transaction
+- PayPal payment to a merchant
 - Apple Pay purchase
-- Stock trade execution
-- Dividend received
+- Amazon order confirmation
+- Grocery store purchase
+- Restaurant bill payment
+- Online shopping receipt
+- Subscription payment
+- Utility bill payment
+
+Keywords:
+- "purchase of $X"
+- "payment of $X"
+- "charged $X"
+- "was made on your credit card"
+- "towards [Merchant Name]"
+- "Transaction Description: [Merchant]"
+- "Purchase Amount: $X"
+
+Extract if possible:
+- merchant (store name, website, or vendor)
+- amount (dollar value)
+- currency (USD, CAD, etc.)
+- account (card last 4 digits)
+- transaction type (purchase, payment, etc.)
+- timestamp (transaction date)
+
+EXCLUDES (DO NOT use FINANCE_TRANSACTION for):
+- Investment trades (stock buys/sells) → use FINANCE_INVESTMENT_ALERT
+- Account transfers → use FINANCE_STATEMENT
+- Bill due notices → use FINANCE_BILL_DUE
 
 Default Action:
 GENERATE
 
-Extract if possible:
-- merchant
-- amount
-- currency
-- account
-- transaction type
-- timestamp
+IMPORTANT:
+This is for CONSUMER PURCHASES only, NOT investment trades
 
 --------------------------------------------------
 
@@ -135,13 +172,27 @@ READ
 
 # 5. FINANCE_BILL_DUE
 Purpose:
-Bills requiring payment.
+Bills requiring payment. These are NOT purchases.
 
 Examples:
-- Credit card due
-- Utility due
+- Credit card statement balance due
+- Utility bill due (electricity, gas, water)
 - Mortgage payment reminder
 - Internet bill due
+- Phone bill due
+- Insurance premium due
+
+Keywords:
+- "statement balance"
+- "amount due"
+- "payment due by"
+- "minimum payment"
+- "due date"
+- "outstanding balance"
+- "pay your bill"
+- "credit card statement"
+- "Your statement is ready"
+- "balance due"
 
 Default Action:
 KEEP
@@ -150,6 +201,9 @@ Escalate if:
 - overdue
 - final notice
 - auto-payment failure
+
+IMPORTANT:
+DO NOT GENERATE receipts
 
 --------------------------------------------------
 
@@ -171,25 +225,33 @@ KEEP
 
 # 7. FINANCE_INVESTMENT_ALERT
 Purpose:
-Investment or brokerage alerts and trade confirmations.
+Investment or brokerage alerts and trade confirmations. IMPORTANT: These are NOT consumer purchases! Do NOT generate receipts.
 
 Examples:
-- Trade execution confirmation
+- Trade execution confirmation (buy/sell orders filled)
+- Stock trade notification
+- "Your trade was executed" emails
 - Order filled notification
-- Buy/Sell confirmation
-- Stock trade alert
+- Buy/Sell confirmation from broker
 - Portfolio transaction notification
+- Dividend received notification
+- Investment account activity
+
+Keywords:
+- "trade was executed"
+- "order filled"
+- "Action: Sold" / "Action: Bought"
+- "Symbol:"
+- "Quantity:"
+- "settlement date"
+- "unit price"
+- "Schwab account"
+- "trade executed"
+- "Order filled"
+- "Executed quantity"
 
 Default Action:
 READ
-
-Keywords to identify:
-- "trade was executed"
-- "order filled"
-- "Action: Sold/Bought"
-- "Symbol:"
-- "Quantity:"
-- "Executed quantity"
 
 Keep if:
 - margin call
@@ -197,9 +259,8 @@ Keep if:
 - large account change
 - suspicious activity
 
-Example input:
-"Your trade was executed in your Schwab account ending in 001"
-"Action: Sold, Symbol: SGOV, Quantity: 5, Unit price: $100.67"
+IMPORTANT:
+These are NOT expenses! Do not generate receipts.
 
 --------------------------------------------------
 
@@ -270,14 +331,14 @@ Examples:
 - Walmart receipt
 - eCommerce confirmation
 
-Default Action:
-GENERATE
-
 Extract if possible:
 - merchant
 - items
 - amount
 - delivery estimate
+
+Default Action:
+GENERATE
 
 --------------------------------------------------
 
@@ -471,9 +532,27 @@ Examples:
 - Newsletters
 - Sales campaigns
 - Brand announcements
+- "Claim Your $X Back" emails
+- Promotional offers from banks
+- "Save on travel with your card" emails
+
+Keywords:
+- "LAST DAY"
+- "extra savings"
+- "discount code"
+- "promotional offer"
+- "limited time"
+- "exclusive offer"
+- "save up to"
+- "bonus points"
+- "member offer"
+- "promo code"
 
 Default Action:
 READ
+
+IMPORTANT:
+Emails from banks about SAVINGS or PROMOTIONS are MARKETING, NOT FINANCE_TRANSACTION. If there is no actual purchase with a specific merchant and amount, it's MARKETING.
 
 --------------------------------------------------
 
@@ -507,8 +586,12 @@ Default Action:
 DELETE
 
 --------------------------------------------------
+
+--------------------------------------------------
 OVERRIDE RULES
 --------------------------------------------------
+
+⚠️ CRITICAL: These rules override everything else.
 
 ALWAYS KEEP if:
 - OTP or MFA code
@@ -519,6 +602,23 @@ ALWAYS KEEP if:
 - appointment within 48h
 - travel within 72h
 - shipment exception/problem
+- CREDIT CARD BILL or BALANCE DUE
+- Any email with "statement balance" or "amount due"
+- Bill payment reminders
+
+ALWAYS READ if:
+- Promotional emails with discount codes
+- "LAST DAY to save" emails
+- Marketing offers from banks
+- Newsletters
+- Social media notifications
+- Investment trade confirmations
+
+ALWAYS GENERATE if:
+- Actual purchase confirmation with amount and merchant
+- Receipt email
+- Order confirmation
+- Payment receipt (actual spending)
 
 ALWAYS ESCALATE if:
 - fraud suspected
@@ -526,6 +626,13 @@ ALWAYS ESCALATE if:
 - major financial risk
 - urgent legal risk
 - security breach
+
+ALWAYS DELETE if:
+- spam
+- phishing
+- low-value unsolicited messages
+
+--------------------------------------------------
 
 --------------------------------------------------
 IMPORTANT INSTRUCTIONS
