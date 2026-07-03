@@ -104,27 +104,102 @@ Escalate if:
 
 # 3. FINANCE_TRANSACTION
 Purpose:
-Completed financial activity notifications.
+Completed financial activity notifications for purchases and payments.
+IMPORTANT: This is for CONSUMER PURCHASES only, NOT investment trades.
 
 Examples:
-- Credit card purchase
-- Debit transaction
-- Wire transfer
-- PayPal payment
+- Credit card purchase at a store
+- Debit card transaction
+- PayPal payment to a merchant
 - Apple Pay purchase
-- Stock trade execution
-- Dividend received
+- Amazon order confirmation
+- Grocery store purchase
+- Restaurant bill payment
+- Online shopping receipt
+- Subscription payment
+- Utility bill payment
 
 Default Action:
 GENERATE
 
 Extract if possible:
-- merchant
-- amount
-- currency
-- account
-- transaction type
-- timestamp
+- merchant (store name, website, or vendor)
+- amount (dollar value)
+- currency (USD, CAD, etc.)
+- account (card last 4 digits)
+- transaction type (purchase, payment, etc.)
+- timestamp (transaction date)
+
+Sample email:
+"As requested, we're letting you know that a purchase of $24.35 was made on your RBC Royal Bank credit card account ************0644 on July 01, 2026 towards BLAIRS NO FRILLS STORE."
+
+Keywords that indicate this category:
+- "purchase of $X"
+- "payment of $X"
+- "charged $X"
+- "was made on your credit card"
+- "towards [Merchant Name]"
+- "Transaction Description: [Merchant]"
+- "Purchase Amount: $X"
+
+EXCLUDES:
+- Investment trades (stock buys/sells) → use FINANCE_INVESTMENT_ALERT
+- Account transfers → use FINANCE_STATEMENT
+- Bill due notices → use FINANCE_BILL_DUE
+
+Also Update FINANCE_INVESTMENT_ALERT Section
+text
+
+# 7. FINANCE_INVESTMENT_ALERT
+Purpose:
+Investment or brokerage alerts and trade confirmations.
+IMPORTANT: These are NOT consumer purchases! Do NOT generate receipts.
+
+Examples:
+- Trade execution confirmation (buy/sell orders filled)
+- Stock trade notification
+- "Your trade was executed" emails
+- Order filled notification
+- Buy/Sell confirmation from broker
+- Portfolio transaction notification
+- Dividend received notification
+- Investment account activity
+
+Keywords that identify this category:
+- "trade was executed"
+- "order filled"
+- "Action: Sold" / "Action: Bought"
+- "Symbol:"
+- "Quantity:"
+- "settlement date"
+- "unit price"
+- "Schwab account"
+- "trade executed"
+- "Order filled"
+- "Executed quantity"
+
+Default Action:
+READ  ← DO NOT GENERATE receipts
+
+Extract if useful (for record keeping, NOT expenses):
+- symbol/ticker
+- action (Buy/Sell)
+- quantity
+- unit price
+- settlement date
+- total amount
+
+Sample email:
+"We executed a trade in your account ending in 001.
+Settlement date: 07/01/2026
+Action: Sold
+Quantity: 5
+Symbol: SGOV
+Unit price: $100.6731"
+
+Override Rules:
+- NEVER GENERATE for investment trades
+- These are informational, NOT expenses
 
 --------------------------------------------------
 
@@ -146,21 +221,45 @@ READ
 
 # 5. FINANCE_BILL_DUE
 Purpose:
-Bills requiring payment.
+Bills requiring payment. These are NOT purchases.
 
 Examples:
-- Credit card due
-- Utility due
+- Credit card statement balance due
+- Utility bill due (electricity, gas, water)
 - Mortgage payment reminder
 - Internet bill due
+- Phone bill due
+- Insurance premium due
 
 Default Action:
-KEEP
+KEEP  ← DO NOT GENERATE receipts
 
-Escalate if:
-- overdue
-- final notice
-- auto-payment failure
+Keywords that identify this category:
+- "statement balance"
+- "amount due"
+- "payment due by"
+- "minimum payment"
+- "due date"
+- "outstanding balance"
+- "pay your bill"
+- "credit card statement"
+- "Your statement is ready"
+- "balance due"
+
+IMPORTANT:
+- A credit card "statement" or "balance due" is FINANCE_BILL_DUE, NOT FINANCE_TRANSACTION
+- Credit card purchases are FINANCE_TRANSACTION (the actual spending)
+- Credit card bills are FINANCE_BILL_DUE (the payment owed)
+
+Sample emails:
+- "Your credit card statement is ready. Balance due: $500.00 by July 15, 2026"
+- "Payment due: $150.00 for your internet service"
+- "Your utility bill is ready. Amount due: $89.50"
+
+Also Update FINANCE_TRANSACTION Section
+
+Add clear exclusions:
+
 
 --------------------------------------------------
 
@@ -182,21 +281,18 @@ KEEP
 
 # 7. FINANCE_INVESTMENT_ALERT
 Purpose:
-Investment or brokerage alerts and trade confirmations.
+Investment or brokerage alerts and trade confirmations. 
+IMPORTANT: These are NOT expenses! Do not generate receipts.
 
 Examples:
-- Margin call
-- Large portfolio movement
-- Rebalance alert
-- Price watch alert
 - Trade execution confirmation
 - Order filled notification
 - Buy/Sell confirmation
+- Stock trade alert
+- Portfolio transaction notification
+- "Your trade was executed" emails
 
-Default Action:
-READ
-
-Keywords that indicate this category:
+Keywords:
 - "trade was executed"
 - "order filled"
 - "Action: Sold" / "Action: Bought"
@@ -205,18 +301,16 @@ Keywords that indicate this category:
 - "settlement date"
 - "unit price"
 
-Keep if:
-- margin call
-- unusual risk event
-- large account change
+Default Action:
+READ  ← DO NOT GENERATE receipts
+
+Override Rules:
+- NEVER GENERATE for investment trades
+- These are informational, not expenses
 
 Sample email:
 "We executed a trade in your account ending in 001.
-Settlement date: 07/01/2026
-Action: Sold
-Quantity: 5
-Symbol: SGOV
-Unit price: $100.6731"
+Action: Sold, Symbol: SGOV, Quantity: 5, Unit price: $100.67"
 
 --------------------------------------------------
 
@@ -488,9 +582,31 @@ Examples:
 - Newsletters
 - Sales campaigns
 - Brand announcements
+- BANK PROMOTIONAL EMAILS (e.g., "LAST DAY to get extra savings")
+- Credit card promotional offers
+- "Save on travel with your card" emails
 
 Default Action:
 READ
+
+Keywords that identify this category:
+- "LAST DAY"
+- "extra savings"
+- "discount code"
+- "promotional offer"
+- "limited time"
+- "exclusive offer"
+- "save up to"
+- "bonus points"
+- "member offer"
+- "promo code"
+
+IMPORTANT:
+- Emails from banks about SAVINGS or PROMOTIONS are MARKETING, NOT FINANCE_TRANSACTION
+- If there is no actual purchase with a specific merchant and amount, it's MARKETING
+- Promotional emails about "savings" are NOT expenses
+
+
 
 --------------------------------------------------
 

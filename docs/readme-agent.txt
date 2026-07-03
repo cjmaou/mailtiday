@@ -7,15 +7,19 @@ pip install --upgrade google-api-python-client google-auth-httplib2 google-auth-
 # Find and delete all local __pycache__ folders
 
 find . -type f \( -name "*.pyc" -o -name "*:Zone.Identifier" \) -delete && find . -type d -name "__pycache__" -delete
+#######################################update prompts
+# 1. Update prompt_new.txt with the changes above
+vi ai_agent/gmail/prompt_new.txt
 
+# 2. Reload the prompt
+python scripts/prompt_load.py
 
-# Find and delete all local .pyc files
-find . -type f -name "*.pyc" -delete
+# 3. Clear learning caches
+rm -f ~/.ai_agent/cache_gmail_*
 
-# find and delete windows files not needed
-find . -type f -name "*:Zone.Identifier" -delete
-
-find . \( -type d -name "__pycache__" -o -type f -name "*.pyc" -o -type f -name "*:Zone.Identifier" \) -delete
+# 4. Run the agent
+python main.py
+#########################################
 
 tree -I "scripts|input|output|tests|logs|docs|__init*"
 
