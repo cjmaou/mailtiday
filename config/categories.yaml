@@ -1,0 +1,194 @@
+# ai_agent/config/categories.yaml
+# Single source of truth for all categories and their actions
+# LLM reads this for classification, Code reads this for action mapping
+
+categories:
+  # ─── FINANCE ──────────────────────────────────────────────────────────────
+  FINANCE_TRANSACTION:
+    description: "Completed consumer purchases and financial transactions"
+    default_action: GENERATE
+    requires_action: false
+    is_purchase: true
+    examples:
+      - "Credit card purchase at a store"
+      - "PayPal payment to a merchant"
+      - "Amazon order confirmation"
+    
+  FINANCE_STATEMENT:
+    description: "Periodic statements and reports"
+    default_action: READ
+    requires_action: false
+    is_purchase: false
+    
+  FINANCE_BILL_DUE:
+    description: "Bills requiring payment"
+    default_action: KEEP
+    requires_action: true
+    is_purchase: false
+    
+  FINANCE_TAX:
+    description: "Tax and government financial notices"
+    default_action: KEEP
+    requires_action: true
+    is_purchase: false
+    
+  FINANCE_INVESTMENT_ALERT:
+    description: "Investment and brokerage alerts"
+    default_action: READ
+    requires_action: false
+    is_purchase: false
+    
+  # ─── SECURITY ─────────────────────────────────────────────────────────────
+  ACCOUNT_SECURITY:
+    description: "Security alerts and authentication"
+    default_action: KEEP
+    requires_action: true
+    is_purchase: false
+    
+  URGENT_ACTION_REQUIRED:
+    description: "Urgent actions needed"
+    default_action: KEEP
+    requires_action: true
+    is_purchase: false
+    
+  # ─── SHOPPING ─────────────────────────────────────────────────────────────
+  ORDER_CONFIRMATION:
+    description: "Order and purchase confirmations"
+    default_action: GENERATE
+    requires_action: false
+    is_purchase: true
+    
+  SHIPPING_UPDATE:
+    description: "Shipment tracking updates"
+    default_action: READ
+    requires_action: false
+    is_purchase: false
+    
+  RETURNS_REFUNDS:
+    description: "Returns and refunds"
+    default_action: GENERATE
+    requires_action: false
+    is_purchase: true
+    
+  # ─── TRAVEL ──────────────────────────────────────────────────────────────
+  TRAVEL_BOOKING:
+    description: "Travel reservations"
+    default_action: KEEP
+    requires_action: true
+    is_purchase: false
+    
+  TRAVEL_STATUS:
+    description: "Travel status updates"
+    default_action: KEEP
+    requires_action: true
+    is_purchase: false
+    
+  # ─── PERSONAL ────────────────────────────────────────────────────────────
+  PERSONAL:
+    description: "Personal communication"
+    default_action: KEEP
+    requires_action: true
+    is_purchase: false
+    
+  # ─── WORK ────────────────────────────────────────────────────────────────
+  WORK_IMPORTANT:
+    description: "Important work communication"
+    default_action: KEEP
+    requires_action: true
+    is_purchase: false
+    
+  WORK_NOTIFICATION:
+    description: "Automated work notifications"
+    default_action: READ
+    requires_action: false
+    is_purchase: false
+    
+  # ─── MARKETING ────────────────────────────────────────────────────────────
+  MARKETING:
+    description: "Promotional and advertising content"
+    default_action: READ
+    requires_action: false
+    is_purchase: false
+    
+  SOCIAL_MEDIA:
+    description: "Social media notifications"
+    default_action: READ
+    requires_action: false
+    is_purchase: false
+    
+  NEWS_DIGESTS:
+    description: "News and digest newsletters"
+    default_action: READ
+    requires_action: false
+    is_purchase: false
+    
+  # ─── REFERENCE ────────────────────────────────────────────────────────────
+  REFERENCE_ARCHIVE:
+    description: "Reference documents"
+    default_action: READ
+    requires_action: false
+    is_purchase: false
+    
+  # ─── HOME ────────────────────────────────────────────────────────────────
+  HOME_SERVICES:
+    description: "Home services"
+    default_action: KEEP
+    requires_action: true
+    is_purchase: false
+    
+  # ─── SUBSCRIPTIONS ──────────────────────────────────────────────────────
+  STREAMING_SUBSCRIPTIONS:
+    description: "Streaming subscriptions"
+    default_action: READ
+    requires_action: false
+    is_purchase: false
+    
+  SOFTWARE_SUBSCRIPTIONS:
+    description: "Software subscriptions"
+    default_action: READ
+    requires_action: false
+    is_purchase: false
+    
+  # ─── HEALTH ──────────────────────────────────────────────────────────────
+  HEALTHCARE:
+    description: "Healthcare and medical"
+    default_action: KEEP
+    requires_action: true
+    is_purchase: false
+    
+  # ─── LEGAL ───────────────────────────────────────────────────────────────
+  GOVERNMENT_LEGAL:
+    description: "Government and legal notices"
+    default_action: KEEP
+    requires_action: true
+    is_purchase: false
+    
+  # ─── OTHER ───────────────────────────────────────────────────────────────
+  OTHER:
+    description: "Uncategorized emails"
+    default_action: KEEP
+    requires_action: true
+    is_purchase: false
+    
+  SPAM_LOW_VALUE:
+    description: "Spam and low-value messages"
+    default_action: READ  # FORCED to READ (never DELETE)
+    requires_action: false
+    is_purchase: false
+
+# ─── OVERRIDE RULES ──────────────────────────────────────────────────────
+# These override the default actions for specific conditions
+overrides:
+  # Always override for specific categories
+  force_read:
+    - SPAM_LOW_VALUE  # Never delete, always read
+  
+  force_keep:
+    - ACCOUNT_SECURITY
+    - URGENT_ACTION_REQUIRED
+  
+  # Categories that can generate receipts
+  purchase_categories:
+    - FINANCE_TRANSACTION
+    - ORDER_CONFIRMATION
+    - RETURNS_REFUNDS

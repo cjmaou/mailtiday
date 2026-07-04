@@ -2,8 +2,6 @@
 head -n 20 "$0"
 
 
-cd ~/myrepo/ai_agent
-
 cat > master_orchestrator.py << 'EOF'
 # ai_agent/master_orchestrator.py
 
@@ -277,4 +275,4 @@ class MasterOrchestrator:
 __all__ = ["MasterOrchestrator", "AgentState"]
 EOF
 
-echo "✅ master_orchestrator.py cleaned up"
+echo "✅ master_orchestrator.py updated"
