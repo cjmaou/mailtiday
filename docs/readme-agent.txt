@@ -39,6 +39,16 @@ python main.py
 └── tokens/                    # Gmail tokens
 
 
+<<<<<<< HEAD
+=======
+git remote add origin <URL>
+git push -u origin main
+# 1. Link the remote repo as usual
+git remote add origin <URL>
+
+# 2. Pull the remote files, forcing Git to allow unrelated histories
+git pull origin main --allow-unrelated-histories
+>>>>>>> 785103d (self learning prompt and surgical small prompt, down from 16k to 4k prompt)
 
 
 
