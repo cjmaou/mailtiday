@@ -1,4 +1,4 @@
-# ai_agent/gmail/generate.py - Updated with category validation
+# ai_agent/gmail/generate.py - Simplified: Only FINANCE_TRANSACTION generates expenses
 
 import logging
 import re
@@ -15,41 +15,14 @@ from .helpers import (
     extract_transaction_with_llm,
     mark_email_read, extract_amount_from_text
 )
-from credit_cards.bank_registry import get_bank_handler
 from .classify import PURCHASE_CATEGORIES
 
 logger = logging.getLogger(__name__)
 
 
 # ============================================================================
-# Chain of Responsibility Pattern
+# Transaction Context
 # ============================================================================
-
-class TransactionHandler(ABC):
-    """Abstract handler for transaction processing."""
-    
-    def __init__(self):
-        self._next_handler: Optional['TransactionHandler'] = None
-    
-    def set_next(self, handler: 'TransactionHandler') -> 'TransactionHandler':
-        self._next_handler = handler
-        return handler
-    
-    def handle(self, context: 'TransactionContext') -> bool:
-        result = self._process(context)
-        
-        if result is False:
-            return False
-        
-        if self._next_handler:
-            return self._next_handler.handle(context)
-        
-        return True
-    
-    @abstractmethod
-    def _process(self, context: 'TransactionContext') -> Optional[bool]:
-        pass
-
 
 class TransactionContext:
     """Context object passed through the chain."""
@@ -65,20 +38,17 @@ class TransactionContext:
         self.sender: str = ""
         self.subject: str = ""
         self.body: str = ""
-        self.bank_handler = None
-        self.bank_code: str = ""
+        self.bank_code: str = "GEN"
         self.vendor: str = ""
         self.amount: float = 0.0
         self.date: str = ""
         self.card: str = ""
         self.description: str = ""
         self.transaction_type: str = ""
-        self.extracted: Dict = {}
         
-        # ✅ CATEGORY from LLM
+        # Category from LLM
         self.category: str = item.get("primary_category", "")
         self.action: str = item.get("action", "")
-        self.reason: str = item.get("reason", "")
         
         # Result
         self.receipt_path: Optional[str] = None
@@ -92,267 +62,119 @@ class TransactionContext:
         logger.info(f"⏭️ Skipping: {reason}")
     
     def mark_read(self):
-        if not self.marked_read and self.email_id and self.email_id != "unknown" and self.email_id != "":
+        if not self.marked_read and self.email_id and self.email_id != "unknown":
             if mark_email_read(self.gmail_agent.service, self.email_id):
                 self.marked_read = True
                 logger.info(f"📧 Marked email {self.email_id[:10]}... as read")
-            else:
-                logger.error(f"❌ Failed to mark email {self.email_id[:10]}... as read")
 
 
 # ============================================================================
-# ✅ NEW: Category Validation Handler - Check LLM Category First
+# Handler: Category Validation (Only FINANCE_TRANSACTION generates)
 # ============================================================================
 
-class CategoryValidationHandler(TransactionHandler):
-    """Only allow GENERATE for purchase categories."""
+class CategoryValidationHandler:
+    """Only allow FINANCE_TRANSACTION with action=generate and amount>0."""
     
-    def _process(self, context: TransactionContext) -> Optional[bool]:
+    def handle(self, context: TransactionContext) -> bool:
         category = context.category
         action = context.action
         amount = context.item.get("amount", 0)
         
-        if action != "generate":
-            context.mark_skip(f"action={action} (not generate)")
-            return False
-        
-        if category in PURCHASE_CATEGORIES and amount > 0:
+        # ✅ Only FINANCE_TRANSACTION with generate and amount > 0
+        if category == "FINANCE_TRANSACTION" and action == "generate" and amount > 0:
             logger.info(f"✅ Valid purchase: {category} amount=${amount}")
-            return None
+            return self._process_purchase(context)
         
-        context.mark_skip(f"Blocked GENERATE for {category} (not a purchase category)")
+        # ❌ Everything else: mark as read (no expense)
+        context.mark_skip(f"Category: {category}, action: {action} → READ (no expense)")
         context.mark_read()
         return False
-
-
-
-# ============================================================================
-# Original Handlers (Keep but they now run AFTER category check)
-# ============================================================================
-
-class ActionFilterHandler(TransactionHandler):
-    """Skip if action is not 'generate'."""
     
-    def _process(self, context: TransactionContext) -> Optional[bool]:
-        action = context.action
-        if action != "generate":
-            context.mark_skip(f"action={action} (not 'generate')")
-            return False
-        return None
-
-
-class NotificationEmailHandler(TransactionHandler):
-    """Skip notification emails with no transaction amount."""
-    
-    NOTIFICATION_PHRASES = [
-        'trade confirmation(s) are now available',
-        'documents section of our secure online platform',
-        'trade confirmation(s) are now available for review',
-        'your statement is ready',
-        'no transaction amount',
-        'document available',
-    ]
-    
-    def _process(self, context: TransactionContext) -> Optional[bool]:
-        body_lower = context.body.lower() if context.body else ""
-        for phrase in self.NOTIFICATION_PHRASES:
-            if phrase in body_lower:
-                context.mark_skip(f"Notification email: '{phrase}'")
-                context.mark_read()
-                return False
-        return None
-
-
-class EmailContentExtractor(TransactionHandler):
-    """Extract email content and headers."""
-    
-    def _process(self, context: TransactionContext) -> Optional[bool]:
+    def _process_purchase(self, context: TransactionContext) -> bool:
+        """Process a valid purchase and generate receipt."""
+        # Extract content
         msg = context.item.get("msg", {})
         context.email_id = context.item.get("id", "") or msg.get("id", "unknown")
         context.sender = get_header(msg, "From")
         context.subject = get_header(msg, "Subject")
         context.body = get_email_body(msg, 4000)
-        logger.debug(f"Processing email: {context.email_id[:10] if context.email_id else 'NO_ID'}...")
-        return None
-
-
-class RBCAmountExtractor(TransactionHandler):
-    """Special handler for RBC emails with 'Purchase Amount:' field."""
-    
-    def _process(self, context: TransactionContext) -> Optional[bool]:
-        if 'rbc' in context.sender.lower() or 'rbc' in context.body.lower():
-            purchase_amount_match = re.search(r'Purchase Amount:\s*\$?\s*(\d+\.\d{2})', context.body, re.IGNORECASE)
-            if purchase_amount_match:
-                amount = float(purchase_amount_match.group(1))
-                logger.info(f"RBC Purchase Amount found: ${amount}")
-                context.amount = amount
-            
-            desc_match = re.search(r'Transaction Description:\s*(.+?)(?:\n|$)', context.body, re.IGNORECASE)
-            if desc_match:
-                vendor = desc_match.group(1).strip()
-                if vendor.startswith('WWW '):
-                    vendor = vendor[4:]
-                if vendor:
-                    logger.info(f"RBC Transaction Description found: {vendor}")
-                    context.vendor = vendor
-        return None
-
-
-class BankHandlerExtractor(TransactionHandler):
-    """Try to extract using bank-specific handlers."""
-    
-    def _process(self, context: TransactionContext) -> Optional[bool]:
-        context.bank_handler = get_bank_handler(context.sender, context.subject, context.body)
         
-        if context.bank_handler:
-            extracted = context.bank_handler.llm_extract(
-                context.sender, context.subject, context.body, context.llm_client
-            )
-            if not extracted:
-                extracted = context.bank_handler.extract_transaction(
-                    context.sender, context.subject, context.body
-                )
-            context.extracted = extracted
-            context.bank_code = context.bank_handler.get_bank_code()
-            logger.info(f"Using {context.bank_handler.bank_name} handler")
-        else:
-            logger.info(f"No bank handler found, using LLM extraction")
-            context.extracted = extract_transaction_with_llm(
-                context.sender, context.subject, context.body, context.llm_client
-            )
-            context.bank_code = "LLM"
+        # Extract amount (already in context from classify)
+        context.amount = context.item.get("amount", 0)
+        context.vendor = context.item.get("vendor", "Unknown")
+        context.date = context.item.get("date", "")
+        context.card = context.item.get("card_last4", "0000")
+        context.description = context.item.get("description", "")
         
-        if context.amount == 0:
-            context.amount = context.extracted.get("amount") or context.item.get("amount", 0)
-        if not context.vendor:
-            context.vendor = context.extracted.get("vendor") or context.item.get("vendor", "")
-        if not context.date:
-            context.date = context.extracted.get("date") or context.item.get("date", "")
-        if not context.card:
-            context.card = context.extracted.get("card_last4") or context.item.get("card_last4", "0000")
-        
-        try:
-            context.amount = float(context.amount)
-        except (ValueError, TypeError):
-            context.amount = 0
-        
-        return None
-
-
-class AmountValidationHandler(TransactionHandler):
-    """Validate and retry amount extraction."""
-    
-    def _process(self, context: TransactionContext) -> Optional[bool]:
+        # Fallback: try to extract if missing
         if context.amount <= 0:
             context.amount = extract_amount_from_text(context.body)
             if context.amount > 0:
-                logger.info(f"Regex extracted amount: ${context.amount:.2f}")
+                logger.info(f"💰 Regex fallback extracted amount: ${context.amount:.2f}")
         
-        if context.amount <= 0:
-            logger.info(f"Amount is 0, retrying with full body for {context.email_id[:10] if context.email_id else 'NO_ID'}...")
-            msg = context.item.get("msg", {})
-            full_body = get_email_body(msg, 8000)
+        if not context.vendor or context.vendor == "Unknown":
+            # Try LLM extraction
             extracted = extract_transaction_with_llm(
-                context.sender, context.subject, full_body, context.llm_client, max_body_chars=6000
+                context.sender, context.subject, context.body, context.llm_client
             )
-            context.amount = extracted.get("amount", 0)
-            if context.amount > 0:
-                context.vendor = extracted.get("vendor") or context.vendor
-                context.date = extracted.get("date") or context.date
-                context.card = extracted.get("card_last4") or context.card
-                logger.info(f"Retry succeeded: amount=${context.amount:.2f}")
+            if extracted.get("vendor"):
+                context.vendor = extracted.get("vendor")
+            if extracted.get("amount", 0) > 0:
+                context.amount = extracted.get("amount")
         
-        return None
-
-
-class ZeroAmountHandler(TransactionHandler):
-    """Skip transactions with zero amount."""
+        # Generate receipt
+        return self._generate_receipt(context)
     
-    def _process(self, context: TransactionContext) -> Optional[bool]:
+    def _generate_receipt(self, context: TransactionContext) -> bool:
+        """Generate the receipt JSON file."""
         if context.amount <= 0:
             context.mark_skip(f"No amount found (amount={context.amount})")
             context.mark_read()
             return False
-        return None
-
-
-class DuplicateCheckHandler(TransactionHandler):
-    """Skip duplicate transactions."""
-    
-    def _process(self, context: TransactionContext) -> Optional[bool]:
-        expenses_file = Path(context.settings.expenses_dir) / f"expenses_{datetime.now().strftime('%Y_m')}.csv"
         
-        if not expenses_file.exists():
-            return None
-        
-        try:
-            with open(expenses_file, 'r', encoding='utf-8') as f:
-                reader = csv.DictReader(f)
-                for row in reader:
-                    try:
-                        row_amount = float(row.get('amount', 0))
-                    except (ValueError, TypeError):
-                        continue
-                    
-                    if (abs(row_amount - context.amount) < 0.01 and
-                        row.get('vendor', '').lower() == context.vendor.lower() and
-                        row.get('card_last4') == context.card and
-                        row.get('date') == context.date):
-                        context.mark_skip(f"Duplicate: {context.vendor} ${context.amount} on {context.date}")
-                        context.mark_read()
-                        return False
-        except Exception as e:
-            logger.warning(f"Error checking duplicates: {e}")
-        
-        return None
-
-
-class ReceiptGenerator(TransactionHandler):
-    """Generate the receipt file as JSON."""
-    
-    def _process(self, context: TransactionContext) -> Optional[bool]:
         receipts_dir = Path(context.settings.receipts_dir)
         receipts_dir.mkdir(parents=True, exist_ok=True)
         
-        if context.vendor is None:
-            context.vendor = "Unknown"
+        # Clean vendor name
         clean_vendor = re.sub(r'[^A-Za-z0-9]', '_', str(context.vendor))[:30]
-        clean_vendor = re.sub(r'_+', '_', clean_vendor).strip('_')
+        clean_vendor = re.sub(r'_+', '_', clean_vendor).strip('_') or "Unknown"
         
-        if not clean_vendor:
-            clean_vendor = "Unknown"
-        
+        # Format date
         try:
             date_obj = datetime.strptime(context.date[:10], '%Y-%m-%d')
             date_str = date_obj.strftime('%Y%m%d')
         except (ValueError, TypeError):
             date_str = datetime.now().strftime('%Y%m%d')
         
-        receipt_number = f"{context.bank_code}{date_str}-{context.card if context.card != '0000' else '****'}-{int(context.amount * 100):03d}"
+        # Generate receipt number
+        card_suffix = context.card if context.card != '0000' else '****'
+        receipt_number = f"GEN{date_str}-{card_suffix}-{int(context.amount * 100):03d}"
         
-        filename = f"{context.bank_code}-{clean_vendor}_{date_str}.json"
+        # Filename
+        filename = f"GEN-{clean_vendor}_{date_str}.json"
         filename = re.sub(r'_{2,}', '_', filename)
         filepath = receipts_dir / filename
         
+        # Handle duplicates
         counter = 1
         while filepath.exists():
-            filename = f"{context.bank_code}-{clean_vendor}_{date_str}_{counter}.json"
+            filename = f"GEN-{clean_vendor}_{date_str}_{counter}.json"
             filepath = receipts_dir / filename
             counter += 1
         
+        # Receipt data
         receipt_data = {
             "receiptNumber": receipt_number,
-            "type": context.transaction_type.upper() if context.transaction_type else "PURCHASE",
+            "type": "PURCHASE",
             "vendor": context.vendor,
-            "date": context.date[:10],
+            "date": context.date[:10] if context.date else datetime.now().strftime('%Y-%m-%d'),
             "amount": round(context.amount, 2),
             "card": f"****{context.card}" if context.card != '0000' else "****",
             "description": context.description if context.description else None,
             "metadata": {
-                "extractionMethod": context.bank_handler.bank_name if context.bank_handler else "LLM (Generic)",
+                "extractionMethod": "LLM",
                 "generated": datetime.now().isoformat() + "Z",
                 "originalEmail": context.subject if context.subject else "Unknown",
-                "bankCode": context.bank_code,
                 "emailId": context.email_id
             }
         }
@@ -361,74 +183,49 @@ class ReceiptGenerator(TransactionHandler):
             json.dump(receipt_data, f, indent=2, ensure_ascii=False)
         
         context.receipt_path = str(filepath)
-        logger.info(f"✅ Generated JSON receipt: {filename} (${context.amount:.2f}) - Receipt #: {receipt_number}")
+        logger.info(f"✅ Generated receipt: {filename} (${context.amount:.2f}) - #: {receipt_number}")
         context.mark_read()
-        
-        return None
+        return True
 
 
 # ============================================================================
-# ✅ UPDATED: Chain Builder - Category Validation First
+# Main Processor
 # ============================================================================
 
 class TransactionProcessor:
-    """Build and execute the chain of responsibility."""
+    """Process email transactions - only FINANCE_TRANSACTION generates receipts."""
     
     def __init__(self, gmail_agent, settings, llm_client):
         self.gmail_agent = gmail_agent
         self.settings = settings
         self.llm_client = llm_client
-        self._chain = self._build_chain()
     
-    def _build_chain(self):
-        """Build the handler chain with CategoryValidation FIRST."""
-        # ✅ Category validation must be FIRST
-        category_validator = CategoryValidationHandler()
-        
-        # Then the rest
-        action_filter = ActionFilterHandler()
-        notification_filter = NotificationEmailHandler()
-        email_extractor = EmailContentExtractor()
-        rbc_extractor = RBCAmountExtractor()
-        bank_extractor = BankHandlerExtractor()
-        amount_validator = AmountValidationHandler()
-        zero_amount_filter = ZeroAmountHandler()
-        duplicate_filter = DuplicateCheckHandler()
-        receipt_gen = ReceiptGenerator()
-        
-        # ✅ Chain order: Category validation FIRST, then the rest
-        category_validator.set_next(action_filter)
-        action_filter.set_next(notification_filter)
-        notification_filter.set_next(email_extractor)
-        email_extractor.set_next(rbc_extractor)
-        rbc_extractor.set_next(bank_extractor)
-        bank_extractor.set_next(amount_validator)
-        amount_validator.set_next(zero_amount_filter)
-        zero_amount_filter.set_next(duplicate_filter)
-        duplicate_filter.set_next(receipt_gen)
-        
-        return category_validator
-    
-    def process_item(self, item: Dict) -> Dict:
+    def process_item(self, item: Dict) -> Optional[Dict]:
         context = TransactionContext(item, self.gmail_agent, self.settings, self.llm_client)
         
-        # ✅ Log the category before processing
         logger.info(f"📊 Processing: category={context.category}, action={context.action}")
         
-        is_valid = self._chain.handle(context)
+        # Only FINANCE_TRANSACTION with generate and amount > 0
+        if context.category == "FINANCE_TRANSACTION" and context.action == "generate":
+            amount = item.get("amount", 0)
+            if amount > 0:
+                handler = CategoryValidationHandler()
+                handler.handle(context)
+                if context.receipt_path:
+                    return {
+                        "vendor": context.vendor,
+                        "amount": context.amount,
+                        "path": context.receipt_path,
+                        "bank": "GEN",
+                        "type": "PURCHASE"
+                    }
         
-        if context.should_skip:
-            logger.info(f"⏭️ {context.skip_reason}")
-            return None
-        
-        if context.receipt_path:
-            return {
-                "vendor": context.vendor,
-                "amount": context.amount,
-                "path": context.receipt_path,
-                "bank": context.bank_code,
-                "type": context.transaction_type
-            }
+        # Everything else: mark as read
+        if context.email_id and context.email_id != "unknown":
+            mark_email_read(self.gmail_agent.service, context.email_id)
+            logger.info(f"📧 Marked email {context.email_id[:10]}... as read")
+        else:
+            logger.info(f"⏭️ Skipping: {context.category} → READ (no expense)")
         
         return None
 
@@ -438,10 +235,10 @@ class TransactionProcessor:
 # ============================================================================
 
 def create_generate_node(settings, gmail_agent, llm_client):
-    """Create node that generates receipts using Chain of Responsibility."""
+    """Create node that generates receipts only for FINANCE_TRANSACTION."""
     
     def generate_receipts(state: GmailState) -> Dict:
-        logger.info("gmail.generate › generating receipts from bank transactions (Chain of Responsibility)")
+        logger.info("gmail.generate › generating receipts from bank transactions")
         
         processor = TransactionProcessor(gmail_agent, settings, llm_client)
         
