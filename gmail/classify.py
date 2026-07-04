@@ -1,15 +1,4 @@
-# ai_agent/gmail/classify.py
-"""
-Email classification node.
-
-Pipeline per email
-──────────────────
-1. preprocessor.preprocess_email()   — normalise / unwrap forwarded emails
-2. structured_pattern_cache          — fast path: known sender pattern → skip LLM
-3. LLM classification                — general taxonomy prompt + few-shot dataset
-4. Action validation                 — Only block GENERATE for non-purchase categories
-5. Pattern learning                  — teach cache from LLM result for next time
-"""
+# ai_agent/gmail/classify.py - LLM only classifies, code decides action
 
 import json
 import logging
@@ -30,109 +19,49 @@ from .preprocessor import preprocess_email
 from .prompt_secure import get_prompt_cache
 from .cache_pattern import get_pattern_cache
 from .cache_sender import SenderCache
+from config.category_config import get_category_config
+from .prompt_learner import get_prompt_learner
 
 logger = logging.getLogger(__name__)
 
 
-# ─── ONLY CONFIGURATION NEEDED ──────────────────────────────────────────────
-
-# Categories that can use 'generate' action
-# Add new purchase categories here as needed - no other changes required
-PURCHASE_CATEGORIES = {
-    "FINANCE_TRANSACTION",
-    "ORDER_CONFIRMATION",
-    "RETURNS_REFUNDS",
-}
-
-
-# ─── PROMPT MANAGEMENT ──────────────────────────────────────────────────────
-
-def _get_classification_prompt() -> str:
-    """
-    Get the classification prompt from encrypted cache.
-    Falls back to default prompt if cache is unavailable.
-    """
-    try:
-        prompt_cache = get_prompt_cache()
-        prompt = prompt_cache.get_prompt()
-        if prompt:
-            return prompt
-    except Exception as e:
-        logger.warning(f"Failed to get prompt from cache: {e}")
-    
-    # Fallback: use default prompt
-    from .prompt_loader import get_default_prompt
-    return get_default_prompt()
-
-
-def _get_few_shot_examples() -> list:
-    """
-    Get few-shot examples from encrypted cache.
-    Falls back to default examples if cache is unavailable.
-    """
-    try:
-        prompt_cache = get_prompt_cache()
-        examples = prompt_cache.get_examples()
-        if examples:
-            return examples
-    except Exception as e:
-        logger.warning(f"Failed to get examples from cache: {e}")
-    
-    # Fallback: use default examples
-    from .prompt_loader import get_default_examples
-    return get_default_examples()
-
+# ─── PROMPT BUILDING ──────────────────────────────────────────────────────
 
 def _build_classification_prompt(sender: str, subject: str, body: str) -> str:
-    """Build the classification prompt with few-shot examples."""
-    system_prompt = _get_classification_prompt()
-    examples = _get_few_shot_examples()
-    
-    examples_text = ""
-    for ex in examples:
-        e = ex["email"]
-        o = ex["output"]
-        examples_text += (
-            f'Email: From={e["from"]} Subject="{e["subject"]}" Body="{e["body"][:120]}"\n'
-            f'Output: {json.dumps(o)}\n\n'
-        )
-    
-    return (
-        f"{system_prompt}\n\n"
-        f"Examples:\n{examples_text}"
-        f"Now classify this email:\n"
-        f"From: {sender[:200]}\n"
-        f"Subject: {subject[:200]}\n"
-        f"Body: {body[:1500]}\n\n"
-        f"Output:"
-    )
-
-
-# ─── ACTION VALIDATION ──────────────────────────────────────────────────────
-
-def validate_action(primary_category: str, action: str, 
-                    requires_action: bool, amount: float = 0) -> str:
     """
-    Only validate 'generate' action.
-    Trust LLM for everything else.
+    Build the classification prompt for LLM.
+    LLM only classifies - does NOT decide action.
     """
-    # Trust LLM for all non-generate actions
-    if action != "generate":
-        logger.info(f"🤖 Trusting LLM: {primary_category} → {action}")
-        return action
+    config = get_category_config()
     
-    # Only allow generate for purchase categories with amount > 0
-    if primary_category in PURCHASE_CATEGORIES and amount > 0:
-        logger.info(f"✅ Valid GENERATE: {primary_category} (purchase, amount=${amount:.2f})")
-        return "generate"
+    system_prompt = f"""You are an email classification AI.
+
+Your task: Classify the email into ONE category from the list below.
+Do NOT decide the action. Do NOT generate receipts. Only classify.
+
+CATEGORIES:
+{config.get_prompt_categories()}
+
+Return ONLY valid JSON:
+{{
+  "category": "CATEGORY_NAME",
+  "confidence": 0.0-1.0,
+  "reason": "short explanation",
+  "amount": 0.00,
+  "vendor": "",
+  "date": "",
+  "card_last4": ""
+}}
+
+IMPORTANT:
+- amount/vendor/date/card_last4: ONLY fill these in if category is FINANCE_TRANSACTION
+- For all other categories, leave amount=0.00, vendor="", date="", card_last4=""
+- Return JSON only. No extra text."""
     
-    # Block generate → use requires_action as fallback
-    fallback = "keep" if requires_action else "read"
-    logger.warning(f"🛡️ Blocked GENERATE for {primary_category} → {fallback}")
-    return fallback
+    return f"{system_prompt}\n\nFrom: {sender}\nSubject: {subject}\nBody: {body[:1500]}\n\nOutput:"
 
 
-# ─── HELPERS ────────────────────────────────────────────────────────────────
+# ─── HELPER FUNCTIONS ─────────────────────────────────────────────────────
 
 def _create_amount_pattern(body: str, amount: float) -> str:
     """Create regex pattern to find amount in similar emails."""
@@ -180,9 +109,8 @@ def _get_max_learn_patterns() -> int:
         return 1000
 
 
-# ─── NODE FACTORY ───────────────────────────────────────────────────────────
+# ─── NODE FACTORY ──────────────────────────────────────────────────────────
 
-# Initialize caches
 _structured_cache = get_pattern_cache()
 _sender_cache = SenderCache()
 
@@ -194,16 +122,19 @@ def create_classify_node(llm_client):
         logger.info("gmail.classify › classifying emails")
         classified = []
         errors = []
+        
+        config = get_category_config()
+        learner = get_prompt_learner()  # Self-learning
 
         for msg in state.get("raw_messages", []):
             try:
-                # ── Raw fields from Gmail ────────────────────────────────────
-                raw_sender  = get_header(msg, "From")
+                # ── Raw fields ────────────────────────────────────────────────
+                raw_sender = get_header(msg, "From")
                 raw_subject = get_header(msg, "Subject")
-                raw_body    = get_email_body(msg, 2000)
-                has_att     = has_attachment(msg)
+                raw_body = get_email_body(msg, 2000)
+                has_att = has_attachment(msg)
 
-                # ── STEP 1: Pre-process (unwrap forwarded emails) ────────────
+                # ── STEP 1: Pre-process ──────────────────────────────────────
                 email_data = preprocess_email(
                     msg=msg,
                     raw_subject=raw_subject,
@@ -211,10 +142,10 @@ def create_classify_node(llm_client):
                     raw_body=_normalize_table_body(raw_body),
                 )
 
-                sender  = email_data["sender"]
+                sender = email_data["sender"]
                 subject = email_data["subject"]
-                body    = email_data["body"]
-                is_fwd  = email_data["is_forwarded"]
+                body = email_data["body"]
+                is_fwd = email_data["is_forwarded"]
 
                 if is_fwd:
                     logger.info(
@@ -222,7 +153,7 @@ def create_classify_node(llm_client):
                         f"{email_data['original_sender'][:40]} → {sender[:40]}"
                     )
 
-                # ── STEP 2: Structured pattern cache (fast path) ─────────────
+                # ── STEP 2: Pattern cache ─────────────────────────────────────
                 pattern, extraction = _structured_cache.get(sender, subject, body)
 
                 if pattern and extraction.success and extraction.amount > 0:
@@ -231,76 +162,46 @@ def create_classify_node(llm_client):
                         f"vendor={extraction.vendor} amount=${extraction.amount}"
                     )
                     classified.append({
-                        "id":               msg["id"],
-                        "msg":              msg,
-                        "has_attachment":   has_att,
-                        "is_forwarded":     is_fwd,
-                        "importance":       "important",
-                        "category":         "bank_transaction",
+                        "id": msg["id"],
+                        "msg": msg,
+                        "has_attachment": has_att,
+                        "is_forwarded": is_fwd,
+                        "importance": "important",
+                        "category": "bank_transaction",
                         "primary_category": "FINANCE_TRANSACTION",
-                        "subcategory":      "banking",
-                        "action":           "generate",
-                        "vendor":           extraction.vendor,
-                        "amount":           extraction.amount,
-                        "date":             extraction.date,
-                        "card_last4":       extraction.card_last4,
-                        "description":      f"{extraction.vendor} ${extraction.amount:.2f}" if extraction.vendor else f"${extraction.amount:.2f}",
-                        "requires_action":  True,
-                        "priority":         "medium",
-                        "reason":           "structured_pattern_hit",
+                        "subcategory": "banking",
+                        "action": "generate",
+                        "vendor": extraction.vendor,
+                        "amount": extraction.amount,
+                        "date": extraction.date,
+                        "card_last4": extraction.card_last4,
+                        "description": f"{extraction.vendor} ${extraction.amount:.2f}" if extraction.vendor else f"${extraction.amount:.2f}",
+                        "requires_action": True,
+                        "priority": "medium",
+                        "reason": "structured_pattern_hit",
                     })
                     continue
 
-                # ── STEP 3: LLM classification (slow path) ───────────────────
+                # ── STEP 3: LLM classification ──────────────────────────────
                 logger.info(f"🤖 LLM classifying: {sender[:50]} / {subject[:50]}")
-                prompt   = _build_classification_prompt(sender, subject, body)
                 
-                # Only log the prompt size, not the content
+                # LLM only classifies - no action decision
+                prompt = _build_classification_prompt(sender, subject, body)
                 logger.info(f"📤 Prompt size: {len(prompt)} characters")
-                
                 response = llm_client.generate(prompt)
-                
-                # Log the response for debugging
-                logger.debug(f"📤 LLM Response: {response[:200]}...")
-                
-                data     = parse_json_response(response)
+                data = parse_json_response(response)
 
-                # ── Parse required fields ─────────────────────────────────────
-                primary_category = data.get("primary_category") or data.get("category") or "OTHER"
+                # ── Parse LLM response ───────────────────────────────────────
+                primary_category = data.get("category") or data.get("primary_category") or "OTHER"
                 primary_category = str(primary_category).strip().upper()
-                subcategory      = data.get("subcategory", "uncategorized")
-                priority         = data.get("priority", "low")
-                llm_reason       = data.get("reason", "")
+                confidence = data.get("confidence", 0.5)
+                llm_reason = data.get("reason", "")
                 
-                # Get the action directly from LLM
-                llm_action = data.get("action", "").lower()
-                
-                # Parse requires_action (default to True for security)
-                requires_action = data.get("requires_action", None)
-                if requires_action is None:
-                    # If LLM didn't return requires_action, determine based on category
-                    if primary_category in [
-                        "ACCOUNT_SECURITY",
-                        "URGENT_ACTION_REQUIRED",
-                        "PERSONAL",
-                        "WORK_IMPORTANT",
-                        "FINANCE_BILL_DUE",
-                        "FINANCE_TAX",
-                        "HEALTHCARE",
-                        "GOVERNMENT_LEGAL",
-                        "TRAVEL_BOOKING",
-                        "TRAVEL_STATUS",
-                        "HOME_SERVICES"
-                    ]:
-                        requires_action = True
-                    else:
-                        requires_action = False
-
-                # ── Extract amount/vendor for FINANCE_TRANSACTION ────────────
-                amount      = 0.0
-                vendor      = ""
-                date        = ""
-                card_last4  = "0000"
+                # ── Extract amount/vendor (only for FINANCE_TRANSACTION) ────
+                amount = 0.0
+                vendor = ""
+                date = ""
+                card_last4 = "0000"
                 description = ""
 
                 if primary_category == "FINANCE_TRANSACTION":
@@ -309,11 +210,10 @@ def create_classify_node(llm_client):
                     except (ValueError, TypeError):
                         amount = 0.0
 
-                    vendor     = str(data.get("vendor", "") or "").strip()
-                    date       = str(data.get("date", "") or "").strip()
+                    vendor = str(data.get("vendor", "") or "").strip()
+                    date = str(data.get("date", "") or "").strip()
                     card_last4 = str(data.get("card_last4", "") or "").strip() or "0000"
 
-                    # Regex fallback if the LLM didn't fill in amount/vendor
                     if amount <= 0:
                         amount = extract_amount_from_text(body)
                         if amount > 0:
@@ -326,26 +226,32 @@ def create_classify_node(llm_client):
                         )
 
                     description = f"{vendor} — {subject}" if vendor else subject
-
-                # ── Clear fields for non-FINANCE_TRANSACTION ──────────────────
-                if primary_category != "FINANCE_TRANSACTION":
+                else:
                     amount = 0.0
                     vendor = ""
                     date = ""
                     card_last4 = "0000"
                     description = ""
 
-                # ── STEP 4: Validate action (only block GENERATE for non-purchase) ──
-                action = validate_action(
-                    primary_category=primary_category,
-                    action=llm_action,
-                    requires_action=requires_action,
-                    amount=amount
-                )
+                # ── STEP 4: CODE DECIDES ACTION (not LLM) ──────────────────
+                # Read from configuration
+                action = config.get_default_action(primary_category)
+                requires_action = config.get_requires_action(primary_category)
+                is_purchase = config.is_purchase_category(primary_category)
                 
-                is_important = action in ("generate", "keep")
+                # Force override: DELETE → READ
+                if action == "DELETE":
+                    action = "READ"
+                    logger.info(f"🔒 Forced DELETE → READ for {primary_category}")
 
-                # ── STEP 5: Learn pattern for next time ──────────────────────
+                is_important = action in ("KEEP", "GENERATE")
+
+                logger.info(
+                    f"📋 Category: {primary_category} → Action: {action} "
+                    f"(from config, LLM confidence: {confidence:.2f})"
+                )
+
+                # ── STEP 5: Learn pattern (for regex cache) ──────────────────
                 learning_enabled = _is_learning_enabled()
                 max_patterns = _get_max_learn_patterns()
 
@@ -358,54 +264,70 @@ def create_classify_node(llm_client):
                             sender=sender, subject=subject, body=body,
                             amount_pattern=amount_pattern, vendor_pattern=vendor_pattern,
                         )
-                        logger.info(f"📚 Learned new pattern: {vendor} ${amount}")
+                        logger.info(f"📚 Learned new regex pattern: {vendor} ${amount}")
                     else:
                         logger.info(f"📚 Max patterns reached ({max_patterns}), skipping learning")
 
+                # ── STEP 6: Self-learning prompt builder ─────────────────────
+                # Learn from this email to build bank-specific prompts
+                if primary_category and action:
+                    try:
+                        learner.learn_from_email(
+                            sender=sender,
+                            category=primary_category,
+                            action=action.lower(),
+                            amount=amount,
+                            vendor=vendor,
+                            date=date,
+                            subject=subject,
+                            body=body
+                        )
+                    except Exception as e:
+                        logger.warning(f"Self-learning failed: {e}")
+
                 classified.append({
-                    "id":               msg["id"],
-                    "msg":              msg,
-                    "has_attachment":   has_att,
-                    "is_forwarded":     is_fwd,
-                    "importance":       "important" if is_important else False,
-                    "category":         primary_category.lower(),
+                    "id": msg["id"],
+                    "msg": msg,
+                    "has_attachment": has_att,
+                    "is_forwarded": is_fwd,
+                    "importance": "important" if is_important else False,
+                    "category": primary_category.lower(),
                     "primary_category": primary_category,
-                    "subcategory":      subcategory,
-                    "action":           action,
-                    "vendor":           vendor,
-                    "amount":           amount,
-                    "date":             date,
-                    "card_last4":       card_last4,
-                    "description":      description,
-                    "requires_action":  requires_action,
-                    "priority":         priority,
-                    "reason":           f"llm: {llm_reason}",
+                    "subcategory": "",
+                    "action": action.lower(),
+                    "vendor": vendor,
+                    "amount": amount,
+                    "date": date,
+                    "card_last4": card_last4,
+                    "description": description,
+                    "requires_action": requires_action,
+                    "priority": "medium",
+                    "reason": f"llm: {llm_reason} (conf: {confidence:.2f})",
                 })
 
                 logger.info(
-                    f"📧 {msg['id'][:10]}… → {primary_category}/{subcategory} "
-                    f"action={action} (LLM suggested: {llm_action}) "
-                    f"requires_action={requires_action}"
+                    f"📧 {msg['id'][:10]}… → {primary_category} → {action} "
+                    f"(conf: {confidence:.2f})"
                 )
 
             except Exception as e:
                 logger.error(f"Classify error {msg.get('id','?')[:10]}: {e}", exc_info=True)
                 errors.append(str(e))
                 classified.append({
-                    "id":               msg.get("id", ""),
-                    "msg":              msg,
-                    "has_attachment":   False,
-                    "is_forwarded":     False,
-                    "importance":       "important",
-                    "category":         "other",
+                    "id": msg.get("id", ""),
+                    "msg": msg,
+                    "has_attachment": False,
+                    "is_forwarded": False,
+                    "importance": "important",
+                    "category": "other",
                     "primary_category": "OTHER",
-                    "subcategory":      "uncategorized",
-                    "action":           "keep",
-                    "vendor":           "", "amount": 0, "date": "",
-                    "card_last4":       "0000", "description": "",
-                    "requires_action":  True,
-                    "priority":         "low",
-                    "reason":           f"error: {e}",
+                    "subcategory": "",
+                    "action": "keep",
+                    "vendor": "", "amount": 0, "date": "",
+                    "card_last4": "0000", "description": "",
+                    "requires_action": True,
+                    "priority": "low",
+                    "reason": f"error: {e}",
                 })
 
         stats = _structured_cache.get_stats()
@@ -414,6 +336,15 @@ def create_classify_node(llm_client):
             f"hits={sum(1 for c in classified if 'pattern' in c.get('reason',''))} "
             f"llm={sum(1 for c in classified if 'llm' in c.get('reason',''))}"
         )
+        
+        # Log self-learning stats
+        learner_stats = learner.get_stats()
+        logger.info(
+            f"📚 Self-Learning: {learner_stats.get('total_domains', 0)} domains, "
+            f"{learner_stats.get('total_emails_learned', 0)} emails, "
+            f"{learner_stats.get('templates_created', 0)} templates"
+        )
+        
         return {"classified": classified, "errors": errors}
 
     return classify_email

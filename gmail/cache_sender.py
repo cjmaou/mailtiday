@@ -1,7 +1,7 @@
 # ai_agent/gmail/cache_sender.py
 """
-Sender importance cache for email classification.
-Self-learning sender cache with .env configuration.
+Sender importance cache.
+Stored in ~/.gmail_agent/cache/
 """
 
 import os
@@ -18,54 +18,65 @@ load_dotenv()
 logger = logging.getLogger(__name__)
 
 
+def get_cache_dir() -> Path:
+    """Get the cache directory (~/.gmail_agent/cache/)."""
+    home = Path.home()
+    cache_dir = home / ".gmail_agent" / "cache"
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    return cache_dir
+
+
 class SenderCache:
     """
     Self-learning sender cache: remembers whether a sender is important.
-    Storage format (JSON):
-    {
-        "sender@example.com": {
-            "is_important": false,
-            "category": "marketing",
-            "seen": 12,
-            "last_seen": "2026-06-28T17:31:59"
-        },
-        ...
-    }
     """
-
-    def __init__(self, cache_path: Optional[Path] = None):
-        # Read from .env or use default
-        if cache_path is None:
-            sender_cache_path = os.getenv('GMAIL_SENDER_CACHE')
-            
-            if sender_cache_path:
-                if not sender_cache_path.startswith('/') and not sender_cache_path.startswith('~'):
-                    home = Path.home()
-                    cache_path = home / ".ai_agent" / sender_cache_path
-                else:
-                    cache_path = Path(sender_cache_path).expanduser()
-            else:
-                # Default: ~/.ai_agent/cache_gmail_sender.json
-                home = Path.home()
-                cache_path = home / ".ai_agent" / "cache_gmail_sender.json"
-        
-        self._path = cache_path
-        self._path.parent.mkdir(parents=True, exist_ok=True)
+    
+    def __init__(self):
+        # ✅ Store in ~/.gmail_agent/cache/
+        cache_dir = get_cache_dir()
+        self._path = cache_dir / "sender_cache.json"
         self._data: Dict[str, Dict] = {}
-        self._load_data()  # ✅ Call _load_data (not _load)
-
-    # ─── PUBLIC API ────────────────────────────────────────────────────────
-
+        self._load()
+    
+    def _normalise(self, sender: str) -> str:
+        """Lower-case and strip display name, keep only email address."""
+        if not sender:
+            return "unknown"
+        match = re.search(r'[\w.+-]+@[\w.-]+', sender.lower())
+        return match.group() if match else sender.lower().strip()
+    
+    def _load(self) -> None:
+        """Load sender cache from file."""
+        if self._path.exists():
+            try:
+                with open(self._path, 'r') as f:
+                    self._data = json.load(f)
+                logger.info(f"📘 SenderCache loaded: {len(self._data)} senders from {self._path}")
+            except Exception as e:
+                logger.warning(f"Could not load sender cache: {e} — starting fresh")
+                self._data = {}
+        else:
+            logger.info(f"📘 SenderCache: no existing file at {self._path}, starting fresh")
+    
+    def _save(self) -> None:
+        """Save sender cache to file."""
+        try:
+            self._path.parent.mkdir(parents=True, exist_ok=True)
+            with open(self._path, 'w') as f:
+                json.dump(self._data, f, indent=2)
+        except Exception as e:
+            logger.warning(f"Could not save sender cache: {e}")
+    
     def get(self, sender: str) -> Optional[bool]:
         """Return cached is_important for sender, or None if unknown."""
         key = self._normalise(sender)
         entry = self._data.get(key)
         if entry is None:
             return None
-        return entry.get("is_important")
-
+        return entry.get("is_important", False)
+    
     def learn(self, sender: str, is_important: bool, category: str = "") -> None:
-        """Record what the classify node decided for this sender."""
+        """Record what was decided for this sender."""
         key = self._normalise(sender)
         existing = self._data.get(key, {})
         self._data[key] = {
@@ -74,9 +85,9 @@ class SenderCache:
             "seen": existing.get("seen", 0) + 1,
             "last_seen": datetime.now().isoformat(timespec="seconds"),
         }
-        self._save_data()
+        self._save()
         logger.debug(f"📘 SenderCache learned: {key} → is_important={is_important} ({category})")
-
+    
     def stats(self) -> Dict[str, int]:
         """Get cache statistics."""
         total = len(self._data)
@@ -98,38 +109,14 @@ class SenderCache:
         """Get all sender data."""
         return self._data.copy()
 
-    def get_stats(self) -> Dict[str, any]:
-        """Get detailed stats."""
-        return self.stats()
 
-    # ─── PRIVATE HELPERS ──────────────────────────────────────────────────
+# Global instance
+_sender_cache = None
 
-    @staticmethod
-    def _normalise(sender: str) -> str:
-        """Lower-case and strip display name, keep only email address."""
-        if not sender:
-            return "unknown"
-        match = re.search(r'[\w.+-]+@[\w.-]+', sender.lower())
-        return match.group() if match else sender.lower().strip()
 
-    def _load_data(self) -> None:
-        """Load sender cache from file."""
-        if self._path.exists():
-            try:
-                with open(self._path, 'r') as f:
-                    self._data = json.load(f)
-                logger.info(f"📘 SenderCache loaded: {len(self._data)} senders from {self._path.name}")
-            except Exception as e:
-                logger.warning(f"Could not load sender cache: {e} — starting fresh")
-                self._data = {}
-        else:
-            logger.info(f"📘 SenderCache: no existing file at {self._path.name}, starting fresh")
-
-    def _save_data(self) -> None:
-        """Save sender cache to file."""
-        try:
-            self._path.parent.mkdir(parents=True, exist_ok=True)
-            with open(self._path, 'w') as f:
-                json.dump(self._data, f, indent=2)
-        except Exception as e:
-            logger.warning(f"Could not save sender cache: {e}")
+def get_sender_cache() -> SenderCache:
+    """Get the global sender cache instance."""
+    global _sender_cache
+    if _sender_cache is None:
+        _sender_cache = SenderCache()
+    return _sender_cache

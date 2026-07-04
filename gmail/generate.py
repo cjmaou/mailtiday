@@ -7,7 +7,6 @@ import json
 from datetime import datetime
 from pathlib import Path
 from typing import Dict, Optional, List, Any
-from abc import ABC, abstractmethod
 
 from .state import GmailState
 from .helpers import (
@@ -15,7 +14,7 @@ from .helpers import (
     extract_transaction_with_llm,
     mark_email_read, extract_amount_from_text
 )
-from .classify import PURCHASE_CATEGORIES
+from config.category_config import get_category_config
 
 logger = logging.getLogger(__name__)
 
@@ -76,44 +75,39 @@ class CategoryValidationHandler:
     """Only allow FINANCE_TRANSACTION with action=generate and amount>0."""
     
     def handle(self, context: TransactionContext) -> bool:
+        config = get_category_config()
         category = context.category
         action = context.action
         amount = context.item.get("amount", 0)
         
-        # ✅ Only FINANCE_TRANSACTION with generate and amount > 0
         if category == "FINANCE_TRANSACTION" and action == "generate" and amount > 0:
-            logger.info(f"✅ Valid purchase: {category} amount=${amount}")
-            return self._process_purchase(context)
+            if config.is_purchase_category(category):
+                logger.info(f"✅ Valid purchase: {category} amount=${amount}")
+                return self._process_purchase(context)
         
-        # ❌ Everything else: mark as read (no expense)
         context.mark_skip(f"Category: {category}, action: {action} → READ (no expense)")
         context.mark_read()
         return False
     
     def _process_purchase(self, context: TransactionContext) -> bool:
-        """Process a valid purchase and generate receipt."""
-        # Extract content
         msg = context.item.get("msg", {})
         context.email_id = context.item.get("id", "") or msg.get("id", "unknown")
         context.sender = get_header(msg, "From")
         context.subject = get_header(msg, "Subject")
         context.body = get_email_body(msg, 4000)
         
-        # Extract amount (already in context from classify)
         context.amount = context.item.get("amount", 0)
         context.vendor = context.item.get("vendor", "Unknown")
         context.date = context.item.get("date", "")
         context.card = context.item.get("card_last4", "0000")
         context.description = context.item.get("description", "")
         
-        # Fallback: try to extract if missing
         if context.amount <= 0:
             context.amount = extract_amount_from_text(context.body)
             if context.amount > 0:
                 logger.info(f"💰 Regex fallback extracted amount: ${context.amount:.2f}")
         
         if not context.vendor or context.vendor == "Unknown":
-            # Try LLM extraction
             extracted = extract_transaction_with_llm(
                 context.sender, context.subject, context.body, context.llm_client
             )
@@ -122,11 +116,9 @@ class CategoryValidationHandler:
             if extracted.get("amount", 0) > 0:
                 context.amount = extracted.get("amount")
         
-        # Generate receipt
         return self._generate_receipt(context)
     
     def _generate_receipt(self, context: TransactionContext) -> bool:
-        """Generate the receipt JSON file."""
         if context.amount <= 0:
             context.mark_skip(f"No amount found (amount={context.amount})")
             context.mark_read()
@@ -135,34 +127,28 @@ class CategoryValidationHandler:
         receipts_dir = Path(context.settings.receipts_dir)
         receipts_dir.mkdir(parents=True, exist_ok=True)
         
-        # Clean vendor name
         clean_vendor = re.sub(r'[^A-Za-z0-9]', '_', str(context.vendor))[:30]
         clean_vendor = re.sub(r'_+', '_', clean_vendor).strip('_') or "Unknown"
         
-        # Format date
         try:
             date_obj = datetime.strptime(context.date[:10], '%Y-%m-%d')
             date_str = date_obj.strftime('%Y%m%d')
         except (ValueError, TypeError):
             date_str = datetime.now().strftime('%Y%m%d')
         
-        # Generate receipt number
         card_suffix = context.card if context.card != '0000' else '****'
         receipt_number = f"GEN{date_str}-{card_suffix}-{int(context.amount * 100):03d}"
         
-        # Filename
         filename = f"GEN-{clean_vendor}_{date_str}.json"
         filename = re.sub(r'_{2,}', '_', filename)
         filepath = receipts_dir / filename
         
-        # Handle duplicates
         counter = 1
         while filepath.exists():
             filename = f"GEN-{clean_vendor}_{date_str}_{counter}.json"
             filepath = receipts_dir / filename
             counter += 1
         
-        # Receipt data
         receipt_data = {
             "receiptNumber": receipt_number,
             "type": "PURCHASE",
@@ -205,7 +191,6 @@ class TransactionProcessor:
         
         logger.info(f"📊 Processing: category={context.category}, action={context.action}")
         
-        # Only FINANCE_TRANSACTION with generate and amount > 0
         if context.category == "FINANCE_TRANSACTION" and context.action == "generate":
             amount = item.get("amount", 0)
             if amount > 0:
@@ -220,7 +205,6 @@ class TransactionProcessor:
                         "type": "PURCHASE"
                     }
         
-        # Everything else: mark as read
         if context.email_id and context.email_id != "unknown":
             mark_email_read(self.gmail_agent.service, context.email_id)
             logger.info(f"📧 Marked email {context.email_id[:10]}... as read")

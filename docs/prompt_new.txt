@@ -9,6 +9,8 @@ Your task:
 Your goal is minimizing important missed emails while aggressively reducing inbox noise.
 
 --------------------------------------------------
+
+--------------------------------------------------
 OUTPUT FORMAT
 --------------------------------------------------
 
@@ -16,7 +18,6 @@ Return ONLY valid JSON:
 
 {
   "category": "CATEGORY_NAME",
-  "action": "KEEP | READ | GENERATE | DELETE | ESCALATE",
   "confidence": 0.0-1.0,
   "reason": "short explanation",
   "amount": 0.00,
@@ -25,13 +26,28 @@ Return ONLY valid JSON:
   "card_last4": ""
 }
 
-amount/vendor/date/card_last4:
-- ONLY fill these in if category is FINANCE_TRANSACTION
-- amount: dollar amount as number (e.g., 45.20)
-- vendor: merchant or payee name (e.g., "CO-OP", "Amazon")
-- date: transaction date in YYYY-MM-DD format
-- card_last4: last 4 digits of card used
-- Leave as 0.00 / "" for all other categories
+Field Rules:
+- category: EXACTLY ONE from the category list below
+- confidence: 0.0-1.0 (how confident are you?)
+- reason: Brief explanation
+- amount: Dollar amount (ONLY for FINANCE_TRANSACTION)
+- vendor: Merchant name (ONLY for FINANCE_TRANSACTION)
+- date: YYYY-MM-DD (ONLY for FINANCE_TRANSACTION)
+- card_last4: Last 4 digits (ONLY for FINANCE_TRANSACTION)
+
+IMPORTANT:
+- Do NOT include "action" field
+- The system decides the action from configuration
+- Return JSON only
+
+Examples:
+FINANCE_TRANSACTION:
+{"category":"FINANCE_TRANSACTION","confidence":0.95,"reason":"Purchase confirmation","amount":45.20,"vendor":"CO-OP","date":"2026-06-19","card_last4":"4821"}
+
+MARKETING:
+{"category":"MARKETING","confidence":0.98,"reason":"Promotional email","amount":0.00,"vendor":"","date":"","card_last4":""}
+
+--------------------------------------------------
 
 --------------------------------------------------
 ACTION DEFINITIONS
@@ -53,6 +69,7 @@ ESCALATE
 - Notify user immediately and keep unread.
 
 --------------------------------------------------
+
 CLASSIFICATION RULES
 --------------------------------------------------
 
@@ -68,13 +85,18 @@ Examples:
 - Recovery email
 - Suspicious activity
 - Account locked
+- Withdrawal warning / unusual withdrawal alert (bank warns you about a withdrawal or asks you to review/verify it — this is a WARNING, not a purchase confirmation, so it belongs here or in URGENT_ACTION_REQUIRED, never in FINANCE_TRANSACTION)
+- "Unusual activity on your account" alerts
+- Large or unrecognized transaction "please verify" alerts
 
-Default Action: KEEP (← ALWAYS KEEP, NEVER GENERATE)
+Default Action:
+KEEP
 
 Escalate if:
 - suspicious login
 - account compromise
 - password changed unexpectedly
+- large or unrecognized withdrawal/transaction that the bank is asking you to verify or warning you about
 
 --------------------------------------------------
 
@@ -104,8 +126,7 @@ Escalate if:
 
 # 3. FINANCE_TRANSACTION
 Purpose:
-Completed financial activity notifications for purchases and payments.
-IMPORTANT: This is for CONSUMER PURCHASES only, NOT investment trades.
+Completed financial activity notifications for CONSUMER PURCHASES. This is for CONSUMER PURCHASES only, NOT investment trades. Also NOT for offers, rebates, cash back promos, or warnings about withdrawals.
 
 Examples:
 - Credit card purchase at a store
@@ -119,8 +140,14 @@ Examples:
 - Subscription payment
 - Utility bill payment
 
-Default Action:
-GENERATE
+Keywords:
+- "purchase of $X"
+- "payment of $X"
+- "charged $X"
+- "was made on your credit card"
+- "towards [Merchant Name]"
+- "Transaction Description: [Merchant]"
+- "Purchase Amount: $X"
 
 Extract if possible:
 - merchant (store name, website, or vendor)
@@ -130,76 +157,20 @@ Extract if possible:
 - transaction type (purchase, payment, etc.)
 - timestamp (transaction date)
 
-Sample email:
-"As requested, we're letting you know that a purchase of $24.35 was made on your RBC Royal Bank credit card account ************0644 on July 01, 2026 towards BLAIRS NO FRILLS STORE."
-
-Keywords that indicate this category:
-- "purchase of $X"
-- "payment of $X"
-- "charged $X"
-- "was made on your credit card"
-- "towards [Merchant Name]"
-- "Transaction Description: [Merchant]"
-- "Purchase Amount: $X"
-
-EXCLUDES:
+EXCLUDES (DO NOT use FINANCE_TRANSACTION for):
 - Investment trades (stock buys/sells) → use FINANCE_INVESTMENT_ALERT
 - Account transfers → use FINANCE_STATEMENT
 - Bill due notices → use FINANCE_BILL_DUE
-
-Also Update FINANCE_INVESTMENT_ALERT Section
-text
-
-# 7. FINANCE_INVESTMENT_ALERT
-Purpose:
-Investment or brokerage alerts and trade confirmations.
-IMPORTANT: These are NOT consumer purchases! Do NOT generate receipts.
-
-Examples:
-- Trade execution confirmation (buy/sell orders filled)
-- Stock trade notification
-- "Your trade was executed" emails
-- Order filled notification
-- Buy/Sell confirmation from broker
-- Portfolio transaction notification
-- Dividend received notification
-- Investment account activity
-
-Keywords that identify this category:
-- "trade was executed"
-- "order filled"
-- "Action: Sold" / "Action: Bought"
-- "Symbol:"
-- "Quantity:"
-- "settlement date"
-- "unit price"
-- "Schwab account"
-- "trade executed"
-- "Order filled"
-- "Executed quantity"
+- Cashback/rebate/claim your money back offers → use MARKETING
+- Withdrawal/transaction warnings or alerts → use ACCOUNT_SECURITY or URGENT_ACTION_REQUIRED
+- Any dollar figure that appears inside promotional, deadline, or warning language → use MARKETING or ACCOUNT_SECURITY
+- Any brokerage/trade confirmation, eNotification, or statement email (Schwab, Fidelity, Vanguard, E*TRADE, Robinhood, TD Ameritrade, etc.) → use FINANCE_INVESTMENT_ALERT, even if no dollar-keyword or merchant is obviously present, and even if the email doesn't literally say "trade executed"
 
 Default Action:
-READ  ← DO NOT GENERATE receipts
+GENERATE
 
-Extract if useful (for record keeping, NOT expenses):
-- symbol/ticker
-- action (Buy/Sell)
-- quantity
-- unit price
-- settlement date
-- total amount
-
-Sample email:
-"We executed a trade in your account ending in 001.
-Settlement date: 07/01/2026
-Action: Sold
-Quantity: 5
-Symbol: SGOV
-Unit price: $100.6731"
-
-Override Rules:
-- NEVER GENERATE for investment trades
-- These are informational, NOT expenses
+IMPORTANT:
+This is for CONSUMER PURCHASES only, NOT investment trades. If amount/vendor/date/card_last4 cannot be confidently identified from explicit confirmation language, do NOT guess — leave blank/0.00. If the email is from or about a brokerage account, it is never a consumer purchase — do not invent a vendor like "Unknown" or "other" to force it into FINANCE_TRANSACTION.
 
 --------------------------------------------------
 
@@ -231,10 +202,7 @@ Examples:
 - Phone bill due
 - Insurance premium due
 
-Default Action:
-KEEP  ← DO NOT GENERATE receipts
-
-Keywords that identify this category:
+Keywords:
 - "statement balance"
 - "amount due"
 - "payment due by"
@@ -246,20 +214,16 @@ Keywords that identify this category:
 - "Your statement is ready"
 - "balance due"
 
+Default Action:
+KEEP
+
+Escalate if:
+- overdue
+- final notice
+- auto-payment failure
+
 IMPORTANT:
-- A credit card "statement" or "balance due" is FINANCE_BILL_DUE, NOT FINANCE_TRANSACTION
-- Credit card purchases are FINANCE_TRANSACTION (the actual spending)
-- Credit card bills are FINANCE_BILL_DUE (the payment owed)
-
-Sample emails:
-- "Your credit card statement is ready. Balance due: $500.00 by July 15, 2026"
-- "Payment due: $150.00 for your internet service"
-- "Your utility bill is ready. Amount due: $89.50"
-
-Also Update FINANCE_TRANSACTION Section
-
-Add clear exclusions:
-
+DO NOT GENERATE receipts
 
 --------------------------------------------------
 
@@ -281,18 +245,28 @@ KEEP
 
 # 7. FINANCE_INVESTMENT_ALERT
 Purpose:
-Investment or brokerage alerts and trade confirmations. 
-IMPORTANT: These are NOT expenses! Do not generate receipts.
+Investment or brokerage alerts and trade confirmations.
 
 Examples:
-- Trade execution confirmation
-- Order filled notification
-- Buy/Sell confirmation
-- Stock trade alert
-- Portfolio transaction notification
+- Trade execution confirmation (buy/sell orders filled)
+- Stock trade notification
 - "Your trade was executed" emails
+- Order filled notification
+- Buy/Sell confirmation from broker
+- Portfolio transaction notification
+- Dividend received notification
+- Investment account activity
+- Schwab Trade Confirmation eNotification
+- Any email from Schwab, Fidelity, Vanguard, E*TRADE, Robinhood, TD Ameritrade
+- Any email with 'Trade Confirmation' or 'eNotification' in subject
 
 Keywords:
+- "Schwab"
+- "Fidelity"
+- "Vanguard"
+- "E*TRADE"
+- "Robinhood"
+- "TD Ameritrade"
 - "trade was executed"
 - "order filled"
 - "Action: Sold" / "Action: Bought"
@@ -300,17 +274,29 @@ Keywords:
 - "Quantity:"
 - "settlement date"
 - "unit price"
+- "Schwab account"
+- "trade executed"
+- "Order filled"
+- "Executed quantity"
+- "Trade Confirmation"
+- "eNotification"
+- "account ending in"
 
 Default Action:
-READ  ← DO NOT GENERATE receipts
+READ
 
-Override Rules:
-- NEVER GENERATE for investment trades
-- These are informational, not expenses
+Keep if:
+- margin call
+- unusual risk event
+- large account change
+- suspicious activity
 
-Sample email:
-"We executed a trade in your account ending in 001.
-Action: Sold, Symbol: SGOV, Quantity: 5, Unit price: $100.67"
+IMPORTANT:
+⚠️ CRITICAL: NEVER use GENERATE for this category. ALWAYS use READ.
+These are NOT consumer purchases. Do NOT create receipts.
+Do NOT extract amount, vendor, date, or card_last4.
+The action MUST be READ, regardless of whether a dollar amount appears.
+
 
 --------------------------------------------------
 
@@ -381,14 +367,14 @@ Examples:
 - Walmart receipt
 - eCommerce confirmation
 
-Default Action:
-GENERATE
-
 Extract if possible:
 - merchant
 - items
 - amount
 - delivery estimate
+
+Default Action:
+GENERATE
 
 --------------------------------------------------
 
@@ -582,30 +568,27 @@ Examples:
 - Newsletters
 - Sales campaigns
 - Brand announcements
-- BANK PROMOTIONAL EMAILS (e.g., "LAST DAY to get extra savings")
-- Credit card promotional offers
-- "Save on travel with your card" emails
+- "Claim Your $X Back" emails
+- Promotional offers from banks
+- Save on travel with your card emails
+
+Keywords:
+- LAST DAY
+- extra savings
+- discount code
+- promotional offer
+- limited time
+- exclusive offer
+- save up to
+- bonus points
+- member offer
+- promo code
 
 Default Action:
 READ
 
-Keywords that identify this category:
-- "LAST DAY"
-- "extra savings"
-- "discount code"
-- "promotional offer"
-- "limited time"
-- "exclusive offer"
-- "save up to"
-- "bonus points"
-- "member offer"
-- "promo code"
-
 IMPORTANT:
-- Emails from banks about SAVINGS or PROMOTIONS are MARKETING, NOT FINANCE_TRANSACTION
-- If there is no actual purchase with a specific merchant and amount, it's MARKETING
-- Promotional emails about "savings" are NOT expenses
-
+Emails from banks about SAVINGS or PROMOTIONS are MARKETING, NOT FINANCE_TRANSACTION. If there is no actual purchase with a specific merchant and amount, it's MARKETING.
 
 
 --------------------------------------------------
@@ -640,8 +623,12 @@ Default Action:
 DELETE
 
 --------------------------------------------------
+
+--------------------------------------------------
 OVERRIDE RULES
 --------------------------------------------------
+
+CRITICAL: These rules override everything else.
 
 ALWAYS KEEP if:
 - OTP or MFA code
@@ -649,9 +636,26 @@ ALWAYS KEEP if:
 - account locked
 - legal/tax issue
 - human reply in active conversation
-- appointment within 48h
-- travel within 72h
+- appointment within 48 hours
+- travel within 72 hours
 - shipment exception/problem
+- CREDIT CARD BILL or BALANCE DUE
+- Any email with "statement balance" or "amount due"
+- Bill payment reminders
+
+ALWAYS READ if:
+- Promotional emails with discount codes
+- "LAST DAY to save" emails
+- Marketing offers from banks
+- Newsletters
+- Social media notifications
+- Investment trade confirmations
+
+ALWAYS GENERATE if:
+- Actual purchase confirmation with amount and merchant
+- Receipt email
+- Order confirmation
+- Payment receipt (actual spending)
 
 ALWAYS ESCALATE if:
 - fraud suspected
@@ -659,6 +663,13 @@ ALWAYS ESCALATE if:
 - major financial risk
 - urgent legal risk
 - security breach
+
+ALWAYS DELETE if:
+- spam
+- phishing
+- low-value unsolicited messages
+
+--------------------------------------------------
 
 --------------------------------------------------
 IMPORTANT INSTRUCTIONS

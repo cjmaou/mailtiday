@@ -1,7 +1,7 @@
 # ai_agent/gmail/cache_pattern.py
 """
 Pattern cache for email classification.
-Self-learning pattern cache with .env configuration.
+Stored in ~/.gmail_agent/cache/
 """
 
 import os
@@ -18,8 +18,15 @@ load_dotenv()
 logger = logging.getLogger(__name__)
 
 
+def get_cache_dir() -> Path:
+    """Get the cache directory (~/.gmail_agent/cache/)."""
+    home = Path.home()
+    cache_dir = home / ".gmail_agent" / "cache"
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    return cache_dir
+
+
 class ExtractionResult(NamedTuple):
-    """Result of pattern extraction."""
     success: bool
     amount: float
     vendor: str
@@ -28,7 +35,6 @@ class ExtractionResult(NamedTuple):
 
 
 class PatternInfo(NamedTuple):
-    """Pattern information."""
     pattern_id: str
     sender: str
     subject: str
@@ -45,21 +51,9 @@ class PatternCache:
     """
     
     def __init__(self):
-        # Read from .env or use default
-        pattern_cache_path = os.getenv('GMAIL_PATTERN_CACHE')
-        
-        if pattern_cache_path:
-            if not pattern_cache_path.startswith('/') and not pattern_cache_path.startswith('~'):
-                home = Path.home()
-                self.cache_file = home / ".ai_agent" / pattern_cache_path
-            else:
-                self.cache_file = Path(pattern_cache_path).expanduser()
-        else:
-            # Default: ~/.ai_agent/cache_gmail_pattern.enc
-            home = Path.home()
-            self.cache_file = home / ".ai_agent" / "cache_gmail_pattern.enc"
-        
-        self.cache_file.parent.mkdir(parents=True, exist_ok=True)
+        # ✅ Store in ~/.gmail_agent/cache/
+        cache_dir = get_cache_dir()
+        self.cache_file = cache_dir / "patterns.json"
         self.patterns: List[Dict] = []
         self._stats = {"hits": 0, "misses": 0, "learned": 0}
         self._load()
@@ -96,27 +90,20 @@ class PatternCache:
             logger.warning(f"Failed to save pattern cache: {e}")
     
     def get(self, sender: str, subject: str, body: str) -> Tuple[Optional[PatternInfo], ExtractionResult]:
-        """
-        Get extraction from cache for a given email.
-        Always returns a tuple (pattern_info, extraction_result).
-        """
-        # First, try to find a pattern for this sender
+        """Check if this email matches a cached pattern."""
         for pattern in self.patterns:
             if pattern.get("sender", "").lower() == sender.lower():
-                # Found a pattern for this sender
                 amount_pattern = pattern.get("amount_pattern", "")
                 vendor_pattern = pattern.get("vendor_pattern", "")
                 date_pattern = pattern.get("date_pattern", "")
                 card_pattern = pattern.get("card_pattern", "")
                 
-                # Try to extract using the patterns
                 amount = 0.0
                 vendor = ""
                 date = ""
                 card_last4 = "0000"
                 success = False
                 
-                # Extract amount
                 if amount_pattern:
                     match = re.search(amount_pattern, body, re.IGNORECASE | re.DOTALL)
                     if match:
@@ -126,7 +113,6 @@ class PatternCache:
                         except (ValueError, IndexError):
                             pass
                 
-                # Extract vendor
                 if vendor_pattern:
                     match = re.search(vendor_pattern, body, re.IGNORECASE | re.DOTALL)
                     if match:
@@ -135,21 +121,18 @@ class PatternCache:
                             vendor = vendor[4:]
                         success = True
                 
-                # Extract date
                 if date_pattern:
                     match = re.search(date_pattern, body, re.IGNORECASE | re.DOTALL)
                     if match:
                         date = match.group(1).strip()
                         success = True
                 
-                # Extract card last4
                 if card_pattern:
                     match = re.search(card_pattern, body, re.IGNORECASE | re.DOTALL)
                     if match:
                         card_last4 = match.group(1).strip()
                         success = True
                 
-                # Create PatternInfo
                 pattern_info = PatternInfo(
                     pattern_id=pattern.get("pattern_id", "unknown"),
                     sender=pattern.get("sender", ""),
@@ -160,7 +143,6 @@ class PatternCache:
                     card_pattern=card_pattern
                 )
                 
-                # Create ExtractionResult
                 extraction = ExtractionResult(
                     success=success and amount > 0,
                     amount=amount,
@@ -177,7 +159,6 @@ class PatternCache:
                 
                 return pattern_info, extraction
         
-        # No pattern found - return (None, ExtractionResult with success=False)
         self._stats["misses"] += 1
         return None, ExtractionResult(False, 0.0, "", "", "0000")
     
@@ -185,10 +166,8 @@ class PatternCache:
                      amount_pattern: str, vendor_pattern: str,
                      date_pattern: str = "", card_pattern: str = ""):
         """Learn a new pattern from successful extraction."""
-        # Check if pattern already exists for this sender
         for pattern in self.patterns:
             if pattern.get("sender", "").lower() == sender.lower():
-                # Update existing pattern
                 pattern["subject"] = subject
                 pattern["amount_pattern"] = amount_pattern or pattern.get("amount_pattern", "")
                 pattern["vendor_pattern"] = vendor_pattern or pattern.get("vendor_pattern", "")
@@ -201,7 +180,6 @@ class PatternCache:
                 logger.info(f"📚 Updated pattern for: {sender}")
                 return
         
-        # Create new pattern
         pattern_id = f"pattern_{len(self.patterns) + 1}"
         new_pattern = {
             "pattern_id": pattern_id,
@@ -242,18 +220,6 @@ class PatternCache:
         if self.cache_file.exists():
             self.cache_file.unlink()
         logger.info("Pattern cache cleared")
-    
-    def get_pattern(self, sender: str) -> Optional[Dict]:
-        """Get pattern for a specific sender."""
-        for pattern in self.patterns:
-            if pattern.get("sender", "").lower() == sender.lower():
-                return pattern
-        return None
-    
-    # ✅ ALIAS: For compatibility with classify.py
-    def get_pattern_with_fallback(self, sender: str, subject: str, body: str) -> Tuple[Optional[PatternInfo], ExtractionResult]:
-        """Alias for get() method."""
-        return self.get(sender, subject, body)
 
 
 # Global instance

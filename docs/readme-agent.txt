@@ -19,6 +19,44 @@ rm -f ~/.ai_agent/cache_gmail_*
 
 # 4. Run the agent
 python main.py
+
+######################################################################
+~/.gmail_agent/
+├── cache/
+│   ├── patterns.json          # Learned patterns
+│   ├── sender_cache.json      # Sender importance
+│   └── processed_emails.json  # Processed emails
+├── templates/
+│   ├── learning_data.json     # Learning data
+│   ├── td_com_20260704.enc    # TD Bank template
+│   └── rbc_com_20260704.enc   # RBC template
+├── backups/
+│   ├── patterns.json_20260704_120000.backup
+│   └── td_com_20260704.enc_20260704_120000.backup
+├── state/
+│   └── agent_state.json       # Agent state (crash recovery)
+├── credentials/               # Gmail credentials
+└── tokens/                    # Gmail tokens
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 #########################################
 
 tree -I "scripts|input|output|tests|logs|docs|__init*"
