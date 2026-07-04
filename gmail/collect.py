@@ -1,36 +1,51 @@
-# ai_agent/agents/gmail/collect.py
-"""Collect and aggregate results from all nodes."""
+# ai_agent/gmail/collect.py
+"""Collect results and mark emails as processed."""
+
 import logging
 from typing import Dict
 
 from .state import GmailState
+from .processed_tracker import get_processed_tracker
 
 logger = logging.getLogger(__name__)
 
 
 def collect_results(state: GmailState) -> Dict:
-    """Collect final results summary."""
-    classified = state.get("classified", [])
-    expenses = state.get("expenses_result", {})
-    receipt_paths = state.get("receipt_paths", [])
+    """Collect and aggregate results from all nodes."""
+    logger.info("gmail.collect › collecting results")
     
-    download_count = sum(1 for c in classified if c.get("action") == "download")
-    generate_count = sum(1 for c in classified if c.get("action") == "generate")
-    archive_count = sum(1 for c in classified if c.get("action") == "archive")
-    keep_count = sum(1 for c in classified if c.get("action") == "keep")
+    classified = state.get("classified", [])
+    generated = state.get("generated_receipts", [])
+    errors = state.get("errors", [])
+    
+    # Calculate totals
+    total_amount = sum(r.get("amount", 0) for r in generated)
     
     result = {
-        "status": "success",
+        "status": "success" if not errors else "partial",
         "scanned": len(classified),
-        "receipts_saved": len(receipt_paths),
-        "vendor_receipts": download_count,
-        "bank_transactions": generate_count,
-        "expenses_added": expenses.get("successful", 0) if expenses else 0,
-        "expenses_total": expenses.get("total_amount", 0.0) if expenses else 0,
-        "archived": archive_count,
-        "kept": keep_count,
-        "errors": state.get("errors", [])
+        "saved": len(generated),
+        "total": total_amount,
+        "errors": len(errors),
     }
     
-    logger.info(f"Results: scanned={result['scanned']}, saved={result['receipts_saved']}, total=${result['expenses_total']:.2f}")
+    logger.info(f"Results: scanned={result['scanned']}, saved={result['saved']}, total=${result['total']:.2f}")
+    
+    # ✅ Mark all processed emails as processed
+    tracker = get_processed_tracker()
+    email_ids = []
+    for item in classified:
+        msg_id = item.get("id", "")
+        if msg_id:
+            email_ids.append(msg_id)
+    
+    if email_ids:
+        tracker.mark_processed_batch(email_ids)
+        logger.info(f"📋 Marked {len(email_ids)} emails as processed")
+    
+    # Also track emails that were marked as read
+    for item in classified:
+        if item.get("action") == "read" and item.get("id"):
+            tracker.mark_processed(item["id"])
+    
     return {"result": result}

@@ -16,6 +16,7 @@ from .helpers import (
     mark_email_read, extract_amount_from_text
 )
 from credit_cards.bank_registry import get_bank_handler
+from .classify import PURCHASE_CATEGORIES
 
 logger = logging.getLogger(__name__)
 
@@ -104,46 +105,25 @@ class TransactionContext:
 # ============================================================================
 
 class CategoryValidationHandler(TransactionHandler):
-    """
-    ✅ Check the LLM category before processing.
-    Only FINANCE_TRANSACTION with amount should generate expenses.
-    """
+    """Only allow GENERATE for purchase categories."""
     
     def _process(self, context: TransactionContext) -> Optional[bool]:
         category = context.category
         action = context.action
         amount = context.item.get("amount", 0)
         
-        # ✅ Only proceed if category is FINANCE_TRANSACTION and action is generate
-        if category == "FINANCE_TRANSACTION" and action == "generate" and amount > 0:
-            logger.info(f"✅ Valid transaction: {category} action={action} amount=${amount}")
-            return None  # Continue processing
-        
-        # ❌ Skip everything else
-        if category == "FINANCE_INVESTMENT_ALERT":
-            context.mark_skip(f"Investment alert - category={category} (should be READ, not GENERATE)")
-            context.mark_read()
+        if action != "generate":
+            context.mark_skip(f"action={action} (not generate)")
             return False
         
-        if category == "MARKETING":
-            context.mark_skip(f"Marketing email - category={category}")
-            context.mark_read()
-            return False
+        if category in PURCHASE_CATEGORIES and amount > 0:
+            logger.info(f"✅ Valid purchase: {category} amount=${amount}")
+            return None
         
-        if category == "FINANCE_BILL_DUE":
-            context.mark_skip(f"Bill due - category={category} (not a purchase)")
-            context.mark_read()
-            return False
-        
-        if category == "ACCOUNT_SECURITY":
-            context.mark_skip(f"Security alert - category={category}")
-            context.mark_read()
-            return False
-        
-        # Generic skip for any other category
-        context.mark_skip(f"Not a purchase transaction: category={category}, action={action}")
+        context.mark_skip(f"Blocked GENERATE for {category} (not a purchase category)")
         context.mark_read()
         return False
+
 
 
 # ============================================================================

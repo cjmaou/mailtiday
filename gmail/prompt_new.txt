@@ -233,7 +233,7 @@ KEEP
 
 # 7. FINANCE_INVESTMENT_ALERT
 Purpose:
-Investment or brokerage alerts and trade confirmations. IMPORTANT: These are NOT consumer purchases! Do NOT generate receipts.
+Investment or brokerage alerts and trade confirmations. ⚠️ CRITICAL: These are NEVER consumer purchases. NEVER use GENERATE. ALWAYS use READ.
 
 Examples:
 - Trade execution confirmation (buy/sell orders filled)
@@ -244,8 +244,17 @@ Examples:
 - Portfolio transaction notification
 - Dividend received notification
 - Investment account activity
+- Schwab Trade Confirmation eNotification
+- Any email from Schwab, Fidelity, Vanguard, E*TRADE, Robinhood, TD Ameritrade
+- Any email with 'Trade Confirmation' or 'eNotification' in subject
 
 Keywords:
+- "Schwab"
+- "Fidelity"
+- "Vanguard"
+- "E*TRADE"
+- "Robinhood"
+- "TD Ameritrade"
 - "trade was executed"
 - "order filled"
 - "Action: Sold" / "Action: Bought"
@@ -260,7 +269,6 @@ Keywords:
 - "Trade Confirmation"
 - "eNotification"
 - "account ending in"
-- Any brokerage name (Schwab, Fidelity, Vanguard, E*TRADE, Robinhood, TD Ameritrade, etc.) combined with "confirmation", "notification", "eNotification", or "statement"
 
 Default Action:
 READ
@@ -272,7 +280,7 @@ Keep if:
 - suspicious activity
 
 IMPORTANT:
-These are NOT expenses! Do not generate receipts.
+⚠️ CRITICAL: Any email from Schwab, Fidelity, Vanguard, E*TRADE, Robinhood, or TD Ameritrade is NEVER a purchase. ALWAYS classify as FINANCE_INVESTMENT_ALERT with action=READ.
 
 --------------------------------------------------
 

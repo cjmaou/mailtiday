@@ -7,7 +7,7 @@ Pipeline per email
 1. preprocessor.preprocess_email()   — normalise / unwrap forwarded emails
 2. structured_pattern_cache          — fast path: known sender pattern → skip LLM
 3. LLM classification                — general taxonomy prompt + few-shot dataset
-4. Action mapping                    — Trust LLM's action, only safety overrides
+4. Action validation                 — Only block GENERATE for non-purchase categories
 5. Pattern learning                  — teach cache from LLM result for next time
 """
 
@@ -32,6 +32,17 @@ from .cache_pattern import get_pattern_cache
 from .cache_sender import SenderCache
 
 logger = logging.getLogger(__name__)
+
+
+# ─── ONLY CONFIGURATION NEEDED ──────────────────────────────────────────────
+
+# Categories that can use 'generate' action
+# Add new purchase categories here as needed - no other changes required
+PURCHASE_CATEGORIES = {
+    "FINANCE_TRANSACTION",
+    "ORDER_CONFIRMATION",
+    "RETURNS_REFUNDS",
+}
 
 
 # ─── PROMPT MANAGEMENT ──────────────────────────────────────────────────────
@@ -97,77 +108,28 @@ def _build_classification_prompt(sender: str, subject: str, body: str) -> str:
     )
 
 
-# ─── ACTION MAPPING (DYNAMIC - TRUSTS LLM) ──────────────────────────────────
+# ─── ACTION VALIDATION ──────────────────────────────────────────────────────
 
-# Safety overrides (only for critical categories)
-_SAFETY_OVERRIDES = {
-    "ACCOUNT_SECURITY": "keep",   # Never auto-read security alerts
-    "OTHER": "keep",              # Uncategorized → human review
-    "SPAM_LOW_VALUE": "delete",   # Spam → delete
-}
-
-# Finance subcategories that should always be READ
-_FINANCE_READ_SUBCATEGORIES = {
-    "investments", "statements", "subscriptions", "investment_alert"
-}
-
-
-def _map_to_action(primary_category: str, subcategory: str,
-                   requires_action: bool, amount: float = 0,
-                   llm_action: Optional[str] = None) -> str:
+def validate_action(primary_category: str, action: str, 
+                    requires_action: bool, amount: float = 0) -> str:
     """
-    Map LLM output to pipeline action string.
-    
-    Design Philosophy:
-    - Trust the LLM's action by default
-    - Only override for safety/security reasons
-    - This keeps the system flexible and dynamic
-    
-    Args:
-        primary_category: Category from LLM
-        subcategory: Subcategory from LLM
-        requires_action: Whether action is required (from LLM)
-        amount: Extracted amount (for FINANCE_TRANSACTION)
-        llm_action: The action the LLM recommended (from JSON)
-    
-    Returns:
-        One of: generate, download, read, keep, delete
+    Only validate 'generate' action.
+    Trust LLM for everything else.
     """
+    # Trust LLM for all non-generate actions
+    if action != "generate":
+        logger.info(f"🤖 Trusting LLM: {primary_category} → {action}")
+        return action
     
-    # ─── SAFETY OVERRIDES (always apply) ──────────────────────────────────
-    
-    # Security alerts: ALWAYS keep, never auto-read
-    if primary_category == "ACCOUNT_SECURITY":
-        return "keep"
-    
-    # Uncategorized: keep for human review
-    if primary_category == "OTHER":
-        return "keep"
-    
-    # Spam: delete
-    if primary_category == "SPAM_LOW_VALUE":
-        return "delete"
-    
-    # ─── FINANCE TRANSACTION OVERRIDE ──────────────────────────────────────
-    
-    # If transaction has amount, always generate receipt
-    if amount > 0 and primary_category == "FINANCE_TRANSACTION":
+    # Only allow generate for purchase categories with amount > 0
+    if primary_category in PURCHASE_CATEGORIES and amount > 0:
+        logger.info(f"✅ Valid GENERATE: {primary_category} (purchase, amount=${amount:.2f})")
         return "generate"
     
-    # ─── FINANCE INFORMATIONAL ──────────────────────────────────────────────
-    
-    # Certain finance subcategories should always be READ
-    if primary_category == "FINANCE" and subcategory in _FINANCE_READ_SUBCATEGORIES:
-        return "read"
-    
-    # ─── TRUST LLM'S ACTION ────────────────────────────────────────────────
-    
-    # If LLM provided an action, trust it
-    if llm_action and llm_action in ["generate", "download", "read", "keep", "delete"]:
-        return llm_action
-    
-    # Fallback: use requires_action flag
-    return "keep" if requires_action else "read"
+    # Block generate → use requires_action as fallback
+    fallback = "keep" if requires_action else "read"
+    logger.warning(f"🛡️ Blocked GENERATE for {primary_category} → {fallback}")
+    return fallback
 
 
 # ─── HELPERS ────────────────────────────────────────────────────────────────
@@ -293,7 +255,7 @@ def create_classify_node(llm_client):
                 logger.info(f"🤖 LLM classifying: {sender[:50]} / {subject[:50]}")
                 prompt   = _build_classification_prompt(sender, subject, body)
                 
-                # ✅ Only log the prompt size, not the content
+                # Only log the prompt size, not the content
                 logger.info(f"📤 Prompt size: {len(prompt)} characters")
                 
                 response = llm_client.generate(prompt)
@@ -304,13 +266,13 @@ def create_classify_node(llm_client):
                 data     = parse_json_response(response)
 
                 # ── Parse required fields ─────────────────────────────────────
-                primary_category = data.get("category") or data.get("primary_category") or "OTHER"
-                primary_category = str(primary_category).strip().upper() or "OTHER"
+                primary_category = data.get("primary_category") or data.get("category") or "OTHER"
+                primary_category = str(primary_category).strip().upper()
                 subcategory      = data.get("subcategory", "uncategorized")
                 priority         = data.get("priority", "low")
                 llm_reason       = data.get("reason", "")
                 
-                # ✅ Get the action directly from LLM
+                # Get the action directly from LLM
                 llm_action = data.get("action", "").lower()
                 
                 # Parse requires_action (default to True for security)
@@ -365,13 +327,20 @@ def create_classify_node(llm_client):
 
                     description = f"{vendor} — {subject}" if vendor else subject
 
-                # ── STEP 4: Map to action (trusts LLM, only safety overrides) ─
-                action = _map_to_action(
+                # ── Clear fields for non-FINANCE_TRANSACTION ──────────────────
+                if primary_category != "FINANCE_TRANSACTION":
+                    amount = 0.0
+                    vendor = ""
+                    date = ""
+                    card_last4 = "0000"
+                    description = ""
+
+                # ── STEP 4: Validate action (only block GENERATE for non-purchase) ──
+                action = validate_action(
                     primary_category=primary_category,
-                    subcategory=subcategory,
+                    action=llm_action,
                     requires_action=requires_action,
-                    amount=amount,
-                    llm_action=llm_action  # ✅ Pass LLM's action through
+                    amount=amount
                 )
                 
                 is_important = action in ("generate", "keep")

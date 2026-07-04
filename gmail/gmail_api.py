@@ -419,7 +419,26 @@ class GmailAPI:
         except Exception:
             pass
         return "unknown"
-
+    def mark_as_read(self, msg_id: str) -> bool:
+        """Mark a message as read and track it as processed."""
+        if not self.service:
+            return False
+        
+        try:
+            self.service.users().messages().modify(
+                userId='me',
+                id=msg_id,
+                body={'removeLabelIds': ['UNREAD']}
+            ).execute()
+            
+            # ✅ Track as processed
+            tracker = get_processed_tracker()
+            tracker.mark_processed(msg_id)
+            
+            return True
+        except HttpError as e:
+            logger.error(f"Failed to mark {msg_id} as read: {e}")
+            return False
 
 # Export the class
 __all__ = ['GmailAPI']
