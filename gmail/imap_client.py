@@ -52,9 +52,24 @@ class GmailIMAPClient:
         """Disconnect from Gmail IMAP server."""
         if self.client:
             try:
-                self.client.logout()
-            except Exception as e:
-                logger.debug(f"IMAP logout error (ignored): {e}")
+                # Try to send IDLE done if in IDLE mode
+                try:
+                    self.client.idle_done()
+                except:
+                    pass
+            except:
+                pass
+            
+            try:
+                # Force logout without waiting for response
+                if self.client and self.client._imap:
+                    try:
+                        self.client.logout()
+                    except Exception as e:
+                        logger.debug(f"IMAP logout error (ignored): {e}")
+            except:
+                pass
+            
             self.client = None
         logger.info("Disconnected from Gmail IMAP")
     

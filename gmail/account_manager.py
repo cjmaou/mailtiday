@@ -93,17 +93,24 @@ class GmailAccountManager:
         """Alias for start_listener() - maintains compatibility."""
         self.start_listener()
     
-    def stop_listener(self):
-        """Stop the IDLE listener."""
-        if self.client:
-            logger.info("🛑 Stopping Gmail IDLE listener...")
-            self.client.stop()
-        else:
-            logger.warning("IMAP client not connected - nothing to stop")
-    
+
+
     def stop_idle(self):
-        """Alias for stop_listener() - maintains compatibility."""
-        self.stop_listener()
+        """Stop the IDLE listener."""
+        self._running = False
+        try:
+            self.stop_listener()
+        except Exception as e:
+            logger.warning(f"⚠️ Error during stop: {e}")
+        logger.info("🛑 IDLE listener stopped")
+
+    def stop_listener(self):
+        """Stop the underlying IMAP client."""
+        if self.imap_client:
+            try:
+                self.imap_client.stop()
+            except Exception as e:
+                logger.warning(f"⚠️ Error stopping IMAP client: {e}")
     
     def fetch_unread_count(self) -> int:
         """Get count of unread messages."""

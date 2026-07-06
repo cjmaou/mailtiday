@@ -1,8 +1,9 @@
-# main.py - Fixed logging configuration
+# main.py - Updated with graceful shutdown
 
 import logging
 import os
 import sys
+import signal
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -14,6 +15,10 @@ from utils.llm_utils import LLMClient
 
 # ─── Load .env ──────────────────────────────────────────────────────────────
 load_dotenv()
+
+# ─── Global reference for cleanup ──────────────────────────────────────────
+_manager = None
+_shutting_down = False
 
 
 def _configure_logging():
@@ -27,7 +32,7 @@ def _configure_logging():
         level = logging.INFO
 
     # ─── Get log file from settings (FULL PATH) ──────────────────────────────
-    log_file = settings.log_file  # This returns full path: ~/.gmail_agent/logs/gmail_agent.log
+    log_file = settings.log_file
     
     # Create logs directory if it doesn't exist
     log_file.parent.mkdir(parents=True, exist_ok=True)
@@ -73,6 +78,30 @@ _configure_logging()
 logger = logging.getLogger(__name__)
 
 
+def signal_handler(sig, frame):
+    """Handle Ctrl+C gracefully."""
+    global _shutting_down
+    
+    if _shutting_down:
+        # If already shutting down, just exit
+        print("\n⚠️ Force exiting...")
+        sys.exit(0)
+    
+    _shutting_down = True
+    print("\n🛑 Graceful shutdown initiated...")
+    logger.info("🛑 SIGINT received, initiating graceful shutdown...")
+    
+    if _manager:
+        try:
+            _manager.stop_idle()
+            logger.info("✅ IDLE listener stopped")
+        except Exception as e:
+            logger.error(f"❌ Error stopping manager: {e}")
+    
+    print("✅ Shutdown complete")
+    sys.exit(0)
+
+
 def ensure_imap_connection(imap_client) -> bool:
     """Ensure the IMAP client is connected."""
     if not imap_client:
@@ -98,6 +127,8 @@ def ensure_imap_connection(imap_client) -> bool:
 
 def main():
     """Main entry point."""
+    global _manager
+    
     settings = get_settings()
     
     print("=" * 60)
@@ -143,11 +174,16 @@ def main():
     logger.info("📇 Initializing GmailAccountManager...")
     try:
         manager = GmailAccountManager(settings, llm_client)
+        _manager = manager
         logger.info("✅ GmailAccountManager initialized")
     except Exception as e:
         logger.error(f"❌ Failed to initialize GmailAccountManager: {e}")
         print(f"\n❌ ERROR: GmailAccountManager initialization failed: {e}")
         return
+    
+    # ─── Set up signal handlers ─────────────────────────────────────────────
+    signal.signal(signal.SIGINT, signal_handler)
+    signal.signal(signal.SIGTERM, signal_handler)
     
     # ─── POLL ONCE AT STARTUP ──────────────────────────────────────────────
     print("\n" + "=" * 60)
@@ -174,10 +210,8 @@ def main():
     try:
         manager.start_idle()
     except KeyboardInterrupt:
-        print("\n🛑 Stopping...")
-        logger.info("KeyboardInterrupt received, stopping IDLE listener")
-        manager.stop_idle()
-        print("✅ Done")
+        # Signal handler already handles this
+        pass
     except Exception as e:
         logger.error(f"❌ Unexpected error in IDLE listener: {e}")
         print(f"\n❌ ERROR: {e}")
