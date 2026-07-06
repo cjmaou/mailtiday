@@ -161,7 +161,8 @@ class Settings(BaseSettings):
     
     @property
     def processed_emails(self) -> Path:
-        return self.cache_dir / 'processed_emails.json'
+        """Get the processed emails cache file path."""
+        return self.cache_dir / 'tracker_email.json'
     
     @property
     def license_file(self) -> Path:
