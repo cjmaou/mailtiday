@@ -1,4 +1,4 @@
-# ai_agent/agents/gmail/agent.py
+# ai_agent/gmail/gmail_orchestrator.py
 """UnifiedGmailAPI wrapper class."""
 import logging
 import threading
@@ -6,6 +6,7 @@ from typing import Any, Dict
 
 from .state import create_initial_state
 from .graph import build_unified_gmail_graph
+from .gmail_api import GmailAPI
 
 logger = logging.getLogger(__name__)
 
@@ -13,24 +14,19 @@ logger = logging.getLogger(__name__)
 class UnifiedGmailAPI:
     """
     Single agent for all Gmail processing.
-
-    Processing order
-    ────────────────
-    1. graph fetch node   — fetches raw unread messages via gmail_agent.fetch_unread()
-    2. graph classify node — classify.py runs pattern cache → LLM, self-learns patterns
-    3. gmail_agent.apply_classification() — marks emails READ, self-learns sender cache
-    4. graph expense/receipt nodes — downstream processing
     """
 
     def __init__(self, settings, gmail_agent, expenses_agent, llm_client):
         self.settings = settings
-        self.gmail_agent = gmail_agent
         self.expenses_agent = expenses_agent
         self.llm_client = llm_client
         
-        # ─── DEBUG: Log LLM client info ──────────────────────────────────────
-        logger.info(f"📤 UnifiedGmailAPI received llm_client: {type(llm_client).__name__}")
-        logger.info(f"   Has generate method: {hasattr(llm_client, 'generate')}")
+        # ✅ If gmail_agent is an IMAP client, wrap it
+        if gmail_agent and hasattr(gmail_agent, 'client') and not hasattr(gmail_agent, 'fetch_unread'):
+            self.gmail_agent = GmailAPI(gmail_agent)
+            logger.info("✅ IMAP client wrapped with GmailAPI")
+        else:
+            self.gmail_agent = gmail_agent
         
         if llm_client is None:
             logger.error("❌ llm_client is None!")
@@ -38,11 +34,9 @@ class UnifiedGmailAPI:
         
         if not hasattr(llm_client, 'generate'):
             logger.error(f"❌ llm_client has no 'generate' method!")
-            logger.info(f"   Available methods: {[m for m in dir(llm_client) if not m.startswith('_')]}")
             raise AttributeError("llm_client must have a 'generate' method")
-        # ─── End debug ──────────────────────────────────────────────────────
         
-        self._graph = build_unified_gmail_graph(gmail_agent, expenses_agent, llm_client, settings)
+        self._graph = build_unified_gmail_graph(self.gmail_agent, expenses_agent, llm_client, settings)
         self._lock = threading.Lock()
         logger.info("UnifiedGmailAPI ready")
 
@@ -52,8 +46,8 @@ class UnifiedGmailAPI:
             return {"status": "skipped", "reason": "already running"}
 
         try:
-            if not self.gmail_agent or not self.gmail_agent.service:
-                return {"status": "error", "message": "Gmail not authenticated"}
+            if not self.gmail_agent:
+                return {"status": "error", "message": "Gmail agent not available"}
 
             logger.info("=" * 40)
             logger.info("UNIFIED GMAIL AGENT STARTED")
@@ -67,19 +61,16 @@ class UnifiedGmailAPI:
 
             classified = final_state.get("classified", [])
 
-            # ----------------------------------------------------------------
-            # Delegate READ-marking + sender cache learning to gmail_agent.
-            # This is the single place where importance is acted on — no
-            # duplicate LLM calls, no separate _analyze_importance path.
-            # ----------------------------------------------------------------
-            triage_result = self.gmail_agent.apply_classification(classified)
+            # Apply classification
+            if hasattr(self.gmail_agent, 'apply_classification'):
+                triage_result = self.gmail_agent.apply_classification(classified)
+            else:
+                triage_result = {"marked_read": 0, "cache_hits": 0, "sender_cache_stats": {}}
 
-            # ----------------------------------------------------------------
-            # Build final result, surfacing both learning layers' stats
-            # ----------------------------------------------------------------
+            # Build final result
             result = final_state.get("result", {})
             if not result:
-                from .classify import _structured_cache  # import here to avoid circular
+                from .classify import _structured_cache
                 pattern_stats = _structured_cache.get_stats()
 
                 result = {
@@ -88,7 +79,6 @@ class UnifiedGmailAPI:
                     "marked_read": triage_result.get("marked_read", 0),
                     "receipts_saved": len(final_state.get("receipt_paths", [])),
                     "expenses_total": final_state.get("expenses_result", {}).get("total_amount", 0),
-                    # ── self-learning stats ──────────────────────────────────
                     "pattern_cache": {
                         "total_patterns": pattern_stats.get("total_patterns", 0),
                         "cache_hits_this_run": sum(

@@ -10,7 +10,7 @@ sys.path.insert(0, '/home/john/myrepo/ai_agent')
 from pathlib import Path
 import json
 from cryptography.fernet import Fernet
-from config.settings import get_settings
+from gmail.settings import get_settings
 
 def main():
     settings = get_settings()

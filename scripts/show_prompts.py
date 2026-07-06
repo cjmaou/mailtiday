@@ -14,7 +14,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import json
 from pathlib import Path
 from cryptography.fernet import Fernet
-from config.settings import get_settings
+from gmail.settings import get_settings
 
 
 class PromptManager:

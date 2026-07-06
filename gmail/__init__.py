@@ -34,7 +34,7 @@ from .gmail_orchestrator import UnifiedGmailAPI
 from .state import GmailState, create_initial_state
 from .graph import build_unified_gmail_graph
 from .gmail_api import GmailAPI
-from .account_manager import GmailAccountManager, GmailAccountConfig, build_account_configs
+from .account_manager import GmailAccountManager
 
 __all__ = [
     "UnifiedGmailAPI",

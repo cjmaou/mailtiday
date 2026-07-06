@@ -1,10 +1,11 @@
-# ai_agent/gmail/helpers.py
-"""Helper functions for Gmail processing."""
+# gmail/helpers.py
 
 import json
 import re
 import logging
-from typing import Dict, Optional, List, Any, Union  # ✅ Add Dict import
+import base64
+from pathlib import Path
+from typing import Dict, Optional, List, Any, Union
 
 logger = logging.getLogger(__name__)
 
@@ -29,7 +30,6 @@ def get_email_body(msg: Dict, max_chars: int = 2000) -> str:
         
         # Try to get body from payload
         if 'body' in payload and 'data' in payload['body']:
-            import base64
             data = payload['body']['data']
             body = base64.urlsafe_b64decode(data).decode('utf-8', errors='ignore')
         
@@ -38,7 +38,6 @@ def get_email_body(msg: Dict, max_chars: int = 2000) -> str:
             for part in payload['parts']:
                 if part.get('mimeType') == 'text/plain':
                     if 'data' in part.get('body', {}):
-                        import base64
                         data = part['body']['data']
                         body = base64.urlsafe_b64decode(data).decode('utf-8', errors='ignore')
                         break
@@ -68,21 +67,18 @@ def has_attachment(msg: Dict) -> bool:
 
 def _normalize_table_body(body: str) -> str:
     """Normalize table body content."""
-    # Remove excessive whitespace
     body = re.sub(r'\s+', ' ', body)
     return body.strip()
 
 
 def parse_json_response(response: str) -> Dict:
     """Parse JSON from LLM response, handling markdown code blocks."""
-    # Remove markdown code blocks
     response = re.sub(r'```json\s*', '', response)
     response = re.sub(r'```\s*', '', response)
     
     try:
         return json.loads(response)
     except json.JSONDecodeError:
-        # Try to find JSON in the response
         match = re.search(r'\{.*\}', response, re.DOTALL)
         if match:
             try:
@@ -95,10 +91,7 @@ def parse_json_response(response: str) -> Dict:
 
 def extract_transaction_with_llm(sender: str, subject: str, body: str, 
                                   llm_client, max_body_chars: int = 2000) -> Dict:
-    """
-    Extract transaction details using LLM.
-    LLM only extracts, does NOT decide action.
-    """
+    """Extract transaction details using LLM."""
     from .prompt_secure import get_prompt_cache
     
     prompt = f"""Extract transaction details from this email.
@@ -175,12 +168,10 @@ def extract_vendor_from_text(text: str) -> Optional[str]:
 
 def extract_vendor_from_description(text: str) -> Optional[str]:
     """Extract vendor from transaction description."""
-    # Look for "towards [VENDOR]" pattern
     match = re.search(r'towards\s+([A-Z][A-Za-z0-9\-\& ]+?)(?:\s+on\s|\.|$)', text, re.IGNORECASE)
     if match:
         return match.group(1).strip()
     
-    # Look for "at [VENDOR]" pattern
     match = re.search(r'at\s+([A-Z][A-Za-z0-9\-\& ]+?)(?:\s+on\s|\.|$)', text, re.IGNORECASE)
     if match:
         return match.group(1).strip()
@@ -188,26 +179,242 @@ def extract_vendor_from_description(text: str) -> Optional[str]:
     return None
 
 
-def mark_email_read(service, msg_id: str) -> bool:
-    """Mark a Gmail message as read."""
-    if not service or not msg_id:
+# ─── EMAIL MASKING HELPERS ──────────────────────────────────────────────
+
+def mask_email(email: str, mask_username: bool = True, mask_domain: bool = False) -> str:
+    """
+    Mask email address for privacy in logs.
+    
+    Examples:
+        >>> mask_email("john.doe@gmail.com")
+        "j****e@gmail.com"
+        >>> mask_email("john.doe@gmail.com", mask_username=False)
+        "john.doe@g****l.com"
+    """
+    if not email:
+        return ""
+    
+    match = re.search(r'<([^>]+)>', email)
+    if match:
+        email = match.group(1)
+    
+    email = email.strip()
+    
+    if '@' not in email:
+        return email
+    
+    username, domain = email.split('@', 1)
+    
+    if mask_username:
+        if len(username) <= 2:
+            masked_username = username[0] + '*' * (len(username) - 1) if username else ''
+        else:
+            masked_username = username[0] + '*' * (len(username) - 2) + username[-1]
+    else:
+        masked_username = username
+    
+    if mask_domain:
+        domain_parts = domain.split('.')
+        if len(domain_parts) >= 2:
+            main_domain = domain_parts[0]
+            tld = '.'.join(domain_parts[1:])
+            if len(main_domain) <= 2:
+                masked_main = main_domain[0] + '*' * (len(main_domain) - 1) if main_domain else ''
+            else:
+                masked_main = main_domain[0] + '*' * (len(main_domain) - 2) + main_domain[-1]
+            masked_domain = f"{masked_main}.{tld}"
+        else:
+            masked_domain = domain[0] + '*' * (len(domain) - 1) if domain else ''
+    else:
+        masked_domain = domain
+    
+    return f"{masked_username}@{masked_domain}"
+
+
+def mask_sender(sender: str) -> str:
+    """
+    Mask the sender email and display name for logging.
+    
+    Examples:
+        >>> mask_sender("John Doe <john.doe@gmail.com>")
+        "J***e <j****e@gmail.com>"
+        >>> mask_sender("chsong.tto <c************o@gmail.com>")
+        "c*****o <c************o@gmail.com>"
+    """
+    if not sender:
+        return ""
+    
+    # Check if it's "Name <email>" format
+    match = re.match(r'^([^<]+)\s*<([^>]+)>$', sender)
+    if match:
+        display_name = match.group(1).strip()
+        email = match.group(2)
+        masked_email = mask_email(email, mask_username=True, mask_domain=False)
+        
+        # Mask the display name if it contains a dot (likely a real name)
+        # or if it's an email-like string
+        if '.' in display_name or '@' in display_name or len(display_name) > 8:
+            if len(display_name) <= 2:
+                masked_display = display_name[0] + '*' * (len(display_name) - 1) if display_name else ''
+            else:
+                masked_display = display_name[0] + '*' * (len(display_name) - 2) + display_name[-1]
+        else:
+            masked_display = display_name
+        
+        return f"{masked_display} <{masked_email}>"
+    else:
+        return mask_email(sender, mask_username=True, mask_domain=False)
+
+
+def mask_email_addresses(text: str) -> str:
+    """Mask all email addresses in a text string."""
+    if not text:
+        return text
+    
+    email_pattern = r'[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}'
+    
+    def replace_email(match):
+        email = match.group(0)
+        return mask_email(email, mask_username=True, mask_domain=False)
+    
+    return re.sub(email_pattern, replace_email, text)
+
+
+def mask_phone_number(text: str) -> str:
+    """Mask phone numbers in text."""
+    if not text:
+        return text
+    
+    patterns = [
+        r'\d{3}[-.]?\d{3}[-.]?\d{4}',
+        r'\(\d{3}\)\s*\d{3}[-.]?\d{4}',
+        r'\+\d{1,3}\s*\d{3}[-.]?\d{3}[-.]?\d{4}',
+    ]
+    
+    for pattern in patterns:
+        text = re.sub(pattern, '***-***-****', text)
+    
+    return text
+
+
+def mask_card_number(text: str) -> str:
+    """Mask credit card numbers in text."""
+    if not text:
+        return text
+    
+    pattern = r'\b\d{4}[- ]?\d{4}[- ]?\d{4}[- ]?\d{4}\b'
+    text = re.sub(pattern, '****-****-****-****', text)
+    
+    pattern = r'[Cc]ard[:\s]+[Ee]nding[:\s]+(\d{4})'
+    text = re.sub(pattern, 'Card Ending: ****', text)
+    
+    return text
+
+
+def sanitize_for_logs(text: str, mask_pii: bool = True) -> str:
+    """Sanitize text for logging by masking PII."""
+    if not text:
+        return text
+    
+    if mask_pii:
+        text = mask_email_addresses(text)
+        text = mask_phone_number(text)
+        text = mask_card_number(text)
+    
+    return text[:1000] if len(text) > 1000 else text
+
+
+# ─── GMAIL ACTION HELPERS ──────────────────────────────────────────────────
+
+def mark_email_read(imap_client, msg_id: int) -> bool:
+    """
+    Mark a Gmail message as read using IMAP client.
+    
+    Args:
+        imap_client: GmailIMAPClient instance
+        msg_id: Message ID (int)
+    
+    Returns:
+        bool: True if successful, False otherwise
+    """
+    if not imap_client or not msg_id:
         return False
     
     try:
-        service.users().messages().modify(
-            userId='me',
-            id=msg_id,
-            body={'removeLabelIds': ['UNREAD']}
-        ).execute()
-        return True
+        # Use IMAP client's mark_as_read method
+        return imap_client.mark_as_read(msg_id)
     except Exception as e:
         logger.warning(f"Failed to mark {msg_id} as read: {e}")
+        return False
+
+
+def mark_email_unread(imap_client, msg_id: int) -> bool:
+    """
+    Mark a Gmail message as unread using IMAP client.
+    
+    Args:
+        imap_client: GmailIMAPClient instance
+        msg_id: Message ID (int)
+    
+    Returns:
+        bool: True if successful, False otherwise
+    """
+    if not imap_client or not msg_id:
+        return False
+    
+    try:
+        return imap_client.mark_as_unread(msg_id)
+    except Exception as e:
+        logger.warning(f"Failed to mark {msg_id} as unread: {e}")
+        return False
+
+
+def delete_email(imap_client, msg_id: int) -> bool:
+    """
+    Delete a Gmail message using IMAP client.
+    
+    Args:
+        imap_client: GmailIMAPClient instance
+        msg_id: Message ID (int)
+    
+    Returns:
+        bool: True if successful, False otherwise
+    """
+    if not imap_client or not msg_id:
+        return False
+    
+    try:
+        return imap_client.delete_message(msg_id)
+    except Exception as e:
+        logger.warning(f"Failed to delete {msg_id}: {e}")
+        return False
+
+
+def move_email_to_folder(imap_client, msg_id: int, folder: str) -> bool:
+    """
+    Move a Gmail message to a different folder using IMAP client.
+    
+    Args:
+        imap_client: GmailIMAPClient instance
+        msg_id: Message ID (int)
+        folder: Destination folder name
+    
+    Returns:
+        bool: True if successful, False otherwise
+    """
+    if not imap_client or not msg_id:
+        return False
+    
+    try:
+        return imap_client.move_to_folder(msg_id, folder)
+    except Exception as e:
+        logger.warning(f"Failed to move {msg_id} to {folder}: {e}")
         return False
     
 
 def download_attachments(service, msg_id: str, download_dir: str = None) -> List[str]:
     """
-    Download attachments from a Gmail message.
+    Download attachments from a Gmail message using Gmail API service.
     
     Args:
         service: Gmail API service
@@ -229,16 +436,13 @@ def download_attachments(service, msg_id: str, download_dir: str = None) -> List
     downloaded = []
     
     try:
-        # Get message
         msg = service.users().messages().get(userId='me', id=msg_id).execute()
         payload = msg.get('payload', {})
         
-        # Check for attachments in parts
         parts = payload.get('parts', [])
         for part in parts:
             filename = part.get('filename')
             if filename and part.get('body', {}).get('attachmentId'):
-                # Download attachment
                 attachment_id = part['body']['attachmentId']
                 attachment = service.users().messages().attachments().get(
                     userId='me',
@@ -246,13 +450,11 @@ def download_attachments(service, msg_id: str, download_dir: str = None) -> List
                     id=attachment_id
                 ).execute()
                 
-                # Decode and save
                 data = attachment.get('data')
                 if data:
                     file_data = base64.urlsafe_b64decode(data)
                     filepath = download_path / filename
                     
-                    # Handle duplicate filenames
                     counter = 1
                     while filepath.exists():
                         stem = filepath.stem

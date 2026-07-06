@@ -5,7 +5,7 @@ sys.path.insert(0, '/home/john/myrepo/ai_agent')
 from pathlib import Path
 import json
 from cryptography.fernet import Fernet
-from config.settings import get_settings
+from gmail.settings import get_settings
 
 # The email content
 email_content = """Check your email reminders for important updates and recycling and composting tips. For more information about the Blue, Black and Green Cart programs visit Calgary.ca/waste.

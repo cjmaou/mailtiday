@@ -1,5 +1,5 @@
 # ai_agent/gmail/fetch.py
-"""Fetch unread emails from Gmail, filtering out already processed ones."""
+"""Fetch unread emails from Gmail."""
 
 import logging
 from typing import Dict, List
@@ -16,18 +16,21 @@ def create_fetch_node(gmail_agent):
     def fetch_emails(state: GmailState) -> Dict:
         logger.info("gmail.fetch › fetching unread emails")
         
-        # Get the tracker
-        tracker = get_processed_tracker()
-        
-        # Fetch raw messages
         max_results = state.get("max_results", 50)
-        raw_messages = gmail_agent.fetch_unread(max_results)
+        
+        # ✅ Check if gmail_agent has fetch_unread method
+        if hasattr(gmail_agent, 'fetch_unread'):
+            raw_messages = gmail_agent.fetch_unread(max_results)
+        else:
+            logger.error("gmail_agent has no fetch_unread method")
+            return {"raw_messages": [], "total_emails": 0, "error": "fetch_unread not available"}
         
         if not raw_messages:
             logger.info("No unread emails found")
             return {"raw_messages": [], "total_emails": 0}
         
-        # ✅ Filter out already processed emails
+        # Filter out already processed emails
+        tracker = get_processed_tracker()
         new_messages = []
         skipped_count = 0
         
@@ -38,15 +41,10 @@ def create_fetch_node(gmail_agent):
             
             if tracker.is_processed(msg_id):
                 skipped_count += 1
-                logger.debug(f"⏭️ Skipping already processed email: {msg_id[:10]}...")
             else:
                 new_messages.append(msg)
         
-        logger.info(
-            f"📬 Fetched {len(raw_messages)} unread emails, "
-            f"{skipped_count} already processed, "
-            f"{len(new_messages)} new"
-        )
+        logger.info(f"📬 Fetched {len(raw_messages)} unread emails, {skipped_count} already processed, {len(new_messages)} new")
         
         return {
             "raw_messages": new_messages,

@@ -14,12 +14,16 @@ from .helpers import (
     extract_vendor_from_description,
     extract_vendor_from_text,
     extract_amount_from_text,
+    mask_sender,
+    mask_email,
+    sanitize_for_logs,
 )
 from .preprocessor import preprocess_email
 from .prompt_secure import get_prompt_cache
 from .cache_pattern import get_pattern_cache
 from .cache_sender import SenderCache
-from config.category_config import get_category_config
+from gmail.prompt_manager import get_prompt_manager
+from gmail.category_config import get_category_config
 from .prompt_learner import get_prompt_learner
 
 logger = logging.getLogger(__name__)
@@ -29,36 +33,41 @@ logger = logging.getLogger(__name__)
 
 def _build_classification_prompt(sender: str, subject: str, body: str) -> str:
     """
-    Build the classification prompt for LLM.
-    LLM only classifies - does NOT decide action.
+    Build the classification prompt for LLM using PromptManager.
+    
+    Priority:
+    1. Bank-specific template (from encrypted templates/*.enc)
+    2. Fallback prompt (from encrypted fallback.enc)
     """
-    config = get_category_config()
+    # Get prompt manager (auto-loads all encrypted data)
+    prompt_manager = get_prompt_manager()
     
-    system_prompt = f"""You are an email classification AI.
-
-Your task: Classify the email into ONE category from the list below.
-Do NOT decide the action. Do NOT generate receipts. Only classify.
-
-CATEGORIES:
-{config.get_prompt_categories()}
-
-Return ONLY valid JSON:
-{{
-  "category": "CATEGORY_NAME",
-  "confidence": 0.0-1.0,
-  "reason": "short explanation",
-  "amount": 0.00,
-  "vendor": "",
-  "date": "",
-  "card_last4": ""
-}}
-
-IMPORTANT:
-- amount/vendor/date/card_last4: ONLY fill these in if category is FINANCE_TRANSACTION
-- For all other categories, leave amount=0.00, vendor="", date="", card_last4=""
-- Return JSON only. No extra text."""
+    # Mask sender for logging but use real sender for prompt building
+    masked_sender = mask_sender(sender)
+    logger.debug(f"📤 Sender: {masked_sender}")
     
-    return f"{system_prompt}\n\nFrom: {sender}\nSubject: {subject}\nBody: {body[:1500]}\n\nOutput:"
+    # Compose prompt - automatically picks bank or fallback
+    prompt_data = prompt_manager.compose_prompt(
+        sender_email=sender,  # Use real email for template matching
+        email_body=body,
+        subject=subject
+    )
+    
+    # Log which source was used (with masked sender)
+    source = prompt_data.get('source', 'unknown')
+    if source == 'bank':
+        bank_name = prompt_data.get('bank_name', 'Unknown')
+        template_id = prompt_data.get('template_id', '')
+        logger.info(f"🏦 Using bank-specific prompt: {bank_name} (template: {template_id}) for {masked_sender}")
+    else:
+        logger.info(f"📝 Using fallback prompt for {masked_sender}")
+    
+    # Get system and user prompts
+    system_prompt = prompt_data.get('system', '')
+    user_prompt = prompt_data.get('user', '')
+    
+    # Combine everything into final prompt
+    return f"{system_prompt}\n\n{user_prompt}\n\nFrom: {sender}\nSubject: {subject}\nBody: {body[:1500]}"
 
 
 # ─── HELPER FUNCTIONS ─────────────────────────────────────────────────────
@@ -97,12 +106,10 @@ def _create_vendor_pattern(body: str, vendor: str) -> str:
 
 
 def _is_learning_enabled() -> bool:
-    """Check if self-learning is enabled via .env."""
     return os.getenv('GMAIL_SELF_LEARN', 'true').lower() == 'true'
 
 
 def _get_max_learn_patterns() -> int:
-    """Get max patterns to learn from .env."""
     try:
         return int(os.getenv('GMAIL_MAX_LEARN_PATTERNS', '1000'))
     except ValueError:
@@ -123,8 +130,12 @@ def create_classify_node(llm_client):
         classified = []
         errors = []
         
+        # Get prompt manager for category actions (encrypted)
+        prompt_manager = get_prompt_manager()
+        
+        # Get category config (for backward compatibility, but now using prompt_manager)
         config = get_category_config()
-        learner = get_prompt_learner()  # Self-learning
+        learner = get_prompt_learner()
 
         for msg in state.get("raw_messages", []):
             try:
@@ -147,20 +158,29 @@ def create_classify_node(llm_client):
                 body = email_data["body"]
                 is_fwd = email_data["is_forwarded"]
 
+                # Mask sender for logging
+                masked_sender = mask_sender(sender)
+                
+                logger.debug(
+                    f"🔍 Preprocessed msg {msg.get('id','?')}: sender={masked_sender} "
+                    f"subject={subject[:60]!r} has_attachment={has_att} is_forwarded={is_fwd}"
+                )
+                logger.debug(f"🔍 Body (first 300 chars): {sanitize_for_logs(body[:300])}")
+
                 if is_fwd:
-                    logger.info(
-                        f"📨 Forwarded resolved: "
-                        f"{email_data['original_sender'][:40]} → {sender[:40]}"
-                    )
+                    original_sender = email_data.get('original_sender', '')
+                    masked_original = mask_sender(original_sender) if original_sender else 'Unknown'
+                    logger.info(f"📨 Forwarded resolved: {masked_original} → {masked_sender}")
 
                 # ── STEP 2: Pattern cache ─────────────────────────────────────
                 pattern, extraction = _structured_cache.get(sender, subject, body)
+                logger.debug(
+                    f"📐 Pattern cache lookup → pattern={'hit' if pattern else 'miss'}, "
+                    f"extraction={extraction}"
+                )
 
                 if pattern and extraction.success and extraction.amount > 0:
-                    logger.info(
-                        f"📐 Pattern cache hit: "
-                        f"vendor={extraction.vendor} amount=${extraction.amount}"
-                    )
+                    logger.info(f"📐 Pattern cache hit: {extraction.vendor} ${extraction.amount} for {masked_sender}")
                     classified.append({
                         "id": msg["id"],
                         "msg": msg,
@@ -183,21 +203,28 @@ def create_classify_node(llm_client):
                     continue
 
                 # ── STEP 3: LLM classification ──────────────────────────────
-                logger.info(f"🤖 LLM classifying: {sender[:50]} / {subject[:50]}")
+                logger.info(f"🤖 LLM classifying: {masked_sender} / {subject[:50]}")
                 
-                # LLM only classifies - no action decision
+                # Build prompt using PromptManager (encrypted templates)
                 prompt = _build_classification_prompt(sender, subject, body)
-                logger.info(f"📤 Prompt size: {len(prompt)} characters")
+                logger.debug(f"🤖 LLM prompt ({len(prompt)} chars) source: bank/fallback")
+                
                 response = llm_client.generate(prompt)
+                logger.debug(f"🤖 LLM raw response: {response!r}")
                 data = parse_json_response(response)
-
+                logger.debug(f"🤖 Parsed LLM JSON: {data}")
+                
                 # ── Parse LLM response ───────────────────────────────────────
+                action = data.get('action', 'UNKNOWN')
+                category = data.get('category', 'UNKNOWN')
+                reason = data.get('reason', 'No reason')
+                
                 primary_category = data.get("category") or data.get("primary_category") or "OTHER"
                 primary_category = str(primary_category).strip().upper()
                 confidence = data.get("confidence", 0.5)
                 llm_reason = data.get("reason", "")
                 
-                # ── Extract amount/vendor (only for FINANCE_TRANSACTION) ────
+                # ── Extract amount/vendor ────────────────────────────────────
                 amount = 0.0
                 vendor = ""
                 date = ""
@@ -216,14 +243,8 @@ def create_classify_node(llm_client):
 
                     if amount <= 0:
                         amount = extract_amount_from_text(body)
-                        if amount > 0:
-                            logger.info(f"💰 Regex fallback extracted amount: ${amount}")
-
                     if not vendor:
-                        vendor = (
-                            extract_vendor_from_description(body)
-                            or extract_vendor_from_text(body)
-                        )
+                        vendor = extract_vendor_from_description(body) or extract_vendor_from_text(body)
 
                     description = f"{vendor} — {subject}" if vendor else subject
                 else:
@@ -233,45 +254,71 @@ def create_classify_node(llm_client):
                     card_last4 = "0000"
                     description = ""
 
-                # ── STEP 4: CODE DECIDES ACTION (not LLM) ──────────────────
-                # Read from configuration
-                action = config.get_default_action(primary_category)
-                requires_action = config.get_requires_action(primary_category)
-                is_purchase = config.is_purchase_category(primary_category)
+                # ── STEP 4: CODE DECIDES ACTION ──────────────────────────────
+                action = prompt_manager.get_default_action(primary_category)
+                requires_action = prompt_manager.get_requires_action(primary_category)
                 
-                # Force override: DELETE → READ
+                # Fallback to config if prompt_manager doesn't have it
+                if action == 'KEEP' and primary_category == 'FINANCE_TRANSACTION':
+                    action = 'GENERATE'
+                    requires_action = False
+                
+                logger.debug(
+                    f"⚙️ Action decision for category={primary_category}: "
+                    f"default_action={action}, requires_action={requires_action}"
+                )
+
                 if action == "DELETE":
+                    logger.debug("⚙️ Overriding DELETE → READ")
                     action = "READ"
-                    logger.info(f"🔒 Forced DELETE → READ for {primary_category}")
 
                 is_important = action in ("KEEP", "GENERATE")
 
-                logger.info(
-                    f"📋 Category: {primary_category} → Action: {action} "
-                    f"(from config, LLM confidence: {confidence:.2f})"
-                )
+                # ─── ✅ CLASSIFICATION LOG (with masked sender) ──────────────
+                logger.info(f"📧 {msg['id'][:10]}… → {primary_category} → {action.lower()} (conf: {confidence:.2f}) for {masked_sender}")
+                
+                if primary_category == "FINANCE_TRANSACTION":
+                    if amount > 0:
+                        logger.info(f"   💰 Amount: ${amount:.2f} at {vendor}")
+                    else:
+                        logger.info(f"   ⚠️  FINANCE_TRANSACTION but amount=0")
+                else:
+                    if amount > 0:
+                        logger.info(f"   ⚠️  Amount ${amount:.2f} but category={primary_category} (cleared)")
+                    if vendor:
+                        logger.info(f"   ⚠️  Vendor '{vendor}' but category={primary_category} (cleared)")
 
-                # ── STEP 5: Learn pattern (for regex cache) ──────────────────
+                # ── STEP 5: Learn ─────────────────────────────────────────────
                 learning_enabled = _is_learning_enabled()
                 max_patterns = _get_max_learn_patterns()
 
+                logger.debug(
+                    f"🧠 Learning check: enabled={learning_enabled}, amount={amount}, "
+                    f"vendor={vendor!r}, max_patterns={max_patterns}"
+                )
                 if learning_enabled and amount > 0 and vendor:
                     stats = _structured_cache.get_stats()
                     if stats.get('total_patterns', 0) < max_patterns:
                         amount_pattern = _create_amount_pattern(body, amount)
                         vendor_pattern = _create_vendor_pattern(body, vendor)
+                        logger.debug(
+                            f"🧠 Learning new pattern: amount_pattern={amount_pattern!r}, "
+                            f"vendor_pattern={vendor_pattern!r}"
+                        )
                         _structured_cache.learn_pattern(
                             sender=sender, subject=subject, body=body,
                             amount_pattern=amount_pattern, vendor_pattern=vendor_pattern,
                         )
-                        logger.info(f"📚 Learned new regex pattern: {vendor} ${amount}")
                     else:
-                        logger.info(f"📚 Max patterns reached ({max_patterns}), skipping learning")
+                        logger.debug("🧠 Skipping pattern learning: max_patterns reached")
 
                 # ── STEP 6: Self-learning prompt builder ─────────────────────
-                # Learn from this email to build bank-specific prompts
                 if primary_category and action:
                     try:
+                        logger.debug(
+                            f"📚 Feeding self-learning prompt builder: "
+                            f"sender={masked_sender}, category={primary_category}, action={action.lower()}"
+                        )
                         learner.learn_from_email(
                             sender=sender,
                             category=primary_category,
@@ -305,11 +352,6 @@ def create_classify_node(llm_client):
                     "reason": f"llm: {llm_reason} (conf: {confidence:.2f})",
                 })
 
-                logger.info(
-                    f"📧 {msg['id'][:10]}… → {primary_category} → {action} "
-                    f"(conf: {confidence:.2f})"
-                )
-
             except Exception as e:
                 logger.error(f"Classify error {msg.get('id','?')[:10]}: {e}", exc_info=True)
                 errors.append(str(e))
@@ -330,20 +372,15 @@ def create_classify_node(llm_client):
                     "reason": f"error: {e}",
                 })
 
-        stats = _structured_cache.get_stats()
-        logger.info(
-            f"📊 Cache: {stats.get('total_patterns', 0)} patterns | "
-            f"hits={sum(1 for c in classified if 'pattern' in c.get('reason',''))} "
-            f"llm={sum(1 for c in classified if 'llm' in c.get('reason',''))}"
-        )
+        # Get stats from prompt manager
+        pm_stats = prompt_manager.get_stats()
+        logger.info(f"📊 PromptManager: {pm_stats['lookup_size']} domains mapped, {pm_stats['template_cache_size']} templates")
         
-        # Log self-learning stats
+        stats = _structured_cache.get_stats()
+        logger.info(f"📊 Cache: {stats.get('total_patterns', 0)} patterns")
+        
         learner_stats = learner.get_stats()
-        logger.info(
-            f"📚 Self-Learning: {learner_stats.get('total_domains', 0)} domains, "
-            f"{learner_stats.get('total_emails_learned', 0)} emails, "
-            f"{learner_stats.get('templates_created', 0)} templates"
-        )
+        logger.info(f"📚 Self-Learning: {learner_stats.get('total_domains', 0)} domains, {learner_stats.get('total_emails_learned', 0)} emails")
         
         return {"classified": classified, "errors": errors}
 

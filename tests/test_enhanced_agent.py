@@ -11,7 +11,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from dotenv import load_dotenv
 # new — change to this everywhere
-from config.settings import get_settings
+from gmail.settings import get_settings
 settings = get_settings()
 from master_orchestrator import MasterOrchestrator
 

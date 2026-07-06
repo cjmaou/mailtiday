@@ -1,4 +1,4 @@
-# ai_agent/gmail/generate.py - Simplified: Only FINANCE_TRANSACTION generates expenses
+# gmail/generate.py - Minimal fixes only
 
 import logging
 import re
@@ -14,7 +14,7 @@ from .helpers import (
     extract_transaction_with_llm,
     mark_email_read, extract_amount_from_text
 )
-from config.category_config import get_category_config
+from gmail.category_config import get_category_config
 
 logger = logging.getLogger(__name__)
 
@@ -81,7 +81,9 @@ class CategoryValidationHandler:
         amount = context.item.get("amount", 0)
         
         if category == "FINANCE_TRANSACTION" and action == "generate" and amount > 0:
-            if config.is_purchase_category(category):
+            # ✅ FIX 1: Use get_purchase_categories() instead of is_purchase_category()
+            purchase_categories = config.get_purchase_categories()
+            if category in purchase_categories:
                 logger.info(f"✅ Valid purchase: {category} amount=${amount}")
                 return self._process_purchase(context)
         
@@ -169,6 +171,12 @@ class CategoryValidationHandler:
             json.dump(receipt_data, f, indent=2, ensure_ascii=False)
         
         context.receipt_path = str(filepath)
+        
+        # ✅ FIX 2: Mark as processed AFTER successful receipt generation
+        from .processed_tracker import get_processed_tracker
+        tracker = get_processed_tracker()
+        tracker.mark_processed(context.email_id)
+        
         logger.info(f"✅ Generated receipt: {filename} (${context.amount:.2f}) - #: {receipt_number}")
         context.mark_read()
         return True
@@ -237,6 +245,7 @@ def create_generate_node(settings, gmail_agent, llm_client):
                     paths.append(result["path"])
             except Exception as e:
                 logger.error(f"Error processing item: {e}", exc_info=True)
+                # ✅ FIX 3: Don't mark as processed on error - will retry
         
         return {"generated_receipts": generated, "receipt_paths": paths}
     

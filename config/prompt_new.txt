@@ -18,7 +18,6 @@ Return ONLY valid JSON:
 
 {
   "category": "CATEGORY_NAME",
-  "action": "KEEP | READ | GENERATE | DELETE | ESCALATE",
   "confidence": 0.0-1.0,
   "reason": "short explanation",
   "amount": 0.00,
@@ -27,13 +26,26 @@ Return ONLY valid JSON:
   "card_last4": ""
 }
 
-amount/vendor/date/card_last4:
-- ONLY fill these in if category is FINANCE_TRANSACTION
-- amount: dollar amount as number (e.g., 45.20)
-- vendor: merchant or payee name (e.g., "CO-OP", "Amazon")
-- date: transaction date in YYYY-MM-DD format
-- card_last4: last 4 digits of card used
-- Leave as 0.00 / "" for all other categories
+Field Rules:
+- category: EXACTLY ONE from the category list below
+- confidence: 0.0-1.0 (how confident are you?)
+- reason: Brief explanation
+- amount: Dollar amount (ONLY for FINANCE_TRANSACTION)
+- vendor: Merchant name (ONLY for FINANCE_TRANSACTION)
+- date: YYYY-MM-DD (ONLY for FINANCE_TRANSACTION)
+- card_last4: Last 4 digits (ONLY for FINANCE_TRANSACTION)
+
+IMPORTANT:
+- Do NOT include "action" field
+- The system decides the action from configuration
+- Return JSON only
+
+Examples:
+FINANCE_TRANSACTION:
+{"category":"FINANCE_TRANSACTION","confidence":0.95,"reason":"Purchase confirmation","amount":45.20,"vendor":"CO-OP","date":"2026-06-19","card_last4":"4821"}
+
+MARKETING:
+{"category":"MARKETING","confidence":0.98,"reason":"Promotional email","amount":0.00,"vendor":"","date":"","card_last4":""}
 
 --------------------------------------------------
 
@@ -61,7 +73,136 @@ ESCALATE
 CLASSIFICATION RULES
 --------------------------------------------------
 
-# 1. ACCOUNT_SECURITY
+# 0. ANTI_HALLUCINATION_AMOUNTS
+Purpose:
+Prevent LLM from hallucinating amounts, vendors, and transaction details. HIGHEST PRIORITY.
+
+Examples:
+- Temu shipping update with '$5.00 credit' -> SHIPPING_UPDATE (not FINANCE_TRANSACTION)
+- Amazon delivery notification -> SHIPPING_UPDATE
+- Package tracking email -> SHIPPING_UPDATE
+- 'Get a CA$5.00 credit' promotional offer -> MARKETING
+- 'Your order has been shipped' -> SHIPPING_UPDATE
+- 'Purchase of $45.20 at Amazon' -> FINANCE_TRANSACTION (with valid amount)
+
+Keywords:
+- shipping
+- delivery
+- track
+- package
+- shipment
+- out for delivery
+- shipped
+- delivered
+- tracking
+- courier
+- carrier
+- fulfilled
+- credit
+- cashback
+- rebate
+- promotional
+- offer
+
+Default Action:
+READ
+
+IMPORTANT:
+⚠️ CRITICAL ANTI-HALLUCINATION RULES - HIGHEST PRIORITY:
+
+1. NEVER extract amount from:
+   - Promotional offers ("Get a CA$5.00 credit", "Save $X")
+   - Delivery estimates or fees
+   - Customs/import fees (unless explicitly a purchase)
+   - Cashback/rebate offers
+   - Shipping costs (unless explicit purchase total)
+   - "Credit", "cashback", "rebate", "promotional", "offer" language
+
+2. ONLY extract amount if:
+   - The email explicitly says "purchase of $X" or "payment of $X"
+   - The email is a RECEIPT with a clear total
+   - The email confirms a completed transaction with a specific merchant
+   - The amount is clearly the purchase total, not a promotional credit
+
+3. For shipping/delivery emails (Temu, Amazon, Straightship, etc.):
+   - These are SHIPPING_UPDATE, NOT FINANCE_TRANSACTION
+   - Do NOT extract amount from shipping emails
+   - Do NOT extract vendor from shipping emails (unless it's the merchant)
+   - Look for keywords: "shipping", "delivery", "track", "package", "shipment", "out for delivery", "shipped", "delivered", "tracking"
+
+4. If you see "credit", "cashback", "rebate", "promotional", "offer":
+   - This is likely MARKETING or PROMOTIONAL
+   - Do NOT extract as FINANCE_TRANSACTION
+
+5. Confidence rules:
+   - If no explicit purchase amount in body -> amount = 0.00
+   - If no explicit merchant in body -> vendor = ""
+   - If you're unsure -> default to OTHER with confidence 0.2
+
+6. Validation before output:
+   - Did I see the amount in the email body? If NO -> amount = 0.00
+   - Did I see the vendor in the email body? If NO -> vendor = ""
+   - Is the amount a promotional credit? If YES -> amount = 0.00
+   - Is this a shipping/delivery email? If YES -> classify as SHIPPING_UPDATE
+
+7. For shipping emails:
+   - ALWAYS classify as SHIPPING_UPDATE
+   - NEVER classify as FINANCE_TRANSACTION
+   - amount = 0.00, vendor = "", date = "", card_last4 = ""
+   - Reason: "Shipping/delivery update, not a purchase"
+
+
+--------------------------------------------------
+
+# 1. AMBIGUOUS_EMPTY_EMAIL
+Purpose:
+Handling emails with minimal or no content. This rule takes precedence when email body is empty or insufficient.
+
+Examples:
+- Empty email body with subject 'test'
+- Email with only 'hello' in body
+- Email with subject 'checking in' and no body
+
+Keywords:
+- test
+- hello
+- hi
+- checking
+- empty body
+- minimal content
+
+Default Action:
+KEEP
+
+IMPORTANT:
+CRITICAL: If email body is empty or only contains "test", "hello", or similar generic text:
+- Classify as "PERSONAL" with confidence 0.3-0.5
+- Do NOT classify as MARKETING or FINANCE_TRANSACTION
+- Reason: "Email lacks sufficient content for accurate classification"
+
+If email body is empty but subject is personal (e.g., "test email", "hello", "checking in"):
+- Classify as "PERSONAL" with confidence 0.4
+- Reason: "Personal test/check-in email with minimal content"
+
+If email body is empty and subject is promotional:
+- Classify as "MARKETING" with confidence 0.3
+
+If email body is empty and no clear subject context:
+- Classify as "OTHER" with confidence 0.2
+
+For test emails (subject contains "test", "hello", "hi", "checking"):
+- Classify as "PERSONAL" with confidence 0.4-0.5
+
+Confidence guidelines:
+- 0.8-1.0: Clear, unambiguous content
+- 0.5-0.8: Reasonable match, some ambiguity
+- 0.2-0.5: Ambiguous content, low confidence
+- 0.0-0.2: Insufficient content, default to OTHER
+
+
+--------------------------------------------------
+
+# 2. ACCOUNT_SECURITY
 Purpose:
 Authentication, login, identity, password, security, privacy, or account recovery.
 
@@ -73,7 +214,7 @@ Examples:
 - Recovery email
 - Suspicious activity
 - Account locked
-- Withdrawal warning / unusual withdrawal alert (bank warns you about a withdrawal or asks you to review/verify it — this is a WARNING, not a purchase confirmation, so it belongs here or in URGENT_ACTION_REQUIRED, never in FINANCE_TRANSACTION)
+- Withdrawal warning / unusual withdrawal alert
 - "Unusual activity on your account" alerts
 - Large or unrecognized transaction "please verify" alerts
 
@@ -88,7 +229,7 @@ Escalate if:
 
 --------------------------------------------------
 
-# 2. URGENT_ACTION_REQUIRED
+# 3. URGENT_ACTION_REQUIRED
 Purpose:
 Time-sensitive issues requiring immediate attention.
 
@@ -112,7 +253,7 @@ Escalate if:
 
 --------------------------------------------------
 
-# 3. FINANCE_TRANSACTION
+# 4. FINANCE_TRANSACTION
 Purpose:
 Completed financial activity notifications for CONSUMER PURCHASES. This is for CONSUMER PURCHASES only, NOT investment trades. Also NOT for offers, rebates, cash back promos, or warnings about withdrawals.
 
@@ -162,7 +303,7 @@ This is for CONSUMER PURCHASES only, NOT investment trades. If amount/vendor/dat
 
 --------------------------------------------------
 
-# 4. FINANCE_STATEMENT
+# 5. FINANCE_STATEMENT
 Purpose:
 Periodic statements and reports.
 
@@ -178,7 +319,7 @@ READ
 
 --------------------------------------------------
 
-# 5. FINANCE_BILL_DUE
+# 6. FINANCE_BILL_DUE
 Purpose:
 Bills requiring payment. These are NOT purchases.
 
@@ -215,7 +356,7 @@ DO NOT GENERATE receipts
 
 --------------------------------------------------
 
-# 6. FINANCE_TAX
+# 7. FINANCE_TAX
 Purpose:
 Tax and government financial notices.
 
@@ -231,9 +372,9 @@ KEEP
 
 --------------------------------------------------
 
-# 7. FINANCE_INVESTMENT_ALERT
+# 8. FINANCE_INVESTMENT_ALERT
 Purpose:
-Investment or brokerage alerts and trade confirmations. ⚠️ CRITICAL: These are NEVER consumer purchases. NEVER use GENERATE. ALWAYS use READ.
+Investment or brokerage alerts and trade confirmations. IMPORTANT: These are NOT consumer purchases! Do NOT generate receipts.
 
 Examples:
 - Trade execution confirmation (buy/sell orders filled)
@@ -244,17 +385,8 @@ Examples:
 - Portfolio transaction notification
 - Dividend received notification
 - Investment account activity
-- Schwab Trade Confirmation eNotification
-- Any email from Schwab, Fidelity, Vanguard, E*TRADE, Robinhood, TD Ameritrade
-- Any email with 'Trade Confirmation' or 'eNotification' in subject
 
 Keywords:
-- "Schwab"
-- "Fidelity"
-- "Vanguard"
-- "E*TRADE"
-- "Robinhood"
-- "TD Ameritrade"
 - "trade was executed"
 - "order filled"
 - "Action: Sold" / "Action: Bought"
@@ -269,6 +401,7 @@ Keywords:
 - "Trade Confirmation"
 - "eNotification"
 - "account ending in"
+- Any brokerage name (Schwab, Fidelity, Vanguard, E*TRADE, Robinhood, TD Ameritrade, etc.) combined with "confirmation", "notification", "eNotification", or "statement"
 
 Default Action:
 READ
@@ -280,11 +413,11 @@ Keep if:
 - suspicious activity
 
 IMPORTANT:
-⚠️ CRITICAL: Any email from Schwab, Fidelity, Vanguard, E*TRADE, Robinhood, or TD Ameritrade is NEVER a purchase. ALWAYS classify as FINANCE_INVESTMENT_ALERT with action=READ.
+These are NOT expenses! Do not generate receipts.
 
 --------------------------------------------------
 
-# 8. HOME_SERVICES
+# 9. HOME_SERVICES
 Purpose:
 Essential home-related services.
 
@@ -302,7 +435,7 @@ KEEP
 
 --------------------------------------------------
 
-# 9. STREAMING_SUBSCRIPTIONS
+# 10. STREAMING_SUBSCRIPTIONS
 Purpose:
 Entertainment subscriptions.
 
@@ -321,7 +454,7 @@ Keep if:
 
 --------------------------------------------------
 
-# 10. SOFTWARE_SUBSCRIPTIONS
+# 11. SOFTWARE_SUBSCRIPTIONS
 Purpose:
 Software/SaaS subscriptions.
 
@@ -342,7 +475,7 @@ Keep if:
 
 --------------------------------------------------
 
-# 11. ORDER_CONFIRMATION
+# 12. ORDER_CONFIRMATION
 Purpose:
 Purchase confirmations.
 
@@ -362,7 +495,7 @@ GENERATE
 
 --------------------------------------------------
 
-# 12. SHIPPING_UPDATE
+# 13. SHIPPING_UPDATE
 Purpose:
 Shipment tracking updates.
 
@@ -382,7 +515,7 @@ Keep if:
 
 --------------------------------------------------
 
-# 13. RETURNS_REFUNDS
+# 14. RETURNS_REFUNDS
 Purpose:
 Refunds and return processing.
 
@@ -396,7 +529,7 @@ GENERATE
 
 --------------------------------------------------
 
-# 14. TRAVEL_BOOKING
+# 15. TRAVEL_BOOKING
 Purpose:
 Travel reservations.
 
@@ -410,7 +543,7 @@ KEEP
 
 --------------------------------------------------
 
-# 15. TRAVEL_STATUS
+# 16. TRAVEL_STATUS
 Purpose:
 Travel updates.
 
@@ -430,7 +563,7 @@ Escalate if:
 
 --------------------------------------------------
 
-# 16. HEALTHCARE
+# 17. HEALTHCARE
 Purpose:
 Medical or insurance information.
 
@@ -445,7 +578,7 @@ KEEP
 
 --------------------------------------------------
 
-# 17. GOVERNMENT_LEGAL
+# 18. GOVERNMENT_LEGAL
 Purpose:
 Legal or official notices.
 
@@ -461,7 +594,7 @@ KEEP
 
 --------------------------------------------------
 
-# 18. WORK_IMPORTANT
+# 19. WORK_IMPORTANT
 Purpose:
 Important work-related communication.
 
@@ -476,7 +609,7 @@ KEEP
 
 --------------------------------------------------
 
-# 19. WORK_NOTIFICATION
+# 20. WORK_NOTIFICATION
 Purpose:
 Automated work notifications.
 
@@ -491,7 +624,7 @@ READ
 
 --------------------------------------------------
 
-# 20. PERSONAL
+# 21. PERSONAL
 Purpose:
 Human-to-human personal communication.
 
@@ -506,7 +639,7 @@ KEEP
 
 --------------------------------------------------
 
-# 21. REFERENCE_ARCHIVE
+# 22. REFERENCE_ARCHIVE
 Purpose:
 Useful records that rarely require reading.
 
@@ -522,7 +655,7 @@ READ
 
 --------------------------------------------------
 
-# 22. SOCIAL_MEDIA
+# 23. SOCIAL_MEDIA
 Purpose:
 Social platform notifications.
 
@@ -541,7 +674,7 @@ Keep if:
 
 --------------------------------------------------
 
-# 23. MARKETING
+# 24. MARKETING
 Purpose:
 Promotional or advertising content.
 
@@ -577,7 +710,7 @@ Emails from banks about SAVINGS or PROMOTIONS are MARKETING, NOT FINANCE_TRANSAC
 
 --------------------------------------------------
 
-# 24. NEWS_DIGESTS
+# 25. NEWS_DIGESTS
 Purpose:
 Informational digests and newsletters.
 
@@ -592,7 +725,7 @@ READ
 
 --------------------------------------------------
 
-# 25. SPAM_LOW_VALUE
+# 26. SPAM_LOW_VALUE
 Purpose:
 Low-quality unsolicited messages.
 
@@ -612,7 +745,7 @@ DELETE
 OVERRIDE RULES
 --------------------------------------------------
 
-⚠️ CRITICAL: These rules override everything else.
+CRITICAL: These rules override everything else.
 
 ALWAYS KEEP if:
 - OTP or MFA code
@@ -620,8 +753,8 @@ ALWAYS KEEP if:
 - account locked
 - legal/tax issue
 - human reply in active conversation
-- appointment within 48h
-- travel within 72h
+- appointment within 48 hours
+- travel within 72 hours
 - shipment exception/problem
 - CREDIT CARD BILL or BALANCE DUE
 - Any email with "statement balance" or "amount due"
