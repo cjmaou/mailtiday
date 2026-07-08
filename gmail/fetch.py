@@ -1,7 +1,7 @@
 # ai_agent/gmail/fetch.py
 """Fetch unread emails from Gmail."""
 
-import logging
+import logging,os
 from typing import Dict, List
 
 from .state import GmailState
@@ -16,7 +16,7 @@ def create_fetch_node(gmail_agent):
     def fetch_emails(state: GmailState) -> Dict:
         logger.info("gmail.fetch › fetching unread emails")
         
-        max_results = state.get("max_results", 50)
+        max_results = state.get(os.getenv("GMAIL_MAX_FETCH", "max_results"), 50)
         
         # ✅ Check if gmail_agent has fetch_unread method
         if hasattr(gmail_agent, 'fetch_unread'):

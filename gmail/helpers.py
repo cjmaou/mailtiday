@@ -36,7 +36,7 @@ def get_email_body(msg: Dict, max_chars: int = 2000) -> str:
         # If no body, try parts
         if not body and 'parts' in payload:
             for part in payload['parts']:
-                if part.get('mimeType') == 'text/plain':
+                if part.get('mimeType') == os.getenv("GMAIL_TEXT_PLAIN", "text/plain"):
                     if 'data' in part.get('body', {}):
                         data = part['body']['data']
                         body = base64.urlsafe_b64decode(data).decode('utf-8', errors='ignore')

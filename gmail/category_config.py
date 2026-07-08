@@ -30,7 +30,7 @@ class CategoryConfig:
         """Load configuration from best available source."""
         
         # Try 1: Load from encrypted categories.enc
-        categories_enc_path = self.config_dir / "categories.enc"
+        categories_enc_path = self.config_dir / os.getenv("GMAIL_PROJ_CONFIG_CATEGORIES", "categories.enc")
         if categories_enc_path.exists():
             try:
                 from cryptography.fernet import Fernet
@@ -57,19 +57,7 @@ class CategoryConfig:
             except Exception as e:
                 logger.warning(f"Failed to decrypt categories.enc: {e}, trying fallback...")
         
-        # Try 2: Load from plain categories.yaml
-        categories_yaml_path = self.config_dir / "categories.yaml"
-        if categories_yaml_path.exists():
-            try:
-                with open(categories_yaml_path, 'r') as f:
-                    self.config = yaml.safe_load(f) or {}
-                    self._loaded_from = "categories.yaml (plain text)"
-                    
-                    num_categories = len(self.get_categories())
-                    logger.info(f"✅ Loaded {num_categories} categories from {categories_yaml_path}")
-                    return
-            except Exception as e:
-                logger.warning(f"Failed to load categories.yaml: {e}, using defaults...")
+    
         
         # Try 3: Ultimate fallback - hardcoded defaults
         self._load_defaults()

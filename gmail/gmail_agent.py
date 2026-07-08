@@ -1,19 +1,12 @@
 # ai_agent/agents/gmail_agent.py
 import os
 import json
-import base64
 import logging
-import pickle
 import re
-import time
 from typing import List, Dict, Optional, Any
 from pathlib import Path
 from datetime import datetime
-from google.auth.transport.requests import Request
-from google.oauth2.credentials import Credentials
-from google_auth_oauthlib.flow import InstalledAppFlow
-from googleapiclient.discovery import build
-from googleapiclient.errors import HttpError
+
 
 logger = logging.getLogger(__name__)
 
@@ -127,18 +120,23 @@ class GmailAPI:
     4. Mark email READ in Gmail only if not important.
     """
 
-    SCOPES = ['https://www.googleapis.com/auth/gmail.modify']
-
-    def __init__(self, settings, llm_client):
+    def __init__(self, settings, gmail_client):
+        """
+        Initialize GmailAPI with settings and a Gmail client.
+        
+        Args:
+            settings: Settings object with configuration
+            gmail_client: IMAP or Gmail API client with modify method
+        """
         self.settings = settings
-        self.llm_client = llm_client
-        self.service = None
+        self.gmail_client = gmail_client
+        self.service = gmail_client  # For backward compatibility
 
         # Self-learning sender cache — path comes from settings if available,
-        # otherwise defaults to a sibling file next to the token.
+        # otherwise defaults to a sensible location
         cache_path = Path(
             getattr(settings, "gmail_sender_cache", None)
-            or Path(settings.gmail_token).parent / "sender_importance_cache.json"
+            or Path.home() / ".gmail_agent" / "sender_importance_cache.json"
         )
         self._sender_cache = SenderImportanceCache(cache_path)
 
@@ -150,78 +148,13 @@ class GmailAPI:
         if not receipts_dir:
             logger.warning(
                 "settings.receipts_dir not found — falling back to "
-                "./input/receipts (relative to current working directory). "
+                "./gmail/receipts (relative to current working directory). "
                 "Set AI_AGENT_DATA_DIR in .env to control this explicitly."
             )
-            receipts_dir = Path("input/receipts")
+            receipts_dir = Path(os.getenv("GMAIL_GENERATED_RECEIPT_PATH", "gmail/receipts"))
         self.receipts_dir = Path(receipts_dir)
         self.receipts_dir.mkdir(parents=True, exist_ok=True)
         logger.info(f"Email receipt drop folder: {self.receipts_dir}")
-
-        self._authenticate()
-
-    # ------------------------------------------------------------------ #
-    # Authentication                                                       #
-    # ------------------------------------------------------------------ #
-
-    def _authenticate(self):
-        """Authenticate with Gmail API using secure JSON token structure."""
-        creds = None
-
-        token_path = Path(self.settings.gmail_token)
-        creds_path = Path(self.settings.gmail_credentials)
-
-        # Backwards-compatibility: migrate legacy .pickle token to .json
-        if token_path.suffix == '.json' and not token_path.exists():
-            legacy_pickle_path = token_path.with_suffix('.pickle')
-            if legacy_pickle_path.exists():
-                try:
-                    logger.info(f"Migrating legacy session data from {legacy_pickle_path.name} to JSON format...")
-                    with open(legacy_pickle_path, 'rb') as old_token:
-                        creds = pickle.load(old_token)
-                    if creds and creds.valid:
-                        with open(token_path, 'w') as new_token:
-                            new_token.write(creds.to_json())
-                        legacy_pickle_path.unlink()
-                        logger.info("Session state migrated to JSON safely. Removed legacy pickle file.")
-                except Exception as e:
-                    logger.warning(f"Could not convert legacy pickle configuration format: {e}")
-                    creds = None
-
-        if token_path.exists():
-            try:
-                creds = Credentials.from_authorized_user_file(str(token_path), self.SCOPES)
-                logger.info("Gmail credentials loaded from token JSON")
-            except Exception as e:
-                logger.warning(f"Error loading token from JSON: {e}")
-
-        if not creds or not creds.valid:
-            try:
-                if creds and creds.expired and creds.refresh_token:
-                    creds.refresh(Request())
-                    logger.info("Gmail credentials refreshed")
-                else:
-                    if not creds_path.exists():
-                        logger.error(f"Credentials file not found: {creds_path}")
-                        logger.info("Please download credentials.json from Google Cloud Console")
-                        return
-                    flow = InstalledAppFlow.from_client_secrets_file(str(creds_path), self.SCOPES)
-                    creds = flow.run_local_server(port=8080)
-                    logger.info("Gmail authentication completed")
-
-                with open(token_path, 'w') as token:
-                    token.write(creds.to_json())
-                    logger.info("Saved fresh session context to token JSON")
-
-            except Exception as e:
-                logger.error(f"Authentication failed: {e}")
-                return
-
-        try:
-            self.service = build('gmail', 'v1', credentials=creds)
-            logger.info("Gmail service initialized successfully")
-        except Exception as e:
-            logger.error(f"Failed to build Gmail service: {e}")
 
     # ------------------------------------------------------------------ #
     # Public: called by UnifiedGmailAPI after classify node runs        #
@@ -245,7 +178,7 @@ class GmailAPI:
         Returns:
             summary dict with counts and cache stats
         """
-        if not self.service:
+        if not self.gmail_client:
             return {"status": "error", "message": "Gmail not authenticated", "marked_read": 0}
 
         marked_read = 0
@@ -295,14 +228,10 @@ class GmailAPI:
             # Act on the verdict
             if not is_important:
                 try:
-                    self.service.users().messages().modify(
-                        userId='me',
-                        id=msg_id,
-                        body={'removeLabelIds': ['UNREAD']}
-                    ).execute()
+                    self.gmail_client.modify_message(msg_id, remove_labels=['UNREAD'])
                     marked_read += 1
                     logger.info(f"📭 Marked READ: {msg_id[:10]}… sender={sender} category={category}")
-                except HttpError as e:
+                except Exception as e:
                     logger.error(f"Failed to mark {msg_id} as read: {e}")
                     errors.append(str(e))
             else:
@@ -416,35 +345,30 @@ class GmailAPI:
 
     def fetch_unread(self, max_results: int = 50) -> List[Dict]:
         """Fetch raw unread messages from Gmail. No classification here."""
-        if not self.service:
+        if not self.gmail_client:
             return []
         try:
-            results = self.service.users().messages().list(
-                userId='me', labelIds=['INBOX'], q='is:unread', maxResults=max_results
-            ).execute()
-            messages = results.get('messages', [])
+            messages = self.gmail_client.list_unread(max_results=max_results)
             raw = []
-            for m in messages:
+            for msg in messages:
                 try:
-                    msg = self.service.users().messages().get(userId='me', id=m['id']).execute()
-                    raw.append(msg)
-                except HttpError as e:
-                    logger.error(f"Error fetching message {m['id']}: {e}")
+                    # Get full message
+                    full_msg = self.gmail_client.get_message(msg['id'])
+                    raw.append(full_msg)
+                except Exception as e:
+                    logger.error(f"Error fetching message {msg['id']}: {e}")
             logger.info(f"Fetched {len(raw)} unread messages")
             return raw
-        except HttpError as e:
-            logger.error(f"Gmail API error fetching messages: {e}")
+        except Exception as e:
+            logger.error(f"Error fetching messages: {e}")
             return []
 
     def get_unread_count(self) -> int:
         """Get count of unread emails."""
-        if not self.service:
+        if not self.gmail_client:
             return 0
         try:
-            results = self.service.users().messages().list(
-                userId='me', labelIds=['INBOX'], q='is:unread'
-            ).execute()
-            return len(results.get('messages', []))
+            return self.gmail_client.get_unread_count()
         except Exception as e:
             logger.error(f"Error getting unread count: {e}")
             return 0
@@ -468,7 +392,7 @@ class GmailAPI:
         For full classify-node intelligence (pattern cache + LLM), use
         UnifiedGmailAPI.run() instead.
         """
-        if not self.service:
+        if not self.gmail_client:
             return {
                 "status": "error",
                 "message": "Gmail not authenticated",
@@ -495,14 +419,10 @@ class GmailAPI:
 
             if not is_important:
                 try:
-                    self.service.users().messages().modify(
-                        userId='me',
-                        id=msg['id'],
-                        body={'removeLabelIds': ['UNREAD']}
-                    ).execute()
+                    self.gmail_client.modify_message(msg['id'], remove_labels=['UNREAD'])
                     marked_read += 1
                     logger.info(f"📭 process_emails marked READ: {msg['id'][:10]}… ({sender})")
-                except HttpError as e:
+                except Exception as e:
                     logger.error(f"Failed to mark {msg['id']} as read: {e}")
 
         return {

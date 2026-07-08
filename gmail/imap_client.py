@@ -26,7 +26,7 @@ _PEEK_RESPONSE_KEY = b"BODY[]"
 class GmailIMAPClient:
     """PURE READ-ONLY IMAP Client - DOES NOT modify email state."""
     
-    def __init__(self, email: str, app_password: str, imap_server: str = "imap.gmail.com"):
+    def __init__(self, email: str, app_password: str, imap_server: str = os.getenv("GMAIL_IMAP_SERVER", "imap.gmail.com")):
         self.email = email
         self.app_password = app_password
         self.imap_server = imap_server
@@ -203,7 +203,7 @@ class GmailIMAPClient:
                 for part in msg.walk():
                     content_type = part.get_content_type()
                     content_disposition = str(part.get_content_disposition())
-                    if content_type == "text/plain" and "attachment" not in content_disposition:
+                    if content_type == os.getenv("GMAIL_TEXT_PLAIN", "text/plain") and "attachment" not in content_disposition:
                         payload = part.get_payload(decode=True)
                         return payload.decode("utf-8", errors="ignore").strip()
             else:

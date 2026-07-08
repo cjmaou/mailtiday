@@ -85,7 +85,7 @@ class AgentScheduler:
         """Stop the scheduler"""
         self.running = False
         if self.thread:
-            self.thread.join(timeout=5)
+            self.thread.join(timeout=int(os.getenv("GMAIL_AGENT_5", "5")))
         logger.info("Scheduler stopped")
     
     def get_status(self) -> Dict[str, Any]:

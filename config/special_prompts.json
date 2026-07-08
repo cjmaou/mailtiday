@@ -1,0 +1,81 @@
+{
+  "prompts": [
+    {
+      "id": 150,
+      "name": "Bank Statement",
+      "category": "FINANCE_STATEMENT",
+      "action": "READ",
+      "priority": 50,
+      "description": "Monthly bank statements",
+      "patterns": [
+        "monthly statement",
+        "account statement",
+        "statement available",
+        "your statement",
+        "e-statement",
+        "paperless statement",
+        "statement notification",
+        "billing statement",
+        "statement ready",
+        "view your statement",
+        "new statement",
+        "statement summary"
+      ],
+      "is_purchase": false,
+      "created": "2026-07-07T00:03:03.682526",
+      "version": "2.0"
+    },
+    {
+      "id": 160,
+      "name": "Bill Due",
+      "category": "FINANCE_BILL_DUE",
+      "action": "KEEP",
+      "priority": 40,
+      "description": "Bills requiring payment",
+      "patterns": [
+        "payment due",
+        "bill due",
+        "overdue",
+        "late payment",
+        "please pay",
+        "amount due",
+        "minimum payment due",
+        "pay your bill",
+        "due date",
+        "payment reminder",
+        "payment overdue",
+        "bill reminder",
+        "payment required"
+      ],
+      "is_purchase": false,
+      "created": "2026-07-07T00:03:03.682538",
+      "version": "2.0"
+    },
+    {
+      "id": 170,
+      "name": "Security Alert",
+      "category": "ACCOUNT_SECURITY",
+      "action": "KEEP",
+      "priority": 10,
+      "description": "Security alerts requiring attention",
+      "patterns": [
+        "security alert",
+        "fraud alert",
+        "suspicious activity",
+        "unusual transaction",
+        "account security",
+        "unauthorized",
+        "verify your identity",
+        "security notification",
+        "fraud detection",
+        "suspicious login",
+        "security breach",
+        "account compromise",
+        "security warning"
+      ],
+      "is_purchase": false,
+      "created": "2026-07-07T00:03:03.682559",
+      "version": "2.0"
+    }
+  ]
+}

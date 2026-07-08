@@ -63,3 +63,4 @@ __init__/
 **/*.zip
 **/*.tar.gz
 **/*backup*.txt
+**/.backup

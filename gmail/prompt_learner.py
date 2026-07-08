@@ -62,7 +62,7 @@ class PromptLearner:
     
     def _load_learning_data(self):
         """Load learning data from cache."""
-        learning_file = self.template_dir / "learning_data.json"
+        learning_file = self.template_dir / os.getenv("GMAIL_LEARN_JSON", "learning_data.json")
         if learning_file.exists():
             try:
                 with open(learning_file, 'r') as f:
@@ -74,7 +74,7 @@ class PromptLearner:
     
     def _save_learning_data(self):
         """Save learning data to cache."""
-        learning_file = self.template_dir / "learning_data.json"
+        learning_file = self.template_dir / os.getenv("GMAIL_LEARN_JSON", "learning_data.json")
         try:
             with open(learning_file, 'w') as f:
                 json.dump(self.learning_data, f, indent=2)
