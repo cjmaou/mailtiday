@@ -25,6 +25,7 @@ from .cache_sender import SenderCache
 from gmail.prompt_manager import get_prompt_manager
 from gmail.category_config import get_category_config
 from .prompt_learner import get_prompt_learner
+from learning.graph_integration import check_user_rules
 
 logger = logging.getLogger(__name__)
 
@@ -171,6 +172,44 @@ def create_classify_node(llm_client):
                     original_sender = email_data.get('original_sender', '')
                     masked_original = mask_sender(original_sender) if original_sender else 'Unknown'
                     logger.info(f"📨 Forwarded resolved: {masked_original} → {masked_sender}")
+
+                # ── STEP 1.5: User-taught rules (always win — a human said so) ─
+                user_hit = check_user_rules(sender, subject, body)
+                if user_hit:
+                    primary_category = user_hit["category"]
+                    action = user_hit["action"].lower()
+                    requires_action = prompt_manager.get_requires_action(primary_category)
+
+                    amount, vendor, date, card_last4, description = 0.0, "", "", "0000", ""
+                    if primary_category == "FINANCE_TRANSACTION" and action == "generate":
+                        amount = extract_amount_from_text(body)
+                        vendor = extract_vendor_from_description(body) or extract_vendor_from_text(body)
+                        description = f"{vendor} — {subject}" if vendor else subject
+
+                    logger.info(
+                        f"👤 User rule hit ({user_hit['confidence']}): {masked_sender} → "
+                        f"{primary_category}/{action} [rule={user_hit['rule_id']}]"
+                    )
+                    classified.append({
+                        "id": msg["id"],
+                        "msg": msg,
+                        "has_attachment": has_att,
+                        "is_forwarded": is_fwd,
+                        "importance": "important" if action in ("keep", "generate") else False,
+                        "category": primary_category.lower(),
+                        "primary_category": primary_category,
+                        "subcategory": "",
+                        "action": action,
+                        "vendor": vendor,
+                        "amount": amount,
+                        "date": date,
+                        "card_last4": card_last4,
+                        "description": description,
+                        "requires_action": requires_action,
+                        "priority": "medium",
+                        "reason": f"user_rule_hit ({user_hit['confidence']}, rule={user_hit['rule_id']})",
+                    })
+                    continue
 
                 # ── STEP 2: Pattern cache ─────────────────────────────────────
                 pattern, extraction = _structured_cache.get(sender, subject, body)

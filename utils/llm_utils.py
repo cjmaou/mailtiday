@@ -1,69 +1,85 @@
-# utils/llm_utils.py
-import requests
-import json
+# utils/llm_utils.py - Updated to support both backends
+"""
+LLM client utilities - supports Ollama (HTTP) and local llama.cpp.
+"""
+
 import logging
-from typing import Dict, Any, Optional
+import os
+import json
+import requests
+from typing import Optional, Dict, Any
 
 logger = logging.getLogger(__name__)
 
+
 class LLMClient:
-    """Client for interacting with Ollama LLM"""
+    """LLM client that communicates with Ollama via HTTP."""
     
     def __init__(self, settings):
         self.settings = settings
-        self.base_url = settings.llm_url
-        self.model = settings.llm_model
-        self.timeout = 120
-        self.max_retries = 2
-        self.retry_delay = 2
-        logger.info(f"LLMClient initialized with model: {self.model}")
-        logger.info(f"LLMClient base_url: {self.base_url}")
+        self.host = settings.llm_host or "localhost"
+        self.port = settings.llm_port or 11434
+        self.model = settings.llm_model or "llama2"
+        self.base_url = f"http://{self.host}:{self.port}"
+        logger.info(f"🤖 LLMClient initialized: {self.base_url} model={self.model}")
     
     def generate(self, prompt: str, **kwargs) -> str:
-        """Generate response from LLM with full prompt."""
+        """Generate a response from the LLM."""
         try:
-            payload = {
-                "model": self.model,
-                "prompt": prompt,
-                "stream": False,
-                "options": {
-                    "num_predict": 4096,
-                    "num_ctx": 16384,
-                    "temperature": 0.1,
-                    "top_k": 40,
-                    "top_p": 0.9,
-                },
-                **kwargs
-            }
+            # Check backend configuration
+            backend = os.getenv("LLM_BACKEND", "ollama").lower()
+            if backend == "local" or backend == "llama":
+                from llm.local_llama_client import LocalLLamaClient
+                client = LocalLLamaClient(self.settings)
+                if client.is_available():
+                    return client.generate(prompt, **kwargs)
+                else:
+                    logger.warning("Local LLM not available, falling back to Ollama")
             
-            logger.info(f"📤 Sending prompt to LLM: {len(prompt)} characters")
-            logger.debug(f"📤 Prompt preview: {prompt[:200]}...")
-            
-            response = requests.post(self.base_url, json=payload, timeout=self.timeout)
-            response.raise_for_status()
-            
-            result = response.json()
-            response_text = result.get('response', '')
-            
-            logger.info(f"📥 Response length: {len(response_text)} characters")
-            
-            # Log full response if short, otherwise preview
-            if len(response_text) < 500:
-                logger.info(f"📥 FULL RESPONSE: {response_text}")
-            else:
-                logger.info(f"📥 Response preview: {response_text[:500]}...")
-            
-            return response_text
-            
-        except requests.Timeout:
-            logger.error(f"LLM request timed out after {self.timeout} seconds")
-            return json.dumps({"category": "OTHER", "action": "KEEP", "reason": "Timeout"})
-        except requests.ConnectionError as e:
-            logger.error(f"LLM connection error: {e}")
-            return json.dumps({"category": "OTHER", "action": "KEEP", "reason": "Connection failed"})
-        except requests.RequestException as e:
-            logger.error(f"LLM request failed: {e}")
-            return json.dumps({"category": "OTHER", "action": "KEEP", "reason": f"Request failed: {e}"})
+            # Ollama backend
+            return self._generate_ollama(prompt, **kwargs)
         except Exception as e:
-            logger.error(f"LLM processing error: {e}")
-            return json.dumps({"category": "OTHER", "action": "KEEP", "reason": f"Error: {e}"})
+            logger.error(f"LLM generation error: {e}")
+            return self._fallback_response(prompt)
+    
+    def _generate_ollama(self, prompt: str, **kwargs) -> str:
+        """Generate using Ollama HTTP API."""
+        url = f"{self.base_url}/api/generate"
+        
+        # Extract parameters
+        temperature = kwargs.get("temperature", 0.0)
+        max_tokens = kwargs.get("max_tokens", 1024)
+        
+        data = {
+            "model": self.model,
+            "prompt": prompt,
+            "stream": False,
+            "options": {
+                "temperature": temperature,
+                "num_predict": max_tokens,
+                "num_ctx": 4096,
+            }
+        }
+        
+        response = requests.post(url, json=data, timeout=120)
+        response.raise_for_status()
+        result = response.json()
+        return result.get("response", "")
+    
+    def _fallback_response(self, prompt: str) -> str:
+        """Return a fallback response when LLM is unavailable."""
+        logger.warning("⚠️ Using fallback response (LLM unavailable)")
+        return '{"category": "OTHER", "action": "KEEP", "reason": "LLM unavailable, defaulting to keep"}'
+    
+    def is_available(self) -> bool:
+        """Check if the LLM is available."""
+        try:
+            response = requests.get(f"{self.base_url}/api/tags", timeout=5)
+            return response.status_code == 200
+        except Exception:
+            return False
+
+
+def get_llm_client(settings) -> LLMClient:
+    """Get an LLM client instance."""
+    return LLMClient(settings)
