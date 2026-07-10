@@ -428,6 +428,7 @@ def handle_llm_command(args):
             print(f"   LLM_PORT: {settings.llm_port}")
     
     elif args.llm_action == "download":
+        settings = get_settings()
         print("📥 Downloading LLM model...")
         print("   Please download a GGUF model manually from:")
         print("   https://huggingface.co/models?search=gguf")
@@ -439,6 +440,31 @@ def handle_llm_command(args):
         print("")
         print(f"   Place the .gguf file in: {Path(settings.base_dir) / 'llm' / 'model.gguf'}")
         print("   Or set LLAMA_MODEL_PATH in .env to point to your model file")
+
+
+def handle_ui_command(args):
+    """Handle UI command."""
+    print("🖥️ Starting UI server...")
+    print(f"   http://127.0.0.1:8765")
+    print("   Press Ctrl+C to stop")
+    print("")
+    
+    try:
+        from ui.ui_server import get_ui_server
+        server = get_ui_server()
+        # The run() method uses settings.ui_auto_open to control browser opening
+        # The --no-browser flag overrides the setting
+        if args.no_browser:
+            # Temporarily override the setting
+            server.auto_open = False
+        server.run()
+    except ImportError as e:
+        print(f"❌ UI module not available: {e}")
+        print("   Install dependencies: pip install fastapi uvicorn")
+        sys.exit(1)
+    except Exception as e:
+        print(f"❌ Failed to start UI: {e}")
+        sys.exit(1)
 
 
 def main():
@@ -465,6 +491,9 @@ Examples:
   
   # Show LLM configuration
   python main.py llm info
+  
+  # Launch learning UI
+  python main.py ui
 """
     )
     
@@ -475,22 +504,31 @@ Examples:
         help="Run in service mode (headless, minimal console output)"
     )
     
-    # ─── Service subcommands ───────────────────────────────────────────────
-    service_subparsers = parser.add_subparsers(dest="command", help="Commands")
+    # ─── Subcommands ───────────────────────────────────────────────────────
+    subparsers = parser.add_subparsers(dest="command", help="Commands")
     
-    service_parser = service_subparsers.add_parser("service", help="Service management")
+    # Service subcommand
+    service_parser = subparsers.add_parser("service", help="Service management")
     service_parser.add_argument(
         "service_action",
         choices=["install", "uninstall", "start", "stop", "status"],
         help="Service action to perform"
     )
     
-    # ─── LLM subcommands ───────────────────────────────────────────────────
-    llm_parser = service_subparsers.add_parser("llm", help="LLM management")
+    # LLM subcommand
+    llm_parser = subparsers.add_parser("llm", help="LLM management")
     llm_parser.add_argument(
         "llm_action",
         choices=["test", "info", "download"],
         help="LLM action to perform"
+    )
+    
+    # UI subcommand
+    ui_parser = subparsers.add_parser("ui", help="Launch learning UI")
+    ui_parser.add_argument(
+        "--no-browser",
+        action="store_true",
+        help="Don't open browser automatically"
     )
     
     args = parser.parse_args()
@@ -502,6 +540,10 @@ Examples:
     
     if hasattr(args, "command") and args.command == "llm":
         handle_llm_command(args)
+        return
+    
+    if hasattr(args, "command") and args.command == "ui":
+        handle_ui_command(args)
         return
     
     # ─── Main execution ────────────────────────────────────────────────────

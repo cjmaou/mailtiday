@@ -62,5 +62,5 @@ __init__/
 **/*Zone.Identifier
 **/*.zip
 **/*.tar.gz
-**/*backup*.txt
+**/*backup*
 **/.backup
