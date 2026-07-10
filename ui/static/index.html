@@ -32,13 +32,14 @@
         .rule-item .info .rule-id { font-size: 11px; color: #a0aec0; font-family: monospace; }
         .rule-item .info .sender { font-weight: 600; font-size: 14px; }
         .rule-item .info .details { font-size: 13px; color: #718096; margin-top: 2px; }
-        .rule-item .info .description { font-size: 12px; color: #48bb78; margin-top: 3px; font-style: italic; }
         .rule-item .info .notes { font-size: 12px; color: #ed8936; margin-top: 3px; }
         .rule-item .info .no-notes { font-size: 12px; color: #a0aec0; margin-top: 3px; font-style: italic; }
         .rule-item .info .meta { font-size: 11px; color: #a0aec0; margin-top: 3px; }
         .rule-item .info .meta span { margin-right: 12px; }
-        .rule-item .actions { display: flex; align-items: flex-start; }
+        .rule-item .actions { display: flex; align-items: flex-start; gap: 5px; flex-wrap: wrap; }
         .rule-item .actions button { padding: 4px 12px; border: none; border-radius: 4px; cursor: pointer; font-size: 12px; }
+        .rule-item .actions .edit { background: #bee3f8; color: #2b6cb0; }
+        .rule-item .actions .edit:hover { background: #90cdf4; }
         .rule-item .actions .delete { background: #fed7d7; color: #9b2c2c; }
         .rule-item .actions .delete:hover { background: #feb2b2; }
         .form-group { margin-bottom: 15px; }
@@ -92,7 +93,7 @@
         .badge-personal { background: #fefcbf; color: #744210; }
         .badge-social { background: #fed7d7; color: #9b2c2c; }
         .badge-work { background: #e9d8fd; color: #553c9a; }
-        .field-label { font-size: 11px; color: #718096; font-weight: 600; }
+        .edit-notes-textarea { width: 100%; min-height: 100px; padding: 10px; border: 1px solid #e2e8f0; border-radius: 6px; font-family: inherit; font-size: 14px; resize: vertical; }
     </style>
 </head>
 <body>
@@ -139,7 +140,7 @@
             <div class="card">
                 <h2>User Rules</h2>
                 <p style="color: #718096; margin-bottom: 15px; font-size: 14px;">
-                    Rules override LLM classification. Rules are checked in order, first match wins.
+                    Rules override LLM classification. Click ✏️ Edit Notes to update a rule's notes.
                 </p>
                 <div id="rules-list"><div class="loading-text">Loading...</div></div>
             </div>
@@ -194,8 +195,8 @@
                 </div>
                 
                 <div class="form-group">
-                    <label>Notes / Description (optional)</label>
-                    <input type="text" id="rule-description" placeholder="Amazon purchase orders - auto-generate receipts">
+                    <label>Notes (optional)</label>
+                    <input type="text" id="rule-notes" placeholder="Amazon purchase orders - auto-generate receipts">
                     <span id="cached-indicator"></span>
                     <div class="helper-text">This will be stored in the 'notes' field and displayed in the rules list</div>
                 </div>
@@ -272,6 +273,25 @@
 
     <div class="toast" id="toast"></div>
 
+    <!-- Edit Notes Modal -->
+    <div class="modal" id="edit-modal">
+        <div class="modal-content">
+            <h2>✏️ Edit Notes</h2>
+            <p style="color: #718096; margin-bottom: 15px; font-size: 14px;">
+                Update the notes for rule: <strong id="edit-rule-id-display"></strong>
+            </p>
+            <div class="form-group">
+                <label>Notes</label>
+                <textarea class="edit-notes-textarea" id="edit-notes-text" placeholder="Enter notes for this rule..."></textarea>
+            </div>
+            <div class="btn-group">
+                <button class="btn btn-primary" onclick="saveNotes()">💾 Save</button>
+                <button class="btn btn-danger" onclick="closeEditModal()">Cancel</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Confirm Modal -->
     <div class="modal" id="confirm-modal">
         <div class="modal-content">
             <h2 id="modal-title">Confirm</h2>
@@ -291,6 +311,7 @@
         let pendingAction = null;
         let pendingData = null;
         let isInitialized = false;
+        let editRuleId = null;
 
         function showToast(message, type = 'info') {
             const toast = document.getElementById('toast');
@@ -319,6 +340,41 @@
                 pendingAction(pendingData);
             }
             closeModal();
+        }
+
+        // ─── Edit Notes Modal ──────────────────────────────────────────────
+        function openEditModal(ruleId, currentNotes) {
+            editRuleId = ruleId;
+            document.getElementById('edit-rule-id-display').textContent = ruleId;
+            document.getElementById('edit-notes-text').value = currentNotes || '';
+            document.getElementById('edit-modal').classList.add('active');
+        }
+
+        function closeEditModal() {
+            document.getElementById('edit-modal').classList.remove('active');
+            editRuleId = null;
+        }
+
+        async function saveNotes() {
+            const notes = document.getElementById('edit-notes-text').value.trim();
+            if (!editRuleId) {
+                showToast('No rule selected', 'error');
+                return;
+            }
+
+            const result = await fetchAPI('rules/' + editRuleId, {
+                method: 'PUT',
+                body: JSON.stringify({ notes: notes })
+            });
+
+            if (result && !result.error) {
+                showToast('✅ Notes updated successfully', 'success');
+                closeEditModal();
+                loadRules();
+                loadStats();
+            } else {
+                showToast('❌ Failed to update notes: ' + (result?.error || 'Unknown'), 'error');
+            }
         }
 
         function getCategoryBadge(category) {
@@ -445,7 +501,7 @@
                 category: document.getElementById('rule-category').value,
                 action: document.getElementById('rule-action').value,
                 confidence: document.getElementById('rule-confidence').value,
-                notes: document.getElementById('rule-description').value,
+                notes: document.getElementById('rule-notes').value,
                 timestamp: Date.now()
             };
             localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
@@ -481,7 +537,7 @@
                 }
                 
                 document.getElementById('rule-confidence').value = data.confidence || '1.0';
-                document.getElementById('rule-description').value = data.notes || '';
+                document.getElementById('rule-notes').value = data.notes || '';
                 document.getElementById('cached-indicator').innerHTML = '<span class="cached-badge">💾 Restored from cache</span>';
                 return true;
             } catch (e) {
@@ -558,7 +614,7 @@
                     const ruleId = rule.id || rule.rule_id || 'N/A';
                     const category = rule.category || 'OTHER';
                     const badgeClass = getCategoryBadge(category);
-                    const notes = rule.notes || rule.description || '';
+                    const notes = rule.notes || '';
                     const hasNotes = notes && notes.trim().length > 0;
                     
                     return `
@@ -573,7 +629,7 @@
                                 ${rule.keywords && rule.keywords.length > 0 ? ` | Keywords: ${rule.keywords.join(', ')}` : ''}
                                 ${rule.confidence && rule.confidence < 1 ? ` | Confidence: ${rule.confidence}` : ''}
                             </div>
-                            ${hasNotes ? `<div class="notes">📝 ${notes}</div>` : `<div class="no-notes">📝 No notes/description</div>`}
+                            ${hasNotes ? `<div class="notes">📝 ${notes}</div>` : `<div class="no-notes">📝 No notes</div>`}
                             <div class="meta">
                                 <span>📅 Created: ${rule.created ? new Date(rule.created).toLocaleString() : 'N/A'}</span>
                                 ${rule.uses !== undefined ? `<span>📊 Uses: ${rule.uses}</span>` : ''}
@@ -581,6 +637,7 @@
                             </div>
                         </div>
                         <div class="actions">
+                            <button class="edit" onclick="openEditModal('${ruleId}', '${(notes || '').replace(/'/g, "\\'")}')">✏️ Edit Notes</button>
                             <button class="delete" onclick="deleteRule('${ruleId}')">🗑️ Delete</button>
                         </div>
                     </div>
@@ -816,7 +873,7 @@
             const sender = document.getElementById('rule-sender').value.trim();
             if (!sender) { showToast('Sender is required', 'error'); return; }
             
-            const notes = document.getElementById('rule-description').value.trim() || null;
+            const notes = document.getElementById('rule-notes').value.trim() || '';
             
             const data = {
                 sender: sender,
@@ -825,9 +882,10 @@
                 category: document.getElementById('rule-category').value,
                 action: document.getElementById('rule-action').value,
                 confidence: parseFloat(document.getElementById('rule-confidence').value) || 1.0,
-                notes: notes,
-                description: notes  // Also set description field for compatibility
+                notes: notes
             };
+            
+            console.log('Creating rule with data:', data);
             
             const statusEl = document.getElementById('create-status');
             statusEl.textContent = 'Creating...';
@@ -845,7 +903,7 @@
                 document.getElementById('rule-sender').value = '';
                 document.getElementById('rule-subject').value = '';
                 document.getElementById('rule-keywords').value = '';
-                document.getElementById('rule-description').value = '';
+                document.getElementById('rule-notes').value = '';
                 document.getElementById('rule-confidence').value = '1.0';
                 const catSelect = document.getElementById('rule-category');
                 const actionSelect = document.getElementById('rule-action');
@@ -891,7 +949,6 @@
             }
         }
 
-        // Initialize when DOM is ready
         if (document.readyState === 'loading') {
             document.addEventListener('DOMContentLoaded', init);
         } else {
