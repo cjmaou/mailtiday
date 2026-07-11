@@ -7,6 +7,15 @@ pip install --upgrade google-api-python-client google-auth-httplib2 google-auth-
 # Find and delete all local __pycache__ folders
 
 find . -type f \( -name "*.pyc" -o -name "*:Zone.Identifier" \) -delete && find . -type d -name "__pycache__" -delete
+
+
+
+git merge --abort
+git rebase --abort
+
+git commit --amend --no-edit
+git push origin main --force-with-lease
+
 #######################################update prompts
 # 1. Update prompt_new.txt with the changes above
 vi ai_agent/gmail/prompt_new.txt
@@ -38,9 +47,6 @@ python main.py
 ├── credentials/               # Gmail credentials
 └── tokens/                    # Gmail tokens
 
-
-<<<<<<< HEAD
-=======
 git remote add origin <URL>
 git push -u origin main
 # 1. Link the remote repo as usual
@@ -48,7 +54,6 @@ git remote add origin <URL>
 
 # 2. Pull the remote files, forcing Git to allow unrelated histories
 git pull origin main --allow-unrelated-histories
->>>>>>> 785103d (self learning prompt and surgical small prompt, down from 16k to 4k prompt)
 
 # Install as Windows service
 python main.py service install
