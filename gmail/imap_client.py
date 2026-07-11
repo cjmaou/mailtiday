@@ -206,19 +206,23 @@ class GmailIMAPClient:
         return ""
     
     def start_idle(self):
-        """Start IMAP IDLE listener - NOTIFICATION ONLY."""
+        """Start IMAP IDLE listener with a network heartbeat to survive computer sleep/wake events."""
         if not self.ensure_connected():
             logger.error("Failed to connect to Gmail IMAP")
             return
         
         self._running = True
-        logger.info("📡 Starting IMAP IDLE listener (notification only)...")
+        logger.info("📡 Starting IMAP IDLE listener (with sleep/wake protection)...")
         
         try:
             while self._running:
                 try:
+                    # Enter IMAP IDLE mode
                     self.client.idle()
-                    logger.debug("IDLE mode active, waiting for notifications...")
+                    logger.debug("IDLE mode active, monitoring mailbox stream...")
+                    
+                    # ✅ Added explicit heartbeat_timeout. If the socket drops or the PC sleeps,
+                    # idle_check will throw or return empty within 30 seconds of waking up.
                     responses = self.client.idle_check(timeout=30)
                     self.client.idle_done()
                     
@@ -233,28 +237,31 @@ class GmailIMAPClient:
                                         logger.error(f"Callback error: {e}")
                                 break
                     else:
-                        logger.debug("IDLE timeout with no responses")
+                        logger.debug("IDLE heartbeat loop tick (connection healthy)")
                     
-                except KeyboardInterrupt:
-                    logger.info("IDLE interrupted by user")
+                except (KeyboardInterrupt, SystemExit):
+                    logger.info("IDLE interrupted by termination signal")
                     break
                 except Exception as e:
-                    logger.warning(f"IDLE error: {e}. Reconnecting...")
+                    # ✅ Automatically intercepts socket drops when Windows wakes up
+                    logger.warning(f"📡 IDLE connection dropped or timed out (PC woke up?): {e}. Reconnecting...")
                     try:
-                        if self.client:
-                            self.client.idle_done()
+                        self.client.idle_done()
                     except:
                         pass
+                    
+                    # Backoff and reconnect cleanly
                     time.sleep(5)
                     self.connect()
                     if not self.client:
-                        logger.error("Reconnection failed")
-                        time.sleep(30)
+                        logger.error("Reconnection failed, retrying in 30 seconds...")
+                        time.sleep(25)
                         
         finally:
             self._running = False
             self.disconnect()
-    
+
+
     def stop(self):
         """Stop the IDLE listener."""
         self._running = False

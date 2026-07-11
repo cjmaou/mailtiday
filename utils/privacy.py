@@ -1,10 +1,11 @@
 # utils/privacy.py
 """Privacy masking utilities."""
-
+import os
 import re
 import logging
 from typing import List, Tuple, Any, Dict, Optional, Union
-
+# Load the custom mask name from environment variables (.env)
+CUSTOM_NAME = os.getenv("CUSTOM_MASK_NAME", "John Smith").strip()
 logger = logging.getLogger(__name__)
 
 
@@ -86,10 +87,23 @@ def mask_credit_card_show_last4(card: str) -> str:
     return re.sub(r'\d', '*', card[:-4]) + last4 if len(card) > 4 else card
 
 
+
 def mask_with_presidio(text: str) -> str:
     """Mask text using regex (Presidio optional)."""
     if not text:
         return text
+    
+    # ✅ Dynamically mask custom name loaded from .env (case-insensitive)
+    if CUSTOM_NAME:
+        # Escape any special regex characters in the custom name just in case
+        escaped_name = re.escape(CUSTOM_NAME)
+        # Also handle standard spaces vs no spaces variations if applicable
+        text = re.sub(rf'\b{escaped_name}\b', 'Jxxn Sxxh', text, flags=re.IGNORECASE)
+        
+        # If it contains spaces, also handle the squashed word version (e.g., "JohnSmith")
+        if " " in CUSTOM_NAME:
+            squashed_name = re.escape(CUSTOM_NAME.replace(" ", ""))
+            text = re.sub(rf'\b{squashed_name}\b', 'JxxnSxxh', text, flags=re.IGNORECASE)
     
     # Mask emails with partial masking
     text = re.sub(
@@ -113,6 +127,8 @@ def mask_with_presidio(text: str) -> str:
     )
     
     return text
+
+
 
 
 def mask_sender(sender: str) -> str:

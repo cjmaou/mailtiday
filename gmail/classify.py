@@ -1,4 +1,4 @@
-# ai_agent/gmail/classify.py - LLM only classifies, code decides action
+# gmail/classify.py - LLM only classifies, code decides action
 
 import json
 import logging
@@ -67,8 +67,15 @@ def _build_classification_prompt(sender: str, subject: str, body: str) -> str:
     system_prompt = prompt_data.get('system', '')
     user_prompt = prompt_data.get('user', '')
     
-    # Combine everything into final prompt
-    return f"{system_prompt}\n\n{user_prompt}\n\nFrom: {sender}\nSubject: {subject}\nBody: {body[:1500]}"
+    # Combine everything into final context payload
+    context_data = f"{user_prompt}\n\nFrom: {sender}\nSubject: {subject}\nBody: {body[:1500]}"
+    
+    # ✅ FIX: Enforce Qwen ChatML formatting so small local models honor the instruction block
+    return (
+        f"<|im_start|>system\n{system_prompt}\nYou must respond with a single, valid JSON object and nothing else.<|im_end|>\n"
+        f"<|im_start|>user\n{context_data}<|im_end|>\n"
+        f"<|im_start|>assistant\n"
+    )
 
 
 # ─── HELPER FUNCTIONS ─────────────────────────────────────────────────────
@@ -249,7 +256,17 @@ def create_classify_node(llm_client):
                 logger.debug(f"🤖 LLM prompt ({len(prompt)} chars) source: bank/fallback")
                 
                 response = llm_client.generate(prompt)
-                logger.debug(f"🤖 LLM raw response: {response!r}")
+                
+                # ✅ FIX: Elevated level from logger.debug to logger.info to make response strings transparent
+                logger.info(f"🔮 [LLM RAW RESPONSE]: {response!r}")
+                
+                # ✅ FIX: Clean markdown code blocks if leaked by the local model engine
+                if isinstance(response, str):
+                    if response.strip().startswith("```json"):
+                        response = response.split("```json")[-1].split("```")[0].strip()
+                    elif response.strip().startswith("```"):
+                        response = response.split("```")[1].split("```")[0].strip()
+                
                 data = parse_json_response(response)
                 logger.debug(f"🤖 Parsed LLM JSON: {data}")
                 
@@ -313,7 +330,7 @@ def create_classify_node(llm_client):
 
                 is_important = action in ("KEEP", "GENERATE")
 
-                # ─── ✅ CLASSIFICATION LOG (with masked sender) ──────────────
+                # ─── CLASSIFICATION LOG (with masked sender) ──────────────
                 logger.info(f"📧 {msg['id'][:10]}… → {primary_category} → {action.lower()} (conf: {confidence:.2f}) for {masked_sender}")
                 
                 if primary_category == "FINANCE_TRANSACTION":

@@ -2,6 +2,7 @@
 
 import logging
 import asyncio
+import os
 from datetime import datetime
 from telegram import Update
 from telegram.ext import Application, CommandHandler, MessageHandler, filters, ContextTypes
@@ -39,7 +40,12 @@ class TelegramAgent:
         self.application.add_handler(CommandHandler("start", self.start_command))
         self.application.add_handler(CommandHandler("help", self.start_command))
         
-        # Text Command Bindings (handles text queries without a leading slash directly)
+        # Clickable Explicit Slash Commands
+        self.application.add_handler(CommandHandler("check_email", self.check_email_command))
+        self.application.add_handler(CommandHandler("monthly_expenses", self.monthly_expenses_command))
+        self.application.add_handler(CommandHandler("yearly_expenses", self.yearly_expenses_command))
+        
+        # Text Command Bindings (handles natural text queries backward-compatibility)
         self.application.add_handler(MessageHandler(
             filters.TEXT & (~filters.COMMAND), 
             self.handle_natural_text_commands
@@ -54,13 +60,29 @@ class TelegramAgent:
         config_id = str(self.settings.telegram_user_id).strip()
         return user_id == config_id
 
-    async def _safe_send_message(self, update: Update, text: str) -> bool:
+    def _escape_markdown(self, text: str) -> str:
+        """Helper to escape standalone markdown symbols that break the Telegram entity parser."""
+        if not text:
+            return ""
+        # Escape characters that have special meaning outside of planned bold/code blocks
+        for char in ['_', '*', '[', ']', '(', ')', '~', '`', '>', '#', '+', '-', '=', '|', '{', '}', '.', '!']:
+            text = text.replace(char, f"\\{char}")
+        return text
+
+    async def _safe_send_message(self, update: Update, text: str, parse_mode: str = "Markdown") -> bool:
         try:
             if update.message:
-                await update.message.reply_text(text, parse_mode="Markdown")
+                await update.message.reply_text(text, parse_mode=parse_mode)
                 return True
         except Exception as e:
             logger.error(f"Failed to transmit Telegram message packet: {e}")
+            # Fallback execution: Try transmitting as unformatted plain text to preserve system operations
+            try:
+                clean_text = text.replace("*", "").replace("`", "").replace("_", "")
+                await update.message.reply_text(clean_text, parse_mode=None)
+                return True
+            except Exception as fallback_err:
+                logger.error(f"Telegram critical transport failure: {fallback_err}")
         return False
 
     async def start_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -69,10 +91,11 @@ class TelegramAgent:
 
         welcome = (
             "🤖 *Gmail Agent Dashboard Started*\n\n"
-            "Send one of these text commands directly:\n"
-            "🔹 `check email`\n"
-            "🔹 `check monthly expenses`\n"
-            "🔹 `check yearly expense`"
+            "Tap any quick action command below directly:\n"
+            "🔹 /check\_email — Sweep mailbox & process items\n"
+            "🔹 /monthly\_expenses — View 3-month expense reports\n"
+            "🔹 /yearly\_expenses — View current year summary\n\n"
+            "💡 _You can also still type 'check email' naturally if preferred._"
         )
         await self._safe_send_message(update, welcome)
 
@@ -89,7 +112,10 @@ class TelegramAgent:
         elif text == "check yearly expense":
             await self.yearly_expenses_command(update, context)
         else:
-            await self._safe_send_message(update, "❓ *Unknown instruction.* Try typing `check email` or `check monthly expenses`.")
+            await self._safe_send_message(
+                update, 
+                "❓ *Unknown instruction.*\nUse quick links: /check\_email, /monthly\_expenses, or /yearly\_expenses"
+            )
 
     async def check_email_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
         await self._safe_send_message(update, "🔎 *Initiating fresh Gmail mailbox sweep scan...*")
@@ -100,35 +126,74 @@ class TelegramAgent:
 
         try:
             result = await asyncio.to_thread(manager.process_all, 50)
+            
+            scanned = result.get('scanned', 0)
+            receipts_saved = result.get('receipts_saved', 0)
+            expenses_total = result.get('expenses_total', 0.0)
+
             summary = (
                 f"✅ *Mail Check Complete!*\n\n"
-                f"• Emails Scanned: `{result.get('scanned', 0)}`\n"
-                f"• Receipts Saved: `{result.get('receipts_saved', 0)}`\n"
-                f"• Expenses Added: `${result.get('expenses_total', 0.0):.2f}`"
+                f"• Emails Scanned: `{scanned}`\n"
+                f"• Receipts Saved: `{receipts_saved}`\n"
+                f"• Expenses Added: `${expenses_total:.2f}`\n\n"
+                f"Quick Shortcuts: /check\_email | /monthly\_expenses | /yearly\_expenses"
             )
             await self._safe_send_message(update, summary)
+
+            # ─── 🔊 GENERATE AUDIO REPORT OVERLAY ───
+            try:
+                from gtts import gTTS
+                
+                # Compose audio summary transcript text
+                audio_text = f"Mail check complete. Scanned {scanned} emails. Saved {receipts_saved} receipts. Total expenses added: {int(expenses_total)} dollars."
+                
+                # Build audio file inside project cache folder
+                audio_dir = self.settings.cache_dir
+                audio_dir.mkdir(parents=True, exist_ok=True)
+                audio_path = audio_dir / "email_summary.mp3"
+                
+                tts = gTTS(text=audio_text, lang='en', slow=False)
+                tts.save(str(audio_path))
+
+                # Broadcast audio packet to user telegram channel
+                if audio_path.exists() and update.message:
+                    with open(audio_path, 'rb') as audio_file:
+                        await update.message.reply_voice(
+                            voice=audio_file,
+                            caption="🔊 Audio Scan Summary Report"
+                        )
+                    os.remove(audio_path) # Clean file buffer from storage cache
+            except ImportError:
+                logger.warning("⚠️ gTTS not installed. Run `pip install gTTS` to enable voice summaries.")
+            except Exception as audio_err:
+                logger.error(f"Failed to generate/transmit audio voice file: {audio_err}")
+
         except Exception as e:
             logger.error(f"Telegram manual scan execution crashed: {e}")
-            await self._safe_send_message(update, f"❌ *Processing Fault*: `{e}`")
+            await self._safe_send_message(update, f"❌ *Processing Fault*: `{self._escape_markdown(str(e))}`")
 
     async def monthly_expenses_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
         try:
-            # ✅ Extracted receipts_dir path string from settings instead of passing entire Settings object
             receipts_path = getattr(self.settings, "receipts_dir", None)
             summary_data = build_summary(receipts_path)
             markdown_report = format_for_telegram(summary_data, months=3)
+            
+            # Append navigation shortcut links to text payload responses with escaped markdown underscores
+            markdown_report += "\n\nQuick Shortcuts: /check\_email | /monthly\_expenses | /yearly\_expenses"
             await self._safe_send_message(update, markdown_report)
         except Exception as e:
             logger.error(f"Failed compiling monthly breakdown: {e}", exc_info=True)
-            await self._safe_send_message(update, f"❌ *Summary Error*: `{e}`")
+            await self._safe_send_message(update, f"❌ *Summary Error*: `{self._escape_markdown(str(e))}`")
 
     async def yearly_expenses_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
         try:
-            # ✅ Extracted receipts_dir path string from settings instead of passing entire Settings object
             receipts_path = getattr(self.settings, "receipts_dir", None)
             summary_data = build_summary(receipts_path)
             if summary_data["receipt_count"] == 0:
-                await self._safe_send_message(update, "📊 *Yearly Expense Summary*\n\nNo receipt records discovered.")
+                await self._safe_send_message(
+                    update, 
+                    "📊 *Yearly Expense Summary*\n\nNo receipt records discovered.\n\nQuick Shortcuts: /check\_email"
+                )
                 return
 
             current_year = str(datetime.now().year)
@@ -147,12 +212,14 @@ class TelegramAgent:
                 "*Spending by Category:*"
             ]
             for cat, amt in sorted(category_breakdown.items(), key=lambda x: -x[1]):
-                lines.append(f"  • {cat}: `${amt:.2f}`")
+                escaped_cat = self._escape_markdown(str(cat))
+                lines.append(f"  • {escaped_cat}: `${amt:.2f}`")
 
+            lines.append("\nQuick Shortcuts: /check\_email | /monthly\_expenses | /yearly\_expenses")
             await self._safe_send_message(update, "\n".join(lines))
         except Exception as e:
             logger.error(f"Failed compiling yearly breakdown: {e}", exc_info=True)
-            await self._safe_send_message(update, f"❌ *Summary Error*: `{e}`")
+            await self._safe_send_message(update, f"❌ *Summary Error*: `{self._escape_markdown(str(e))}`")
 
     async def error_handler(self, update: object, context: ContextTypes.DEFAULT_TYPE):
         logger.error(f"Telegram context framework update error: {context.error}")
