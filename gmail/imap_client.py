@@ -1,4 +1,4 @@
-# ai_agent/gmail/imap_client.py - PURE READ-ONLY, no state changes
+# gmail/imap_client.py - PURE READ-ONLY, no state changes
 
 import os
 import time
@@ -14,11 +14,7 @@ load_dotenv()
 
 logger = logging.getLogger(__name__)
 
-# ✅ Fetching with "RFC822" tells the IMAP server to also set the \Seen flag
-#    as a side effect of retrieving the message — that silently marks emails
-#    as read just by looking at them, which breaks "transport layer only".
-#    "BODY.PEEK[]" retrieves the identical full RFC822 content WITHOUT
-#    implicitly setting \Seen. Use this everywhere we fetch message bodies.
+# ✅ Fetching with BODY.PEEK[] retrieves the full content WITHOUT implicitly setting \Seen
 _PEEK_FETCH_ITEM = "BODY.PEEK[]"
 _PEEK_RESPONSE_KEY = b"BODY[]"
 
@@ -47,29 +43,29 @@ class GmailIMAPClient:
         except Exception as e:
             logger.error(f"❌ Failed to connect to Gmail IMAP: {e}")
             return False
+
+    def ensure_connected(self) -> bool:
+        """Verifies the underlying IMAP stream session is active and folder is selected."""
+        try:
+            if self.client and self.client.has_capability("IMAP4rev1"):
+                self.client.select_folder("INBOX")
+                return True
+        except Exception:
+            pass
+        return self.connect()
     
     def disconnect(self):
         """Disconnect from Gmail IMAP server."""
         if self.client:
             try:
-                # Try to send IDLE done if in IDLE mode
-                try:
-                    self.client.idle_done()
-                except:
-                    pass
+                self.client.idle_done()
             except:
                 pass
-            
             try:
-                # Force logout without waiting for response
                 if self.client and self.client._imap:
-                    try:
-                        self.client.logout()
-                    except Exception as e:
-                        logger.debug(f"IMAP logout error (ignored): {e}")
-            except:
-                pass
-            
+                    self.client.logout()
+            except Exception as e:
+                logger.debug(f"IMAP logout error (ignored): {e}")
             self.client = None
         logger.info("Disconnected from Gmail IMAP")
     
@@ -79,10 +75,11 @@ class GmailIMAPClient:
     
     def fetch_unread_count(self) -> int:
         """Get count of unread messages (READ-ONLY)."""
-        if not self.client:
+        if not self.ensure_connected():
             return 0
         try:
-            messages = self.client.search(["UNSEEN"])
+            # ✅ Fixed string criteria mapping
+            messages = self.client.search('UNSEEN')
             return len(messages)
         except Exception as e:
             logger.error(f"Error fetching unread count: {e}")
@@ -90,18 +87,17 @@ class GmailIMAPClient:
     
     def fetch_all_unread(self) -> List[Dict]:
         """Fetch ALL unread messages (READ-ONLY)."""
-        if not self.client:
+        if not self.ensure_connected():
             return []
         
         try:
-            # Get all UNSEEN messages
-            messages = self.client.search(["UNSEEN"])
-            logger.debug(f"🔎 Found {len(messages)} unread messages")
+            # ✅ Correct criteria parameter for IMAPClient search
+            messages = self.client.search('UNSEEN')
+            logger.info(f"🔎 UNSEEN search returned {len(messages)} unread message IDs")
             
             if not messages:
                 return []
             
-            # Fetch all messages
             results = []
             for msg_id in messages:
                 try:
@@ -120,18 +116,16 @@ class GmailIMAPClient:
                 except Exception as e:
                     logger.error(f"Error fetching message {msg_id}: {e}")
             
-            logger.info(f"📥 Fetched {len(results)} unread messages")
+            logger.info(f"📥 Fetched {len(results)} unread messages successfully")
             return results
             
         except Exception as e:
             logger.error(f"Error fetching unread emails: {e}")
             return []
     
-    # ─── STATE MODIFICATION METHODS (for orchestrator use) ───
-    
     def mark_as_read(self, msg_id: int) -> bool:
         """Mark a message as read."""
-        if not self.client:
+        if not self.ensure_connected():
             return False
         try:
             self.client.add_flags(msg_id, [b'\\Seen'])
@@ -143,7 +137,7 @@ class GmailIMAPClient:
     
     def mark_as_unread(self, msg_id: int) -> bool:
         """Mark a message as unread."""
-        if not self.client:
+        if not self.ensure_connected():
             return False
         try:
             self.client.remove_flags(msg_id, [b'\\Seen'])
@@ -155,7 +149,7 @@ class GmailIMAPClient:
     
     def delete_message(self, msg_id: int) -> bool:
         """Delete a message."""
-        if not self.client:
+        if not self.ensure_connected():
             return False
         try:
             self.client.delete_messages(msg_id)
@@ -168,7 +162,7 @@ class GmailIMAPClient:
     
     def move_to_folder(self, msg_id: int, folder: str) -> bool:
         """Move message to a different folder."""
-        if not self.client:
+        if not self.ensure_connected():
             return False
         try:
             self.client.move(msg_id, folder)
@@ -177,8 +171,6 @@ class GmailIMAPClient:
         except Exception as e:
             logger.error(f"Failed to move {msg_id} to {folder}: {e}")
             return False
-    
-    # ─── HELPER METHODS ───
     
     def _decode_header(self, header_value: str) -> str:
         """Decode email header."""
@@ -213,14 +205,11 @@ class GmailIMAPClient:
             logger.debug(f"Error extracting body: {e}")
         return ""
     
-    # ─── IDLE LISTENER (Notification Only) ───
-    
     def start_idle(self):
         """Start IMAP IDLE listener - NOTIFICATION ONLY."""
-        if not self.client:
-            if not self.connect():
-                logger.error("Failed to connect to Gmail IMAP")
-                return
+        if not self.ensure_connected():
+            logger.error("Failed to connect to Gmail IMAP")
+            return
         
         self._running = True
         logger.info("📡 Starting IMAP IDLE listener (notification only)...")
@@ -228,23 +217,15 @@ class GmailIMAPClient:
         try:
             while self._running:
                 try:
-                    # Send IDLE command
                     self.client.idle()
                     logger.debug("IDLE mode active, waiting for notifications...")
-                    
-                    # Wait for notifications (30 second timeout)
                     responses = self.client.idle_check(timeout=30)
-                    
-                    # End IDLE mode
                     self.client.idle_done()
                     
-                    # Check if we got a notification
                     if responses:
-                        # Check for EXISTS response (new mail)
                         for resp in responses:
                             if len(resp) > 1 and resp[1] == b"EXISTS":
                                 logger.info("📬 New email detected!")
-                                # Call the callback with notification
                                 if self._on_message_callback:
                                     try:
                                         self._on_message_callback({"event": "new_email"})
@@ -286,17 +267,16 @@ class GmailIMAPClient:
 
     def fetch_latest_unread(self, limit=10):
         """Fetch the latest N unread messages (READ-ONLY)."""
-        if not self.client:
+        if not self.ensure_connected():
             return []
 
         try:
-            messages = self.client.search(["UNSEEN"])
+            messages = self.client.search('UNSEEN')
             logger.debug(f"🔎 UNSEEN search returned {len(messages)} message id(s)")
 
             if not messages:
                 return []
 
-            # Get the latest N unread messages
             latest_ids = messages[-limit:] if limit else messages
 
             emails = []
@@ -342,14 +322,21 @@ def get_imap_credentials() -> Optional[Dict[str, str]]:
 
 # ─── Singleton ──────────────────────────────────────────────────────────────
 
+
+
 _imap_client: Optional[GmailIMAPClient] = None
 
 
-def get_imap_client() -> Optional[GmailIMAPClient]:
+def get_imap_client(force_reconnect: bool = False) -> Optional[GmailIMAPClient]:
     """Get or create the global IMAP client instance."""
     global _imap_client
     
-    if _imap_client is None:
+    if force_reconnect or _imap_client is None:
+        if _imap_client:
+            try:
+                _imap_client.disconnect()
+            except:
+                pass
         creds = get_imap_credentials()
         if not creds:
             return None
@@ -361,3 +348,15 @@ def get_imap_client() -> Optional[GmailIMAPClient]:
         )
     
     return _imap_client
+
+
+def reset_imap_client():
+    """Reset the global IMAP client state."""
+    global _imap_client
+    if _imap_client:
+        try:
+            _imap_client.stop()
+        except:
+            pass
+    _imap_client = None
+    logger.info("🔄 Global IMAP client connection successfully reset")

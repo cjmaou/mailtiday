@@ -1,14 +1,32 @@
-# ai_agent/master_orchestrator.py
+# master_orchestrator.py
 
 import logging
 from datetime import datetime
 from typing import Any, Dict, Optional, TypedDict
+from pathlib import Path
 
 from langgraph.graph import END, StateGraph
 
-from gmail import GmailAccountManager
+from gmail.account_manager import GmailAccountManager
+from gmail.expense_summary import build_summary, format_for_telegram
+
+# Try to import optional agents
+try:
+    from credit_cards import CreditCardAgent
+except ImportError:
+    CreditCardAgent = None
+
+try:
+    from notes import NotesAgent
+except ImportError:
+    NotesAgent = None
+
 from utils.llm_utils import LLMClient
-from utils.scheduler import AgentScheduler
+from utils.scheduler import (
+    AgentScheduler,
+    create_process_notes_task,
+    create_process_receipts_task,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -34,16 +52,32 @@ class MasterOrchestrator:
         self.settings = settings
         self.llm_client = LLMClient(settings)
 
-        # ── Gmail Manager (multi-account) ──────────────────────────────────
+        # ── Other agents ──
+        self.notes_agent:       Optional[Any] = None
+        self.credit_card_agent: Optional[Any] = None
+
+        self._initialize_notes_agent()
+        self._initialize_credit_card_agent()
+
+        # ── Multi-account Gmail manager ──
         self.gmail_manager: Optional[GmailAccountManager] = None
         self._initialize_gmail_manager()
 
         self.workflow = self._build_workflow()
         self.processing_history: list = []
 
+        # Get account count safely
+        account_count = 0
+        if self.gmail_manager and hasattr(self.gmail_manager, 'list_accounts'):
+            try:
+                account_count = len(self.gmail_manager.list_accounts())
+            except:
+                pass
+        
         logger.info("Master Agent initialised")
-        logger.info(f"  gmail_manager  : {self.gmail_manager  is not None} "
-                    f"({len(self.gmail_manager) if self.gmail_manager else 0} accounts)")
+        logger.info(f"  gmail_manager  : {self.gmail_manager is not None} ({account_count} accounts)")
+        logger.info(f"  notes_agent    : {self.notes_agent is not None}")
+        logger.info(f"  credit_card_agent: {self.credit_card_agent is not None}")
 
         self.scheduler = AgentScheduler(self)
         self._setup_scheduled_tasks()
@@ -59,11 +93,41 @@ class MasterOrchestrator:
                 self.settings,
                 self.llm_client,
             )
-            logger.info(f"✅ GmailAccountManager initialised "
-                        f"({len(self.gmail_manager)} active account(s))")
+            if self.gmail_manager:
+                account_count = 0
+                if hasattr(self.gmail_manager, 'list_accounts'):
+                    try:
+                        account_count = len(self.gmail_manager.list_accounts())
+                    except:
+                        pass
+                logger.info(f"✅ GmailAccountManager initialised ({account_count} active account(s))")
+            else:
+                logger.warning("GmailAccountManager returned None")
         except Exception as e:
             logger.error(f"GmailAccountManager init failed: {e}", exc_info=True)
             self.gmail_manager = None
+
+    def _initialize_notes_agent(self):
+        if NotesAgent is None:
+            logger.info("NotesAgent not available (module not found)")
+            return
+        try:
+            self.notes_agent = NotesAgent(self.settings, self.llm_client)
+            logger.info("✅ NotesAgent initialised")
+        except Exception as e:
+            logger.error(f"NotesAgent init failed: {e}")
+            self.notes_agent = None
+
+    def _initialize_credit_card_agent(self):
+        if CreditCardAgent is None:
+            logger.info("CreditCardAgent not available (module not found)")
+            return
+        try:
+            self.credit_card_agent = CreditCardAgent(self.settings, self.llm_client)
+            logger.info("✅ CreditCardAgent initialised")
+        except Exception as e:
+            logger.error(f"CreditCardAgent init failed: {e}", exc_info=True)
+            self.credit_card_agent = None
 
     # ------------------------------------------------------------------
     # Workflow
@@ -75,6 +139,9 @@ class MasterOrchestrator:
         workflow.add_node("process_command",   self._process_command)
         workflow.add_node("validate_inputs",   self._validate_inputs)
         workflow.add_node("gmail_task",        self._handle_gmail)
+        workflow.add_node("notes_task",        self._handle_notes)
+        workflow.add_node("expenses_task",     self._handle_expenses)
+        workflow.add_node("credit_cards_task", self._handle_credit_cards)
         workflow.add_node("generate_report",   self._generate_report)
         workflow.add_node("cleanup",           self._cleanup)
 
@@ -85,12 +152,18 @@ class MasterOrchestrator:
             "validate_inputs",
             self._route_command,
             {
-                "gmail": "gmail_task",
-                "end":   "generate_report",
+                "gmail":        "gmail_task",
+                "notes":        "notes_task",
+                "expenses":     "expenses_task",
+                "credit_cards": "credit_cards_task",
+                "end":          "generate_report",
             },
         )
 
         workflow.add_edge("gmail_task",        "generate_report")
+        workflow.add_edge("notes_task",        "generate_report")
+        workflow.add_edge("expenses_task",     "generate_report")
+        workflow.add_edge("credit_cards_task", "generate_report")
         workflow.add_edge("generate_report",   "cleanup")
         workflow.add_edge("cleanup",           END)
 
@@ -114,11 +187,16 @@ class MasterOrchestrator:
         cmd = command.lower().strip()
         parsed = {"original": command, "action": None, "options": {}}
 
-        if cmd in ("process_emails", "emails", "gmail"):
+        if cmd in ("process_receipts", "receipts", "expenses"):
+            parsed["action"] = "expenses"
+        elif cmd in ("expense_summary", "summary"):
+            parsed["action"] = "expense_summary"
+        elif cmd in ("process_notes", "notes"):
+            parsed["action"] = "notes"
+        elif cmd in ("process_emails", "emails", "gmail"):
             parsed["action"] = "gmail"
-        elif cmd in ("gmail process all", "gmail_all"):
-            parsed["action"] = "gmail"
-            parsed["options"] = {"max_results": 50}
+        elif cmd in ("process_credit_cards", "credit_cards", "cc"):
+            parsed["action"] = "credit_cards"
 
         return parsed
 
@@ -130,7 +208,11 @@ class MasterOrchestrator:
     def _route_command(self, state: AgentState) -> str:
         action = state.get("data", {}).get("parsed_command", {}).get("action", "")
         routes = {
-            "gmail": "gmail",
+            "gmail":        "gmail",
+            "notes":        "notes",
+            "expenses":     "expenses",
+            "credit_cards": "credit_cards",
+            "expense_summary": "expenses",
         }
         return routes.get(action, "end")
 
@@ -150,15 +232,15 @@ class MasterOrchestrator:
 
         try:
             results = self.gmail_manager.process_all(max_results=max_results)
-            total_processed  = sum(r.get("processed",   0) for r in results.values())
-            total_marked     = sum(r.get("marked_read", 0) for r in results.values())
+            total_processed = sum(r.get("processed", 0) for r in results.values())
+            total_marked = sum(r.get("marked_read", 0) for r in results.values())
             return {
                 "result": {
-                    "status":         "success",
-                    "accounts":       results,
-                    "processed":      total_processed,
-                    "marked_read":    total_marked,
-                    "scanned":        total_processed,
+                    "status": "success",
+                    "accounts": results,
+                    "processed": total_processed,
+                    "marked_read": total_marked,
+                    "scanned": total_processed,
                     "message": (
                         f"Processed {total_processed} emails across "
                         f"{len(results)} account(s), "
@@ -170,6 +252,84 @@ class MasterOrchestrator:
             logger.error(f"GmailAccountManager.process_all error: {e}", exc_info=True)
             return {"error": str(e), "result": None}
 
+    def _handle_notes(self, state: AgentState) -> Dict:
+        logger.info("Handling Notes operation")
+        if not self.notes_agent:
+            return {"error": "Notes agent not available", "result": None}
+        try:
+            result = self.notes_agent.process_notes()
+            return {"result": result}
+        except Exception as e:
+            logger.error(f"Notes error: {e}")
+            return {"error": str(e)}
+
+    def _handle_expenses(self, state: AgentState) -> Dict:
+        """Handle expense operations using expense_summary module."""
+        logger.info("Handling Expenses operation")
+        
+        try:
+            # Get receipts directory from settings
+            receipts_dir = getattr(self.settings, 'receipts_dir', None)
+            if not receipts_dir:
+                receipts_dir = Path.home() / ".gmail_agent" / "data" / "receipts"
+            
+            receipts_dir = Path(receipts_dir)
+            
+            # Check if we're generating a summary
+            action = state.get("data", {}).get("parsed_command", {}).get("action", "")
+            
+            if action == "expense_summary":
+                # Generate and return summary
+                summary = build_summary(receipts_dir, months_back=6)
+                formatted = format_for_telegram(summary, months=3)
+                
+                return {
+                    "result": {
+                        "status": "success",
+                        "summary": summary,
+                        "formatted": formatted,
+                        "message": f"Expense summary generated from {summary['receipt_count']} receipts"
+                    }
+                }
+            else:
+                # Process receipts - scan and categorize
+                receipt_files = list(receipts_dir.glob("*.json"))
+                total_amount = 0.0
+                receipt_count = len(receipt_files)
+                
+                for rf in receipt_files:
+                    try:
+                        import json
+                        with open(rf) as f:
+                            data = json.load(f)
+                            amount = float(data.get('amount', 0) or 0)
+                            total_amount += amount
+                    except:
+                        pass
+                
+                return {
+                    "result": {
+                        "status": "success",
+                        "receipt_count": receipt_count,
+                        "total_amount": total_amount,
+                        "message": f"Found {receipt_count} receipts totaling ${total_amount:.2f}"
+                    }
+                }
+        except Exception as e:
+            logger.error(f"Expenses error: {e}", exc_info=True)
+            return {"error": str(e), "result": None}
+
+    def _handle_credit_cards(self, state: AgentState) -> Dict:
+        logger.info("Handling Credit Cards operation")
+        if not self.credit_card_agent:
+            return {"error": "CreditCardAgent not initialised", "result": None}
+        try:
+            result = self.credit_card_agent.process_statements()
+            return {"result": result}
+        except Exception as e:
+            logger.error(f"Credit cards error: {e}", exc_info=True)
+            return {"error": str(e)}
+
     def _generate_report(self, state: AgentState) -> Dict:
         if state.get("error"):
             report = {"status": "error", "error": state["error"]}
@@ -179,7 +339,7 @@ class MasterOrchestrator:
 
     def _cleanup(self, state: AgentState) -> Dict:
         if self.processing_history:
-            self.processing_history[-1]["status"]  = "completed"
+            self.processing_history[-1]["status"] = "completed"
             self.processing_history[-1]["success"] = state.get("error") is None
         logger.info("Cleanup complete")
         return {}
@@ -192,17 +352,17 @@ class MasterOrchestrator:
         logger.info(f"execute() called: '{command}'")
         try:
             initial_state: AgentState = {
-                "command":   command,
-                "data":      {},
-                "result":    None,
-                "error":     None,
+                "command": command,
+                "data": {},
+                "result": None,
+                "error": None,
                 "timestamp": datetime.now().isoformat(),
             }
             final_state = self.workflow.invoke(initial_state)
             return {
-                "success":   final_state.get("error") is None,
-                "result":    final_state.get("result"),
-                "error":     final_state.get("error"),
+                "success": final_state.get("error") is None,
+                "result": final_state.get("result"),
+                "error": final_state.get("error"),
                 "timestamp": final_state.get("timestamp"),
             }
         except Exception as e:
@@ -214,13 +374,20 @@ class MasterOrchestrator:
     # ------------------------------------------------------------------
 
     def get_status(self) -> Dict[str, Any]:
-        gmail_accounts = (
-            self.gmail_manager.list_accounts() if self.gmail_manager else []
-        )
+        gmail_accounts = []
+        if self.gmail_manager and hasattr(self.gmail_manager, 'list_accounts'):
+            try:
+                gmail_accounts = self.gmail_manager.list_accounts()
+            except:
+                pass
+        
         return {
             "initialized": True,
             "agents": {
                 "gmail": self.gmail_manager is not None,
+                "notes": self.notes_agent is not None,
+                "expenses": True,  # Using expense_summary module
+                "credit_cards": self.credit_card_agent is not None,
             },
             "gmail_accounts": gmail_accounts,
             "history_count": len(self.processing_history),
@@ -242,6 +409,18 @@ class MasterOrchestrator:
         else:
             logger.warning("gmail_manager not available — gmail task not scheduled")
 
+        # Notes
+        if self.notes_agent and create_process_notes_task:
+            self.scheduler.add_task(
+                name="process_notes",
+                interval_minutes=1440,
+                func=create_process_notes_task(self.notes_agent),
+                enabled=True,
+            )
+            logger.info(f"Scheduled process_notes daily at {s.schedule_notes_time}")
+        else:
+            logger.warning("notes_agent not available — notes task not scheduled")
+
     def start_scheduler(self):
         self.scheduler.start()
         logger.info(f"Scheduler started with {len(self.scheduler.tasks)} tasks")
@@ -258,6 +437,14 @@ class MasterOrchestrator:
         print("=" * 60)
         print("\n EMAIL COMMANDS:")
         print("  gmail / process_emails  - Process all Gmail accounts")
+        print("\n NOTES COMMANDS:")
+        print("  process_notes           - Summarize notes from input/notes/")
+        print("\n EXPENSE COMMANDS:")
+        print("  process_receipts        - Scan receipts directory")
+        print("  expense_summary         - Summary by month and category")
+        print("\n CREDIT CARD COMMANDS:")
+        print("  credit_cards            - Process credit card statements")
+        print("  credit_summary          - Full credit card summary")
         print("\n SCHEDULER COMMANDS:")
         print("  scheduler_status        - Show scheduled task status")
         print("\n SYSTEM COMMANDS:")

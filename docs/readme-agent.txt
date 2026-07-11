@@ -50,7 +50,20 @@ git remote add origin <URL>
 git pull origin main --allow-unrelated-histories
 >>>>>>> 785103d (self learning prompt and surgical small prompt, down from 16k to 4k prompt)
 
+# Install as Windows service
+python main.py service install
 
+# Uninstall Windows service
+python main.py service uninstall
+
+# Start Windows service
+python main.py service start
+
+# Stop Windows service
+python main.py service stop
+
+# Check Windows service status
+python main.py service status
 
 
 

@@ -30,7 +30,7 @@ class ProcessedEmailTracker:
         self._load()
     
     def _load(self):
-        """Load processed emails from cache file."""
+        """Load processed emails from cache file with automatic corruption recovery."""
         if not self.cache_file.exists():
             self._loaded = True
             return
@@ -42,9 +42,14 @@ class ProcessedEmailTracker:
                 self._processed_set = set(self._data.keys())
             logger.debug(f"📂 Loaded {len(self._processed_set)} processed emails from {self.cache_file}")
         except Exception as e:
-            logger.warning(f"⚠️ Failed to load processed emails: {e}")
+            # ✅ Automatically heal the 0-byte or corrupted tracking store file
+            logger.warning(f"⚠️ Failed to load processed emails: {e}. Re-initializing clean tracking store file...")
             self._data = {}
             self._processed_set = set()
+            try:
+                self._save()
+            except Exception as save_err:
+                logger.error(f"❌ Failed to heal tracking file: {save_err}")
         finally:
             self._loaded = True
     

@@ -212,6 +212,10 @@ class UIServer:
                 from learning.user_rule_store import get_user_rule_store
                 store = get_user_rule_store()
                 
+                notes = rule.notes or rule.description or ""
+                
+                logger.info(f"Creating rule with sender: {rule.sender}")
+                
                 rule_id = store.add_rule(
                     sender_pattern=rule.sender,
                     category=rule.category,
@@ -220,7 +224,7 @@ class UIServer:
                     subject_pattern=rule.subject_pattern,
                     keywords=rule.body_keywords or [],
                     source_email_hash=None,
-                    notes=rule.notes or rule.description or ""
+                    notes=notes
                 )
                 
                 return {"success": True, "rule": rule_id}
@@ -244,6 +248,7 @@ class UIServer:
                     if existing_rule.get('rule_id') == rule_id:
                         if rule.notes is not None:
                             rules[i]['notes'] = rule.notes
+                            logger.info(f"Updated notes for {rule_id}")
                         if rule.category is not None:
                             rules[i]['category'] = rule.category
                         if rule.action is not None:
@@ -301,17 +306,11 @@ class UIServer:
                     categories = config.get_categories()
                 elif hasattr(config, 'categories'):
                     categories = list(config.categories.keys()) if isinstance(config.categories, dict) else config.categories
-                elif hasattr(config, 'get_all_categories'):
-                    categories = config.get_all_categories()
-                elif hasattr(config, 'get_category_names'):
-                    categories = config.get_category_names()
                 
                 if hasattr(config, 'get_actions'):
                     actions = config.get_actions()
                 elif hasattr(config, 'actions'):
                     actions = list(config.actions.keys()) if isinstance(config.actions, dict) else config.actions
-                elif hasattr(config, 'get_available_actions'):
-                    actions = config.get_available_actions()
                 
                 if hasattr(config, 'get_purchase_categories'):
                     purchase_categories = config.get_purchase_categories()
@@ -559,6 +558,7 @@ class UIServer:
             }
     
     def run(self):
+        """Run the UI server."""
         if self.auto_open:
             try:
                 import webbrowser

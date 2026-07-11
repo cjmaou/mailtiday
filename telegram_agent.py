@@ -1,20 +1,20 @@
 # ai_agent/telegram_agent.py
-#
-# Moved from agents/telegram_agent.py — agents/ folder retired,
-# all real logic now lives in gmail/, credit_cards/, expenses/, notes/.
-# This file is an orchestration wrapper (Telegram I/O only), so it
-# stays plain Python — no IP to protect here.
 
 import logging
 import asyncio
 import httpx
 from datetime import datetime
+from pathlib import Path
+
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import (
     Application, CommandHandler, MessageHandler,
     filters, ContextTypes, CallbackQueryHandler,
 )
 from telegram.error import Forbidden, TimedOut, NetworkError, RetryAfter
+
+# Import expense summary
+from gmail.expense_summary import build_summary, format_for_telegram
 
 logger = logging.getLogger(__name__)
 
@@ -25,6 +25,7 @@ class TelegramAgent:
     def __init__(self, settings, master_agent):
         self.settings     = settings
         self.master_agent = master_agent
+        self.gmail_manager = None  # Set externally
         self.application = None
         self._setup_application()
         logger.info("TelegramAgent initialized successfully")
@@ -33,7 +34,6 @@ class TelegramAgent:
         """Setup the application with better error handling."""
         builder = Application.builder().token(self.settings.telegram_token)
         
-        # Add better connection settings
         builder.connect_timeout(30.0)
         builder.read_timeout(30.0)
         builder.write_timeout(30.0)
@@ -41,8 +41,6 @@ class TelegramAgent:
         
         self.application = builder.build()
         self.setup_handlers()
-        
-        # Add error handler
         self.application.add_error_handler(self.error_handler)
 
     # ------------------------------------------------------------------
@@ -75,16 +73,11 @@ class TelegramAgent:
     # ------------------------------------------------------------------
 
     async def error_handler(self, update: object, context: ContextTypes.DEFAULT_TYPE) -> None:
-        """Handle errors gracefully with reconnect logic."""
         error = context.error
-        
-        # Log the error
         logger.error(f"Update {update} caused error {error}")
         
-        # Handle specific errors
         if isinstance(error, (httpx.ReadError, httpx.ConnectError, httpx.TimeoutException)):
             logger.warning("Network error detected - will retry on next update")
-            # The bot will automatically retry on next poll
             return
         
         if isinstance(error, Forbidden):
@@ -101,7 +94,6 @@ class TelegramAgent:
             logger.warning("Timeout error - will retry on next poll")
             return
         
-        # For other errors, try to notify the user if possible
         if isinstance(update, Update) and update.effective_message:
             try:
                 await update.effective_message.reply_text(
@@ -110,7 +102,6 @@ class TelegramAgent:
             except Exception:
                 pass
         
-        # Log the full traceback for debugging
         logger.exception("Error in Telegram bot handler", exc_info=error)
 
     # ------------------------------------------------------------------
@@ -118,10 +109,6 @@ class TelegramAgent:
     # ------------------------------------------------------------------
 
     async def _safe_send_message(self, update: Update, text: str, **kwargs) -> bool:
-        """
-        Safely send a message, handling common errors.
-        Returns True if message was sent successfully, False otherwise.
-        """
         max_retries = 3
         for attempt in range(max_retries):
             try:
@@ -133,7 +120,7 @@ class TelegramAgent:
             except TimedOut:
                 logger.warning(f"Timeout when sending message (attempt {attempt + 1})")
                 if attempt < max_retries - 1:
-                    await asyncio.sleep(2 ** attempt)  # Exponential backoff
+                    await asyncio.sleep(2 ** attempt)
                 continue
             except NetworkError:
                 logger.warning(f"Network error when sending message (attempt {attempt + 1})")
@@ -150,7 +137,6 @@ class TelegramAgent:
         return False
 
     async def _safe_edit_message(self, query, text: str, **kwargs) -> bool:
-        """Safely edit a message, handling common errors."""
         max_retries = 3
         for attempt in range(max_retries):
             try:
@@ -205,8 +191,8 @@ class TelegramAgent:
         "🤖 <b>AI Agent Commands</b>\n\n"
         "📧 /gmail — Process all Gmail accounts\n"
         "📝 /process_notes — Process notes folder\n"
-        "🧾 /process_receipts — Process receipts\n"
-        "💰 /expense_summary — Expense summary\n"
+        "🧾 /process_receipts — Scan receipts directory\n"
+        "💰 /expense_summary — Monthly expense summary by category\n"
         "💳 /process_credit_cards — Process credit card statements\n"
         "📊 /credit_summary — Full summary: totals, banks, categories, merchants\n"
         "🏷 /credit_categories — Alias for /credit_summary\n"
@@ -363,14 +349,14 @@ class TelegramAgent:
             await self._safe_edit_message(query, f"❌ Error: {e}")
 
     async def _cb_process_receipts(self, query):
-        await self._safe_edit_message(query, "🧾 Processing receipts…")
+        await self._safe_edit_message(query, "🧾 Scanning receipts…")
         try:
             result = self.master_agent.execute("process_receipts")
             if result.get("success"):
                 data = result.get("result", {})
-                msg  = (
+                msg = (
                     f"✅ *Receipts*\n"
-                    f"✅ Success: {data.get('successful', 0)}\n"
+                    f"📄 Found: {data.get('receipt_count', 0)}\n"
                     f"💰 Total: ${data.get('total_amount', 0):.2f}"
                 )
                 await self._safe_edit_message(query, msg, parse_mode="Markdown")
@@ -380,22 +366,20 @@ class TelegramAgent:
             await self._safe_edit_message(query, f"❌ Error: {e}")
 
     async def _cb_expense_summary(self, query):
-        await self._safe_edit_message(query, "📊 Getting expense summary…")
+        await self._safe_edit_message(query, "📊 Generating expense summary…")
         try:
-            if not self.master_agent.expenses_agent:
-                await self._safe_edit_message(query, "❌ Expenses agent not available")
-                return
-            summary = self.master_agent.expenses_agent.get_expense_summary()
-            if summary.get("status") == "success":
-                msg = (
-                    f"📊 *Expenses*\n"
-                    f"💰 Total: ${summary.get('total_expenses', 0):.2f}\n"
-                    f"📝 Count: {summary.get('transaction_count', 0)}"
-                )
-                await self._safe_edit_message(query, msg, parse_mode="Markdown")
+            result = self.master_agent.execute("expense_summary")
+            if result.get("success"):
+                data = result.get("result", {})
+                if data.get("status") == "success":
+                    formatted = data.get("formatted", "No data available")
+                    await self._safe_edit_message(query, formatted, parse_mode="Markdown")
+                else:
+                    await self._safe_edit_message(query, f"❌ {data.get('message', 'Unknown error')}")
             else:
-                await self._safe_edit_message(query, f"📊 {summary.get('message', 'No data')}")
+                await self._safe_edit_message(query, f"❌ Error: {result.get('error', 'Unknown')}")
         except Exception as e:
+            logger.error(f"Expense summary error: {e}")
             await self._safe_edit_message(query, f"❌ Error: {e}")
 
     async def _cb_process_credit_cards(self, query):
@@ -493,7 +477,7 @@ class TelegramAgent:
             await self._safe_send_message(update, f"❌ Error: {e}")
 
     async def process_receipts_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
-        if not await self._safe_send_message(update, "🧾 Processing receipts…"):
+        if not await self._safe_send_message(update, "🧾 Scanning receipts…"):
             return
         try:
             result = self.master_agent.execute("process_receipts")
@@ -501,7 +485,7 @@ class TelegramAgent:
             if result.get("success"):
                 await self._safe_send_message(
                     update,
-                    f"✅ {data.get('successful', 0)} added, {data.get('failed', 0)} failed"
+                    f"✅ Found {data.get('receipt_count', 0)} receipts totaling ${data.get('total_amount', 0):.2f}"
                 )
             else:
                 await self._safe_send_message(update, f"❌ {result.get('error')}")
@@ -509,17 +493,19 @@ class TelegramAgent:
             await self._safe_send_message(update, f"❌ Error: {e}")
 
     async def expense_summary_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
-        if not await self._safe_send_message(update, "📊 Getting expense summary…"):
+        if not await self._safe_send_message(update, "📊 Generating expense summary…"):
             return
         try:
-            if not self.master_agent.expenses_agent:
-                await self._safe_send_message(update, "❌ Expenses agent not available")
-                return
-            summary = self.master_agent.expenses_agent.get_expense_summary()
-            if summary.get("status") == "success":
-                await self._safe_send_message(update, f"📊 Total: ${summary.get('total_expenses', 0):.2f}")
+            result = self.master_agent.execute("expense_summary")
+            if result.get("success"):
+                data = result.get("result", {})
+                if data.get("status") == "success":
+                    formatted = data.get("formatted", "No data available")
+                    await self._safe_send_message(update, formatted, parse_mode="Markdown")
+                else:
+                    await self._safe_send_message(update, f"❌ {data.get('message', 'Unknown error')}")
             else:
-                await self._safe_send_message(update, f"📊 {summary.get('message', 'No data')}")
+                await self._safe_send_message(update, f"❌ Error: {result.get('error', 'Unknown')}")
         except Exception as e:
             await self._safe_send_message(update, f"❌ Error: {e}")
 
@@ -570,7 +556,7 @@ class TelegramAgent:
             await self._safe_send_message(
                 update,
                 "Usage: /scheduler_enable <task_name>\n"
-                "Tasks: process_notes, process_receipts, gmail_all_accounts"
+                "Tasks: process_notes, gmail_all_accounts"
             )
             return
         task_name = context.args[0]
@@ -586,7 +572,7 @@ class TelegramAgent:
             await self._safe_send_message(
                 update,
                 "Usage: /scheduler_disable <task_name>\n"
-                "Tasks: process_notes, process_receipts, gmail_all_accounts"
+                "Tasks: process_notes, gmail_all_accounts"
             )
             return
         task_name = context.args[0]
@@ -608,7 +594,6 @@ class TelegramAgent:
         """Start the Telegram bot with auto-reconnect and better error handling."""
         logger.info("Starting Telegram bot with auto-reconnect…")
         
-        # Run with better error handling
         while True:
             try:
                 self.application.run_polling(
@@ -631,4 +616,3 @@ class TelegramAgent:
 
 
 __all__ = ["TelegramAgent"]
-
