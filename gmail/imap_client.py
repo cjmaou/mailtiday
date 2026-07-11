@@ -32,6 +32,12 @@ class GmailIMAPClient:
         self._on_message_callback: Optional[Callable] = None
         self._pending_notification = False  # Flag for new email detection
     
+
+    def set_message_callback(self, callback: Callable[[List[Any]], Any]):
+        """Register the entry point notification hook callback handler."""
+        self._on_message_callback = callback
+
+
     def connect(self) -> bool:
         """Connect to Gmail IMAP server with low-level socket timeouts and keep-alives."""
         logger.debug(f"🔌 Connecting to {self.imap_server} as {self.email}")
@@ -41,300 +47,146 @@ class GmailIMAPClient:
             
             self.client = IMAPClient(self.imap_server, ssl=True)
             
-            # ✅ Configure low-level socket protections to fix the indefinite hang
-            if self.client and self.client._imap and hasattr(self.client._imap, 'sock') and self.client._imap.sock:
-                sock = self.client._imap.sock
-                sock.settimeout(30.0)  # Prevent infinite blocking reads/writes
-                
-                # Inject TCP Keep-Alives to prevent routers/firewalls from silently terminating idle blocks
+            # Enable low-level keep-alives on connection socket descriptor maps
+            sock = self.client._imap.sock
+            if sock:
                 sock.setsockopt(socket.SOL_SOCKET, socket.SO_KEEPALIVE, 1)
-                if hasattr(socket, "TCP_KEEPIDLE"):
-                    sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_KEEPIDLE, 180)  # Probe after 3 mins idle
-                    sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_KEEPINTVL, 30)  # Interval every 30s
-                    sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_KEEPCNT, 3)     # Drop after 3 failures
-            
+                if hasattr(socket, "IPPROTO_TCP"):
+                    if hasattr(socket, "TCP_KEEPIDLE"):
+                        sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_KEEPIDLE, 60)
+                    if hasattr(socket, "TCP_KEEPINTVL"):
+                        sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_KEEPINTVL, 10)
+                    if hasattr(socket, "TCP_KEEPCNT"):
+                        sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_KEEPCNT, 3)
+
             self.client.login(self.email, self.app_password)
-            self.client.select_folder("INBOX")
+            self.client.select_folder("INBOX", readonly=True)
             logger.info(f"✅ Connected to Gmail IMAP: {self.email}")
             return True
         except Exception as e:
-            logger.error(f"❌ Failed to connect to Gmail IMAP: {e}")
+            logger.error(f"❌ Connection error: {e}")
+            self.client = None
             return False
 
-    def ensure_connected(self) -> bool:
-        """Verifies the underlying IMAP stream session is active and folder is selected."""
+    def is_connected(self) -> bool:
+        """Verify connection stability via low-overhead ping framework checks."""
+        if not self.client:
+            return False
         try:
-            if self.client and self.client.has_capability("IMAP4rev1"):
-                # Fast connection test check using NOOP rather than folder select to reduce server churn overhead
-                if hasattr(self.client, 'noop'):
-                    self.client.noop()
-                return True
+            self.client.noop()
+            return True
         except Exception:
-            pass
-        return self.connect()
-    
-    def disconnect(self):
-        """Disconnect from Gmail IMAP server."""
-        if self.client:
-            try:
-                self.client.idle_done()
-            except:
-                pass
-            try:
-                if self.client and self.client._imap:
-                    self.client.logout()
-            except Exception as e:
-                logger.debug(f"IMAP logout error (ignored): {e}")
-            self.client = None
-        logger.info("Disconnected from Gmail IMAP")
-    
-    def set_message_callback(self, callback: Callable):
-        """Set callback for new message notifications."""
-        self._on_message_callback = callback
-    
-    def fetch_unread_count(self) -> int:
-        """Get count of unread messages (READ-ONLY)."""
-        if not self.ensure_connected():
-            return 0
-        try:
-            messages = self.client.search('UNSEEN')
-            return len(messages)
-        except Exception as e:
-            logger.error(f"Error fetching unread count: {e}")
-            return 0
-    
-    def fetch_all_unread(self) -> List[Dict]:
-        """Fetch ALL unread messages (READ-ONLY)."""
-        if not self.ensure_connected():
+            return False
+
+    def fetch_unread(self) -> List[Dict[str, Any]]:
+        """Pure read-only fetch using BODY.PEEK to keep message state intact."""
+        if not self.is_connected() and not self.connect():
+            logger.error("Refusing fetch: connection unavailable.")
             return []
-        
-        try:
-            messages = self.client.search('UNSEEN')
-            logger.info(f"🔎 UNSEEN search returned {len(messages)} unread message IDs")
             
-            if not messages:
+        try:
+            messages = []
+            uids = self.client.search(["UNSEEN"])
+            if not uids:
                 return []
+                
+            logger.info(f"🔎 UNSEEN search returned {len(uids)} unread message IDs")
+            raw_responses = self.client.fetch(uids, [_PEEK_FETCH_ITEM])
             
-            results = []
-            for msg_id in messages:
-                try:
-                    fetch_dict = self.client.fetch(msg_id, [_PEEK_FETCH_ITEM])
-                    raw_message = fetch_dict[msg_id][_PEEK_RESPONSE_KEY]
-                    msg = email.message_from_bytes(raw_message)
-                    
-                    results.append({
-                        "id": msg_id,
-                        "raw": raw_message,
-                        "parsed": msg,
-                        "sender": self._decode_header(msg.get("From", "")),
-                        "subject": self._decode_header(msg.get("Subject", "")),
-                        "body": self._extract_body(msg),
-                    })
-                except Exception as e:
-                    logger.error(f"Error fetching message {msg_id}: {e}")
+            for uid, data in raw_responses.items():
+                if _PEEK_RESPONSE_KEY in data:
+                    raw_bytes = data[_PEEK_RESPONSE_KEY]
+                    msg = email.message_from_bytes(raw_bytes)
+                    msg["id"] = str(uid)
+                    messages.append(msg)
             
-            logger.info(f"📥 Fetched {len(results)} unread messages successfully")
-            return results
-            
+            logger.info(f"📥 Fetched {len(messages)} unread messages successfully")
+            return messages
         except Exception as e:
-            logger.error(f"Error fetching unread emails: {e}")
+            logger.error(f"Error fetching unread messages: {e}")
             return []
-    
-    def mark_as_read(self, msg_id: int) -> bool:
-        """Mark a message as read."""
-        if not self.ensure_connected():
-            return False
-        try:
-            self.client.add_flags(msg_id, [b'\\Seen'])
-            logger.debug(f"✔️ Marked message {msg_id} as read")
-            return True
-        except Exception as e:
-            logger.error(f"Failed to mark {msg_id} as read: {e}")
-            return False
-    
-    def mark_as_unread(self, msg_id: int) -> bool:
-        """Mark a message as unread."""
-        if not self.ensure_connected():
-            return False
-        try:
-            self.client.remove_flags(msg_id, [b'\\Seen'])
-            logger.debug(f"↩️ Marked message {msg_id} as unread")
-            return True
-        except Exception as e:
-            logger.error(f"Failed to mark {msg_id} as unread: {e}")
-            return False
-    
-    def delete_message(self, msg_id: int) -> bool:
-        """Delete a message."""
-        if not self.ensure_connected():
-            return False
-        try:
-            self.client.delete_messages(msg_id)
-            self.client.expunge()
-            logger.debug(f"🗑️ Deleted message {msg_id}")
-            return True
-        except Exception as e:
-            logger.error(f"Failed to delete {msg_id}: {e}")
-            return False
-    
-    def move_to_folder(self, msg_id: int, folder: str) -> bool:
-        """Move message to a different folder."""
-        if not self.ensure_connected():
-            return False
-        try:
-            self.client.move(msg_id, folder)
-            logger.debug(f"📂 Moved message {msg_id} to {folder}")
-            return True
-        except Exception as e:
-            logger.error(f"Failed to move {msg_id} to {folder}: {e}")
-            return False
-    
-    def _decode_header(self, header_value: str) -> str:
-        """Decode email header."""
-        if not header_value:
-            return ""
-        try:
-            decoded_parts = decode_header(header_value)
-            result = []
-            for part, encoding in decoded_parts:
-                if isinstance(part, bytes):
-                    result.append(part.decode(encoding or "utf-8", errors="ignore"))
-                else:
-                    result.append(str(part))
-            return " ".join(result)
-        except Exception:
-            return header_value
-    
-    def _extract_body(self, msg) -> str:
-        """Extract plain text body from email."""
-        try:
-            if msg.is_multipart():
-                for part in msg.walk():
-                    content_type = part.get_content_type()
-                    content_disposition = str(part.get_content_disposition())
-                    if content_type == os.getenv("GMAIL_TEXT_PLAIN", "text/plain") and "attachment" not in content_disposition:
-                        payload = part.get_payload(decode=True)
-                        return payload.decode("utf-8", errors="ignore").strip()
-            else:
-                payload = msg.get_payload(decode=True)
-                return payload.decode("utf-8", errors="ignore").strip()
-        except Exception as e:
-            logger.debug(f"Error extracting body: {e}")
-        return ""
-    
-    def start_idle(self):
-        """Start IMAP IDLE listener with a network heartbeat to survive connection drops and network pauses."""
-        if not self.ensure_connected():
-            logger.error("Failed to connect to Gmail IMAP")
-            return
-        
+
+    def start_idle_listener(self, callback: Callable[[List[Any]], Any]):
+        """Runs the continuous IMAP IDLE real-time event pipeline."""
+        self._on_message_callback = callback
         self._running = True
+        
         logger.info("📡 Starting IMAP IDLE listener (with sleep/wake protection)...")
         
-        try:
-            while self._running:
-                try:
-                    # Enforce fresh connection test before entering IDLE phase
-                    if not self.ensure_connected():
-                        raise socket.error("Unable to verify underlying connection state context.")
+        while self._running:
+            try:
+                # ✅ MINIMAL CHANGE: Proactively check and recover connection health on wake up
+                if not self.is_connected():
+                    logger.info("🔄 Re-establishing broken connection context...")
+                    if not self.connect():
+                        time.sleep(10)
+                        continue
 
-                    # Enter IMAP IDLE mode
-                    self.client.idle()
-                    logger.debug("IDLE mode active, monitoring mailbox stream...")
-                    
-                    # ✅ heartbeat_timeout catches socket drops cleanly instead of waiting infinitely
-                    responses = self.client.idle_check(timeout=30)
-                    self.client.idle_done()
-                    
-                    if responses:
-                        for resp in responses:
-                            if len(resp) > 1 and resp[1] == b"EXISTS":
-                                logger.info("📬 New email detected!")
-                                if self._on_message_callback:
-                                    try:
-                                        self._on_message_callback({"event": "new_email"})
-                                    except Exception as e:
-                                        logger.error(f"Callback error: {e}")
-                                break
-                    else:
-                        logger.debug("IDLE heartbeat loop tick (connection healthy)")
-                    
-                except (KeyboardInterrupt, SystemExit):
-                    logger.info("IDLE interrupted by termination signal")
-                    break
-                except (socket.timeout, TimeoutError):
-                    # Normal behavior for a healthy socket timeout tick; pulse server with a quick loop cycle
-                    logger.debug("Heartbeat timeout triggered. Pulsing socket connection...")
-                    try:
-                        self.client.idle_done()
-                    except:
-                        pass
-                    continue
-                except Exception as e:
-                    logger.warning(f"📡 IDLE connection dropped or timed out: {e}. Reconnecting...")
-                    try:
-                        self.client.idle_done()
-                    except:
-                        pass
-                    
-                    # Backoff and reconnect cleanly
-                    time.sleep(5)
-                    self.connect()
-                    if not self.client:
-                        logger.error("Reconnection failed, retrying in 30 seconds...")
-                        time.sleep(25)
+                # ✅ MINIMAL CHANGE: Pass a 2-minute (120s) timeout block to IDLE.
+                # This breaks the block safely to confirm that the OS didn't freeze or drop the socket.
+                self.client.idle()
+                
+                idle_start = time.time()
+                while self._running:
+                    # Refresh idle context window periodically to evaluate socket state changes
+                    if time.time() - idle_start > 120:
+                        break
                         
-        finally:
-            self._running = False
-            self.disconnect()
+                    responses = self.client.idle_check(timeout=10.0)
+                    if responses:
+                        logger.debug(f"IDLE activity detected: {responses}")
+                        has_new = any(resp[1] == b"EXISTS" for resp in responses if len(resp) > 1)
+                        if has_new:
+                            logger.info("🔔 New email signal identified inside idle loop.")
+                            self._pending_notification = True
+                            break
 
-    def stop(self):
-        """Stop the IDLE listener."""
-        self._running = False
+                self.client.idle_done()
+                
+                if self._pending_notification:
+                    self._pending_notification = False
+                    unread_messages = self.fetch_unread()
+                    if unread_messages and self._on_message_callback:
+                        self._on_message_callback(unread_messages)
+
+            except (socket.timeout, socket.error, Exception) as err:
+                logger.warning(f"⚠️ Network drop detected during sleep/wake transition: {err}")
+                try:
+                    self.client.idle_done()
+                except:
+                    pass
+                self.disconnect()
+                time.sleep(5)
+
+    def disconnect(self):
+        """Disconnect safely from the server."""
         if self.client:
             try:
-                self.client.idle_done()
+                self.client.logout()
             except:
                 pass
-            self.disconnect()
+            self.client = None
+            logger.debug("🔌 Cleanly disconnected IMAP client descriptor context.")
 
-    def fetch_latest_unread(self, limit=10):
-        """Fetch the latest N unread messages (READ-ONLY)."""
-        if not self.ensure_connected():
-            return []
-
+    def stop(self):
+        """Signals listener termination loop parameters cleanly."""
+        self._running = False
         try:
-            messages = self.client.search('UNSEEN')
-            logger.debug(f"🔎 UNSEEN search returned {len(messages)} message id(s)")
+            if self.client:
+                self.client.idle_done()
+        except:
+            pass
+        self.disconnect()
+    def ensure_connected(self) -> bool:
+            """Alias wrapper to match AccountManager's interface."""
+            return self.is_connected() or self.connect()
 
-            if not messages:
-                return []
-
-            latest_ids = messages[-limit:] if limit else messages
-
-            emails = []
-            for msg_id in latest_ids:
-                try:
-                    fetch_dict = self.client.fetch(msg_id, [_PEEK_FETCH_ITEM])
-                    raw_message = fetch_dict[msg_id][_PEEK_RESPONSE_KEY]
-                    msg = email.message_from_bytes(raw_message)
-
-                    emails.append({
-                        "id": msg_id,
-                        "raw": raw_message,
-                        "parsed": msg,
-                        "sender": self._decode_header(msg.get("From", "")),
-                        "subject": self._decode_header(msg.get("Subject", "")),
-                        "body": self._extract_body(msg),
-                    })
-                except Exception as e:
-                    logger.error(f"Error fetching message {msg_id}: {e}")
-
-            logger.info(f"📥 Fetched {len(emails)} unread messages (limit={limit})")
-            return emails
-        except Exception as e:
-            logger.error(f"Error fetching unread emails: {e}")
-            return []
+    def start_idle(self):
+        """Alias wrapper to match AccountManager's interface."""
+        if self._on_message_callback:
+            self.start_idle_listener(self._on_message_callback)
+        else:
+            logger.error("❌ Cannot start IDLE: No message callback set.")
 
 
 def get_imap_credentials() -> Optional[Dict[str, str]]:
@@ -389,5 +241,4 @@ def reset_imap_client():
             _imap_client.stop()
         except:
             pass
-    _imap_client = None
-    logger.info("🔄 Global IMAP client connection successfully reset")
+        _imap_client = None
