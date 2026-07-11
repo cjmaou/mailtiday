@@ -4,7 +4,10 @@ Prompt loader with default prompts and utilities.
 """
 
 import json
+import os
 from typing import Dict, List, Optional
+from pathlib import Path
+from dotenv import load_dotenv
 
 # ─── DEFAULT PROMPT (Fallback) ──────────────────────────────────────────────
 
@@ -105,3 +108,114 @@ def load_examples_from_file(file_path: str) -> List[Dict]:
     """Load examples from JSON file."""
     with open(file_path, 'r', encoding='utf-8') as f:
         return json.load(f)
+
+
+# ─── PRINT .ENC FILE LOCATION AND PROMPTS ──────────────────────────────────
+
+def find_enc_file() -> Optional[str]:
+    """Find the .enc file in current or parent directories."""
+    current_dir = Path.cwd()
+    
+    # Check current directory and parent directories
+    for parent in [current_dir] + list(current_dir.parents):
+        enc_files = list(parent.glob('*.enc'))
+        if enc_files:
+            # Return the first .enc file found
+            return str(enc_files[0])
+    
+    return None
+
+
+def print_enc_and_prompts() -> None:
+    """Print .enc file location and current prompt contents."""
+    
+    # Find .enc file
+    enc_path = find_enc_file()
+    
+    # Print .enc location
+    print("\n" + "="*80)
+    print("🔐 .ENC FILE LOCATION")
+    print("="*80)
+    if enc_path:
+        print(f"✅ Found: {enc_path}")
+        print(f"   File size: {os.path.getsize(enc_path)} bytes")
+        print(f"   Modified: {os.path.getmtime(enc_path)}")
+    else:
+        print("❌ No .enc file found in current or parent directories")
+        print(f"   Current directory: {Path.cwd()}")
+        print("   Using default prompts (built-in)")
+    
+    # Check if .env exists (might be decrypted version)
+    env_path = None
+    current_dir = Path.cwd()
+    for parent in [current_dir] + list(current_dir.parents):
+        env_file = parent / '.env'
+        if env_file.exists():
+            env_path = str(env_file)
+            break
+    
+    if env_path:
+        print(f"\n📄 Associated .env file: {env_path}")
+    else:
+        print("\n📄 No associated .env file found")
+    
+    # Load from .env if exists (decrypted content)
+    if env_path:
+        load_dotenv(env_path)
+        env_prompt = os.getenv('GMAIL_SYSTEM_PROMPT')
+        env_examples = os.getenv('GMAIL_EXAMPLES')
+        
+        if env_prompt:
+            print("\n📋 SYSTEM PROMPT (from .env / decrypted):")
+            print("-" * 40)
+            print(f"Length: {len(env_prompt)} characters")
+            print("\n--- CONTENT ---")
+            print(env_prompt)
+        else:
+            print("\n📋 SYSTEM PROMPT (using default):")
+            print("-" * 40)
+            print(f"Length: {len(DEFAULT_SYSTEM_PROMPT)} characters")
+            print("\n--- CONTENT ---")
+            print(DEFAULT_SYSTEM_PROMPT)
+        
+        if env_examples:
+            try:
+                examples_data = json.loads(env_examples)
+                print("\n\n📚 EXAMPLES (from .env / decrypted):")
+                print("-" * 40)
+                print(f"Count: {len(examples_data)}")
+                print("\n--- CONTENT ---")
+                print(json.dumps(examples_data, indent=2))
+            except json.JSONDecodeError:
+                print("\n\n📚 EXAMPLES (using default - .env parse error):")
+                print("-" * 40)
+                print(f"Count: {len(DEFAULT_EXAMPLES)}")
+                print("\n--- CONTENT ---")
+                print(json.dumps(DEFAULT_EXAMPLES, indent=2))
+        else:
+            print("\n\n📚 EXAMPLES (using default):")
+            print("-" * 40)
+            print(f"Count: {len(DEFAULT_EXAMPLES)}")
+            print("\n--- CONTENT ---")
+            print(json.dumps(DEFAULT_EXAMPLES, indent=2))
+    else:
+        # No .env found, print defaults
+        print("\n📋 SYSTEM PROMPT (using default):")
+        print("-" * 40)
+        print(f"Length: {len(DEFAULT_SYSTEM_PROMPT)} characters")
+        print("\n--- CONTENT ---")
+        print(DEFAULT_SYSTEM_PROMPT)
+        
+        print("\n\n📚 EXAMPLES (using default):")
+        print("-" * 40)
+        print(f"Count: {len(DEFAULT_EXAMPLES)}")
+        print("\n--- CONTENT ---")
+        print(json.dumps(DEFAULT_EXAMPLES, indent=2))
+    
+    print("\n" + "="*80)
+
+
+# ─── MAIN ──────────────────────────────────────────────────────────────────
+
+if __name__ == "__main__":
+    print_enc_and_prompts()

@@ -44,7 +44,8 @@ class PromptManager:
         self._load_all_data()
         
         logger.info(f"✅ PromptManager initialized (ALL DATA ENCRYPTED)")
-        logger.info(f"   Config directory: {self.config_dir}")
+        logger.info(f"   Config directory (as given): {self.config_dir}")
+        logger.info(f"   Config directory (resolved): {self.config_dir.resolve()}")
         logger.info(f"   Categories: {len(self._categories)} loaded")
         logger.info(f"   Lookup table: {len(self._lookup_table)} domain mappings")
         logger.info(f"   Bank templates: {len(self._bank_prompt_cache)} cached")
@@ -230,19 +231,85 @@ class PromptManager:
                 except Exception as e:
                     logger.error(f"Failed to parse template {enc_path.name}: {e}")
     
+    def _is_valid_fallback_template(self, text: Optional[str]) -> bool:
+        """Guard against fallback.enc accidentally holding a JSON rules/catalog
+        entry instead of a natural-language prompt (e.g. a stray bank-template
+        dict) - if that gets loaded verbatim it gets sent to the LLM as the
+        prompt, which produces garbage classifications (the model just echoes
+        the JSON structure back).
+
+        Note: this template does NOT need to contain {sender}/{subject}/{body}
+        placeholders - those are optional (see _fill_template_placeholders,
+        which only substitutes them if present). The actual email content is
+        appended separately downstream in classify.py's context_data, so a
+        static rules/instructions document with no placeholders at all is
+        completely valid here.
+        """
+        if not text or not text.strip():
+            return False
+
+        # Reject anything that parses as JSON with catalog-shaped keys - that's
+        # config data, not a prompt.
+        stripped = text.strip()
+        if stripped.startswith("{"):
+            try:
+                parsed = json.loads(stripped)
+                if isinstance(parsed, dict) and ("prompts" in parsed or "patterns" in parsed or "priority" in parsed):
+                    logger.error(
+                        "❌ Fallback prompt looks like a JSON rules/template catalog entry, "
+                        "not a natural-language prompt. Refusing to use it as-is: "
+                        f"{stripped[:200]!r}"
+                    )
+                    return False
+            except (json.JSONDecodeError, ValueError):
+                pass  # not JSON, fine - templates are plain text
+
+        return True
+
     def _load_fallback_prompt(self):
         """Load the fallback prompt from fallback.enc (encrypted)."""
         fallback_path = self.config_dir / "fallback.enc"
-        
+        resolved_path = fallback_path.resolve()
+        logger.info(f"📂 Loading fallback prompt from: {resolved_path}")
+
         if fallback_path.exists():
             decrypted = self._decrypt_file(fallback_path)
             if decrypted:
-                self._fallback_prompt = decrypted
-                logger.info(f"📝 Loaded fallback prompt from fallback.enc ({len(self._fallback_prompt)} chars, {len(self._fallback_prompt.splitlines())} lines)")
+                if self._is_valid_fallback_template(decrypted):
+                    self._fallback_prompt = decrypted
+                    logger.info(f"📝 Loaded fallback prompt from {resolved_path} ({len(self._fallback_prompt)} chars, {len(self._fallback_prompt.splitlines())} lines)")
+                    return
+                else:
+                    logger.error(
+                        f"❌ {resolved_path} contains an invalid/corrupted prompt (see above). "
+                        "Using the built-in default in memory instead so classification "
+                        f"keeps working, but {resolved_path} is NOT being overwritten. "
+                        "Fix it with: manager.set_fallback_prompt(<correct natural-language template>)"
+                    )
+                    self._fallback_prompt = self._get_default_fallback()
+                    return
+            else:
+                # File exists but couldn't be decrypted - almost always means the
+                # encryption key changed (e.g. ENCRYPTION_KEY not set in .env, so a
+                # new random key was generated this run) rather than the file being
+                # genuinely absent. DO NOT overwrite it: that would silently and
+                # permanently destroy whatever real prompt is encrypted inside it,
+                # every single time the key doesn't match. Use the default in
+                # memory only, and make noise about it.
+                logger.error(
+                    f"❌ {resolved_path} EXISTS but failed to decrypt - this almost always "
+                    "means the encryption key used to read it doesn't match the key it "
+                    "was written with (e.g. ENCRYPTION_KEY/PROMPT_ENCRYPTION_KEY is not "
+                    "set in .env, so a new random key is generated on every restart). "
+                    f"Refusing to overwrite {resolved_path} - your real prompt may still be "
+                    "recoverable if you find the correct key. Using the built-in default "
+                    "in memory for now so classification keeps working."
+                )
+                self._fallback_prompt = self._get_default_fallback()
                 return
         
-        # If fallback.enc doesn't exist or failed to decrypt, create default
-        logger.warning(f"⚠️ fallback.enc not found or invalid, creating default...")
+        # fallback.enc genuinely doesn't exist yet - safe to create the default.
+        logger.warning(f"⚠️ {resolved_path} not found, creating default...")
         self._save_fallback_prompt(self._get_default_fallback())
     
     def _save_fallback_prompt(self, prompt_text: str):
@@ -250,7 +317,7 @@ class PromptManager:
         fallback_path = self.config_dir / "fallback.enc"
         self._encrypt_file(fallback_path, prompt_text)
         self._fallback_prompt = prompt_text
-        logger.info(f"💾 Saved fallback.enc ({len(prompt_text)} chars, {len(prompt_text.splitlines())} lines)")
+        logger.info(f"💾 Saved {fallback_path.resolve()} ({len(prompt_text)} chars, {len(prompt_text.splitlines())} lines)")
     
     def _get_default_fallback(self) -> str:
         """Hardcoded default fallback prompt (minimal)."""
@@ -344,6 +411,12 @@ Body: {body}
     def _build_fallback_prompt(self, sender: str, subject: str, body: str) -> tuple:
         """Build prompts from fallback template."""
         template = self._fallback_prompt or self._get_default_fallback()
+        if not self._is_valid_fallback_template(template):
+            logger.error(
+                "❌ In-memory fallback prompt is invalid at build time - "
+                "using built-in default instead to avoid sending garbage to the LLM."
+            )
+            template = self._get_default_fallback()
         
         system_prompt = self._fill_template_placeholders(
             template, 
@@ -462,6 +535,9 @@ Body: {body}
     
     def set_fallback_prompt(self, prompt_text: str) -> bool:
         """Update the fallback prompt."""
+        if not self._is_valid_fallback_template(prompt_text):
+            logger.error("❌ Refusing to save invalid fallback prompt (see validation error above)")
+            return False
         try:
             self._save_fallback_prompt(prompt_text)
             logger.info(f"✅ Updated fallback prompt")

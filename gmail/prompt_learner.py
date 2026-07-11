@@ -114,8 +114,8 @@ class PromptLearner:
             self.learning_data[domain] = {
                 "first_seen": datetime.now().isoformat(),
                 "total_emails": 0,
-                "categories": defaultdict(int),
-                "actions": defaultdict(int),
+                "categories": {},
+                "actions": {},
                 "patterns": {
                     "amount": [],
                     "vendor": [],
@@ -129,16 +129,44 @@ class PromptLearner:
         
         data = self.learning_data[domain]
         data["total_emails"] += 1
-        data["categories"][category] += 1
-        data["actions"][action] += 1
+        
+        # Ensure dictionaries are clean and ready (resilient against JSON flat-load conversion)
+        if "categories" not in data or data["categories"] is None:
+            data["categories"] = {}
+        if "actions" not in data or data["actions"] is None:
+            data["actions"] = {}
+            
+        # Normalize keys to uppercase for classification consistency across layouts
+        category_key = str(category).strip().upper()
+        action_key = str(action).strip().upper()
+
+        if category_key not in data["categories"]:
+            data["categories"][category_key] = 0
+        data["categories"][category_key] += 1
+        
+        if action_key not in data["actions"]:
+            data["actions"][action_key] = 0
+        data["actions"][action_key] += 1
+        
         data["last_updated"] = datetime.now().isoformat()
         
         # Store samples (limit to last 10)
+        if "sample_subjects" not in data or data["sample_subjects"] is None:
+            data["sample_subjects"] = []
+        if "sample_bodies" not in data or data["sample_bodies"] is None:
+            data["sample_bodies"] = []
+
         if len(data["sample_subjects"]) < 10:
             data["sample_subjects"].append(subject)
         if len(data["sample_bodies"]) < 10:
             data["sample_bodies"].append(body[:500])
         
+        if "patterns" not in data or not isinstance(data["patterns"], dict):
+            data["patterns"] = {"amount": [], "vendor": [], "date": [], "card_last4": []}
+        for k in ["amount", "vendor", "date", "card_last4"]:
+            if k not in data["patterns"]:
+                data["patterns"][k] = []
+
         # Extract patterns from amount/vendor/date
         if amount > 0:
             pattern = self._extract_amount_pattern(body, amount)
@@ -162,7 +190,7 @@ class PromptLearner:
         if data["total_emails"] >= 3 and len(data["patterns"]["amount"]) > 0:
             self._build_template(domain)
         
-        logger.info(f"📚 Learned from {domain}: {category}/{action} (total: {data['total_emails']})")
+        logger.info(f"📚 Learned from {domain}: {category_key}/{action_key} (total: {data['total_emails']})")
     
     def _extract_domain(self, sender: str) -> str:
         """Extract domain from sender email."""
@@ -341,7 +369,7 @@ class PromptLearner:
         """Get learning statistics."""
         return {
             "total_domains": len(self.learning_data),
-            "total_emails_learned": sum(d["total_emails"] for d in self.learning_data.values()),
+            "total_emails_learned": sum(d.get("total_emails", 0) for d in self.learning_data.values()) if self.learning_data else 0,
             "templates_created": self._stats["templates_created"],
             "last_learning": self._stats["last_learning"],
             "template_dir": str(self.template_dir),

@@ -4,6 +4,7 @@ import os
 import time
 import logging
 import email
+import socket
 from email.header import decode_header
 from typing import Optional, Dict, List, Callable, Any
 
@@ -32,10 +33,26 @@ class GmailIMAPClient:
         self._pending_notification = False  # Flag for new email detection
     
     def connect(self) -> bool:
-        """Connect to Gmail IMAP server."""
+        """Connect to Gmail IMAP server with low-level socket timeouts and keep-alives."""
         logger.debug(f"🔌 Connecting to {self.imap_server} as {self.email}")
         try:
+            # Enforce global timeout context window during synchronization handshakes
+            socket.setdefaulttimeout(30.0)
+            
             self.client = IMAPClient(self.imap_server, ssl=True)
+            
+            # ✅ Configure low-level socket protections to fix the indefinite hang
+            if self.client and self.client._imap and hasattr(self.client._imap, 'sock') and self.client._imap.sock:
+                sock = self.client._imap.sock
+                sock.settimeout(30.0)  # Prevent infinite blocking reads/writes
+                
+                # Inject TCP Keep-Alives to prevent routers/firewalls from silently terminating idle blocks
+                sock.setsockopt(socket.SOL_SOCKET, socket.SO_KEEPALIVE, 1)
+                if hasattr(socket, "TCP_KEEPIDLE"):
+                    sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_KEEPIDLE, 180)  # Probe after 3 mins idle
+                    sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_KEEPINTVL, 30)  # Interval every 30s
+                    sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_KEEPCNT, 3)     # Drop after 3 failures
+            
             self.client.login(self.email, self.app_password)
             self.client.select_folder("INBOX")
             logger.info(f"✅ Connected to Gmail IMAP: {self.email}")
@@ -48,7 +65,9 @@ class GmailIMAPClient:
         """Verifies the underlying IMAP stream session is active and folder is selected."""
         try:
             if self.client and self.client.has_capability("IMAP4rev1"):
-                self.client.select_folder("INBOX")
+                # Fast connection test check using NOOP rather than folder select to reduce server churn overhead
+                if hasattr(self.client, 'noop'):
+                    self.client.noop()
                 return True
         except Exception:
             pass
@@ -78,7 +97,6 @@ class GmailIMAPClient:
         if not self.ensure_connected():
             return 0
         try:
-            # ✅ Fixed string criteria mapping
             messages = self.client.search('UNSEEN')
             return len(messages)
         except Exception as e:
@@ -91,7 +109,6 @@ class GmailIMAPClient:
             return []
         
         try:
-            # ✅ Correct criteria parameter for IMAPClient search
             messages = self.client.search('UNSEEN')
             logger.info(f"🔎 UNSEEN search returned {len(messages)} unread message IDs")
             
@@ -206,7 +223,7 @@ class GmailIMAPClient:
         return ""
     
     def start_idle(self):
-        """Start IMAP IDLE listener with a network heartbeat to survive computer sleep/wake events."""
+        """Start IMAP IDLE listener with a network heartbeat to survive connection drops and network pauses."""
         if not self.ensure_connected():
             logger.error("Failed to connect to Gmail IMAP")
             return
@@ -217,12 +234,15 @@ class GmailIMAPClient:
         try:
             while self._running:
                 try:
+                    # Enforce fresh connection test before entering IDLE phase
+                    if not self.ensure_connected():
+                        raise socket.error("Unable to verify underlying connection state context.")
+
                     # Enter IMAP IDLE mode
                     self.client.idle()
                     logger.debug("IDLE mode active, monitoring mailbox stream...")
                     
-                    # ✅ Added explicit heartbeat_timeout. If the socket drops or the PC sleeps,
-                    # idle_check will throw or return empty within 30 seconds of waking up.
+                    # ✅ heartbeat_timeout catches socket drops cleanly instead of waiting infinitely
                     responses = self.client.idle_check(timeout=30)
                     self.client.idle_done()
                     
@@ -242,9 +262,16 @@ class GmailIMAPClient:
                 except (KeyboardInterrupt, SystemExit):
                     logger.info("IDLE interrupted by termination signal")
                     break
+                except (socket.timeout, TimeoutError):
+                    # Normal behavior for a healthy socket timeout tick; pulse server with a quick loop cycle
+                    logger.debug("Heartbeat timeout triggered. Pulsing socket connection...")
+                    try:
+                        self.client.idle_done()
+                    except:
+                        pass
+                    continue
                 except Exception as e:
-                    # ✅ Automatically intercepts socket drops when Windows wakes up
-                    logger.warning(f"📡 IDLE connection dropped or timed out (PC woke up?): {e}. Reconnecting...")
+                    logger.warning(f"📡 IDLE connection dropped or timed out: {e}. Reconnecting...")
                     try:
                         self.client.idle_done()
                     except:
@@ -260,7 +287,6 @@ class GmailIMAPClient:
         finally:
             self._running = False
             self.disconnect()
-
 
     def stop(self):
         """Stop the IDLE listener."""
@@ -328,8 +354,6 @@ def get_imap_credentials() -> Optional[Dict[str, str]]:
 
 
 # ─── Singleton ──────────────────────────────────────────────────────────────
-
-
 
 _imap_client: Optional[GmailIMAPClient] = None
 

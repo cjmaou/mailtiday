@@ -34,12 +34,7 @@ class LocalLLamaClient:
     
     @staticmethod
     def _safe_int_env(name: str, default: int, minimum: int = 1) -> int:
-        """Parse an int env var, falling back to `default` if unset/invalid/below `minimum`.
-
-        This guards against footguns like LLAMA_THREADS=0 in a .env file, which
-        llama.cpp will happily accept and then silently generate empty output
-        for every prompt (no compute threads = no tokens produced, no exception).
-        """
+        """Parse an int env var, falling back to `default` if unset/invalid/below `minimum`."""
         raw = os.getenv(name)
         if raw is None or raw.strip() == "":
             value = default
@@ -70,7 +65,6 @@ class LocalLLamaClient:
         
         # Check if path exists, try common variations
         if not path.exists():
-            # Try with different extensions
             for ext in [".gguf", ".bin", ".ggml"]:
                 test_path = path.parent / (path.stem + ext)
                 if test_path.exists():
@@ -78,7 +72,6 @@ class LocalLLamaClient:
                     logger.info(f"✅ Found model at: {test_path}")
                     return
             
-            # Try environment variable
             env_path = os.getenv("LLAMA_MODEL_PATH")
             if env_path and Path(env_path).exists():
                 self._model_path = env_path
@@ -104,7 +97,6 @@ class LocalLLamaClient:
         try:
             from llama_cpp import Llama
             
-            # Re-validate right before load in case threads was mutated post-init
             if self.threads < 1:
                 logger.warning(f"⚠️ threads={self.threads} invalid at load time, forcing to {os.cpu_count() or 4}")
                 self.threads = os.cpu_count() or 4
@@ -119,9 +111,9 @@ class LocalLLamaClient:
                 model_path=self._model_path,
                 n_ctx=self.context_length,
                 n_threads=self.threads,
-                n_gpu_layers=-1,  # Use all GPU layers if available
+                n_gpu_layers=-1,
                 verbose=False,
-                seed=42,  # For reproducibility
+                seed=42,
             )
             
             elapsed = time.time() - start_time
@@ -162,17 +154,20 @@ class LocalLLamaClient:
         return text
 
     def generate(self, prompt: str, **kwargs) -> str:
-        """Generate a response from the LLM with anti-repetition."""
+        """Generate a response from the LLM with anti-repetition and prompt sanitization."""
         if not self._initialized:
             if not self._initialize():
                 return self._fallback_response(prompt)
         
         try:
+            # ✅ Clean prompt boundaries to eliminate trailing spaces/newlines
+            cleaned_prompt = prompt.strip()
+
             # Format raw strings to ChatML format if Qwen tokens aren't present
-            if "<|im_start|>" not in prompt:
-                formatted_prompt = f"<|im_start|>user\n{prompt}<|im_end|>\n<|im_start|>assistant\n"
+            if "<|im_start|>" not in cleaned_prompt:
+                formatted_prompt = f"<|im_start|>user\n{cleaned_prompt}<|im_end|>\n<|im_start|>assistant\n"
             else:
-                formatted_prompt = prompt
+                formatted_prompt = cleaned_prompt
 
             # Prepare parameters with anti-repetition and explicit Qwen stop boundaries
             temperature = kwargs.get("temperature", self.temperature)
@@ -185,10 +180,7 @@ class LocalLLamaClient:
                 stop=stop, repeat_penalty=self.repeat_penalty, top_p=self.top_p,
             )
 
-            # Attempt 2: small quantized instruct models sometimes emit EOS as their
-            # very first token at low temperature (a dead-end greedy path), especially
-            # with a strong repeat_penalty. Retrying with a bit more randomness and a
-            # relaxed penalty is usually enough to break out of it.
+            # Attempt 2: retry with relaxed sampling
             if not text:
                 logger.info("🔁 Retrying generation with relaxed sampling (temperature/penalty bump)")
                 text = self._run_completion(
@@ -200,13 +192,11 @@ class LocalLLamaClient:
                     top_p=self.top_p,
                 )
 
-            # Attempt 3: if this looks like a JSON-producing prompt, prefill/prime the
-            # assistant turn with '{' so the model has to continue rather than stop.
-            # This is a standard technique for coaxing local instruct models into
-            # structured output instead of an empty/EOS-first response.
-            if not text and ('"category"' in prompt or '"action"' in prompt or "json" in prompt.lower()):
+            # Attempt 3: JSON prefill priming
+            if not text and ('"category"' in cleaned_prompt or '"action"' in cleaned_prompt or "json" in cleaned_prompt.lower()):
                 logger.info("🔁 Retrying generation with JSON prefill priming")
-                primed_prompt = formatted_prompt + "{"
+                # Strip trailing spaces/brackets before structural bracing
+                primed_prompt = formatted_prompt.rstrip() + "{"
                 primed_text = self._run_completion(
                     primed_prompt,
                     max_tokens=max_tokens,
@@ -224,7 +214,6 @@ class LocalLLamaClient:
             
             # If text is too long or repetitive, truncate
             if len(text) > 500:
-                # Check for repetition
                 words = text.split()
                 if len(set(words)) < len(words) * 0.3:  # Less than 30% unique words
                     logger.warning("⚠️ Repetitive text detected, truncating")
@@ -240,7 +229,7 @@ class LocalLLamaClient:
     def _fallback_response(self, prompt: str) -> str:
         """Return a fallback response when LLM is unavailable."""
         logger.warning("⚠️ Using fallback response (LLM unavailable)")
-        return '{"category": "OTHER", "action": "KEEP", "reason": "LLM unavailable, defaulting to keep"}'
+        return '{\"category\": \"OTHER\", \"action\": \"KEEP\", \"reason\": \"LLM unavailable, defaulting to keep\"}'
     
     def is_available(self) -> bool:
         """Check if the LLM is available."""
