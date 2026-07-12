@@ -25,25 +25,56 @@ logger = logging.getLogger(__name__)
 
 
 class _SingleAccountView:
-    """Thin per-account adapter. UnifiedGmailAPI expects a single `gmail_agent`
-    with fetch_all_unread()/mark_as_read()/mark_as_unread(); when this manager
-    is juggling several accounts at once, each orchestrator run needs to be
-    pointed at exactly one account's client, not all of them at once. Anything
-    else the orchestrator expects falls back to the manager itself."""
+    """Thin per-account adapter updated to respect tracker_email.json."""
 
     def __init__(self, manager: "GmailAccountManager", client: GmailIMAPClient):
         self._manager = manager
         self._client = client
+        self.tracker_path = Path.home() / ".gmail_agent" / "cache" / "tracker_email.json"
 
     @property
     def service(self):
-        """Expose self as the service attribute to satisfy LangGraph nodes expecting an API handle."""
         return self
 
+    def is_email_processed(self, msg_id: str) -> bool:
+        """Check if the email ID exists in tracker_email.json to avoid duplicates."""
+        if not self.tracker_path.exists():
+            return False
+        try:
+            with open(self.tracker_path, "r", encoding="utf-8") as f:
+                data = json.load(f)
+                return msg_id in data.get("emails", {})
+        except Exception:
+            return False
+
+    def mark_as_tracked(self, msg_id: str, timestamp: str):
+        """Save a processed email ID into tracker_email.json."""
+        data = {"emails": {}}
+        try:
+            if self.tracker_path.exists():
+                with open(self.tracker_path, "r", encoding="utf-8") as f:
+                    data = json.load(f)
+            
+            if "emails" not in data:
+                data["emails"] = {}
+                
+            data["emails"][msg_id] = timestamp
+            
+            self.tracker_path.parent.mkdir(parents=True, exist_ok=True)
+            with open(self.tracker_path, "w", encoding="utf-8") as f:
+                json.dump(data, f, indent=2)
+        except Exception as e:
+            logger.error(f"Failed to write to tracker_email.json: {e}")
+
     def fetch_all_unread(self):
-        return self._client.fetch_all_unread()
+        # Filter out emails that are already tracked in tracker_email.json
+        raw_unread = self._client.fetch_all_unread()
+        filtered_unread = [msg for msg in raw_unread if not self.is_email_processed(str(msg.get("id")))]
+        return filtered_unread
 
     def mark_as_read(self, msg_id):
+        # When an email is successfully handled, update our tracker file
+        self.mark_as_tracked(str(msg_id), str(int(time.time())))
         return self._client.mark_as_read(msg_id)
 
     def mark_as_unread(self, msg_id):
@@ -51,7 +82,6 @@ class _SingleAccountView:
 
     def __getattr__(self, name):
         return getattr(self._manager, name)
-
 
 class GmailAccountManager:
     """Manages one or more Gmail accounts (comma-separated GMAIL_EMAIL/
@@ -92,22 +122,33 @@ class GmailAccountManager:
     def _heal_corrupted_trackers(self):
         """Finds and repairs blank/corrupted tracking state files to clear JSON decode errors."""
         try:
-            # 1. Update to look into the correct fallback directory (~/.gmail_agent/cache)
-            base_data_path = Path(getattr(self.settings, "data_dir", Path.home() / ".gmail_agent" / "cache"))
+            # Explicitly target your true cache directory path inside WSL
+            base_data_path = Path.home() / ".gmail_agent" / "cache"
             if not base_data_path.exists():
                 base_data_path = Path("data")
 
-            # 2. Add "tracker_email.json" to the monitored list
+            # Monitored tracker and cache configuration structures
             tracker_files = ["processed_emails.json", "history.json", "sender_cache.json", "tracker_email.json"]
+            
+            logger.info(f"🔎 Checking tracking state integrity inside directory: {base_data_path}")
+
             for file_name in tracker_files:
                 target_file = base_data_path / file_name
-                if target_file.exists() and target_file.stat().st_size == 0:
-                    logger.warning(f"🛠️ Found corrupted 0-byte state file: {target_file}. Repairing structural integrity...")
-                    fallback_structure = {} # Both cache files and tracker_email.json use dictionary formats
-                    with open(target_file, "w", encoding="utf-8") as f:
-                        json.dump(fallback_structure, f)
+                
+                if target_file.exists():
+                    size = target_file.stat().st_size
+                    logger.info(f"📁 Tracker found: {file_name} ({size} bytes) -> Status: Loaded successfully")
+                    
+                    if size == 0:
+                        logger.warning(f"🛠️ Found corrupted 0-byte state file: {target_file}. Repairing structural integrity...")
+                        fallback_structure = {}
+                        with open(target_file, "w", encoding="utf-8") as f:
+                            json.dump(fallback_structure, f)
+                else:
+                    logger.debug(f"ℹ️ Tracker file not present yet: {file_name}")
+
         except Exception as e:
-            logger.debug(f"Tracker healing check skipped: {e}")
+            logger.error(f"❌ Error during tracker validation loop: {e}")
 
 
     def _ensure_clients(self):

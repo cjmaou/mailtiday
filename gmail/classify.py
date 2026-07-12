@@ -193,7 +193,8 @@ def create_classify_node(llm_client):
                         response = response.split("```json")[-1].split("```")[0].strip()
                     elif response.strip().startswith("```"):
                         response = response.split("```")[1].split("```")[0].strip()
-                
+                ## response is json, not string
+                logger.info(response)
                 data = parse_json_response(response)
                 primary_category = str(data.get("category") or data.get("primary_category") or "OTHER").strip().upper()
                 confidence = data.get("confidence", 0.5)

@@ -8,15 +8,29 @@ pip install --upgrade google-api-python-client google-auth-httplib2 google-auth-
 
 find . -type f \( -name "*.pyc" -o -name "*:Zone.Identifier" \) -delete && find . -type d -name "__pycache__" -delete
 
+#########################################################vault
+$ python -m utils.secrets_vault show
+Please enter password for encrypted keyring:
+🔐 Vault contents (file EncryptedKeyring):
+
+  GMAIL_EMAIL = ny**************om
+  GMAIL_APP_PASSWORD = ox***************xu
+  TELEGRAM_BOT_TOKEN = 87******************************************wE
+  TELEGRAM_USER_ID = 87******36
+  ENCRYPTION_KEY = 8f****************************************A=
+  PROMPT_ENCRYPTION_KEY = 8f****************************************A=
+
+(Values masked. Re-run with --reveal to see full values - only on your own screen, never paste them elsewhere.)
 
 
+#########################################################git
 git merge --abort
 git rebase --abort
 
 git commit --amend --no-edit
 git push origin main --force-with-lease
 
-#######################################update prompts
+#########################################################update prompts
 # 1. Update prompt_new.txt with the changes above
 vi ai_agent/gmail/prompt_new.txt
 
@@ -29,7 +43,7 @@ rm -f ~/.ai_agent/cache_gmail_*
 # 4. Run the agent
 python main.py
 
-######################################################################
+#########################################################
 ~/.gmail_agent/
 ├── cache/
 │   ├── patterns.json          # Learned patterns
@@ -87,7 +101,7 @@ Please set a password for your new keyring:
 
 
 
-#########################################
+#########################################################
 
 tree -I "scripts|input|output|tests|logs|docs|__init*"
 
@@ -177,14 +191,14 @@ with open(__file__) as f:
 print("=" * 60 + "\n")
 
 
-#########################
+#########################################################
 2026-06-12 21:41:49,676 - agents.encrypted_token_manager - INFO - Token manager initialized: /home/john/.ai_agent/tokens
 2026-06-12 21:41:49,678 - __main__ - INFO -   Gmail [nych]: ✓  authenticated
 2026-06-12 21:41:49,678 - __main__ - INFO -   Gmail [hyaubry]: ⚠️  needs first-time auth
 2026-06-12 21:41:49,678 - __main__ - INFO -   Gmail [cjm]: ⚠️  needs first-time auth
 2026-06-12 21:41:49,678 - utils.scheduler - INFO - Scheduler loop started
 
-######################encrypted IP
+#########################################################encrypted IP
 File	                            Used For	        Purpose
 agents/gmail/prompts.enc	        Gmail Agent	        Classifying emails (bank_transaction, marketing, etc.) and extracting transaction details
 agents/bank_prompt.enc	            Credit Card Agent	Parsing PDF bank statements (Amex, RBC, Capital One, Rogers)
@@ -208,7 +222,7 @@ agents/bank_prompt.enc  ← Used here
 Extract transactions from PDF
     ↓
 Save to CSV
-########################
+#########################################################
 python scripts/show_prompts.py --add \
     --name "Security Alerts" \
     --patterns "security alert,suspicious activity,login attempt,password change,2fa code" \
