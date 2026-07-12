@@ -1,4 +1,6 @@
-# gmail/imap_client.py - PURE READ-ONLY, no state changes
+# gmail/imap_client.py - explicit-mutation-only IMAP client (fetch_unread is
+# read-only via BODY.PEEK; mark_as_read/unread are deliberate, explicit state
+# changes performed only when the caller asks for them)
 
 import os
 import time
@@ -15,13 +17,53 @@ load_dotenv()
 
 logger = logging.getLogger(__name__)
 
+try:
+    from utils.privacy import mask_email
+except ImportError:
+    def mask_email(addr: str) -> str:
+        """Fallback masker if utils.privacy isn't importable from this module's context."""
+        if not addr or "@" not in addr:
+            return "***"
+        local, domain = addr.split("@", 1)
+        if len(local) <= 2:
+            masked_local = local[0] + "*" * max(len(local) - 1, 1)
+        else:
+            masked_local = local[0] + "*" * (len(local) - 2) + local[-1]
+        return f"{masked_local}@{domain}"
+
 # ✅ Fetching with BODY.PEEK[] retrieves the full content WITHOUT implicitly setting \Seen
 _PEEK_FETCH_ITEM = "BODY.PEEK[]"
 _PEEK_RESPONSE_KEY = b"BODY[]"
 
+# ─── License-based account limits ──────────────────────────────────────────
+# How many simultaneous Gmail accounts (comma-separated in GMAIL_EMAIL) each
+# license tier is allowed to configure. Override the active tier with the
+# LICENSE_TIER env var; unrecognized/unset values fall back to DEFAULT_LICENSE_TIER.
+LICENSE_TIER_MAX_ACCOUNTS = {
+    "free": 1,
+    "standard": 3,   # current license type
+    "pro": 3,
+    "enterprise": 10,
+}
+DEFAULT_LICENSE_TIER = "standard"
+
+
+def _get_license_max_accounts() -> int:
+    tier = os.getenv("LICENSE_TIER", DEFAULT_LICENSE_TIER).strip().lower()
+    max_accounts = LICENSE_TIER_MAX_ACCOUNTS.get(tier)
+    if max_accounts is None:
+        logger.warning(
+            f"⚠️ Unknown LICENSE_TIER={tier!r}; falling back to {DEFAULT_LICENSE_TIER!r} "
+            f"tier limit ({LICENSE_TIER_MAX_ACCOUNTS[DEFAULT_LICENSE_TIER]} accounts)"
+        )
+        max_accounts = LICENSE_TIER_MAX_ACCOUNTS[DEFAULT_LICENSE_TIER]
+    return max_accounts
+
 
 class GmailIMAPClient:
-    """PURE READ-ONLY IMAP Client - DOES NOT modify email state."""
+    """IMAP client for a single Gmail account. fetch_unread() is pure
+    read-only (BODY.PEEK never implicitly sets \\Seen); mark_as_read()/
+    mark_as_unread() are separate, explicit, intentional state changes."""
     
     def __init__(self, email: str, app_password: str, imap_server: str = os.getenv("GMAIL_IMAP_SERVER", "imap.gmail.com")):
         self.email = email
@@ -40,7 +82,7 @@ class GmailIMAPClient:
 
     def connect(self) -> bool:
         """Connect to Gmail IMAP server with low-level socket timeouts and keep-alives."""
-        logger.debug(f"🔌 Connecting to {self.imap_server} as {self.email}")
+        logger.debug(f"🔌 Connecting to {self.imap_server} as {mask_email(self.email)}")
         try:
             # Enforce global timeout context window during synchronization handshakes
             socket.setdefaulttimeout(30.0)
@@ -50,6 +92,18 @@ class GmailIMAPClient:
             # Enable low-level keep-alives on connection socket descriptor maps
             sock = self.client._imap.sock
             if sock:
+                # ✅ Critical for sleep/wake recovery: socket.setdefaulttimeout()
+                # above only affects sockets created afterward, and isn't reliably
+                # honored by every blocking read this library does internally
+                # (e.g. waiting for the "+ idling" ack in idle(), or the tagged
+                # response in idle_done()). After a real OS sleep/wake cycle the
+                # TCP connection can end up half-alive - locally it looks fine,
+                # but no bytes will ever arrive again - and without an explicit
+                # socket-level timeout that blocking read hangs forever with no
+                # exception raised, so the existing reconnect-on-error logic
+                # never gets a chance to fire. Setting the timeout directly on
+                # this socket object guarantees every send/recv on it is bounded.
+                sock.settimeout(30.0)
                 sock.setsockopt(socket.SOL_SOCKET, socket.SO_KEEPALIVE, 1)
                 if hasattr(socket, "IPPROTO_TCP"):
                     if hasattr(socket, "TCP_KEEPIDLE"):
@@ -61,10 +115,10 @@ class GmailIMAPClient:
 
             self.client.login(self.email, self.app_password)
             self.client.select_folder("INBOX", readonly=True)
-            logger.info(f"✅ Connected to Gmail IMAP: {self.email}")
+            logger.info(f"✅ Connected to Gmail IMAP: {mask_email(self.email)}")
             return True
         except Exception as e:
-            logger.error(f"❌ Connection error: {e}")
+            logger.error(f"❌ Connection error for {mask_email(self.email)}: {e}")
             self.client = None
             return False
 
@@ -81,7 +135,7 @@ class GmailIMAPClient:
     def fetch_unread(self) -> List[Dict[str, Any]]:
         """Pure read-only fetch using BODY.PEEK to keep message state intact."""
         if not self.is_connected() and not self.connect():
-            logger.error("Refusing fetch: connection unavailable.")
+            logger.error(f"Refusing fetch: connection unavailable for {mask_email(self.email)}.")
             return []
             
         try:
@@ -90,7 +144,7 @@ class GmailIMAPClient:
             if not uids:
                 return []
                 
-            logger.info(f"🔎 UNSEEN search returned {len(uids)} unread message IDs")
+            logger.info(f"🔎 [{mask_email(self.email)}] UNSEEN search returned {len(uids)} unread message IDs")
             raw_responses = self.client.fetch(uids, [_PEEK_FETCH_ITEM])
             
             for uid, data in raw_responses.items():
@@ -100,24 +154,129 @@ class GmailIMAPClient:
                     msg["id"] = str(uid)
                     messages.append(msg)
             
-            logger.info(f"📥 Fetched {len(messages)} unread messages successfully")
+            logger.info(f"📥 [{mask_email(self.email)}] Fetched {len(messages)} unread messages successfully")
             return messages
         except Exception as e:
-            logger.error(f"Error fetching unread messages: {e}")
+            logger.error(f"Error fetching unread messages for {mask_email(self.email)}: {e}")
             return []
+
+    def fetch_unread_count(self) -> int:
+        """Return the number of unread (UNSEEN) messages without fetching bodies."""
+        if not self.is_connected() and not self.connect():
+            logger.error(f"Refusing count: connection unavailable for {mask_email(self.email)}.")
+            return 0
+        try:
+            uids = self.client.search(["UNSEEN"])
+            return len(uids)
+        except Exception as e:
+            logger.error(f"Error counting unread messages for {mask_email(self.email)}: {e}")
+            return 0
+
+    def fetch_all_unread(self) -> List[Dict[str, Any]]:
+        """Alias of fetch_unread() for callers expecting this method name."""
+        return self.fetch_unread()
+
+    def _set_seen_flag(self, msg_id: Any, add: bool) -> bool:
+        """Explicitly add or remove the \\Seen flag on a message.
+
+        This is a deliberate, explicit state change - distinct from
+        fetch_unread(), which deliberately avoids ever setting \\Seen as a
+        side effect of merely reading a message. The folder is briefly
+        reselected read-write to perform the STORE command, then restored to
+        read-only afterward (in a finally block, so it's restored even if the
+        flag change itself fails) to preserve this client's normal
+        read-only-by-default posture.
+        """
+        if not self.is_connected() and not self.connect():
+            logger.error(f"Refusing flag change: connection unavailable for {mask_email(self.email)}.")
+            return False
+        try:
+            uid = int(msg_id)
+        except (TypeError, ValueError):
+            logger.error(f"Invalid message id for flag change: {msg_id!r}")
+            return False
+        try:
+            self.client.select_folder("INBOX", readonly=False)
+            try:
+                if add:
+                    self.client.add_flags([uid], [b"\\Seen"])
+                else:
+                    self.client.remove_flags([uid], [b"\\Seen"])
+            finally:
+                # Always restore read-only mode, even if the flag change above failed.
+                self.client.select_folder("INBOX", readonly=True)
+            logger.info(f"✅ [{mask_email(self.email)}] Marked message {msg_id} as {'read' if add else 'unread'}")
+            return True
+        except Exception as e:
+            logger.error(f"Error setting \\Seen={add} on message {msg_id} for {mask_email(self.email)}: {e}")
+            return False
+
+    def mark_as_read(self, msg_id: Any) -> bool:
+        """Explicitly mark a message as read. This IS a deliberate state change."""
+        return self._set_seen_flag(msg_id, add=True)
+
+    def mark_as_unread(self, msg_id: Any) -> bool:
+        """Explicitly mark a message as unread. This IS a deliberate state change."""
+        return self._set_seen_flag(msg_id, add=False)
+
+    def idle_once(self, window_seconds: float = 10.0) -> bool:
+        """Run a single bounded IDLE window (reconnecting first if needed) and,
+        if new mail is signaled, fetch it and invoke the message callback
+        immediately. Returns True if new mail was processed, False otherwise.
+
+        Unlike start_idle_listener() (which blocks forever running its own
+        loop for one account), this method returns after `window_seconds` and
+        is meant to be called repeatedly, round-robin, across several accounts
+        from a single shared thread.
+        """
+        try:
+            if not self.is_connected():
+                logger.info(f"🔄 [{mask_email(self.email)}] Re-establishing broken connection context...")
+                if not self.connect():
+                    return False
+
+            self.client.idle()
+            idle_start = time.time()
+            got_new_mail = False
+            while time.time() - idle_start < window_seconds:
+                remaining = window_seconds - (time.time() - idle_start)
+                responses = self.client.idle_check(timeout=min(5.0, max(remaining, 0.1)))
+                if responses:
+                    logger.debug(f"[{mask_email(self.email)}] IDLE activity detected: {responses}")
+                    has_new = any(resp[1] == b"EXISTS" for resp in responses if len(resp) > 1)
+                    if has_new:
+                        logger.info(f"🔔 [{mask_email(self.email)}] New email signal identified inside idle window.")
+                        got_new_mail = True
+                        break
+            self.client.idle_done()
+
+            if got_new_mail:
+                unread_messages = self.fetch_unread()
+                if unread_messages and self._on_message_callback:
+                    self._on_message_callback(unread_messages)
+            return got_new_mail
+
+        except (socket.timeout, socket.error, Exception) as err:
+            logger.warning(f"⚠️ [{mask_email(self.email)}] Network drop detected during idle window: {err}")
+            try:
+                self.client.idle_done()
+            except:
+                pass
+            self.disconnect()
+            return False
 
     def start_idle_listener(self, callback: Callable[[List[Any]], Any]):
         """Runs the continuous IMAP IDLE real-time event pipeline."""
         self._on_message_callback = callback
         self._running = True
         
-        logger.info("📡 Starting IMAP IDLE listener (with sleep/wake protection)...")
+        logger.info(f"📡 [{mask_email(self.email)}] Starting IMAP IDLE listener (with sleep/wake protection)...")
         
         while self._running:
             try:
                 # ✅ MINIMAL CHANGE: Proactively check and recover connection health on wake up
                 if not self.is_connected():
-                    logger.info("🔄 Re-establishing broken connection context...")
+                    logger.info(f"🔄 [{mask_email(self.email)}] Re-establishing broken connection context...")
                     if not self.connect():
                         time.sleep(10)
                         continue
@@ -150,7 +309,7 @@ class GmailIMAPClient:
                         self._on_message_callback(unread_messages)
 
             except (socket.timeout, socket.error, Exception) as err:
-                logger.warning(f"⚠️ Network drop detected during sleep/wake transition: {err}")
+                logger.warning(f"⚠️ [{mask_email(self.email)}] Network drop detected during sleep/wake transition: {err}")
                 try:
                     self.client.idle_done()
                 except:
@@ -189,56 +348,115 @@ class GmailIMAPClient:
             logger.error("❌ Cannot start IDLE: No message callback set.")
 
 
-def get_imap_credentials() -> Optional[Dict[str, str]]:
-    """Get IMAP credentials from environment."""
-    email = os.getenv("GMAIL_EMAIL")
-    app_password = os.getenv("GMAIL_APP_PASSWORD")
-    
-    if not email or not app_password:
+def get_all_imap_credentials() -> List[Dict[str, str]]:
+    """Parse one or more comma-separated Gmail accounts from .env.
+
+    GMAIL_EMAIL and GMAIL_APP_PASSWORD are matched positionally by comma-split
+    order, e.g.:
+        GMAIL_EMAIL=john.smith@gmail.com,david.biden@gmail.com
+        GMAIL_APP_PASSWORD=app_pw_for_john,app_pw_for_david
+
+    The number of accounts actually used is capped by the current license
+    tier (see LICENSE_TIER_MAX_ACCOUNTS) - extra accounts beyond the cap are
+    dropped with a warning, keeping the first N in .env order.
+    """
+    emails_raw = os.getenv("GMAIL_EMAIL", "")
+    passwords_raw = os.getenv("GMAIL_APP_PASSWORD", "")
+    imap_server = os.getenv("GMAIL_IMAP_SERVER", "imap.gmail.com")
+
+    emails = [e.strip() for e in emails_raw.split(",") if e.strip()]
+    passwords = [p.strip() for p in passwords_raw.split(",") if p.strip()]
+
+    if not emails or not passwords:
         logger.warning("⚠️ GMAIL_EMAIL or GMAIL_APP_PASSWORD not set in .env")
-        return None
-    
-    return {
-        "email": email,
-        "app_password": app_password,
-        "imap_server": os.getenv("GMAIL_IMAP_SERVER", "imap.gmail.com"),
-    }
+        return []
 
-
-# ─── Singleton ──────────────────────────────────────────────────────────────
-
-_imap_client: Optional[GmailIMAPClient] = None
-
-
-def get_imap_client(force_reconnect: bool = False) -> Optional[GmailIMAPClient]:
-    """Get or create the global IMAP client instance."""
-    global _imap_client
-    
-    if force_reconnect or _imap_client is None:
-        if _imap_client:
-            try:
-                _imap_client.disconnect()
-            except:
-                pass
-        creds = get_imap_credentials()
-        if not creds:
-            return None
-        
-        _imap_client = GmailIMAPClient(
-            email=creds["email"],
-            app_password=creds["app_password"],
-            imap_server=creds["imap_server"]
+    if len(emails) != len(passwords):
+        logger.error(
+            f"❌ GMAIL_EMAIL has {len(emails)} address(es) but GMAIL_APP_PASSWORD has "
+            f"{len(passwords)} password(s) - they must be comma-separated 1:1 in the "
+            "same order. Refusing to guess pairings; only using the safely-matched prefix."
         )
-    
-    return _imap_client
+        n = min(len(emails), len(passwords))
+        emails, passwords = emails[:n], passwords[:n]
+
+    max_accounts = _get_license_max_accounts()
+    if len(emails) > max_accounts:
+        dropped = [mask_email(e) for e in emails[max_accounts:]]
+        logger.warning(
+            f"⚠️ {len(emails)} Gmail account(s) configured in .env, but your current "
+            f"license tier allows a maximum of {max_accounts}. Using the first "
+            f"{max_accounts} account(s) in .env order; ignoring: {', '.join(dropped)}"
+        )
+        emails = emails[:max_accounts]
+        passwords = passwords[:max_accounts]
+
+    return [
+        {"email": e, "app_password": p, "imap_server": imap_server}
+        for e, p in zip(emails, passwords)
+    ]
+
+
+def get_imap_credentials() -> Optional[Dict[str, str]]:
+    """Backward-compatible: returns just the first configured account's credentials."""
+    creds = get_all_imap_credentials()
+    return creds[0] if creds else None
+
+
+# ─── Multi-account registry ────────────────────────────────────────────────
+
+_imap_clients: Dict[str, "GmailIMAPClient"] = {}  # keyed by real email address
+
+
+def get_imap_clients(force_reconnect: bool = False) -> List["GmailIMAPClient"]:
+    """Get or create IMAP clients for every configured (license-permitted) account."""
+    global _imap_clients
+
+    if force_reconnect:
+        reset_imap_clients()
+
+    if not _imap_clients:
+        for creds in get_all_imap_credentials():
+            _imap_clients[creds["email"]] = GmailIMAPClient(
+                email=creds["email"],
+                app_password=creds["app_password"],
+                imap_server=creds["imap_server"],
+            )
+        if _imap_clients:
+            logger.info(
+                f"📇 Configured {len(_imap_clients)} Gmail account(s): "
+                + ", ".join(mask_email(e) for e in _imap_clients)
+            )
+
+    return list(_imap_clients.values())
+
+
+def get_imap_client(email: Optional[str] = None, force_reconnect: bool = False) -> Optional["GmailIMAPClient"]:
+    """Backward-compatible single-client accessor.
+
+    - If `email` is given, returns that specific account's client.
+    - Otherwise returns the first configured account's client (legacy
+      single-account callers keep working unchanged).
+    """
+    clients = get_imap_clients(force_reconnect=force_reconnect)
+    if not clients:
+        return None
+    if email:
+        return _imap_clients.get(email)
+    return clients[0]
+
+
+def reset_imap_clients():
+    """Reset all IMAP client state."""
+    global _imap_clients
+    for client in _imap_clients.values():
+        try:
+            client.stop()
+        except:
+            pass
+    _imap_clients = {}
 
 
 def reset_imap_client():
-    """Reset the global IMAP client state."""
-    global _imap_client
-    if _imap_client:
-        try:
-            _imap_client.stop()
-        except:
-            pass
-        _imap_client = None
+    """Backward-compatible alias for reset_imap_clients()."""
+    reset_imap_clients()

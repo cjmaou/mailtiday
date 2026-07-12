@@ -5,6 +5,7 @@ import os
 import sys
 import signal
 import threading
+import time
 import asyncio  # ✅ Required for the thread's event loop
 from dotenv import load_dotenv
 
@@ -132,6 +133,15 @@ def main():
     
     try:
         gmail_manager.start_idle()
+        logger.info("✅ Listening for new emails (round-robin IDLE thread running). Press Ctrl+C to stop.")
+        # start_idle() now launches a background daemon thread and returns
+        # immediately (needed so it can round-robin across multiple accounts
+        # from one thread instead of blocking on a single account forever).
+        # Without something keeping the main thread alive, the process would
+        # reach the end of main() and exit immediately, taking the daemon
+        # IDLE thread down with it. This loop is that keep-alive.
+        while True:
+            time.sleep(60)
     except KeyboardInterrupt:
         pass
 
