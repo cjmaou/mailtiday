@@ -120,14 +120,14 @@ class GmailAccountManager:
         self.process_pending_emails()
 
     def _heal_corrupted_trackers(self):
-        """Finds and repairs blank/corrupted tracking state files to clear JSON decode errors."""
+        """Finds, initializes, and repairs tracking state files to prevent execution failures."""
         try:
             # Explicitly target your true cache directory path inside WSL
             base_data_path = Path.home() / ".gmail_agent" / "cache"
-            if not base_data_path.exists():
-                base_data_path = Path("data")
+            
+            # Make sure the target directory exists first
+            base_data_path.mkdir(parents=True, exist_ok=True)
 
-            # Monitored tracker and cache configuration structures
             tracker_files = ["processed_emails.json", "history.json", "sender_cache.json", "tracker_email.json"]
             
             logger.info(f"🔎 Checking tracking state integrity inside directory: {base_data_path}")
@@ -135,21 +135,22 @@ class GmailAccountManager:
             for file_name in tracker_files:
                 target_file = base_data_path / file_name
                 
-                if target_file.exists():
-                    size = target_file.stat().st_size
-                    logger.info(f"📁 Tracker found: {file_name} ({size} bytes) -> Status: Loaded successfully")
-                    
-                    if size == 0:
+                # Force initialize the file if it doesn't exist at all or is 0 bytes
+                if not target_file.exists() or target_file.stat().st_size == 0:
+                    if not target_file.exists():
+                        logger.info(f"✨ Initializing missing tracking file: {file_name}")
+                    else:
                         logger.warning(f"🛠️ Found corrupted 0-byte state file: {target_file}. Repairing structural integrity...")
-                        fallback_structure = {}
-                        with open(target_file, "w", encoding="utf-8") as f:
-                            json.dump(fallback_structure, f)
+                    
+                    # tracker_email.json matches the dictionary schema layout {"emails": {}}
+                    fallback_structure = {"emails": {}} if file_name == "tracker_email.json" else {}
+                    with open(target_file, "w", encoding="utf-8") as f:
+                        json.dump(fallback_structure, f, indent=2)
                 else:
-                    logger.debug(f"ℹ️ Tracker file not present yet: {file_name}")
+                    logger.info(f"📁 Tracker found: {file_name} ({target_file.stat().st_size} bytes) -> Status: Loaded successfully")
 
         except Exception as e:
             logger.error(f"❌ Error during tracker validation loop: {e}")
-
 
     def _ensure_clients(self):
         """(Re)build the client registry if it's empty, e.g. after a reset."""
