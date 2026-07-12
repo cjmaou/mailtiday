@@ -1,5 +1,5 @@
 # gmail/settings.py
-"""Settings - Load from .env file."""
+"""Settings - Load from .env file and Secure Vault."""
 
 import os
 from pathlib import Path
@@ -7,16 +7,6 @@ from typing import Optional
 from dotenv import load_dotenv
 from pydantic_settings import BaseSettings
 from pydantic import ConfigDict
-
-load_dotenv()
-
-
-def get_project_name() -> str:
-    """
-    Get the project name from the current working directory.
-    """
-    return Path.cwd().name
-
 
 class Settings(BaseSettings):
     """Application settings with environment variable support."""
@@ -29,7 +19,7 @@ class Settings(BaseSettings):
     )
     
     # ─── Application Name ──────────────────────────────────────────────────
-    APP_NAME: str = get_project_name()
+    APP_NAME: str = "gmail_agent"  # Default fallback if directory changes
     APP_NAME_OVERRIDE: Optional[str] = None
     
     # ─── Base Directory ────────────────────────────────────────────────────
@@ -107,7 +97,6 @@ class Settings(BaseSettings):
     @property
     def log_file(self) -> Path:
         """Get the log file path in user's home."""
-        # Use log_name from .env if set, otherwise use app_name
         log_filename = self.log_name if self.log_name else f'{self.app_name}.log'
         return self.logs_dir / log_filename
     
@@ -169,16 +158,32 @@ class Settings(BaseSettings):
         return self.base_dir / 'license.json'
 
 
-# ─── Singleton ──────────────────────────────────────────────────────────────
+# ─── Singleton & Unified Factory ─────────────────────────────────────────────
 
 _settings: Optional[Settings] = None
 
 
 def get_settings() -> Settings:
-    """Get the global settings instance."""
+    """Get the global settings instance, performing a unified environment load."""
     global _settings
     
     if _settings is None:
+        # 1. First ingest standard .env variables
+        load_dotenv()
+        
+        # 2. Synchronously intercept and unlock vault keys on the main thread
+        try:
+            from utils.secrets_vault import _load_vault_blob
+            vault_secrets = _load_vault_blob(force_reload=True)
+            
+            if vault_secrets:
+                # Mirror keys straight into os.environ for Pydantic and downstream config files
+                for key, val in vault_secrets.items():
+                    if val:
+                        os.environ[key] = str(val)
+        except Exception:
+            pass
+
         _settings = Settings()
     
     return _settings

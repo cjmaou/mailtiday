@@ -16,15 +16,9 @@ try:
 except ImportError:
     CreditCardAgent = None
 
-try:
-    from notes import NotesAgent
-except ImportError:
-    NotesAgent = None
-
 from utils.llm_utils import LLMClient
 from utils.scheduler import (
     AgentScheduler,
-    create_process_notes_task,
     create_process_receipts_task,
 )
 
@@ -53,10 +47,8 @@ class MasterOrchestrator:
         self.llm_client = LLMClient(settings)
 
         # ── Other agents ──
-        self.notes_agent:       Optional[Any] = None
         self.credit_card_agent: Optional[Any] = None
 
-        self._initialize_notes_agent()
         self._initialize_credit_card_agent()
 
         # ── Multi-account Gmail manager ──
@@ -76,7 +68,6 @@ class MasterOrchestrator:
         
         logger.info("Master Agent initialised")
         logger.info(f"  gmail_manager  : {self.gmail_manager is not None} ({account_count} accounts)")
-        logger.info(f"  notes_agent    : {self.notes_agent is not None}")
         logger.info(f"  credit_card_agent: {self.credit_card_agent is not None}")
 
         self.scheduler = AgentScheduler(self)
@@ -107,17 +98,6 @@ class MasterOrchestrator:
             logger.error(f"GmailAccountManager init failed: {e}", exc_info=True)
             self.gmail_manager = None
 
-    def _initialize_notes_agent(self):
-        if NotesAgent is None:
-            logger.info("NotesAgent not available (module not found)")
-            return
-        try:
-            self.notes_agent = NotesAgent(self.settings, self.llm_client)
-            logger.info("✅ NotesAgent initialised")
-        except Exception as e:
-            logger.error(f"NotesAgent init failed: {e}")
-            self.notes_agent = None
-
     def _initialize_credit_card_agent(self):
         if CreditCardAgent is None:
             logger.info("CreditCardAgent not available (module not found)")
@@ -139,7 +119,6 @@ class MasterOrchestrator:
         workflow.add_node("process_command",   self._process_command)
         workflow.add_node("validate_inputs",   self._validate_inputs)
         workflow.add_node("gmail_task",        self._handle_gmail)
-        workflow.add_node("notes_task",        self._handle_notes)
         workflow.add_node("expenses_task",     self._handle_expenses)
         workflow.add_node("credit_cards_task", self._handle_credit_cards)
         workflow.add_node("generate_report",   self._generate_report)
@@ -153,7 +132,6 @@ class MasterOrchestrator:
             self._route_command,
             {
                 "gmail":        "gmail_task",
-                "notes":        "notes_task",
                 "expenses":     "expenses_task",
                 "credit_cards": "credit_cards_task",
                 "end":          "generate_report",
@@ -161,7 +139,6 @@ class MasterOrchestrator:
         )
 
         workflow.add_edge("gmail_task",        "generate_report")
-        workflow.add_edge("notes_task",        "generate_report")
         workflow.add_edge("expenses_task",     "generate_report")
         workflow.add_edge("credit_cards_task", "generate_report")
         workflow.add_edge("generate_report",   "cleanup")
@@ -191,8 +168,6 @@ class MasterOrchestrator:
             parsed["action"] = "expenses"
         elif cmd in ("expense_summary", "summary"):
             parsed["action"] = "expense_summary"
-        elif cmd in ("process_notes", "notes"):
-            parsed["action"] = "notes"
         elif cmd in ("process_emails", "emails", "gmail"):
             parsed["action"] = "gmail"
         elif cmd in ("process_credit_cards", "credit_cards", "cc"):
@@ -209,7 +184,6 @@ class MasterOrchestrator:
         action = state.get("data", {}).get("parsed_command", {}).get("action", "")
         routes = {
             "gmail":        "gmail",
-            "notes":        "notes",
             "expenses":     "expenses",
             "credit_cards": "credit_cards",
             "expense_summary": "expenses",
@@ -251,17 +225,6 @@ class MasterOrchestrator:
         except Exception as e:
             logger.error(f"GmailAccountManager.process_all error: {e}", exc_info=True)
             return {"error": str(e), "result": None}
-
-    def _handle_notes(self, state: AgentState) -> Dict:
-        logger.info("Handling Notes operation")
-        if not self.notes_agent:
-            return {"error": "Notes agent not available", "result": None}
-        try:
-            result = self.notes_agent.process_notes()
-            return {"result": result}
-        except Exception as e:
-            logger.error(f"Notes error: {e}")
-            return {"error": str(e)}
 
     def _handle_expenses(self, state: AgentState) -> Dict:
         """Handle expense operations using expense_summary module."""
@@ -385,8 +348,8 @@ class MasterOrchestrator:
             "initialized": True,
             "agents": {
                 "gmail": self.gmail_manager is not None,
-                "notes": self.notes_agent is not None,
-                "expenses": True,  # Using expense_summary module
+                "notes": False,
+                "expenses": True,
                 "credit_cards": self.credit_card_agent is not None,
             },
             "gmail_accounts": gmail_accounts,
@@ -409,18 +372,6 @@ class MasterOrchestrator:
         else:
             logger.warning("gmail_manager not available — gmail task not scheduled")
 
-        # Notes
-        if self.notes_agent and create_process_notes_task:
-            self.scheduler.add_task(
-                name="process_notes",
-                interval_minutes=1440,
-                func=create_process_notes_task(self.notes_agent),
-                enabled=True,
-            )
-            logger.info(f"Scheduled process_notes daily at {s.schedule_notes_time}")
-        else:
-            logger.warning("notes_agent not available — notes task not scheduled")
-
     def start_scheduler(self):
         self.scheduler.start()
         logger.info(f"Scheduler started with {len(self.scheduler.tasks)} tasks")
@@ -437,8 +388,6 @@ class MasterOrchestrator:
         print("=" * 60)
         print("\n EMAIL COMMANDS:")
         print("  gmail / process_emails  - Process all Gmail accounts")
-        print("\n NOTES COMMANDS:")
-        print("  process_notes           - Summarize notes from input/notes/")
         print("\n EXPENSE COMMANDS:")
         print("  process_receipts        - Scan receipts directory")
         print("  expense_summary         - Summary by month and category")

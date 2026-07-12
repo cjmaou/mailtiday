@@ -22,12 +22,16 @@
 import json
 import logging
 import os
+import subprocess
+import sys
 from typing import Dict, Optional
 
 logger = logging.getLogger(__name__)
 
 SERVICE_NAME = "gmail_agent"
 VAULT_ENTRY = "credentials"  # single JSON blob -> one OS vault prompt, not one per key
+# Add this right below the other global variable declarations at the top of utils/secrets_vault.py
+_vault_password_provided: bool = False
 
 try:
     import keyring
@@ -42,59 +46,83 @@ _cache: Optional[Dict[str, str]] = None
 _backend_ready: Optional[bool] = None
 
 
+def _get_wsl_windows_keyring_path() -> Optional[str]:
+    """Dynamically resolves the default Windows AppData Local directory path 
+    from within a WSL environment."""
+    try:
+        if os.path.exists('/proc/version'):
+            with open('/proc/version', 'r') as f:
+                if 'microsoft' in f.read().lower():
+                    username = subprocess.check_output(
+                        ["cmd.exe", "/c", "echo %USERNAME%"], 
+                        stderr=subprocess.DEVNULL
+                    ).decode().strip()
+                    if username:
+                        return f"/mnt/c/Users/{username}/AppData/Local/Python Keyring/keyring_pass.cfg"
+    except Exception:
+        pass
+    return None
+
+
 def _ensure_usable_backend() -> bool:
     """Make sure `keyring` has an actually-usable backend before we try to
-    read/write anything. On headless Linux (servers, WSL, containers, no
-    desktop session) there's no Secret Service daemon (gnome-keyring/kwallet)
-    running, so the "recommended" backend raises NoKeyringError. Fall back to
-    keyrings.alt's password-protected ENCRYPTED FILE backend in that case -
-    it behaves like a portable vault file with a master password, which is
-    exactly the "prompt vault password once" experience wanted here, and
-    doesn't depend on any desktop session being present.
-    """
-    global _backend_ready
-    if _backend_ready is not None:
+    read/write anything."""
+    global _backend_ready, _vault_password_provided
+    if _backend_ready is not None and _vault_password_provided:
         return _backend_ready
 
     if not _KEYRING_AVAILABLE:
         _backend_ready = False
-        logger.warning(
-            "⚠️ 'keyring' package not installed - secrets will fall back to "
-            ".env/environment variables. Run: pip install keyring"
-        )
         return False
 
     try:
-        # A harmless probe: get_password() on a nonexistent entry returns
-        # None if the backend works, or raises NoKeyringError if there's no
-        # backend at all.
+        from keyrings.alt.file import EncryptedKeyring
+        current_kr = keyring.get_keyring()
+        
+        if isinstance(current_kr, EncryptedKeyring) or "EncryptedKeyring" in type(current_kr).__name__:
+            wsl_windows_path = _get_wsl_windows_keyring_path()
+            if wsl_windows_path:
+                os.makedirs(os.path.dirname(wsl_windows_path), exist_ok=True)
+                current_kr.file_path = wsl_windows_path
+            
+            # Use process-level gate so we never issue double prompts
+            if not getattr(current_kr, "keyring_key", None) and not _vault_password_provided:
+                import getpass
+                print("🔐 [Vault Lock] Initializing Secure Vault Context...")
+                password = getpass.getpass("Please enter password for encrypted keyring: ")
+                current_kr.keyring_key = password
+                _vault_password_provided = True
+
+            _backend_ready = True
+            return True
+    except Exception:
+        pass
+    
+    # Mirror the same check inside the fallback block just below it
+    try:
         keyring.get_password(SERVICE_NAME, "__probe__")
         _backend_ready = True
         return True
     except NoKeyringError:
         try:
             from keyrings.alt.file import EncryptedKeyring
-            keyring.set_keyring(EncryptedKeyring())
-            logger.info(
-                "🔐 No OS Secret Service session found (common on headless "
-                "Linux/servers/WSL) - using a password-protected encrypted "
-                "vault file instead (keyrings.alt). You'll be asked to set a "
-                "master password the first time, and to enter it on every "
-                "subsequent run."
-            )
+            encrypted_kr = EncryptedKeyring()
+            
+            wsl_windows_path = _get_wsl_windows_keyring_path()
+            if wsl_windows_path:
+                os.makedirs(os.path.dirname(wsl_windows_path), exist_ok=True)
+                encrypted_kr.file_path = wsl_windows_path
+
+            if not getattr(encrypted_kr, "keyring_key", None) and not _vault_password_provided:
+                import getpass
+                password = getpass.getpass("Please enter password for encrypted keyring: ")
+                encrypted_kr.keyring_key = password
+                _vault_password_provided = True
+
+            keyring.set_keyring(encrypted_kr)
             _backend_ready = True
             return True
         except ImportError:
-            print(
-                "\n❌ No usable keyring backend found, and 'keyrings.alt' isn't installed.\n"
-                "   This happens on headless Linux/servers/WSL with no Secret Service "
-                "daemon (gnome-keyring/kwallet) running.\n\n"
-                "   Fix:\n"
-                "     pip install keyrings.alt\n\n"
-                "   This adds a password-protected encrypted vault FILE as a fallback "
-                "backend - you'll set a master password once, then enter it on each run, "
-                "same idea as a native OS vault but works without a desktop session.\n"
-            )
             _backend_ready = False
             return False
 
@@ -111,9 +139,7 @@ def _backend_name() -> str:
 
 
 def _load_vault_blob(force_reload: bool = False) -> Dict[str, str]:
-    """Read the single JSON credential blob from the OS vault. Cached in
-    memory after the first read so the vault is only unlocked once per
-    process, even if get_secret() is called many times."""
+    """Read the single JSON credential blob from the OS vault."""
     global _cache
     if _cache is not None and not force_reload:
         return _cache
@@ -144,9 +170,7 @@ def _load_vault_blob(force_reload: bool = False) -> Dict[str, str]:
 
 
 def get_secret(name: str, default: Optional[str] = None) -> Optional[str]:
-    """Get a secret by name. Checks the OS vault first; falls back to
-    .env/environment only if the vault doesn't have it (and warns, since
-    that fallback path is exactly what the vault exists to avoid)."""
+    """Get a secret by name."""
     vault = _load_vault_blob()
     if name in vault and vault[name]:
         return vault[name]
@@ -163,12 +187,7 @@ def get_secret(name: str, default: Optional[str] = None) -> Optional[str]:
 
 
 def setup_vault():
-    """Interactive one-time setup. Prompts for each credential and writes
-    them as a single JSON blob into the OS-native vault (or the
-    keyrings.alt encrypted-file fallback on headless systems). Truly secret
-    fields (passwords, tokens, keys) are hidden via getpass; non-secret
-    identifiers (email address, Telegram user ID) use a normal visible
-    prompt so it's clear your keystrokes are being received."""
+    """Interactive one-time setup."""
     import getpass
 
     if not _KEYRING_AVAILABLE:
@@ -176,7 +195,7 @@ def setup_vault():
         return
 
     if not _ensure_usable_backend():
-        return  # _ensure_usable_backend() already printed a clear explanation
+        return
 
     print("🔐 Gmail Agent - Secure Credential Setup")
     print(f"Backend in use: {_backend_name()}")
@@ -185,7 +204,6 @@ def setup_vault():
 
     blob = dict(_load_vault_blob(force_reload=True))
 
-    # (label, key, hidden?)
     prompts = [
         ("Gmail address(es), comma-separated if you have multiple", "GMAIL_EMAIL", False),
         ("Gmail app password(s), comma-separated, matching the emails above 1:1", "GMAIL_APP_PASSWORD", True),
@@ -231,12 +249,7 @@ def _mask_value(value: str) -> str:
 
 
 def show_vault(reveal: bool = False):
-    """Print what's currently stored in the vault. Masked by default
-    (e.g. `jo***********rd`) so it's safe to have on screen; pass
-    reveal=True to see full values. Either way, this is for checking on
-    YOUR OWN screen - don't paste --reveal output anywhere, including into
-    a chat with an AI assistant, which is the whole reason this vault
-    exists in the first place."""
+    """Print what's currently stored in the vault."""
     if not _KEYRING_AVAILABLE:
         print("❌ The 'keyring' package isn't installed.")
         return

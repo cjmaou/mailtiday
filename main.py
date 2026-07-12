@@ -6,11 +6,7 @@ import sys
 import signal
 import threading
 import time
-import asyncio  # ✅ Required for the thread's event loop
-from dotenv import load_dotenv
-
-load_dotenv()
-
+import asyncio  
 from utils.privacy import install_privacy_filter, mask_email
 
 _master_orchestrator = None
@@ -40,11 +36,7 @@ def _configure_logging(settings=None, service_mode: bool = False):
     ))
     root_logger.addHandler(console_handler)
 
-    # ─── Silencing External Polling Frameworks ───────────────────────
-    # Silence HTTPX request logs (like POST /getUpdates "HTTP/1.1 200 OK")
     logging.getLogger("httpx").setLevel(logging.WARNING)
-    
-    # Silence internal python-telegram-bot connection tracking
     logging.getLogger("telegram").setLevel(logging.WARNING)
     logging.getLogger("telegram.ext").setLevel(logging.WARNING)
 
@@ -55,10 +47,6 @@ def signal_handler(sig, frame):
     global _master_orchestrator, _shutdown_requested
 
     if _shutdown_requested:
-        # Second Ctrl+C: the user wants out NOW. A background job (e.g. a
-        # still-running local-LLM classification pass with no cooperative
-        # cancellation point) may never finish on its own - don't make them
-        # wait for it.
         print("\n🛑 Force exiting immediately (second interrupt received)...")
         os._exit(1)
 
@@ -70,26 +58,13 @@ def signal_handler(sig, frame):
         except:
             pass
 
-    # ✅ concurrent.futures.ThreadPoolExecutor - which asyncio.to_thread()
-    # uses via the default executor - registers an atexit hook that BLOCKS
-    # interpreter shutdown until every submitted task completes. If a
-    # /check_email command is still mid-flight (classifying up to 50 emails
-    # via a local LLM, with no way to cooperatively cancel that work),
-    # sys.exit() would sit waiting on that hook forever - which is exactly
-    # why repeated Ctrl+C previously did nothing. os._exit() skips Python's
-    # cleanup machinery (atexit hooks included) for an immediate, real exit,
-    # after we've already made a best-effort attempt to stop_idle() above.
     os._exit(0)
 
 
 def run_telegram_bot(tg_agent):
-    """Thread target worker loop that establishes a valid event loop context."""
     try:
-        # ✅ Create and establish a fresh asynchronous event loop inside this specific subthread
         loop = asyncio.new_event_loop()
         asyncio.set_event_loop(loop)
-        
-        # ✅ Run the initialization and polling runner within the new loop context
         loop.run_until_complete(tg_agent.start())
     except Exception as e:
         logging.getLogger(__name__).error(f"Telegram client engine thread crash: {e}")
@@ -98,13 +73,15 @@ def run_telegram_bot(tg_agent):
 def main():
     global _master_orchestrator, _telegram_agent
     
+    # Trigger loading sequence: locks foreground thread, handles getpass, and maps to os.environ
     from gmail.settings import get_settings
     settings = get_settings()
-    _configure_logging(settings)
     
+    _configure_logging(settings)
     logger = logging.getLogger("main")
     logger.info("Initializing Workspace Orchestration Platforms...")
 
+    from utils.secrets_vault import get_secret
     from master_orchestrator import MasterOrchestrator
     from telegram_agent import TelegramAgent
     
@@ -119,13 +96,6 @@ def main():
         logger.error("❌ Gmail connection context not established. Verify setup credentials.")
         return
 
-    try:
-        from utils.secrets_vault import get_secret
-    except ImportError:
-        def get_secret(name, default=None):
-            return os.getenv(name, default)
-
-    # Look up environment parameters for tokens
     token = get_secret("TELEGRAM_BOT_TOKEN") or getattr(settings, 'telegram_token', None)
     user_id = get_secret("TELEGRAM_USER_ID") or getattr(settings, 'telegram_user_id', None)
     
@@ -137,7 +107,6 @@ def main():
         _telegram_agent = TelegramAgent(settings, _master_orchestrator)
         _telegram_agent.gmail_manager = gmail_manager
         
-        # Deploy Telegram polling inside a daemon subthread worker loop
         tg_thread = threading.Thread(target=run_telegram_bot, args=(_telegram_agent,), daemon=True)
         tg_thread.start()
         logger.info("✅ Telegram bot active and monitoring commands.")
@@ -163,12 +132,6 @@ def main():
     try:
         gmail_manager.start_idle()
         logger.info("✅ Listening for new emails (round-robin IDLE thread running). Press Ctrl+C to stop.")
-        # start_idle() now launches a background daemon thread and returns
-        # immediately (needed so it can round-robin across multiple accounts
-        # from one thread instead of blocking on a single account forever).
-        # Without something keeping the main thread alive, the process would
-        # reach the end of main() and exit immediately, taking the daemon
-        # IDLE thread down with it. This loop is that keep-alive.
         while True:
             time.sleep(60)
     except KeyboardInterrupt:

@@ -210,18 +210,14 @@ class PromptManager:
     
     def _load_all_bank_templates(self):
         """Load and decrypt all bank templates from config/*.enc (except special files)."""
-        # Special files that are NOT templates
         special_files = {"categories.enc", "lookup.enc", "fallback.enc", "categories.yaml", "prompt_new.txt"}
-        
-        # Look for all .enc files in config_dir
         enc_files = list(self.config_dir.glob("*.enc"))
         
         for enc_path in enc_files:
-            # Skip special files
             if enc_path.name in special_files:
                 continue
             
-            template_id = enc_path.stem  # e.g., "100" from "100.enc"
+            template_id = enc_path.stem
             decrypted = self._decrypt_file(enc_path)
             if decrypted:
                 try:
@@ -232,24 +228,9 @@ class PromptManager:
                     logger.error(f"Failed to parse template {enc_path.name}: {e}")
     
     def _is_valid_fallback_template(self, text: Optional[str]) -> bool:
-        """Guard against fallback.enc accidentally holding a JSON rules/catalog
-        entry instead of a natural-language prompt (e.g. a stray bank-template
-        dict) - if that gets loaded verbatim it gets sent to the LLM as the
-        prompt, which produces garbage classifications (the model just echoes
-        the JSON structure back).
-
-        Note: this template does NOT need to contain {sender}/{subject}/{body}
-        placeholders - those are optional (see _fill_template_placeholders,
-        which only substitutes them if present). The actual email content is
-        appended separately downstream in classify.py's context_data, so a
-        static rules/instructions document with no placeholders at all is
-        completely valid here.
-        """
         if not text or not text.strip():
             return False
 
-        # Reject anything that parses as JSON with catalog-shaped keys - that's
-        # config data, not a prompt.
         stripped = text.strip()
         if stripped.startswith("{"):
             try:
@@ -262,7 +243,7 @@ class PromptManager:
                     )
                     return False
             except (json.JSONDecodeError, ValueError):
-                pass  # not JSON, fine - templates are plain text
+                pass
 
         return True
 
@@ -283,32 +264,18 @@ class PromptManager:
                     logger.error(
                         f"❌ {resolved_path} contains an invalid/corrupted prompt (see above). "
                         "Using the built-in default in memory instead so classification "
-                        f"keeps working, but {resolved_path} is NOT being overwritten. "
-                        "Fix it with: manager.set_fallback_prompt(<correct natural-language template>)"
+                        f"keeps working, but {resolved_path} is NOT being overwritten."
                     )
                     self._fallback_prompt = self._get_default_fallback()
                     return
             else:
-                # File exists but couldn't be decrypted - almost always means the
-                # encryption key changed (e.g. ENCRYPTION_KEY not set in .env, so a
-                # new random key was generated this run) rather than the file being
-                # genuinely absent. DO NOT overwrite it: that would silently and
-                # permanently destroy whatever real prompt is encrypted inside it,
-                # every single time the key doesn't match. Use the default in
-                # memory only, and make noise about it.
                 logger.error(
-                    f"❌ {resolved_path} EXISTS but failed to decrypt - this almost always "
-                    "means the encryption key used to read it doesn't match the key it "
-                    "was written with (e.g. ENCRYPTION_KEY/PROMPT_ENCRYPTION_KEY is not "
-                    "set in .env, so a new random key is generated on every restart). "
-                    f"Refusing to overwrite {resolved_path} - your real prompt may still be "
-                    "recoverable if you find the correct key. Using the built-in default "
-                    "in memory for now so classification keeps working."
+                    f"❌ {resolved_path} EXISTS but failed to decrypt - key mismatch. "
+                    "Using the built-in default in memory for now so classification keeps working."
                 )
                 self._fallback_prompt = self._get_default_fallback()
                 return
         
-        # fallback.enc genuinely doesn't exist yet - safe to create the default.
         logger.warning(f"⚠️ {resolved_path} not found, creating default...")
         self._save_fallback_prompt(self._get_default_fallback())
     
@@ -332,12 +299,13 @@ Subject: {subject}
 Body: {body}
 """
 
-    def _extract_domain(self, email_address: str) -> str:
-        """Extract domain from email address."""
+    def _extract_domain(self, email_address: str) -> Optional[str]:
+        """Safely extract domain from an email address without triggering error logs or crashes."""
+        if not email_address or not isinstance(email_address, str):
+            return None
+            
         match = re.search(r"@([\w.-]+)", email_address.lower())
-        if not match:
-            raise ValueError(f"Malformed sender address: {email_address}")
-        return match.group(1)
+        return match.group(1) if match else None
 
     def _get_bank_template(self, template_id: str) -> dict:
         """Get a bank template (from memory cache)."""
@@ -348,28 +316,30 @@ Body: {body}
     # ─── PUBLIC METHODS ──────────────────────────────────────────────────
 
     def compose_prompt(self, sender_email: str, email_body: str, subject: str = "") -> dict:
-        """Compose prompt using bank template or fallback."""
-        # 1. Try bank-specific prompt
-        try:
-            domain = self._extract_domain(sender_email)
-            template_id = self._lookup_table.get(domain)
-            
-            if template_id:
-                template = self._get_bank_template(template_id)
-                system_prompt, user_prompt = self._build_bank_prompt(template, domain, email_body)
-                logger.info(f"🏦 Using bank template: {template.get('name', template_id)}")
-                return {
-                    "system": system_prompt,
-                    "user": user_prompt,
-                    "source": "bank",
-                    "bank_name": template.get('name', template_id),
-                    "template_id": template_id
-                }
-        except Exception as e:
-            logger.warning(f"Bank prompt failed: {e}")
+        """Compose prompt using bank template or fallback seamlessly."""
+        # Clean down any raw header data to insulate from extraction artifacts
+        sender_email = sender_email.strip() if isinstance(sender_email, str) else ""
         
-        # 2. Use fallback prompt
-        logger.info(f"📝 Using fallback prompt")
+        if sender_email:
+            domain = self._extract_domain(sender_email)
+            if domain:
+                template_id = self._lookup_table.get(domain)
+                if template_id:
+                    try:
+                        template = self._get_bank_template(template_id)
+                        system_prompt, user_prompt = self._build_bank_prompt(template, domain, email_body)
+                        logger.info(f"🏦 Using bank template: {template.get('name', template_id)}")
+                        return {
+                            "system": system_prompt,
+                            "user": user_prompt,
+                            "source": "bank",
+                            "bank_name": template.get('name', template_id),
+                            "template_id": template_id
+                        }
+                    except Exception:
+                        pass  # Silently drop into generic configuration if data reads fault
+        
+        # Safe structural fallback sequence without firing system alerts
         system_prompt, user_prompt = self._build_fallback_prompt(sender_email, subject, email_body)
         return {
             "system": system_prompt,
@@ -403,8 +373,8 @@ Body: {body}
             
         return (
             template
-            .replace("{sender}", sender)
-            .replace("{subject}", subject)
+            .replace("{sender}", sender if sender else "unknown@domain.com")
+            .replace("{subject}", subject if subject else "(No Subject)")
             .replace("{body}", body)
         )
 
@@ -412,10 +382,6 @@ Body: {body}
         """Build prompts from fallback template."""
         template = self._fallback_prompt or self._get_default_fallback()
         if not self._is_valid_fallback_template(template):
-            logger.error(
-                "❌ In-memory fallback prompt is invalid at build time - "
-                "using built-in default instead to avoid sending garbage to the LLM."
-            )
             template = self._get_default_fallback()
         
         system_prompt = self._fill_template_placeholders(
@@ -484,12 +450,10 @@ Body: {body}
     def add_template(self, template_id: str, template_data: dict) -> bool:
         """Add or update a bank template."""
         try:
-            # Encrypt and save directly in config_dir
             template_path = self.config_dir / f"{template_id}.enc"
             json_data = json.dumps(template_data, indent=2)
             self._encrypt_file(template_path, json_data)
             
-            # Update cache
             self._bank_prompt_cache[template_id] = template_data
             logger.info(f"✅ Added/updated template: {template_id}")
             return True
@@ -504,11 +468,9 @@ Body: {body}
             if template_path.exists():
                 template_path.unlink()
             
-            # Remove from cache
             if template_id in self._bank_prompt_cache:
                 del self._bank_prompt_cache[template_id]
             
-            # Remove any mappings that use this template
             to_remove = [d for d, tid in self._lookup_table.items() if tid == template_id]
             for domain in to_remove:
                 del self._lookup_table[domain]
@@ -536,7 +498,7 @@ Body: {body}
     def set_fallback_prompt(self, prompt_text: str) -> bool:
         """Update the fallback prompt."""
         if not self._is_valid_fallback_template(prompt_text):
-            logger.error("❌ Refusing to save invalid fallback prompt (see validation error above)")
+            logger.error("❌ Refusing to save invalid fallback prompt")
             return False
         try:
             self._save_fallback_prompt(prompt_text)
@@ -574,7 +536,6 @@ def get_prompt_manager(config_dir: str = "config", encryption_key: bytes = None)
     global _prompt_manager
     
     if _prompt_manager is None:
-        # Get encryption key
         if encryption_key is None:
             try:
                 from utils.secrets_vault import get_secret
@@ -595,12 +556,6 @@ def get_prompt_manager(config_dir: str = "config", encryption_key: bytes = None)
                     from cryptography.fernet import Fernet
                     encryption_key = Fernet.generate_key()
                     logger.warning("⚠️ No encryption key found in vault or .env - using a freshly generated key")
-                    logger.warning(
-                        "   This key is NOT persisted anywhere. Every restart will generate a "
-                        "new one, and fallback.enc/categories.enc/etc encrypted under a previous "
-                        "key will fail to decrypt (see _load_fallback_prompt's handling of that "
-                        "case). Run `python -m utils.secrets_vault setup` to store a permanent key."
-                    )
         
         _prompt_manager = PromptManager(
             config_dir=config_dir,
@@ -631,10 +586,8 @@ def init_prompt_manager(config_dir: str = "config", encryption_key: bytes = None
             else:
                 from cryptography.fernet import Fernet
                 encryption_key = Fernet.generate_key()
-                logger.warning("⚠️ Using generated encryption key (not persisted - see get_prompt_manager)")
     
     manager = get_prompt_manager(config_dir, encryption_key)
-    
     stats = manager.get_stats()
     
     if stats['template_cache_size'] == 0:
@@ -661,15 +614,4 @@ def init_prompt_manager(config_dir: str = "config", encryption_key: bytes = None
         for template_id, template_data in default_templates.items():
             manager.add_template(template_id, template_data)
         
-        logger.info(f"✅ Created {len(default_templates)} default templates")
-        logger.info(f"   To add mappings: manager.add_mapping('chase.com', '200')")
-    
-    logger.info(f"\n📁 Configuration directory: {manager.config_dir}")
-    logger.info(f"   - categories.enc: {stats['categories_count']} categories")
-    logger.info(f"   - lookup.enc: {stats['lookup_size']} domain mappings")
-    logger.info(f"   - templates: {stats['template_cache_size']} bank templates")
-    logger.info(f"   - fallback.enc: {'✅' if stats['has_fallback'] else '❌'}")
-    if stats['has_fallback']:
-        logger.info(f"      📊 {stats['fallback_chars']} chars, {stats['fallback_lines']} lines")
-    
     return manager

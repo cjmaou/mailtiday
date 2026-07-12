@@ -70,7 +70,9 @@ python main.py service stop
 # Check Windows service status
 python main.py service status
 
-
+####################vault
+python -c "import keyring; keyring.set_password('gmail_agent', '__init_lock__', 'lock')"
+Please set a password for your new keyring: 
 
 
 

@@ -35,6 +35,11 @@ class _SingleAccountView:
         self._manager = manager
         self._client = client
 
+    @property
+    def service(self):
+        """Expose self as the service attribute to satisfy LangGraph nodes expecting an API handle."""
+        return self
+
     def fetch_all_unread(self):
         return self._client.fetch_all_unread()
 
@@ -87,20 +92,23 @@ class GmailAccountManager:
     def _heal_corrupted_trackers(self):
         """Finds and repairs blank/corrupted tracking state files to clear JSON decode errors."""
         try:
-            base_data_path = Path(getattr(self.settings, "data_dir", Path.home() / ".gmail_agent_data"))
+            # 1. Update to look into the correct fallback directory (~/.gmail_agent/cache)
+            base_data_path = Path(getattr(self.settings, "data_dir", Path.home() / ".gmail_agent" / "cache"))
             if not base_data_path.exists():
                 base_data_path = Path("data")
 
-            tracker_files = ["processed_emails.json", "history.json", "sender_cache.json"]
+            # 2. Add "tracker_email.json" to the monitored list
+            tracker_files = ["processed_emails.json", "history.json", "sender_cache.json", "tracker_email.json"]
             for file_name in tracker_files:
                 target_file = base_data_path / file_name
                 if target_file.exists() and target_file.stat().st_size == 0:
                     logger.warning(f"🛠️ Found corrupted 0-byte state file: {target_file}. Repairing structural integrity...")
-                    fallback_structure = {} if "cache" in file_name else []
+                    fallback_structure = {} # Both cache files and tracker_email.json use dictionary formats
                     with open(target_file, "w", encoding="utf-8") as f:
                         json.dump(fallback_structure, f)
         except Exception as e:
             logger.debug(f"Tracker healing check skipped: {e}")
+
 
     def _ensure_clients(self):
         """(Re)build the client registry if it's empty, e.g. after a reset."""
