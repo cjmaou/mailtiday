@@ -576,20 +576,31 @@ def get_prompt_manager(config_dir: str = "config", encryption_key: bytes = None)
     if _prompt_manager is None:
         # Get encryption key
         if encryption_key is None:
-            key_str = os.getenv('ENCRYPTION_KEY')
+            try:
+                from utils.secrets_vault import get_secret
+            except ImportError:
+                def get_secret(name, default=None):
+                    return os.getenv(name, default)
+
+            key_str = get_secret('ENCRYPTION_KEY')
             if key_str:
                 encryption_key = key_str.encode()
-                logger.info("🔑 Using ENCRYPTION_KEY from environment")
+                logger.info("🔑 Using ENCRYPTION_KEY from vault/environment")
             else:
-                key_str = os.getenv('PROMPT_ENCRYPTION_KEY')
+                key_str = get_secret('PROMPT_ENCRYPTION_KEY')
                 if key_str:
                     encryption_key = key_str.encode()
-                    logger.info("🔑 Using PROMPT_ENCRYPTION_KEY from environment")
+                    logger.info("🔑 Using PROMPT_ENCRYPTION_KEY from vault/environment")
                 else:
                     from cryptography.fernet import Fernet
                     encryption_key = Fernet.generate_key()
-                    logger.warning("⚠️ No encryption key found - using generated key")
-                    logger.warning(f"   Add ENCRYPTION_KEY to .env for production")
+                    logger.warning("⚠️ No encryption key found in vault or .env - using a freshly generated key")
+                    logger.warning(
+                        "   This key is NOT persisted anywhere. Every restart will generate a "
+                        "new one, and fallback.enc/categories.enc/etc encrypted under a previous "
+                        "key will fail to decrypt (see _load_fallback_prompt's handling of that "
+                        "case). Run `python -m utils.secrets_vault setup` to store a permanent key."
+                    )
         
         _prompt_manager = PromptManager(
             config_dir=config_dir,
@@ -604,17 +615,23 @@ def get_prompt_manager(config_dir: str = "config", encryption_key: bytes = None)
 def init_prompt_manager(config_dir: str = "config", encryption_key: bytes = None):
     """Initialize the prompt manager with default encrypted data."""
     if encryption_key is None:
-        key_str = os.getenv('ENCRYPTION_KEY')
+        try:
+            from utils.secrets_vault import get_secret
+        except ImportError:
+            def get_secret(name, default=None):
+                return os.getenv(name, default)
+
+        key_str = get_secret('ENCRYPTION_KEY')
         if key_str:
             encryption_key = key_str.encode()
         else:
-            key_str = os.getenv('PROMPT_ENCRYPTION_KEY')
+            key_str = get_secret('PROMPT_ENCRYPTION_KEY')
             if key_str:
                 encryption_key = key_str.encode()
             else:
                 from cryptography.fernet import Fernet
                 encryption_key = Fernet.generate_key()
-                logger.warning("⚠️ Using generated encryption key")
+                logger.warning("⚠️ Using generated encryption key (not persisted - see get_prompt_manager)")
     
     manager = get_prompt_manager(config_dir, encryption_key)
     

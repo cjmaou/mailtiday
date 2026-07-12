@@ -19,6 +19,16 @@ load_dotenv()
 logger = logging.getLogger(__name__)
 
 try:
+    from utils.secrets_vault import get_secret
+except ImportError:
+    # Vault module unavailable for some reason - fall back to plain env vars
+    # rather than crash the whole client (with a loud warning so it's obvious
+    # this fallback is happening).
+    def get_secret(name: str, default: Optional[str] = None) -> Optional[str]:
+        logger.warning(f"⚠️ utils.secrets_vault unavailable - reading {name} from .env/environment instead of the OS vault")
+        return os.getenv(name, default)
+
+try:
     from utils.privacy import mask_email
 except ImportError:
     def mask_email(addr: str) -> str:
@@ -386,8 +396,8 @@ def get_all_imap_credentials() -> List[Dict[str, str]]:
     tier (see LICENSE_TIER_MAX_ACCOUNTS) - extra accounts beyond the cap are
     dropped with a warning, keeping the first N in .env order.
     """
-    emails_raw = os.getenv("GMAIL_EMAIL", "")
-    passwords_raw = os.getenv("GMAIL_APP_PASSWORD", "")
+    emails_raw = get_secret("GMAIL_EMAIL", "") or ""
+    passwords_raw = get_secret("GMAIL_APP_PASSWORD", "") or ""
     imap_server = os.getenv("GMAIL_IMAP_SERVER", "imap.gmail.com")
 
     emails = [e.strip() for e in emails_raw.split(",") if e.strip()]

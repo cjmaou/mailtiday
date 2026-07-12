@@ -119,9 +119,15 @@ def main():
         logger.error("❌ Gmail connection context not established. Verify setup credentials.")
         return
 
+    try:
+        from utils.secrets_vault import get_secret
+    except ImportError:
+        def get_secret(name, default=None):
+            return os.getenv(name, default)
+
     # Look up environment parameters for tokens
-    token = os.getenv("TELEGRAM_BOT_TOKEN") or getattr(settings, 'telegram_token', None)
-    user_id = os.getenv("TELEGRAM_USER_ID") or getattr(settings, 'telegram_user_id', None)
+    token = get_secret("TELEGRAM_BOT_TOKEN") or getattr(settings, 'telegram_token', None)
+    user_id = get_secret("TELEGRAM_USER_ID") or getattr(settings, 'telegram_user_id', None)
     
     if token:
         settings.telegram_token = token
