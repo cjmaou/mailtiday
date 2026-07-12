@@ -7,6 +7,7 @@ import time
 import logging
 import email
 import socket
+import threading
 from email.header import decode_header
 from typing import Optional, Dict, List, Callable, Any
 
@@ -73,6 +74,15 @@ class GmailIMAPClient:
         self._running = False
         self._on_message_callback: Optional[Callable] = None
         self._pending_notification = False  # Flag for new email detection
+        # IMAPClient/its socket is NOT thread-safe. The round-robin IDLE loop
+        # (idle_once) and any on-demand call (e.g. a Telegram command
+        # triggering process_pending_emails) both use this same connection.
+        # Without serializing them, an on-demand command can get sent to the
+        # server while the connection is mid-IDLE (a special server-side mode
+        # where the ONLY valid input is DONE), corrupting the exchange and
+        # hanging forever with no exception ever raised. This lock guarantees
+        # only one logical IMAP operation touches the socket at a time.
+        self._lock = threading.RLock()
     
 
     def set_message_callback(self, callback: Callable[[List[Any]], Any]):
@@ -82,95 +92,99 @@ class GmailIMAPClient:
 
     def connect(self) -> bool:
         """Connect to Gmail IMAP server with low-level socket timeouts and keep-alives."""
-        logger.debug(f"🔌 Connecting to {self.imap_server} as {mask_email(self.email)}")
-        try:
-            # Enforce global timeout context window during synchronization handshakes
-            socket.setdefaulttimeout(30.0)
-            
-            self.client = IMAPClient(self.imap_server, ssl=True)
-            
-            # Enable low-level keep-alives on connection socket descriptor maps
-            sock = self.client._imap.sock
-            if sock:
-                # ✅ Critical for sleep/wake recovery: socket.setdefaulttimeout()
-                # above only affects sockets created afterward, and isn't reliably
-                # honored by every blocking read this library does internally
-                # (e.g. waiting for the "+ idling" ack in idle(), or the tagged
-                # response in idle_done()). After a real OS sleep/wake cycle the
-                # TCP connection can end up half-alive - locally it looks fine,
-                # but no bytes will ever arrive again - and without an explicit
-                # socket-level timeout that blocking read hangs forever with no
-                # exception raised, so the existing reconnect-on-error logic
-                # never gets a chance to fire. Setting the timeout directly on
-                # this socket object guarantees every send/recv on it is bounded.
-                sock.settimeout(30.0)
-                sock.setsockopt(socket.SOL_SOCKET, socket.SO_KEEPALIVE, 1)
-                if hasattr(socket, "IPPROTO_TCP"):
-                    if hasattr(socket, "TCP_KEEPIDLE"):
-                        sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_KEEPIDLE, 60)
-                    if hasattr(socket, "TCP_KEEPINTVL"):
-                        sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_KEEPINTVL, 10)
-                    if hasattr(socket, "TCP_KEEPCNT"):
-                        sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_KEEPCNT, 3)
+        with self._lock:
+            logger.debug(f"🔌 Connecting to {self.imap_server} as {mask_email(self.email)}")
+            try:
+                # Enforce global timeout context window during synchronization handshakes
+                socket.setdefaulttimeout(30.0)
+                
+                self.client = IMAPClient(self.imap_server, ssl=True)
+                
+                # Enable low-level keep-alives on connection socket descriptor maps
+                sock = self.client._imap.sock
+                if sock:
+                    # ✅ Critical for sleep/wake recovery: socket.setdefaulttimeout()
+                    # above only affects sockets created afterward, and isn't reliably
+                    # honored by every blocking read this library does internally
+                    # (e.g. waiting for the "+ idling" ack in idle(), or the tagged
+                    # response in idle_done()). After a real OS sleep/wake cycle the
+                    # TCP connection can end up half-alive - locally it looks fine,
+                    # but no bytes will ever arrive again - and without an explicit
+                    # socket-level timeout that blocking read hangs forever with no
+                    # exception raised, so the existing reconnect-on-error logic
+                    # never gets a chance to fire. Setting the timeout directly on
+                    # this socket object guarantees every send/recv on it is bounded.
+                    sock.settimeout(30.0)
+                    sock.setsockopt(socket.SOL_SOCKET, socket.SO_KEEPALIVE, 1)
+                    if hasattr(socket, "IPPROTO_TCP"):
+                        if hasattr(socket, "TCP_KEEPIDLE"):
+                            sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_KEEPIDLE, 60)
+                        if hasattr(socket, "TCP_KEEPINTVL"):
+                            sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_KEEPINTVL, 10)
+                        if hasattr(socket, "TCP_KEEPCNT"):
+                            sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_KEEPCNT, 3)
 
-            self.client.login(self.email, self.app_password)
-            self.client.select_folder("INBOX", readonly=True)
-            logger.info(f"✅ Connected to Gmail IMAP: {mask_email(self.email)}")
-            return True
-        except Exception as e:
-            logger.error(f"❌ Connection error for {mask_email(self.email)}: {e}")
-            self.client = None
-            return False
+                self.client.login(self.email, self.app_password)
+                self.client.select_folder("INBOX", readonly=True)
+                logger.info(f"✅ Connected to Gmail IMAP: {mask_email(self.email)}")
+                return True
+            except Exception as e:
+                logger.error(f"❌ Connection error for {mask_email(self.email)}: {e}")
+                self.client = None
+                return False
 
     def is_connected(self) -> bool:
         """Verify connection stability via low-overhead ping framework checks."""
-        if not self.client:
-            return False
-        try:
-            self.client.noop()
-            return True
-        except Exception:
-            return False
+        with self._lock:
+            if not self.client:
+                return False
+            try:
+                self.client.noop()
+                return True
+            except Exception:
+                return False
 
     def fetch_unread(self) -> List[Dict[str, Any]]:
         """Pure read-only fetch using BODY.PEEK to keep message state intact."""
-        if not self.is_connected() and not self.connect():
-            logger.error(f"Refusing fetch: connection unavailable for {mask_email(self.email)}.")
-            return []
-            
-        try:
-            messages = []
-            uids = self.client.search(["UNSEEN"])
-            if not uids:
+        with self._lock:
+            if not self.is_connected() and not self.connect():
+                logger.error(f"Refusing fetch: connection unavailable for {mask_email(self.email)}.")
                 return []
                 
-            logger.info(f"🔎 [{mask_email(self.email)}] UNSEEN search returned {len(uids)} unread message IDs")
-            raw_responses = self.client.fetch(uids, [_PEEK_FETCH_ITEM])
-            
-            for uid, data in raw_responses.items():
-                if _PEEK_RESPONSE_KEY in data:
-                    raw_bytes = data[_PEEK_RESPONSE_KEY]
-                    msg = email.message_from_bytes(raw_bytes)
-                    msg["id"] = str(uid)
-                    messages.append(msg)
-            
-            logger.info(f"📥 [{mask_email(self.email)}] Fetched {len(messages)} unread messages successfully")
-            return messages
-        except Exception as e:
-            logger.error(f"Error fetching unread messages for {mask_email(self.email)}: {e}")
-            return []
+            try:
+                messages = []
+                uids = self.client.search(["UNSEEN"])
+                if not uids:
+                    return []
+                    
+                logger.info(f"🔎 [{mask_email(self.email)}] UNSEEN search returned {len(uids)} unread message IDs")
+                raw_responses = self.client.fetch(uids, [_PEEK_FETCH_ITEM])
+                
+                for uid, data in raw_responses.items():
+                    if _PEEK_RESPONSE_KEY in data:
+                        raw_bytes = data[_PEEK_RESPONSE_KEY]
+                        msg = email.message_from_bytes(raw_bytes)
+                        msg["id"] = str(uid)
+                        messages.append(msg)
+                
+                logger.info(f"📥 [{mask_email(self.email)}] Fetched {len(messages)} unread messages successfully")
+                return messages
+            except Exception as e:
+                logger.error(f"Error fetching unread messages for {mask_email(self.email)}: {e}")
+                return []
 
     def fetch_unread_count(self) -> int:
         """Return the number of unread (UNSEEN) messages without fetching bodies."""
-        if not self.is_connected() and not self.connect():
-            logger.error(f"Refusing count: connection unavailable for {mask_email(self.email)}.")
-            return 0
-        try:
-            uids = self.client.search(["UNSEEN"])
-            return len(uids)
-        except Exception as e:
-            logger.error(f"Error counting unread messages for {mask_email(self.email)}: {e}")
-            return 0
+        with self._lock:
+            if not self.is_connected() and not self.connect():
+                logger.error(f"Refusing count: connection unavailable for {mask_email(self.email)}.")
+                return 0
+            try:
+                uids = self.client.search(["UNSEEN"])
+                return len(uids)
+            except Exception as e:
+                logger.error(f"Error counting unread messages for {mask_email(self.email)}: {e}")
+                return 0
 
     def fetch_all_unread(self) -> List[Dict[str, Any]]:
         """Alias of fetch_unread() for callers expecting this method name."""
@@ -187,29 +201,30 @@ class GmailIMAPClient:
         flag change itself fails) to preserve this client's normal
         read-only-by-default posture.
         """
-        if not self.is_connected() and not self.connect():
-            logger.error(f"Refusing flag change: connection unavailable for {mask_email(self.email)}.")
-            return False
-        try:
-            uid = int(msg_id)
-        except (TypeError, ValueError):
-            logger.error(f"Invalid message id for flag change: {msg_id!r}")
-            return False
-        try:
-            self.client.select_folder("INBOX", readonly=False)
+        with self._lock:
+            if not self.is_connected() and not self.connect():
+                logger.error(f"Refusing flag change: connection unavailable for {mask_email(self.email)}.")
+                return False
             try:
-                if add:
-                    self.client.add_flags([uid], [b"\\Seen"])
-                else:
-                    self.client.remove_flags([uid], [b"\\Seen"])
-            finally:
-                # Always restore read-only mode, even if the flag change above failed.
-                self.client.select_folder("INBOX", readonly=True)
-            logger.info(f"✅ [{mask_email(self.email)}] Marked message {msg_id} as {'read' if add else 'unread'}")
-            return True
-        except Exception as e:
-            logger.error(f"Error setting \\Seen={add} on message {msg_id} for {mask_email(self.email)}: {e}")
-            return False
+                uid = int(msg_id)
+            except (TypeError, ValueError):
+                logger.error(f"Invalid message id for flag change: {msg_id!r}")
+                return False
+            try:
+                self.client.select_folder("INBOX", readonly=False)
+                try:
+                    if add:
+                        self.client.add_flags([uid], [b"\\Seen"])
+                    else:
+                        self.client.remove_flags([uid], [b"\\Seen"])
+                finally:
+                    # Always restore read-only mode, even if the flag change above failed.
+                    self.client.select_folder("INBOX", readonly=True)
+                logger.info(f"✅ [{mask_email(self.email)}] Marked message {msg_id} as {'read' if add else 'unread'}")
+                return True
+            except Exception as e:
+                logger.error(f"Error setting \\Seen={add} on message {msg_id} for {mask_email(self.email)}: {e}")
+                return False
 
     def mark_as_read(self, msg_id: Any) -> bool:
         """Explicitly mark a message as read. This IS a deliberate state change."""
@@ -228,42 +243,50 @@ class GmailIMAPClient:
         loop for one account), this method returns after `window_seconds` and
         is meant to be called repeatedly, round-robin, across several accounts
         from a single shared thread.
+
+        Held under self._lock for its entire duration (including the blocking
+        IDLE window) - this is deliberate: while a connection is mid-IDLE, the
+        only valid input to it is DONE, so any on-demand command (e.g. a
+        Telegram-triggered fetch/mark-as-read) MUST wait for the IDLE window
+        to finish rather than being sent concurrently, or the two command
+        streams interleave on the wire and one side hangs forever.
         """
-        try:
-            if not self.is_connected():
-                logger.info(f"🔄 [{mask_email(self.email)}] Re-establishing broken connection context...")
-                if not self.connect():
-                    return False
-
-            self.client.idle()
-            idle_start = time.time()
-            got_new_mail = False
-            while time.time() - idle_start < window_seconds:
-                remaining = window_seconds - (time.time() - idle_start)
-                responses = self.client.idle_check(timeout=min(5.0, max(remaining, 0.1)))
-                if responses:
-                    logger.debug(f"[{mask_email(self.email)}] IDLE activity detected: {responses}")
-                    has_new = any(resp[1] == b"EXISTS" for resp in responses if len(resp) > 1)
-                    if has_new:
-                        logger.info(f"🔔 [{mask_email(self.email)}] New email signal identified inside idle window.")
-                        got_new_mail = True
-                        break
-            self.client.idle_done()
-
-            if got_new_mail:
-                unread_messages = self.fetch_unread()
-                if unread_messages and self._on_message_callback:
-                    self._on_message_callback(unread_messages)
-            return got_new_mail
-
-        except (socket.timeout, socket.error, Exception) as err:
-            logger.warning(f"⚠️ [{mask_email(self.email)}] Network drop detected during idle window: {err}")
+        with self._lock:
             try:
+                if not self.is_connected():
+                    logger.info(f"🔄 [{mask_email(self.email)}] Re-establishing broken connection context...")
+                    if not self.connect():
+                        return False
+
+                self.client.idle()
+                idle_start = time.time()
+                got_new_mail = False
+                while time.time() - idle_start < window_seconds:
+                    remaining = window_seconds - (time.time() - idle_start)
+                    responses = self.client.idle_check(timeout=min(5.0, max(remaining, 0.1)))
+                    if responses:
+                        logger.debug(f"[{mask_email(self.email)}] IDLE activity detected: {responses}")
+                        has_new = any(resp[1] == b"EXISTS" for resp in responses if len(resp) > 1)
+                        if has_new:
+                            logger.info(f"🔔 [{mask_email(self.email)}] New email signal identified inside idle window.")
+                            got_new_mail = True
+                            break
                 self.client.idle_done()
-            except:
-                pass
-            self.disconnect()
-            return False
+
+                if got_new_mail:
+                    unread_messages = self.fetch_unread()
+                    if unread_messages and self._on_message_callback:
+                        self._on_message_callback(unread_messages)
+                return got_new_mail
+
+            except (socket.timeout, socket.error, Exception) as err:
+                logger.warning(f"⚠️ [{mask_email(self.email)}] Network drop detected during idle window: {err}")
+                try:
+                    self.client.idle_done()
+                except:
+                    pass
+                self.disconnect()
+                return False
 
     def start_idle_listener(self, callback: Callable[[List[Any]], Any]):
         """Runs the continuous IMAP IDLE real-time event pipeline."""
@@ -274,39 +297,40 @@ class GmailIMAPClient:
         
         while self._running:
             try:
-                # ✅ MINIMAL CHANGE: Proactively check and recover connection health on wake up
-                if not self.is_connected():
-                    logger.info(f"🔄 [{mask_email(self.email)}] Re-establishing broken connection context...")
-                    if not self.connect():
-                        time.sleep(10)
-                        continue
+                with self._lock:
+                    # ✅ MINIMAL CHANGE: Proactively check and recover connection health on wake up
+                    if not self.is_connected():
+                        logger.info(f"🔄 [{mask_email(self.email)}] Re-establishing broken connection context...")
+                        if not self.connect():
+                            time.sleep(10)
+                            continue
 
-                # ✅ MINIMAL CHANGE: Pass a 2-minute (120s) timeout block to IDLE.
-                # This breaks the block safely to confirm that the OS didn't freeze or drop the socket.
-                self.client.idle()
-                
-                idle_start = time.time()
-                while self._running:
-                    # Refresh idle context window periodically to evaluate socket state changes
-                    if time.time() - idle_start > 120:
-                        break
-                        
-                    responses = self.client.idle_check(timeout=10.0)
-                    if responses:
-                        logger.debug(f"IDLE activity detected: {responses}")
-                        has_new = any(resp[1] == b"EXISTS" for resp in responses if len(resp) > 1)
-                        if has_new:
-                            logger.info("🔔 New email signal identified inside idle loop.")
-                            self._pending_notification = True
+                    # ✅ MINIMAL CHANGE: Pass a 2-minute (120s) timeout block to IDLE.
+                    # This breaks the block safely to confirm that the OS didn't freeze or drop the socket.
+                    self.client.idle()
+                    
+                    idle_start = time.time()
+                    while self._running:
+                        # Refresh idle context window periodically to evaluate socket state changes
+                        if time.time() - idle_start > 120:
                             break
+                            
+                        responses = self.client.idle_check(timeout=10.0)
+                        if responses:
+                            logger.debug(f"IDLE activity detected: {responses}")
+                            has_new = any(resp[1] == b"EXISTS" for resp in responses if len(resp) > 1)
+                            if has_new:
+                                logger.info("🔔 New email signal identified inside idle loop.")
+                                self._pending_notification = True
+                                break
 
-                self.client.idle_done()
-                
-                if self._pending_notification:
-                    self._pending_notification = False
-                    unread_messages = self.fetch_unread()
-                    if unread_messages and self._on_message_callback:
-                        self._on_message_callback(unread_messages)
+                    self.client.idle_done()
+                    
+                    if self._pending_notification:
+                        self._pending_notification = False
+                        unread_messages = self.fetch_unread()
+                        if unread_messages and self._on_message_callback:
+                            self._on_message_callback(unread_messages)
 
             except (socket.timeout, socket.error, Exception) as err:
                 logger.warning(f"⚠️ [{mask_email(self.email)}] Network drop detected during sleep/wake transition: {err}")
@@ -319,23 +343,25 @@ class GmailIMAPClient:
 
     def disconnect(self):
         """Disconnect safely from the server."""
-        if self.client:
-            try:
-                self.client.logout()
-            except:
-                pass
-            self.client = None
-            logger.debug("🔌 Cleanly disconnected IMAP client descriptor context.")
+        with self._lock:
+            if self.client:
+                try:
+                    self.client.logout()
+                except:
+                    pass
+                self.client = None
+                logger.debug("🔌 Cleanly disconnected IMAP client descriptor context.")
 
     def stop(self):
         """Signals listener termination loop parameters cleanly."""
         self._running = False
-        try:
-            if self.client:
-                self.client.idle_done()
-        except:
-            pass
-        self.disconnect()
+        with self._lock:
+            try:
+                if self.client:
+                    self.client.idle_done()
+            except:
+                pass
+            self.disconnect()
     def ensure_connected(self) -> bool:
             """Alias wrapper to match AccountManager's interface."""
             return self.is_connected() or self.connect()

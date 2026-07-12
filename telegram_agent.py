@@ -30,6 +30,13 @@ class TelegramAgent:
         builder.read_timeout(30.0)
         builder.write_timeout(30.0)
         builder.pool_timeout(30.0)
+        # ✅ By default PTB processes updates strictly one at a time - the next
+        # queued update isn't dispatched until the current handler coroutine
+        # fully returns. If one handler ever hangs (e.g. a downstream call
+        # that gets stuck), every other command - even from other chats -
+        # freezes indefinitely with it. Concurrent processing means a stuck
+        # handler only affects itself.
+        builder.concurrent_updates(True)
         
         self.application = builder.build()
         self.setup_handlers()
@@ -125,7 +132,14 @@ class TelegramAgent:
             return
 
         try:
-            result = await asyncio.to_thread(manager.process_all, 50)
+            # ✅ Defense-in-depth: even with the underlying IMAP client's
+            # locking fixed, bound this call so a future/unforeseen hang
+            # anywhere downstream fails loudly after a few minutes instead of
+            # leaving this handler coroutine stuck forever.
+            result = await asyncio.wait_for(
+                asyncio.to_thread(manager.process_all, 50),
+                timeout=180.0,
+            )
             
             scanned = result.get('scanned', 0)
             receipts_saved = result.get('receipts_saved', 0)
@@ -168,6 +182,14 @@ class TelegramAgent:
             except Exception as audio_err:
                 logger.error(f"Failed to generate/transmit audio voice file: {audio_err}")
 
+        except asyncio.TimeoutError:
+            logger.error("Telegram manual scan timed out after 180s - a downstream call is likely stuck")
+            await self._safe_send_message(
+                update,
+                "⏱️ *Timed out* after 3 minutes waiting on the mailbox sweep. "
+                "This usually means an account connection got stuck - try `/check\\_email` "
+                "again in a moment, or check the server logs if it keeps happening."
+            )
         except Exception as e:
             logger.error(f"Telegram manual scan execution crashed: {e}")
             await self._safe_send_message(update, f"❌ *Processing Fault*: `{self._escape_markdown(str(e))}`")

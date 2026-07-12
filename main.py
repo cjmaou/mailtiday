@@ -48,15 +48,38 @@ def _configure_logging(settings=None, service_mode: bool = False):
     logging.getLogger("telegram").setLevel(logging.WARNING)
     logging.getLogger("telegram.ext").setLevel(logging.WARNING)
 
+_shutdown_requested = False
+
+
 def signal_handler(sig, frame):
-    global _master_orchestrator
-    print("\n🛑 Shutting down environment, please wait gracefully...")
+    global _master_orchestrator, _shutdown_requested
+
+    if _shutdown_requested:
+        # Second Ctrl+C: the user wants out NOW. A background job (e.g. a
+        # still-running local-LLM classification pass with no cooperative
+        # cancellation point) may never finish on its own - don't make them
+        # wait for it.
+        print("\n🛑 Force exiting immediately (second interrupt received)...")
+        os._exit(1)
+
+    _shutdown_requested = True
+    print("\n🛑 Shutting down environment, please wait gracefully... (press Ctrl+C again to force quit)")
     if _master_orchestrator and hasattr(_master_orchestrator, "gmail_manager"):
         try:
             _master_orchestrator.gmail_manager.stop_idle()
         except:
             pass
-    sys.exit(0)
+
+    # ✅ concurrent.futures.ThreadPoolExecutor - which asyncio.to_thread()
+    # uses via the default executor - registers an atexit hook that BLOCKS
+    # interpreter shutdown until every submitted task completes. If a
+    # /check_email command is still mid-flight (classifying up to 50 emails
+    # via a local LLM, with no way to cooperatively cancel that work),
+    # sys.exit() would sit waiting on that hook forever - which is exactly
+    # why repeated Ctrl+C previously did nothing. os._exit() skips Python's
+    # cleanup machinery (atexit hooks included) for an immediate, real exit,
+    # after we've already made a best-effort attempt to stop_idle() above.
+    os._exit(0)
 
 
 def run_telegram_bot(tg_agent):
