@@ -5,7 +5,6 @@ import logging
 from typing import Dict
 
 from .state import GmailState
-from .processed_tracker import get_processed_tracker
 
 logger = logging.getLogger(__name__)
 
@@ -31,8 +30,8 @@ def collect_results(state: GmailState) -> Dict:
     
     logger.info(f"Results: scanned={result['scanned']}, saved={result['saved']}, total=${result['total']:.2f}")
     
-    # ✅ Mark all processed emails as processed
-    tracker = get_processed_tracker()
+    # ✅ Mark all processed emails as processed using the unified tracker format
+    from gmail.account_manager import UnifiedTracker
     email_ids = []
     for item in classified:
         msg_id = item.get("id", "")
@@ -40,12 +39,7 @@ def collect_results(state: GmailState) -> Dict:
             email_ids.append(msg_id)
     
     if email_ids:
-        tracker.mark_processed_batch(email_ids)
-        logger.info(f"📋 Marked {len(email_ids)} emails as processed")
+        UnifiedTracker.mark_processed_batch(email_ids)
+        logger.info(f"📋 Marked {len(email_ids)} emails as processed inside tracker_email.json")
     
-    # Also track emails that were marked as read
-    for item in classified:
-        if item.get("action") == "read" and item.get("id"):
-            tracker.mark_processed(item["id"])
-    
-    return {"result": result}
+    return result
