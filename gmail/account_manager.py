@@ -104,7 +104,7 @@ class _SingleAccountView:
 
 
 class GmailAccountManager:
-    """Manages one or more Gmail accounts and aggregates process summary results."""
+    """Manages one or more Gmail accounts and aggregates detailed process summaries."""
 
     def __init__(self, settings: Optional[Any] = None, llm_client: Optional[Any] = None,
                  expenses_agent: Optional[Any] = None):
@@ -155,12 +155,12 @@ class GmailAccountManager:
         self._heal_corrupted_trackers()
         self._ensure_clients()
 
-        # Initialize flat aggregated structure to match expected TelegramAgent values
         combined_summary = {
             "status": "success",
             "scanned": 0,
             "receipts_saved": 0,
             "expenses_total": 0.0,
+            "processed_emails": [],  # High-detail tracking for Telegram
             "accounts": {}
         }
 
@@ -202,10 +202,14 @@ class GmailAccountManager:
                 # Accumulate values from each email account into flat top-level metrics
                 if isinstance(result, dict):
                     combined_summary["scanned"] += result.get("scanned", 0)
-                    # Support both spelling variations ("saved" and "receipts_saved")
                     combined_summary["receipts_saved"] += result.get("saved", result.get("receipts_saved", 0))
-                    # Support both spelling variations ("total" and "expenses_total")
                     combined_summary["expenses_total"] += result.get("total", result.get("expenses_total", 0.0))
+                    
+                    # Accumulate structured message details lists
+                    if "processed_emails" in result:
+                        for item in result["processed_emails"]:
+                            item["account"] = masked
+                        combined_summary["processed_emails"].extend(result["processed_emails"])
 
             except Exception as e:
                 logger.error(f"Error executing unified graph process for {masked}: {e}", exc_info=True)

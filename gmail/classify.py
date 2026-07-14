@@ -162,6 +162,7 @@ def create_classify_node(llm_client):
 
                     classified.append({
                         "id": msg["id"], "msg": msg, "has_attachment": has_att, "is_forwarded": is_fwd,
+                        "sender": sender, "subject": subject,
                         "importance": "important" if action in ("keep", "generate") else False,
                         "category": primary_category.lower(), "primary_category": primary_category,
                         "subcategory": "", "action": action, "vendor": vendor, "amount": amount,
@@ -176,6 +177,7 @@ def create_classify_node(llm_client):
                 if pattern and extraction.success and extraction.amount > 0:
                     classified.append({
                         "id": msg["id"], "msg": msg, "has_attachment": has_att, "is_forwarded": is_fwd,
+                        "sender": sender, "subject": subject,
                         "importance": "important", "category": "bank_transaction", "primary_category": "FINANCE_TRANSACTION",
                         "subcategory": "banking", "action": "generate", "vendor": extraction.vendor, "amount": extraction.amount,
                         "date": extraction.date, "card_last4": extraction.card_last4,
@@ -257,6 +259,7 @@ def create_classify_node(llm_client):
 
                 classified.append({
                     "id": msg["id"], "msg": msg, "has_attachment": has_att, "is_forwarded": is_fwd,
+                    "sender": sender, "subject": subject,
                     "importance": "important" if is_important else False, "category": primary_category.lower(),
                     "primary_category": primary_category, "subcategory": "", "action": action.lower(),
                     "vendor": vendor, "amount": amount, "date": date, "card_last4": card_last4,
@@ -267,8 +270,17 @@ def create_classify_node(llm_client):
             except Exception as e:
                 logger.error(f"Classify error {msg.get('id','?')[:10]}: {e}", exc_info=True)
                 errors.append(str(e))
+                try:
+                    fallback_sender = get_header(msg, "From")
+                except Exception:
+                    fallback_sender = ""
+                try:
+                    fallback_subject = get_header(msg, "Subject")
+                except Exception:
+                    fallback_subject = ""
                 classified.append({
                     "id": msg.get("id", ""), "msg": msg, "has_attachment": False, "is_forwarded": False,
+                    "sender": fallback_sender, "subject": fallback_subject,
                     "importance": "important", "category": "other", "primary_category": "OTHER",
                     "subcategory": "", "action": "keep", "vendor": "", "amount": 0, "date": "",
                     "card_last4": "0000", "description": "", "requires_action": True, "priority": "low",

@@ -2,8 +2,8 @@
 """Collect results and mark emails as processed."""
 
 import logging
+from datetime import datetime
 from typing import Dict
-
 from .state import GmailState
 
 logger = logging.getLogger(__name__)
@@ -20,12 +20,46 @@ def collect_results(state: GmailState) -> Dict:
     # Calculate totals
     total_amount = sum(r.get("amount", 0) for r in generated)
     
+    # Enrich details for each processed email to send to Telegram
+    processed_emails = []
+    for item in classified:
+        sender = item.get("from") or item.get("sender") or "Unknown Sender"
+        subject = item.get("subject") or "No Subject"
+        category = item.get("category", "UNCLASSIFIED")
+        action = item.get("action", "read").lower()
+        reason = item.get("reason") or "No reason provided."
+        amount = item.get("amount", 0.0)
+        vendor = item.get("vendor", "")
+
+        # Dynamic suggestion for what the user needs to do
+        if action == "keep" or category in ["ACTION_REQUIRED", "PERSONAL", "BILL"] and amount == 0:
+            todo = "⚠️ Action required: Review and respond manually (email left unread)."
+        elif action == "generate" or amount > 0:
+            todo = f"✅ Saved receipt: Auto-tracked expense of ${amount:.2f} from '{vendor}'."
+        else:
+            todo = "💤 No action required (classified as unimportant & auto-marked as read)."
+
+        processed_emails.append({
+            "id": item.get("id"),
+            "account": item.get("account", ""),  # filled in by GmailAccountManager (which mailbox this came from)
+            "sender": sender,
+            "subject": subject,
+            "category": category,
+            "action": action.upper(),  # READ, KEEP, GENERATE
+            "reason": reason,
+            "todo": todo,
+            "amount": amount,
+            "vendor": vendor,
+            "timestamp": datetime.now().isoformat(timespec="seconds"),
+        })
+
     result = {
         "status": "success" if not errors else "partial",
         "scanned": len(classified),
         "saved": len(generated),
         "total": total_amount,
         "errors": len(errors),
+        "processed_emails": processed_emails,  # Passed up to manager
     }
     
     logger.info(f"Results: scanned={result['scanned']}, saved={result['saved']}, total=${result['total']:.2f}")

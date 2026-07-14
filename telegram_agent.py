@@ -78,6 +78,48 @@ class TelegramAgent:
             text = text.replace(char, f"\\{char}")
         return text
 
+    def _truncate(self, text: str, length: int) -> str:
+        text = text or ""
+        return text if len(text) <= length else text[:length - 1].rstrip() + "…"
+
+    def _build_email_detail_report(self, processed_emails: list, max_chars_per_message: int = 3500) -> list:
+        """Builds a human-readable, chunked breakdown of who each email was from,
+        what was done with it, and why - so /check_email is actionable, not just a count.
+        Returns a list of pre-formatted message strings (chunked to respect Telegram limits)."""
+        if not processed_emails:
+            return ["📭 *No new emails matched during this sweep.*"]
+
+        entries = []
+        for idx, item in enumerate(processed_emails, start=1):
+            sender = self._escape_markdown(self._truncate(item.get("sender", "Unknown Sender"), 40))
+            subject = self._escape_markdown(self._truncate(item.get("subject", "No Subject"), 60))
+            account = self._escape_markdown(item.get("account", ""))
+            category = self._escape_markdown(item.get("category", "UNCLASSIFIED"))
+            action = self._escape_markdown(item.get("action", "READ"))
+            reason = self._escape_markdown(self._truncate(item.get("reason", "No reason provided."), 100))
+            todo = self._escape_markdown(item.get("todo", ""))
+
+            account_suffix = f" \\({account}\\)" if account else ""
+            entry = (
+                f"*{idx}\\.* 👤 {sender}{account_suffix}\n"
+                f"   ✉️ {subject}\n"
+                f"   🏷 {category} → {action}\n"
+                f"   💬 {reason}\n"
+                f"   {todo}\n"
+            )
+            entries.append(entry)
+
+        chunks = []
+        current = "📧 *Email Details:*\n"
+        for entry in entries:
+            if len(current) + len(entry) > max_chars_per_message:
+                chunks.append(current)
+                current = ""
+            current += entry
+        if current.strip():
+            chunks.append(current)
+        return chunks
+
     async def _safe_send_message(self, update: Update, text: str, parse_mode: str = "Markdown") -> bool:
         try:
             if update.message:
@@ -154,15 +196,24 @@ class TelegramAgent:
             scanned = result.get('scanned', 0)
             receipts_saved = result.get('receipts_saved', 0)
             expenses_total = result.get('expenses_total', 0.0)
+            processed_emails = result.get('processed_emails', [])
 
             summary = (
                 f"✅ *Mail Check Complete!*\n\n"
                 f"• Emails Scanned: `{scanned}`\n"
                 f"• Receipts Saved: `{receipts_saved}`\n"
-                f"• Expenses Added: `${expenses_total:.2f}`\n\n"
-                f"Quick Shortcuts: /check\\_email | /monthly\\_expenses | /yearly\\_expenses"
+                f"• Expenses Added: `${expenses_total:.2f}`\n"
             )
             await self._safe_send_message(update, summary)
+
+            # Send the detailed per-email breakdown (who / why / what) as follow-up messages
+            for chunk in self._build_email_detail_report(processed_emails):
+                await self._safe_send_message(update, chunk)
+
+            await self._safe_send_message(
+                update,
+                "Quick Shortcuts: /check\\_email | /monthly\\_expenses | /yearly\\_expenses"
+            )
 
             # ─── 🔊 AUDIO VOICE NOTIFICATION CAPABILITY OVERLAY ───
             try:

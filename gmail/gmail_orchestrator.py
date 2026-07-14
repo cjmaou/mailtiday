@@ -67,9 +67,40 @@ class UnifiedGmailAPI:
             else:
                 triage_result = {"marked_read": 0, "cache_hits": 0, "sender_cache_stats": {}}
 
-            # Build final result
-            result = final_state.get("result", {})
-            if not result:
+            # ⚠️ NOTE: collect_results() (the "collect" node) returns a flat dict
+            # {"status", "scanned", "saved", "total", "errors", "processed_emails"}.
+            # LangGraph merges a node's return dict directly into state as top-level
+            # keys - it does NOT nest it under a "result" key (GmailState has no such
+            # key either). So final_state.get("result", {}) was always {}, which meant
+            # this code always fell into the "rebuild from scratch" fallback below and
+            # the detailed processed_emails list was silently discarded every run.
+            if "processed_emails" in final_state or "scanned" in final_state:
+                from .classify import _structured_cache
+                pattern_stats = _structured_cache.get_stats()
+
+                result = {
+                    "status": final_state.get("status", "success"),
+                    "scanned": final_state.get("scanned", len(classified)),
+                    "marked_read": triage_result.get("marked_read", 0),
+                    "receipts_saved": final_state.get("saved", len(final_state.get("receipt_paths", []))),
+                    "expenses_total": final_state.get(
+                        "total", final_state.get("expenses_result", {}).get("total_amount", 0)
+                    ),
+                    "processed_emails": final_state.get("processed_emails", []),
+                    "pattern_cache": {
+                        "total_patterns": pattern_stats.get("total_patterns", 0),
+                        "cache_hits_this_run": sum(
+                            1 for c in classified if c.get("reason") == "structured_pattern_hit"
+                        ),
+                        "llm_calls_this_run": sum(
+                            1 for c in classified if c.get("reason") == "llm_classification"
+                        ),
+                    },
+                    "sender_cache": triage_result.get("sender_cache_stats", {}),
+                    "sender_cache_hits_this_run": triage_result.get("cache_hits", 0),
+                }
+            else:
+                # Collect node genuinely didn't run / produced nothing - safe generic fallback
                 from .classify import _structured_cache
                 pattern_stats = _structured_cache.get_stats()
 
@@ -79,6 +110,7 @@ class UnifiedGmailAPI:
                     "marked_read": triage_result.get("marked_read", 0),
                     "receipts_saved": len(final_state.get("receipt_paths", [])),
                     "expenses_total": final_state.get("expenses_result", {}).get("total_amount", 0),
+                    "processed_emails": [],
                     "pattern_cache": {
                         "total_patterns": pattern_stats.get("total_patterns", 0),
                         "cache_hits_this_run": sum(
