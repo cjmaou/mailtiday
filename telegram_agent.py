@@ -244,7 +244,18 @@ class TelegramAgent:
             await self._safe_send_message(update, f"❌ *Summary Error*: `{self._escape_markdown(str(e))}`")
 
     async def error_handler(self, update: object, context: ContextTypes.DEFAULT_TYPE):
-        logger.error(f"Telegram context framework update error: {context.error}")
+            """Globally intercept errors happening inside the PTB framework."""
+            from telegram.error import NetworkError
+            
+            err = context.error
+            err_msg = str(err)
+            
+            # Suppress long stack traces for normal cloud edge/gateway dropouts
+            if isinstance(err, NetworkError) or "Bad Gateway" in err_msg or "ReadError" in err_msg:
+                logger.warning(f"📡 Telegram Network Warning (Cloud Drop): {err_msg}")
+            else:
+                # Keep full logs for actual code errors or parsing crashes
+                logger.error(f"Telegram context framework update error: {err}", exc_info=err)
 
     async def start(self):
         """Asynchronous poller entry point built to function cleanly in explicit thread event loops."""
