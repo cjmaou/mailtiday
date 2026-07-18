@@ -4,62 +4,95 @@ import json
 import re
 import logging
 import base64
+from email.header import decode_header
 from pathlib import Path
 from typing import Dict, Optional, List, Any, Union
 
 logger = logging.getLogger(__name__)
 
 
-def get_header(msg: Dict, header_name: str) -> str:
-    """Extract a header from a Gmail message."""
+def get_header(msg, header_name: str) -> str:
+    """Extract and decode a header from an email.message.Message object
+    (the shape produced by imap_client.py's email.message_from_bytes()).
+
+    NOTE: msg is a stdlib email.message.Message, not a Gmail-API-style dict.
+    Message.get(name) looks up a real header by name and returns its raw
+    (possibly MIME-encoded, e.g. '=?UTF-8?B?...?=') value - it is NOT dict
+    key access, so the previous `msg.get('payload', {}).get('headers', [])`
+    always silently returned [] here (there's no header literally named
+    'payload'), which is why sender/subject always came back empty.
+    """
     try:
-        headers = msg.get('payload', {}).get('headers', [])
-        for h in headers:
-            if h.get('name', '').lower() == header_name.lower():
-                return h.get('value', '')
+        raw_value = msg.get(header_name, "")
+        if not raw_value:
+            return ""
+
+        decoded_parts = decode_header(raw_value)
+        decoded_str = ""
+        for part, encoding in decoded_parts:
+            if isinstance(part, bytes):
+                decoded_str += part.decode(encoding or "utf-8", errors="ignore")
+            else:
+                decoded_str += part
+        return decoded_str.strip()
     except Exception:
-        pass
-    return ""
+        return ""
 
 
-def get_email_body(msg: Dict, max_chars: int = 2000) -> str:
-    """Extract email body from a Gmail message."""
+def get_email_body(msg, max_chars: int = 2000) -> str:
+    """Extract the plain-text body from an email.message.Message object
+    (see note in get_header re: these are stdlib email messages, not
+    Gmail-API dicts)."""
     try:
-        payload = msg.get('payload', {})
         body = ""
-        
-        # Try to get body from payload
-        if 'body' in payload and 'data' in payload['body']:
-            data = payload['body']['data']
-            body = base64.urlsafe_b64decode(data).decode('utf-8', errors='ignore')
-        
-        # If no body, try parts
-        if not body and 'parts' in payload:
-            for part in payload['parts']:
-                if part.get('mimeType') == os.getenv("GMAIL_TEXT_PLAIN", "text/plain"):
-                    if 'data' in part.get('body', {}):
-                        data = part['body']['data']
-                        body = base64.urlsafe_b64decode(data).decode('utf-8', errors='ignore')
-                        break
-        
-        # Truncate
+
+        if msg.is_multipart():
+            html_fallback = ""
+            for part in msg.walk():
+                content_type = part.get_content_type()
+                content_disposition = str(part.get("Content-Disposition", ""))
+                if "attachment" in content_disposition.lower():
+                    continue
+
+                if content_type == "text/plain" and not body:
+                    payload = part.get_payload(decode=True)
+                    if payload:
+                        charset = part.get_content_charset() or "utf-8"
+                        body = payload.decode(charset, errors="ignore")
+                elif content_type == "text/html" and not html_fallback:
+                    payload = part.get_payload(decode=True)
+                    if payload:
+                        charset = part.get_content_charset() or "utf-8"
+                        html_fallback = payload.decode(charset, errors="ignore")
+
+            if not body and html_fallback:
+                body = re.sub(r'<[^<]+?>', ' ', html_fallback)
+        else:
+            payload = msg.get_payload(decode=True)
+            if payload:
+                charset = msg.get_content_charset() or "utf-8"
+                body = payload.decode(charset, errors="ignore")
+            else:
+                body = msg.get_payload() or ""
+
         if len(body) > max_chars:
             body = body[:max_chars] + "..."
-        
+
         return body
     except Exception as e:
         logger.debug(f"Error extracting body: {e}")
         return ""
 
 
-def has_attachment(msg: Dict) -> bool:
-    """Check if a Gmail message has attachments."""
+def has_attachment(msg) -> bool:
+    """Check if an email.message.Message has attachments."""
     try:
-        payload = msg.get('payload', {})
-        if 'parts' in payload:
-            for part in payload['parts']:
-                if part.get('filename'):
-                    return True
+        if not msg.is_multipart():
+            return False
+        for part in msg.walk():
+            content_disposition = str(part.get("Content-Disposition", ""))
+            if "attachment" in content_disposition.lower() or part.get_filename():
+                return True
         return False
     except Exception:
         return False

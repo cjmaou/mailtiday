@@ -1,4 +1,8 @@
 ###history command
+###jumphost linux
+for i in {1..2}; do history -d $(history 1 | awk '{print $1}'); done && history
+
+###macbook
 for i in {1..2}; do history -d -1; done && history -w && history
 $ for num in $(history | grep -E "git push|git pull" | awk '{print $1}' | sort -nr); do history -d  $num; done && history
 $ for num in $(history | grep -E "checkout|^[[:space:]]*[0-9]+[[:space:]]+ls" | awk '{print $1}' | sort -nr); do history -d  $num; done &&history

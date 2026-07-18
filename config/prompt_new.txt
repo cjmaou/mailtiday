@@ -47,6 +47,9 @@ FINANCE_TRANSACTION:
 MARKETING:
 {"category":"MARKETING","confidence":0.98,"reason":"Promotional email","amount":0.00,"vendor":"","date":"","card_last4":""}
 
+PRODUCT_SUPPORT:
+{"category":"PRODUCT_SUPPORT","confidence":0.9,"reason":"Support team reply addressing customer's specific product question","vendor":"","date":""}
+
 --------------------------------------------------
 
 --------------------------------------------------
@@ -674,6 +677,51 @@ Keep if:
 
 --------------------------------------------------
 
+# 23b. PRODUCT_SUPPORT
+Purpose:
+Customer/product support communications - replies from a company's support
+team addressing a SPECIFIC question, issue, order, or ticket the user raised
+(or a known open interaction), including troubleshooting help, warranty
+claims, return/repair assistance, and how-to/product-care guidance sent in
+response to (or clearly tied to) an actual customer relationship.
+
+Examples:
+- "Your support ticket #1234 has been updated"
+- Reply from a support team answering a product question
+- Warranty claim status or approval
+- Troubleshooting steps for a product issue
+- "Here's how to care for/assemble/maintain your [product]" sent to an
+  existing customer (not a cold promotional blast)
+- Return/repair request confirmation or follow-up
+
+Keywords:
+- support ticket
+- case #
+- your inquiry
+- we received your request
+- troubleshooting
+- warranty claim
+- customer service
+- reply to your question
+- your recent request
+
+EXCLUDES (DO NOT use PRODUCT_SUPPORT for):
+- Generic promotional content with no reference to a specific order,
+  ticket, or question the user actually asked -> use MARKETING
+- Order/shipment status with no support interaction -> use SHIPPING_UPDATE
+  or ORDER_CONFIRMATION
+- Purchase receipts -> use FINANCE_TRANSACTION or ORDER_CONFIRMATION
+
+Default Action:
+KEEP
+
+Keep if:
+- issue still unresolved
+- action requested from the user
+- warranty/return decision pending
+
+--------------------------------------------------
+
 # 24. MARKETING
 Purpose:
 Promotional or advertising content.
@@ -703,6 +751,14 @@ Keywords:
 
 Default Action:
 READ
+
+EXCLUDES (DO NOT use MARKETING for):
+- Replies that reference a specific support ticket, case number, order, or
+  a question the user actually asked -> use PRODUCT_SUPPORT, even if the
+  email also contains discount/promotional language
+- Product care/how-to guidance addressed to an existing customer about
+  their specific purchase (not a mass promotional send) -> use
+  PRODUCT_SUPPORT
 
 IMPORTANT:
 Emails from banks about SAVINGS or PROMOTIONS are MARKETING, NOT FINANCE_TRANSACTION. If there is no actual purchase with a specific merchant and amount, it's MARKETING.
@@ -759,6 +815,8 @@ ALWAYS KEEP if:
 - CREDIT CARD BILL or BALANCE DUE
 - Any email with "statement balance" or "amount due"
 - Bill payment reminders
+- Reply from a support team about a specific ticket, case, order, or
+  question the user raised -> PRODUCT_SUPPORT, not MARKETING
 
 ALWAYS READ if:
 - Promotional emails with discount codes

@@ -133,6 +133,12 @@ class CategoryConfig:
                     "requires_action": False,
                     "is_purchase": False
                 },
+                "PRODUCT_SUPPORT": {
+                    "description": "Customer/product support replies addressing a specific ticket, order, or question - troubleshooting, warranty claims, return/repair assistance",
+                    "default_action": "KEEP",
+                    "requires_action": True,
+                    "is_purchase": False
+                },
                 "SOCIAL_MEDIA": {
                     "description": "Social media notifications",
                     "default_action": "READ",
@@ -247,7 +253,8 @@ class CategoryConfig:
                     "PERSONAL_APPOINTMENT",
                     "HEALTHCARE",
                     "GOVERNMENT_LEGAL",
-                    "HOME_SERVICES"
+                    "HOME_SERVICES",
+                    "PRODUCT_SUPPORT"
                 ],
                 "purchase_categories": ["FINANCE_TRANSACTION", "ORDER_CONFIRMATION", "RETURNS_REFUNDS"],
                 "generate_categories": ["FINANCE_TRANSACTION", "ORDER_CONFIRMATION", "RETURNS_REFUNDS"]

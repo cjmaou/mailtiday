@@ -158,6 +158,12 @@ class PromptManager:
                     "requires_action": False,
                     "is_purchase": False
                 },
+                "PRODUCT_SUPPORT": {
+                    "description": "Customer/product support replies addressing a specific ticket, order, or question - troubleshooting, warranty claims, return/repair assistance",
+                    "default_action": "KEEP",
+                    "requires_action": True,
+                    "is_purchase": False
+                },
                 "SOCIAL_MEDIA": {
                     "description": "Social media notifications",
                     "default_action": "READ",

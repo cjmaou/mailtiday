@@ -82,6 +82,43 @@ class TelegramAgent:
         text = text or ""
         return text if len(text) <= length else text[:length - 1].rstrip() + "…"
 
+    def _build_audio_summary_text(self, scanned: int, receipts_saved: int, expenses_total: float,
+                                   processed_emails: list, max_items: int = 10) -> str:
+        """Builds the plain-text script for the TTS voice note - same who/what/why
+        details as the Telegram text report, just phrased for speech instead of
+        Markdown. Capped at max_items so the voice note doesn't run too long."""
+        parts = [
+            f"Mail check complete. {scanned} emails scanned, "
+            f"{receipts_saved} receipts saved, total expenses {expenses_total:.2f} dollars."
+        ]
+
+        if not processed_emails:
+            return " ".join(parts)
+
+        parts.append("Here are the details.")
+        for item in processed_emails[:max_items]:
+            sender = self._truncate(item.get("sender") or "an unknown sender", 40)
+            subject = self._truncate(item.get("subject") or "no subject", 60)
+            category = item.get("category", "uncategorized")
+            action = (item.get("action") or "read").lower()
+            amount = item.get("amount", 0.0) or 0.0
+            vendor = item.get("vendor", "")
+
+            if amount and amount > 0:
+                detail = f"a {category} expense of {amount:.2f} dollars from {vendor or sender} was saved"
+            elif action == "keep":
+                detail = "flagged for your review, it needs action"
+            else:
+                detail = f"classified as {category} and marked as read"
+
+            parts.append(f"From {sender}, subject: {subject}. {detail}.")
+
+        remaining = len(processed_emails) - max_items
+        if remaining > 0:
+            parts.append(f"And {remaining} more emails were processed.")
+
+        return " ".join(parts)
+
     def _build_email_detail_report(self, processed_emails: list, max_chars_per_message: int = 3500) -> list:
         """Builds a human-readable, chunked breakdown of who each email was from,
         what was done with it, and why - so /check_email is actionable, not just a count.
@@ -219,7 +256,7 @@ class TelegramAgent:
             try:
                 from gtts import gTTS
                 
-                audio_text = f"Mail check complete. Scanned {scanned} emails. Saved {receipts_saved} receipts. Total expenses added: {int(expenses_total)} dollars."
+                audio_text = self._build_audio_summary_text(scanned, receipts_saved, expenses_total, processed_emails)
                 
                 audio_dir = self.settings.cache_dir
                 audio_dir.mkdir(parents=True, exist_ok=True)
@@ -312,18 +349,44 @@ class TelegramAgent:
     async def start(self):
         """Asynchronous poller entry point built to function cleanly in explicit thread event loops."""
         logger.info("🚀 Starting Telegram bot internal lifecycle frameworks...")
-        await self.application.initialize()
-        await self.application.start()
-        
-        # Start looking for updates via polling
-        await self.application.updater.start_polling(
-            allowed_updates=Update.ALL_TYPES,
-            drop_pending_updates=True
-        )
-        
-        # Keep alive asynchronously while main architecture executes
-        while True:
-            await asyncio.sleep(3600)
+        try:
+            await self.application.initialize()
+            await self.application.start()
+
+            # Start looking for updates via polling
+            await self.application.updater.start_polling(
+                allowed_updates=Update.ALL_TYPES,
+                drop_pending_updates=True,
+                poll_interval=1.0,
+                timeout=30,
+            )
+
+            # Keep alive asynchronously while main architecture executes
+            await asyncio.Event().wait()
+
+        except asyncio.CancelledError:
+            logger.info("🛑 Telegram bot task cancelled")
+            raise
+
+        finally:
+            logger.info("🛑 Stopping Telegram bot internal lifecycle frameworks...")
+            try:
+                if self.application.updater:
+                    await self.application.updater.stop()
+            except Exception as e:
+                logger.warning(f"Updater stop warning: {e}")
+
+            try:
+                await self.application.stop()
+            except Exception as e:
+                logger.warning(f"Application stop warning: {e}")
+
+            try:
+                await self.application.shutdown()
+            except Exception as e:
+                logger.warning(f"Application shutdown warning: {e}")
+
+            logger.info("✅ Telegram bot shutdown complete")
 
 
 __all__ = ["TelegramAgent"]

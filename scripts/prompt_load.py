@@ -12,16 +12,33 @@ from pathlib import Path
 from datetime import datetime
 from dotenv import load_dotenv
 
-# Load .env
+# Load .env (still used for base system configurations, but not credentials)
 load_dotenv()
 
 # Add project root to path
 project_root = Path(__file__).parent.parent
 sys.path.insert(0, str(project_root))
 
-# ✅ Import from gmail.prompt_secure
+# ✅ Import from gmail.prompt_secure and the local secrets_vault helper
 from gmail.prompt_secure import get_prompt_cache
 from gmail.prompt_loader import get_default_prompt
+
+# Dynamically resolve import names from utils/secrets_vault.py
+try:
+    from utils.secrets_vault import SecretsVault as Vault
+except ImportError:
+    try:
+        from utils.secrets_vault import Vault
+    except ImportError:
+        try:
+            from utils.secrets_vault import get_secret
+            class Vault:
+                def get(self, key: str) -> str:
+                    return get_secret(key)
+        except ImportError:
+            raise ImportError(
+                "❌ Could not import SecretsVault, Vault, or get_secret from utils.secrets_vault"
+            )
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -43,42 +60,47 @@ def load_prompts_from_file(prompt_file_path: Path) -> dict:
 
 
 def save_to_config(prompt_data: dict, config_dir: Path) -> bool:
-    """Save prompt to config/fallback.enc only."""
+    """Save prompt to config/fallback.enc using key retrieved from Secrets Vault."""
     try:
         from cryptography.fernet import Fernet
-        key_str = os.getenv('ENCRYPTION_KEY')
+        
+        # Instantiate the vault client
+        vault = Vault()
+        
+        # Resilient secret extraction logic matching standard dict or client method designs
+        key_str = None
+        if hasattr(vault, "get"):
+            key_str = vault.get("ENCRYPTION_KEY")
+        elif hasattr(vault, "get_secret"):
+            key_str = vault.get_secret("ENCRYPTION_KEY")
+        else:
+            try:
+                key_str = vault["ENCRYPTION_KEY"]
+            except Exception:
+                pass
         
         if not key_str:
-            logger.error("❌ ENCRYPTION_KEY not found in .env")
+            logger.error("❌ Encryption key not found in secrets vault.")
             return False
+            
+        # Ensure the key is in bytes format
+        key_bytes = key_str.encode() if isinstance(key_str, str) else key_str
+        fernet = Fernet(key_bytes)
         
-        key = key_str.encode()
-        cipher = Fernet(key)
+        raw_data = json.dumps(prompt_data).encode('utf-8')
+        encrypted_data = fernet.encrypt(raw_data)
         
-        # Save as fallback.enc in config/
-        fallback_path = config_dir / "fallback.enc"
-        content = prompt_data.get('system_prompt', '')
-        encrypted = cipher.encrypt(content.encode('utf-8'))
-        
-        with open(fallback_path, 'wb') as f:
-            f.write(encrypted)
-        
-        logger.info(f"✅ Saved to: {fallback_path}")
-        logger.info(f"   Size: {len(encrypted)} bytes")
-        logger.info(f"   Prompt length: {len(content)} characters")
+        fallback_file = config_dir / "fallback.enc"
+        with open(fallback_file, 'wb') as f:
+            f.write(encrypted_data)
+            
         return True
-        
     except Exception as e:
-        logger.error(f"❌ Failed to save fallback.enc: {e}")
+        logger.error(f"❌ Failed to encrypt and save prompts: {e}")
         return False
 
 
 def main():
-    """Load prompts into encrypted cache."""
-    print("=" * 60)
-    print("📥 PROMPT LOADER")
-    print("=" * 60)
-    
     # ✅ Only use config/ directory
     config_dir = project_root / "config"
     prompt_file = config_dir / "prompt_new.txt"
@@ -105,14 +127,13 @@ def main():
     # ✅ Save ONLY to config/fallback.enc (not to home directory)
     if save_to_config(prompt_data, config_dir):
         print("\n" + "=" * 60)
-        print("✅ PROMPT LOAD COMPLETE")
+        print("    ✅ PROMPT LOAD COMPLETE")
         print("=" * 60)
         print(f"\n📁 Prompt saved to: {config_dir / 'fallback.enc'}")
         print(f"📊 Version: {prompt_data.get('version', 'unknown')}")
-        print(f"📅 Updated: {prompt_data.get('last_updated', 'unknown')}")
-        print(f"📏 Length: {len(prompt_data.get('system_prompt', ''))} characters")
+        print(f"⏰ Updated: {prompt_data.get('last_updated', 'unknown')}\n")
     else:
-        logger.error("❌ Failed to save prompt")
+        print("\n❌ FAILED TO WRITE PROMPT TO CACHE\n")
         sys.exit(1)
 
 

@@ -30,6 +30,52 @@ from learning.graph_integration import check_user_rules
 logger = logging.getLogger(__name__)
 
 
+# ─── SENDER DISPLAY-NAME FALLBACK ──────────────────────────────────────────
+
+_TWO_PART_TLDS = {
+    "co.uk", "com.au", "co.jp", "co.nz", "co.in", "com.br",
+    "co.za", "org.uk", "ac.uk", "com.mx", "co.kr",
+}
+_NOISE_SUBDOMAINS = {
+    "mail", "www", "smtp", "email", "notifications", "notify",
+    "no-reply", "noreply", "em", "e", "mx", "alerts",
+}
+
+
+def _derive_sender_from_domain(sender: str, raw_sender: str) -> str:
+    """If the preprocessed sender is empty or an 'unknown' placeholder, derive
+    a readable display name from the sending domain instead (e.g.
+    'noreply@amazon.com' -> 'Amazon', 'alerts@mail.chase.co.uk' -> 'Chase').
+    Falls back to whatever we have if no domain can be extracted."""
+    candidate = (sender or "").strip()
+    if candidate and candidate.lower() not in ("unknown", "unknown sender", "none"):
+        return candidate
+
+    for source in (raw_sender, candidate):
+        if not source:
+            continue
+        match = re.search(r'@([\w.-]+)', source)
+        if not match:
+            continue
+        domain = match.group(1).lower()
+        parts = [p for p in domain.split(".") if p]
+
+        # Strip leading noise subdomains (mail., www., notifications., etc.)
+        while len(parts) > 2 and parts[0] in _NOISE_SUBDOMAINS:
+            parts = parts[1:]
+
+        if len(parts) >= 3 and ".".join(parts[-2:]) in _TWO_PART_TLDS:
+            label = parts[-3]
+        elif len(parts) >= 2:
+            label = parts[-2]
+        else:
+            label = parts[0]
+
+        return label.replace("-", " ").title()
+
+    return candidate or "Unknown Sender"
+
+
 # ─── PROMPT BUILDING ──────────────────────────────────────────────────────
 
 def _build_classification_prompt(sender: str, subject: str, body: str) -> str:
@@ -142,6 +188,7 @@ def create_classify_node(llm_client):
                 )
 
                 sender = email_data["sender"]
+                sender = _derive_sender_from_domain(sender, raw_sender)
                 subject = email_data["subject"]
                 body = email_data["body"]
                 is_fwd = email_data["is_forwarded"]
@@ -274,6 +321,7 @@ def create_classify_node(llm_client):
                     fallback_sender = get_header(msg, "From")
                 except Exception:
                     fallback_sender = ""
+                fallback_sender = _derive_sender_from_domain(fallback_sender, fallback_sender)
                 try:
                     fallback_subject = get_header(msg, "Subject")
                 except Exception:
