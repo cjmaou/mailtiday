@@ -17,8 +17,15 @@ def create_process_node(expenses_agent):
             return {"expenses_result": {"status": "no_receipts"}}
         
         logger.info(f"gmail.process › processing {len(paths)} receipts")
+        
+        # 🛡️ DEFENSIVE GUARDRAIL: Handle cases where the downstream agent is uninitialized/None
+        if expenses_agent is None:
+            logger.warning("⚠️ expenses_agent instance is None. Skipping automated expense logging hooks to safeguard engine completion.")
+            return {"expenses_result": {"status": "skipped_null_agent", "count": len(paths)}}
+            
         try:
-            result = expenses_agent.process_receipts()
+            # ✅ FIX: Pass the paths array into the expenses agent process invocation loop
+            result = expenses_agent.process_receipts(paths)
             logger.info(f"Added: {result.get('successful', 0)} receipts, total ${result.get('total_amount', 0):.2f}")
             return {"expenses_result": result}
         except Exception as e:

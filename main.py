@@ -8,6 +8,8 @@ import threading
 import time
 import asyncio  
 from utils.privacy import install_privacy_filter, mask_email
+logger = logging.getLogger(__name__)
+
 
 _master_orchestrator = None
 _telegram_agent = None
@@ -121,7 +123,18 @@ def main():
     print("=" * 60)
     try:
         result = gmail_manager.process_all(50)
-        print(f"✅ Initial processing cycle completed: {result}")
+        if isinstance(result, dict):
+                    # Using logger instead of print ensures the file identity is logged
+                    logger.info(
+                        f"✅ Initial processing cycle completed successfully.\n"
+                        f"   Scanned: {result.get('scanned', 0)} | "
+                        f"Receipts Saved: {result.get('receipts_saved', 0)} | "
+                        f"Expenses Total: ${result.get('expenses_total', 0.0):.2f}"
+                    )
+                    logger.debug(f"Initial processing cycle completed: {result}")
+        else:
+            logger.info(f"✅ Initial processing cycle completed: {result}")
+
     except Exception as e:
         logger.error(f"Startup execution thread fault: {e}")
 

@@ -129,8 +129,18 @@ def _create_amount_pattern(body: str, amount: float) -> str:
     return r'\$\s*(\d+\.\d{2})'
 
 
+# Guard against boilerplate text elements masquerading as legitimate vendors
+_INVALID_VENDOR_PHRASES = {
+    "you have requested", "we have processed", "transaction confirmation", 
+    "rbc royal bank", "royal bank", "credit card alert", "bank alert",
+    "notification service", "dear customer", "account update"
+}
+
 def _create_vendor_pattern(body: str, vendor: str) -> str:
-    if vendor and vendor in body:
+    if not vendor or vendor.lower().strip() in _INVALID_VENDOR_PHRASES:
+        return r''
+        
+    if vendor in body:
         idx = body.find(vendor)
         context = body[max(0, idx - 50):min(len(body), idx + 30)]
         if "Transaction Description:" in context:
@@ -142,6 +152,82 @@ def _create_vendor_pattern(body: str, vendor: str) -> str:
         elif "towards" in context.lower():
             return r'towards\s+(.+?)(?:\.|\n|$)'
     return r''
+
+
+# ─── DATE / CARD LAST4 FALLBACK EXTRACTION ─────────────────────────────────
+
+_MONTHS = (
+    r"Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|"
+    r"Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?"
+)
+_MONTH_TO_NUM = {
+    "jan": "01", "feb": "02", "mar": "03", "apr": "04", "may": "05", "jun": "06",
+    "jul": "07", "aug": "08", "sep": "09", "oct": "10", "nov": "11", "dec": "12",
+}
+
+_DATE_LABELED_RE = re.compile(
+    r'(?:Transaction\s+Date|Posted\s+(?:on|date)|Date)\s*:?\s*'
+    r'(\d{4}-\d{1,2}-\d{1,2}|\d{1,2}/\d{1,2}/\d{2,4}|' + _MONTHS + r'\.?\s+\d{1,2},?\s+\d{4})',
+    re.IGNORECASE,
+)
+_DATE_BARE_RE = re.compile(
+    r'\b(\d{4}-\d{1,2}-\d{1,2})\b|\b(\d{1,2}/\d{1,2}/\d{2,4})\b|'
+    r'\b(' + _MONTHS + r')\.?\s+(\d{1,2}),?\s+(\d{4})\b',
+    re.IGNORECASE,
+)
+_CARD_LAST4_RE = re.compile(
+    r'(?:card|account|acct)?\s*(?:ending\s+(?:in|with)|x{2,4}|\*{1,4}|#{1,4})\s*[\-\s]?(\d{4})\b'
+    r'|\bx(\d{4})\b',
+    re.IGNORECASE,
+)
+
+
+def _normalize_date(raw: str) -> str:
+    """Best-effort conversion of a matched date string to YYYY-MM-DD."""
+    raw = raw.strip().rstrip(",")
+    m = re.match(r'^(\d{4})-(\d{1,2})-(\d{1,2})$', raw)
+    if m:
+        y, mo, d = m.groups()
+        return f"{y}-{int(mo):02d}-{int(d):02d}"
+    m = re.match(r'^(\d{1,2})/(\d{1,2})/(\d{2,4})$', raw)
+    if m:
+        mo, d, y = m.groups()
+        y = f"20{y}" if len(y) == 2 else y
+        return f"{y}-{int(mo):02d}-{int(d):02d}"
+    m = re.match(r'^(' + _MONTHS + r')\.?\s+(\d{1,2}),?\s+(\d{4})$', raw, re.IGNORECASE)
+    if m:
+        mon, d, y = m.groups()
+        mo = _MONTH_TO_NUM.get(mon[:3].lower(), "01")
+        return f"{y}-{mo}-{int(d):02d}"
+    return ""
+
+
+def extract_date_from_text(body: str) -> str:
+    """Find a transaction/posted date in the email body and normalize to YYYY-MM-DD."""
+    if not body:
+        return ""
+    m = _DATE_LABELED_RE.search(body)
+    if m:
+        normalized = _normalize_date(m.group(1))
+        if normalized:
+            return normalized
+    m = _DATE_BARE_RE.search(body)
+    if m:
+        matched = m.group(0)
+        normalized = _normalize_date(matched)
+        if normalized:
+            return normalized
+    return ""
+
+
+def extract_card_last4_from_text(body: str) -> str:
+    """Find the last 4 digits of a card/account number in the email body."""
+    if not body:
+        return ""
+    m = _CARD_LAST4_RE.search(body)
+    if m:
+        return m.group(1) or m.group(2)
+    return ""
 
 
 def _is_learning_enabled() -> bool:
@@ -205,6 +291,8 @@ def create_classify_node(llm_client):
                     if primary_category == "FINANCE_TRANSACTION" and action == "generate":
                         amount = extract_amount_from_text(body)
                         vendor = extract_vendor_from_description(body) or extract_vendor_from_text(body)
+                        date = extract_date_from_text(body)
+                        card_last4 = extract_card_last4_from_text(body) or "0000"
                         description = f"{vendor} — {subject}" if vendor else subject
 
                     classified.append({
@@ -219,9 +307,9 @@ def create_classify_node(llm_client):
                     })
                     continue
 
-                # Pattern Cache
+                # Pattern Cache Lookups (Ignore if cached vendor is flagged as an invalid phrase)
                 pattern, extraction = _structured_cache.get(sender, subject, body)
-                if pattern and extraction.success and extraction.amount > 0:
+                if pattern and extraction.success and extraction.amount > 0 and extraction.vendor.lower().strip() not in _INVALID_VENDOR_PHRASES:
                     classified.append({
                         "id": msg["id"], "msg": msg, "has_attachment": has_att, "is_forwarded": is_fwd,
                         "sender": sender, "subject": subject,
@@ -233,7 +321,7 @@ def create_classify_node(llm_client):
                     })
                     continue
 
-                # LLM execution
+                # LLM execution fallback
                 prompt = _build_classification_prompt(sender, subject, body)
                 response = llm_client.generate(prompt)
                 
@@ -242,9 +330,14 @@ def create_classify_node(llm_client):
                         response = response.split("```json")[-1].split("```")[0].strip()
                     elif response.strip().startswith("```"):
                         response = response.split("```")[1].split("```")[0].strip()
-                ## response is json, not string
+                
                 logger.info(f"llm response: {response}")
-                data = parse_json_response(response)
+                
+                if isinstance(response, dict):
+                    data = response
+                else:
+                    data = parse_json_response(response)
+                    
                 primary_category = str(data.get("category") or data.get("primary_category") or "OTHER").strip().upper()
                 confidence = data.get("confidence", 0.5)
                 llm_reason = data.get("reason", "")
@@ -255,14 +348,25 @@ def create_classify_node(llm_client):
                         amount = float(data.get("amount", 0) or 0)
                     except (ValueError, TypeError):
                         amount = 0.0
+                        
                     vendor = str(data.get("vendor", "") or "").strip()
                     date = str(data.get("date", "") or "").strip()
-                    card_last4 = str(data.get("card_last4", "") or "").strip() or "0000"
+                    card_last4 = str(data.get("card_last4", "") or "").strip()
+
+                    # Intercept and correct masked card sequence placeholders or zeroes
+                    if not card_last4 or card_last4 == "0000" or "*" in card_last4 or "x" in card_last4.lower():
+                        logger.warning(f"⚠️ LLM returned generic masked card sequence '{card_last4}'. Executing programmatic regex lookup.")
+                        card_last4 = extract_card_last4_from_text(body) or "0000"
+
+                    # Intercept invalid systemic boilerplate elements from vendor field
+                    if not vendor or vendor.lower().strip() in _INVALID_VENDOR_PHRASES:
+                        logger.warning(f"⚠️ LLM extracted invalid boilerplate vendor '{vendor}'. Forcing pattern extraction.")
+                        vendor = extract_vendor_from_description(body) or extract_vendor_from_text(body) or ""
 
                     if amount <= 0:
                         amount = extract_amount_from_text(body)
-                    if not vendor:
-                        vendor = extract_vendor_from_description(body) or extract_vendor_from_text(body)
+                    if not date:
+                        date = extract_date_from_text(body)
                     description = f"{vendor} — {subject}" if vendor else subject
 
                 action = prompt_manager.get_default_action(primary_category)
@@ -278,8 +382,8 @@ def create_classify_node(llm_client):
                 is_important = action in ("KEEP", "GENERATE")
                 logger.info(f"📧 {msg['id'][:10]}… → {primary_category} → {action.lower()} (conf: {confidence:.2f}) for {masked_sender}")
 
-                # Structured pattern-learning triggers
-                if _is_learning_enabled() and amount > 0 and vendor:
+                # Structured pattern-learning triggers (Strict filtering against boilerplate vendors)
+                if _is_learning_enabled() and amount > 0 and vendor and vendor.lower().strip() not in _INVALID_VENDOR_PHRASES:
                     stats = _structured_cache.get_stats()
                     if stats.get('total_patterns', 0) < _get_max_learn_patterns():
                         _structured_cache.learn_pattern(

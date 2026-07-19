@@ -1,12 +1,55 @@
 # gmail_agent/tests/test_preprocessor.py
 
 import os
+import sys
 import unittest
+from email.message import Message
 from gmail.preprocessor import preprocess_email
 
 class TestFutureProofPreprocessor(unittest.TestCase):
     
+    def test_interface_contract_with_string_input(self):
+        """Verifies that all 6 required keys are returned when input is a raw string."""
+        raw_input = "Transaction: AMZN Digital Services"
+        result = preprocess_email(raw_input, subject="Your Receipt")
+        
+        # Verify complete dict structure contract
+        self.assertIn("body", result)
+        self.assertIn("is_forwarded", result)
+        self.assertIn("sender", result)
+        self.assertIn("subject", result)
+        self.assertIn("date", result)
+        self.assertIn("attachments", result)
+        
+        # Verify expected type output defaults
+        self.assertEqual(result["body"], "Transaction: AMZN Digital Services")
+        self.assertFalse(result["is_forwarded"])
+        self.assertEqual(result["sender"], "")
+        self.assertEqual(result["subject"], "Your Receipt")
+        self.assertEqual(result["date"], "")
+        self.assertEqual(result["attachments"], [])
+
+    def test_interface_contract_with_message_object(self):
+        """Verifies parsing, structure unpacking, and key collection from a native Message object."""
+        # Construct a simulated native Email object layout
+        msg = Message()
+        msg["From"] = "Costco Wholesale <receipts@costco.ca>"
+        msg["Subject"] = "Fwd: Your Warehouse Receipt"
+        msg["Date"] = "Sat, 18 Jul 2026 09:12:00 -0400"
+        msg.set_payload("Total Amount: $142.11")
+        
+        result = preprocess_email(msg)
+        
+        # Verify dictionary schema compliance
+        self.assertEqual(result["sender"], "Costco Wholesale <receipts@costco.ca>")
+        self.assertEqual(result["subject"], "Fwd: Your Warehouse Receipt")
+        self.assertEqual(result["date"], "Sat, 18 Jul 2026 09:12:00 -0400")
+        self.assertTrue(result["is_forwarded"])
+        self.assertEqual(result["body"], "Total Amount: $142.11")
+        self.assertEqual(result["attachments"], [])
+
     def test_multihop_mime_envelope(self):
+        """Validates systemic auto-forward extraction matching legacy rules."""
         raw_email = "X-Forwarded-To: target@gmail.com\nX-Forwarded-For: user@gmail.com\nContent-Type: text/plain;\n\nTransaction: COSTCO"
         res = preprocess_email(raw_email, "Alert")
         self.assertTrue(res["is_forwarded"])
@@ -14,26 +57,19 @@ class TestFutureProofPreprocessor(unittest.TestCase):
 
     def test_load_and_process_live_input_file(self):
         """Loads configured input file from absolute path and writes output to absolute path."""
-        
-        # 1. Variables defined explicitly with their full absolute paths in the sanitize project
         input_file = "/home/john/myrepo/sanitize/input/gmail_input.txt"
         output_file = "/home/john/myrepo/sanitize/output/gmail_output_processed.txt"
         
-        # 2. Print out the full absolute paths
         print(f"\n\n[INPUT FILE FULL PATH]\n=> {input_file}")
         print(f"[OUTPUT FILE FULL PATH]\n=> {output_file}")
         
-        # Guard against missing input files
         self.assertTrue(os.path.exists(input_file), f"Input file not found at: {input_file}")
         
-        # Read raw source data
         with open(input_file, "r", encoding="utf-8") as f:
             raw_file_content = f.read()
             
-        # Process the content using the preprocessor pipeline
         result = preprocess_email(raw_file_content, subject="Fwd: Target Transaction Log")
         
-        # Formulate output text structure
         output_data = (
             f"[PREPROCESSOR RESULT]\n"
             f"Is Forwarded Flag Detected: {result['is_forwarded']}\n"
@@ -42,11 +78,9 @@ class TestFutureProofPreprocessor(unittest.TestCase):
             f"--- End Cleaned Body Output ---\n"
         )
         
-        # Display results on terminal console
         print("\n[PREPROCESSOR RESULT SUMMARY]")
         print(output_data)
         
-        # Ensure target output directories exist and write to disk
         os.makedirs(os.path.dirname(output_file), exist_ok=True)
         with open(output_file, "w", encoding="utf-8") as out_f:
             out_f.write(output_data)
@@ -55,24 +89,20 @@ class TestFutureProofPreprocessor(unittest.TestCase):
         self.assertTrue(len(result['body'].strip()) > 0)
 
 if __name__ == '__main__':
-    import sys
-    
-    # Create the test execution runner
     runner = unittest.TextTestRunner(verbosity=2)
     suite = unittest.TestSuite()
     
-    # Check for specific arguments to run a chosen case
+    # Keyword arguments parsing matrix
     if len(sys.argv) > 1 and sys.argv[1] == 'mime':
-        print("Running: test_multihop_mime_envelope")
         suite.addTest(TestFutureProofPreprocessor('test_multihop_mime_envelope'))
         runner.run(suite)
-        
+    elif len(sys.argv) > 1 and sys.argv[1] == 'interface':
+        suite.addTest(TestFutureProofPreprocessor('test_interface_contract_with_string_input'))
+        suite.addTest(TestFutureProofPreprocessor('test_interface_contract_with_message_object'))
+        runner.run(suite)
     elif len(sys.argv) > 1 and sys.argv[1] == 'live':
-        print("Running: test_load_and_process_live_input_file")
         suite.addTest(TestFutureProofPreprocessor('test_load_and_process_live_input_file'))
         runner.run(suite)
-        
     else:
-        # If no arguments (or 'all') are passed, run everything standard
-        print("Running all test cases...")
+        print("Executing Master Verification Suite...")
         unittest.main()

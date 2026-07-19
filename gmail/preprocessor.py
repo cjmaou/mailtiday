@@ -2,6 +2,7 @@
 
 import re
 import html
+from email.message import Message
 
 # 1. Flexible regex for visual markers across variants (English, Spanish, French, etc.)
 _VISUAL_FWD_MARKERS = re.compile(
@@ -24,14 +25,50 @@ _ROUTING_FWD_HEADERS = [
     "Delivered-To:"
 ]
 
-def preprocess_message(raw_body: str, subject: str = "") -> dict:
+def preprocess_message(msg, subject: str = "", *args, **kwargs) -> dict:
     """
-    Future-proof preprocessor that uses a layered heuristic approach to detect 
-    and unpack auto-forwarded or manually forwarded emails.
+    Future-proof preprocessor that matches the complete original dict interface
+    while providing enhanced entity sanitization and multi-lingual forwarding detection.
     """
-    cleaned_body = raw_body
     is_forwarded = False
+    sender = ""
+    date = ""
+    attachments = []
     
+    # 1. Extract values if msg is a structured Email Message object
+    if hasattr(msg, 'is_multipart'):
+        if 'from' in msg:
+            sender = str(msg['from'])
+        if 'subject' in msg:
+            subject = str(msg['subject'])
+        if 'date' in msg:
+            date = str(msg['date'])
+            
+        # Extract body text from multi-part layers
+        if msg.is_multipart():
+            parts = []
+            for part in msg.walk():
+                content_type = part.get_content_type()
+                content_disp = str(part.get('Content-Disposition'))
+                
+                # Check for attachments to pass downstream
+                if 'attachment' in content_disp:
+                    filename = part.get_filename()
+                    if filename:
+                        attachments.append(filename)
+                    continue
+                    
+                if content_type == 'text/plain':
+                    payload = part.get_payload(decode=True)
+                    parts.append(payload.decode(errors='ignore') if isinstance(payload, bytes) else str(payload))
+            cleaned_body = "\n".join(parts) if parts else str(msg)
+        else:
+            payload = msg.get_payload(decode=True)
+            cleaned_body = payload.decode(errors='ignore') if isinstance(payload, bytes) else str(payload)
+    else:
+        # 2. Handle standard string pipeline fallback
+        cleaned_body = str(msg)
+
     # Layer A: Check explicit forward markers in Subject line
     if any(prefix in subject.upper() for prefix in ["FWD:", "FW:", "FORWARD:", "TR:", "RV:"]):
         is_forwarded = True
@@ -76,9 +113,14 @@ def preprocess_message(raw_body: str, subject: str = "") -> dict:
     cleaned_body = re.sub(r'\n\s*\n', '\n\n', cleaned_body)
     cleaned_body = cleaned_body.strip()
 
+    # Complete 6-key original dict contract
     return {
         "is_forwarded": is_forwarded,
-        "body": cleaned_body
+        "body": cleaned_body,
+        "sender": sender,
+        "subject": subject,
+        "date": date,
+        "attachments": attachments
     }
 
 # Alias to resolve the name matching discrepancy

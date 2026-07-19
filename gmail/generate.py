@@ -1,4 +1,4 @@
-# gmail/generate.py - Minimal fixes only
+# gmail/generate.py - Forcing deep LLM extraction with fallback protections
 
 import logging
 import re
@@ -81,7 +81,6 @@ class CategoryValidationHandler:
         amount = context.item.get("amount", 0)
         
         if category == "FINANCE_TRANSACTION" and action == "generate" and amount > 0:
-            # ✅ FIX 1: Use get_purchase_categories() instead of is_purchase_category()
             purchase_categories = config.get_purchase_categories()
             if category in purchase_categories:
                 logger.info(f"✅ Valid purchase: {category} amount=${amount}")
@@ -92,34 +91,127 @@ class CategoryValidationHandler:
         return False
     
     def _process_purchase(self, context: TransactionContext) -> bool:
+        # 0. Initialize target variables cleanly to prevent loop cross-leakage
+        context.card = "0000"
+        
         msg = context.item.get("msg", {})
         context.email_id = context.item.get("id", "") or msg.get("id", "unknown")
         context.sender = get_header(msg, "From")
         context.subject = get_header(msg, "Subject")
         context.body = get_email_body(msg, 4000)
         
-        context.amount = context.item.get("amount", 0)
-        context.vendor = context.item.get("vendor", "Unknown")
         context.date = context.item.get("date", "")
-        context.card = context.item.get("card_last4", "0000")
         context.description = context.item.get("description", "")
+
+        # 🔮 FORCE FULL LLM EXTRACTION PIPELINE ON THE RAW EMAIL
+        logger.info(f"🔮 Forcing deep LLM extraction for email {context.email_id} (bypassing generation pattern rules)...")
+        extracted = extract_transaction_with_llm(
+            context.sender, context.subject, context.body, context.llm_client
+        )
         
-        if context.amount <= 0:
+        # 1. Capture base items cleanly from the fresh LLM generation pass
+        raw_vendor = extracted.get("vendor", "").strip()
+        raw_amount = extracted.get("amount", 0)
+        raw_card = extracted.get("card_last4", "0000")
+        
+        if extracted.get("date"):
+            context.date = extracted.get("date")
+        if extracted.get("description"):
+            context.description = extracted.get("description")
+
+        # 🩹 Fallback safety: If LLM fails to isolate a vendor name, fall back to the initial item parsing
+        if not raw_vendor:
+            raw_vendor = context.item.get("vendor", "Unknown")
+
+        # 🎯 Print out fresh LLM context payload for tracking and visibility
+        logger.info(
+            f"🧠 Grounded LLM Extraction Payload [Email ID: {context.email_id}]:\n"
+            f"   - Vendor: '{raw_vendor}'\n"
+            f"   - Amount: {raw_amount}\n"
+            f"   - Card Last 4: '{raw_card}'\n"
+            f"   - Date Found: '{context.date}'"
+        )
+
+        # 2. Strict Cross-Email Card Protection & Validation
+        clean_card = re.sub(r'\D', '', str(raw_card))
+        
+        # 🛡️ DEFENSIVE GUARDRAIL: Strict Sender Domain matching for verified bank streams
+        is_bank_sender = bool(re.search(r'@([^@\s]*\b(rbc|royalbank)\b)', context.sender.lower()))
+        has_banking_context = any(kw in context.body.lower() for kw in ["credit card", "bank account", "transaction alert", "royal bank"])
+        is_bank_alert = is_bank_sender and has_banking_context
+        
+        card_is_valid = False
+        
+        # If it is a verified bank alert email, validate or extract the card number
+        if is_bank_alert:
+            if len(clean_card) == 4 and clean_card != "0000":
+                if clean_card in context.body:
+                    context.card = clean_card
+                    card_is_valid = True
+                    logger.info(f"🔎 card_last4 matched '{clean_card}' on bank email {context.email_id} via text verification.")
+            
+            if not card_is_valid:
+                card_match = re.search(r'\b(?:visa|mastercard|mc|amex|card|ending\s+in)\b[^0-9\n]*\b([0-9]{4})\b', context.body, re.IGNORECASE)
+                if card_match:
+                    context.card = card_match.group(1)
+                    card_is_valid = True
+                    logger.info(f"🔎 card_last4 regex fallback extracted '{context.card}' from bank email {context.email_id}")
+
+        # 🛡️ MERCHANT INVOICE SANITIZATION RULES
+        if not card_is_valid:
+            if not is_bank_alert:
+                merchant_card_match = re.search(r'\b(?:visa|mastercard|mc|amex|card|ending\s+in)\b[^0-9\n]*\b([0-9]{4})\b', context.body, re.IGNORECASE)
+                if merchant_card_match:
+                    context.card = merchant_card_match.group(1)
+                    logger.info(f"🔎 card_last4 matched '{context.card}' on merchant email {context.email_id} via strict text matching.")
+                else:
+                    context.card = "0000"
+            else:
+                context.card = "0000"
+
+        # 3. Strict Amount Validation & Normalization
+        try:
+            context.amount = float(raw_amount)
+        except (ValueError, TypeError):
+            context.amount = 0.0
+
+        body_amounts = [float(a) for a in re.findall(r'\b\d+\.\d{2}\b', context.body)]
+        if context.amount <= 0 or (context.amount not in body_amounts and f"{context.amount:.2f}" not in context.body):
             context.amount = extract_amount_from_text(context.body)
-            if context.amount > 0:
-                logger.info(f"💰 Regex fallback extracted amount: ${context.amount:.2f}")
-        
-        if not context.vendor or context.vendor == "Unknown":
-            extracted = extract_transaction_with_llm(
-                context.sender, context.subject, context.body, context.llm_client
-            )
-            if extracted.get("vendor"):
-                context.vendor = extracted.get("vendor")
-            if extracted.get("amount", 0) > 0:
-                context.amount = extracted.get("amount")
-        
+
+        # 4. Handle Vendor Assignments
+        context.vendor = raw_vendor if raw_vendor else "Unknown"
+
+        # 5. 🛡️ BANK vs MERCHANT DEDUPLICATION GUARDRAIL
+        receipts_dir = Path(context.settings.receipts_dir)
+        try:
+            date_str = datetime.strptime(context.date[:10], '%Y-%m-%d').strftime('%Y%m%d')
+        except:
+            date_str = datetime.now().strftime('%Y%m%d')
+
+        if receipts_dir.exists():
+            for existing_file in receipts_dir.glob(f"GEN-*_{date_str}*.json"):
+                try:
+                    with open(existing_file, 'r', encoding='utf-8') as ef:
+                        existing_data = json.load(ef)
+                        if abs(existing_data.get("amount", 0.0) - context.amount) < 0.01:
+                            logger.info(f"⏭️ Skipping duplicate alert: ${context.amount:.2f} already captured via {existing_file.name}")
+                            context.mark_read()
+                            
+                            from .processed_tracker import get_processed_tracker
+                            get_processed_tracker().mark_processed(context.email_id)
+                            return False
+                except Exception as e:
+                    logger.debug(f"Error checking deduplication file {existing_file}: {e}")
+
+        # 6. Final Validation Block
+        if context.amount <= 0:
+            context.mark_skip("Validation failed: No valid transaction amount discovered.")
+            context.mark_read()
+            return False
+
         return self._generate_receipt(context)
-    
+
     def _generate_receipt(self, context: TransactionContext) -> bool:
         if context.amount <= 0:
             context.mark_skip(f"No amount found (amount={context.amount})")
@@ -172,7 +264,6 @@ class CategoryValidationHandler:
         
         context.receipt_path = str(filepath)
         
-        # ✅ FIX 2: Mark as processed AFTER successful receipt generation
         from .processed_tracker import get_processed_tracker
         tracker = get_processed_tracker()
         tracker.mark_processed(context.email_id)
@@ -245,7 +336,6 @@ def create_generate_node(settings, gmail_agent, llm_client):
                     paths.append(result["path"])
             except Exception as e:
                 logger.error(f"Error processing item: {e}", exc_info=True)
-                # ✅ FIX 3: Don't mark as processed on error - will retry
         
         return {"generated_receipts": generated, "receipt_paths": paths}
     

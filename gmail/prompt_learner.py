@@ -108,7 +108,14 @@ class PromptLearner:
         Builds bank-specific patterns and prompts.
         """
         domain = self._extract_domain(sender)
-        
+        action_key = str(action).strip().upper()
+        category_key = str(category).strip().upper()
+
+        # 🛡️ DEFENSIVE CACHE GUARDRAIL: Do not generate patterns or .enc templates for Generate actions
+        if action_key == "GENERATE" or category_key == "FINANCE_TRANSACTION":
+            logger.info(f"🔮 Bypassing pattern/template compilation for {domain} (Forcing pure LLM pipeline for GENERATE actions).")
+            return
+
         # Initialize domain data
         if domain not in self.learning_data:
             self.learning_data[domain] = {
@@ -135,10 +142,6 @@ class PromptLearner:
             data["categories"] = {}
         if "actions" not in data or data["actions"] is None:
             data["actions"] = {}
-            
-        # Normalize keys to uppercase for classification consistency across layouts
-        category_key = str(category).strip().upper()
-        action_key = str(action).strip().upper()
 
         if category_key not in data["categories"]:
             data["categories"][category_key] = 0

@@ -162,43 +162,6 @@ def encrypt_categories_yaml(cipher, config_dir: Path) -> bool:
         return False
 
 
-def regenerate_prompt_new_from_source(config_dir: Path, project_root: Path) -> bool:
-    """Build config/prompt_new.txt automatically from the canonical source file."""
-    env_override = os.getenv("GMAIL_PROMPT_SOURCE")
-    candidates = []
-    if env_override:
-        candidates.append(Path(env_override).expanduser())
-    candidates.append(config_dir / "gmail_prompt_update.txt")
-
-    deprecated_path = Path.home() / "myrepo" / "prompt_manager" / "prompts" / "gmail_prompt_update.txt"
-    source_path = next((p for p in candidates if p.exists()), None)
-
-    if source_path is None and deprecated_path.exists():
-        print(f"\n   ⚠️  Found gmail_prompt_update.txt at the OLD location: {deprecated_path}")
-        source_path = deprecated_path
-
-    if source_path is None:
-        print(f"\n   ❌ ERROR: gmail_prompt_update.txt not found.")
-        return False
-
-    with open(source_path, 'r', encoding='utf-8') as f:
-        prompt_text = f.read()
-
-    print(f"\n   📝 Canonical source: {source_path} ({len(prompt_text)} chars, {len(prompt_text.splitlines())} lines)")
-
-    ok, problems = validate_extraction_guidance(prompt_text)
-    if not ok:
-        print(f"\n   ❌ ERROR: gmail_prompt_update.txt is missing required extraction guidance:")
-        for p in problems:
-            print(f"      - {p}")
-        return False
-
-    prompt_new_path = config_dir / "prompt_new.txt"
-    with open(prompt_new_path, 'w', encoding='utf-8') as f:
-        f.write(prompt_text)
-
-    print(f"   ✅ Regenerated {prompt_new_path} from source ({len(prompt_text)} chars)")
-    return True
 
 
 def validate_extraction_guidance(prompt_text: str) -> tuple:
@@ -221,36 +184,107 @@ def validate_extraction_guidance(prompt_text: str) -> tuple:
     return (len(problems) == 0, problems)
 
 
+def validate_prompt_source(config_dir: Path) -> bool:
+    """Verify and validate prompt_template.txt directly as the canonical source template."""
+    prompt_template_path = config_dir / "prompt_template.txt"
+
+    if not prompt_template_path.exists():
+        print(f"\n   ❌ ERROR: prompt_template.txt not found at: {prompt_template_path}")
+        return False
+
+    with open(prompt_template_path, 'r', encoding='utf-8') as f:
+        prompt_text = f.read()
+
+    print(f"\n   ✅ Canonical template source found: {prompt_template_path.name} ({len(prompt_text)} bytes)")
+
+    ok, problems = validate_extraction_guidance(prompt_text)
+    if not ok:
+        print(f"\n   ❌ ERROR: prompt_template.txt is missing required extraction guidance:")
+        for p in problems:
+            print(f"      - {p}")
+        return False
+
+    return True
+
+
 def encrypt_fallback_prompt(cipher, config_dir: Path) -> bool:
-    """Encrypt prompt_new.txt to fallback.enc if it exists."""
-    prompt_new_path = config_dir / "prompt_new.txt"
+    """Dynamically compile structured categories from categories.yaml into prompt_template.txt and encrypt to fallback.enc."""
+    prompt_template_path = config_dir / "prompt_template.txt"
+    categories_yaml_path = config_dir / "categories.yaml"
     fallback_path = config_dir / "fallback.enc"
     
-    if not prompt_new_path.exists():
-        print(f"\n   ❌ ERROR: prompt_new.txt not found at: {prompt_new_path}")
+    if not prompt_template_path.exists():
+        print(f"\n   ❌ ERROR: prompt_template.txt not found at: {prompt_template_path}")
+        return False
+        
+    if not categories_yaml_path.exists():
+        print(f"\n   ❌ ERROR: categories.yaml not found at: {categories_yaml_path}")
         return False
     
     try:
-        with open(prompt_new_path, 'r') as f:
+        # 1. Parse categories.yaml to generate description strings
+        with open(categories_yaml_path, 'r') as f:
+            yaml_content = f.read()
+        raw_data = yaml.safe_load(yaml_content) or {}
+        
+        # Pull from the root key if categories is nested, otherwise parse directly
+        categories_map = raw_data.get('categories', raw_data)
+        
+        # 2. Build structured Markdown list matching your prompt layout guidelines
+        dynamic_categories_block = ""
+        counter = 1
+        
+        for cat_name, cat_meta in categories_map.items():
+            # Skip manual inclusions like anti-hallucination since it is hardcoded at the top
+            if cat_name == "ANTI_HALLUCINATION_AMOUNTS":
+                continue
+                
+            desc = cat_meta.get('description', 'No explicit description provided.')
+            examples = cat_meta.get('examples', [])
+            default_act = cat_meta.get('default_action', 'KEEP')
+            
+            dynamic_categories_block += f"# {counter}. {cat_name}\n"
+            dynamic_categories_block += f"Purpose:\n{desc}\n\n"
+            
+            if examples:
+                dynamic_categories_block += "Examples:\n"
+                for ex in examples:
+                    dynamic_categories_block += f"- {ex}\n"
+                dynamic_categories_block += "\n"
+                
+            dynamic_categories_block += f"Default Action:\n{default_act}\n"
+            dynamic_categories_block += "--------------------------------------------------\n\n"
+            counter += 1
+            
+        # 3. Read prompt template target
+        with open(prompt_template_path, 'r', encoding='utf-8') as f:
             prompt_text = f.read()
+            
+        # 4. Inject the compiled category rules into the placeholder
+        if "{{CATEGORIES}}" in prompt_text:
+            prompt_text = prompt_text.replace("{{CATEGORIES}}", dynamic_categories_block.strip())
+            print("   ✅ Dynamic category configurations successfully compiled into prompt text context.")
+        else:
+            print("   ⚠️  WARNING: {{CATEGORIES}} placeholder tag not found in prompt_template.txt.")
         
-        print(f"\n   📝 Found prompt_new.txt: {len(prompt_text)} chars, {len(prompt_text.splitlines())} lines")
-        
-        rule_stats = count_rules(prompt_text)
-        print(f"\n   📊 Content stats:")
-        print(f"      Categories: {rule_stats['categories']}")
-        print(f"      Numbered rules: {rule_stats['numbered_rules']}")
-        print(f"      Lines: {rule_stats['lines']}")
-        
+        # 5. Encrypt target artifact output
         encrypted = cipher.encrypt(prompt_text.encode('utf-8'))
         with open(fallback_path, 'wb') as f:
             f.write(encrypted)
         
-        print(f"\n   ✅ Created fallback.enc ({len(encrypted)} bytes)")
+        # Perform content metrics rule counting on compiled prompt text
+        rule_stats = count_rules(prompt_text)
+        print(f"\n   📊 Compiled Content stats:")
+        print(f"      Total Categories Discovered: {rule_stats['categories']}")
+        print(f"      Numbered rule markers: {rule_stats['numbered_rules']}")
+        print(f"      Lines: {rule_stats['lines']}")
+        print(f"   ✅ Created fallback.enc ({len(encrypted)} bytes)")
         return True
     except Exception as e:
-        print(f"\n   ❌ Failed to encrypt prompt_new.txt: {e}")
+        print(f"\n   ❌ Failed to compile and encrypt fallback prompt: {e}")
         return False
+
+
 
 
 def create_default_templates(cipher, config_dir: Path) -> bool:
@@ -353,9 +387,9 @@ def setup():
         print(f"\n❌ ERROR: categories.yaml not found at: {categories_yaml_path}")
         sys.exit(1)
     
-    print(f"\n🔄 Regenerating prompt_new.txt from canonical source...")
-    if not regenerate_prompt_new_from_source(config_dir, project_root):
-        print(f"\n❌ Failed to regenerate prompt_new.txt from source. Exiting.")
+    print(f"\n🔄 Validating canonical prompt source...")
+    if not validate_prompt_source(config_dir):
+        print(f"\n❌ Prompt validation checks failed. Exiting.")
         sys.exit(1)
         
     # Step 2: Flush stale enc files

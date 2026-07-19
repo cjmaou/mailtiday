@@ -197,7 +197,8 @@ class GmailAccountManager:
                 result = orchestrator.run(max_results=max_emails)
                 combined_summary["accounts"][email] = result
                 any_success = True
-                logger.info(f"🏁 [{masked}] Orchestrator process complete: {result}")
+                logger.debug(f"🏁 [{masked}] Orchestrator process complete: {result["status"]}")
+                
 
                 # Accumulate values from each email account into flat top-level metrics
                 if isinstance(result, dict):

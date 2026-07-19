@@ -1,3 +1,19 @@
+---------------------------------------------------------------------------------------
+TASK: update categories.enc 
+---------------------------------------------------------------------------------------
+step 1: update 
+step 2: python scripts/init_config.py
+step 3: python run_ui.py 
+step 4: in UI, create new RULE
+step 5: shutdown UI
+step 6: trigger check emails
+
+
+
+
+
+
+
 ###history command
 ###jumphost linux
 for i in {1..2}; do history -d $(history 1 | awk '{print $1}'); done && history

@@ -50,6 +50,10 @@ categories:
     default_action: KEEP
     requires_action: true
     is_purchase: false
+    examples:
+      - "Hostname/domain/DNS expiration notice requiring confirmation to avoid removal (e.g. No-IP, dynamic DNS providers)"
+      - "Free-tier service alert stating an account or resource will be deactivated if not confirmed within N days"
+      - "Time-limited action needed to keep a service, subscription, or listing active"
     
   # ─── SHOPPING ─────────────────────────────────────────────────────────────
   ORDER_CONFIRMATION:
@@ -102,7 +106,11 @@ categories:
     default_action: READ
     requires_action: false
     is_purchase: false
-    
+  JOB:
+    description: "Job alerts, career tracking updates, interview schedules, and professional network match postings from platforms like LinkedIn or Indeed."
+    default_action: KEEP
+    requires_action: true
+    is_purchase: false
   # ─── MARKETING ────────────────────────────────────────────────────────────
   MARKETING:
     description: "Promotional and advertising content"

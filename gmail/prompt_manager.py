@@ -15,6 +15,9 @@ load_dotenv()
 
 logger = logging.getLogger(__name__)
 
+# 🧪 DEBUG SWITCH: Regex pattern matching template IDs to skip loading (e.g., r'^[1-9]00$' matches 100 to 900)
+# Set to None to load all templates normally.
+SKIP_TEMPLATES_PATTERN = r'^[1-9]00$'
 
 class PromptManager:
     """
@@ -215,23 +218,32 @@ class PromptManager:
         logger.debug(f"💾 Saved lookup.enc ({len(lookup_data)} mappings)")
     
     def _load_all_bank_templates(self):
-        """Load and decrypt all bank templates from config/*.enc (except special files)."""
-        special_files = {"categories.enc", "lookup.enc", "fallback.enc", "categories.yaml", "prompt_new.txt"}
-        enc_files = list(self.config_dir.glob("*.enc"))
-        
-        for enc_path in enc_files:
-            if enc_path.name in special_files:
-                continue
+            """Load and decrypt all bank templates from config/*.enc (except special files)."""
+            special_files = {"categories.enc", "lookup.enc", "fallback.enc", "categories.yaml", "prompt_new.txt"}
+            enc_files = list(self.config_dir.glob("*.enc"))
             
-            template_id = enc_path.stem
-            decrypted = self._decrypt_file(enc_path)
-            if decrypted:
-                try:
-                    template_data = json.loads(decrypted)
-                    self._bank_prompt_cache[template_id] = template_data
-                    logger.debug(f"💾 Cached bank template: {template_id} ({template_data.get('name', 'Unknown')})")
-                except Exception as e:
-                    logger.error(f"Failed to parse template {enc_path.name}: {e}")
+            # Compile debug exclusion switch if active
+            skip_regex = re.compile(SKIP_TEMPLATES_PATTERN) if SKIP_TEMPLATES_PATTERN else None
+            
+            for enc_path in enc_files:
+                if enc_path.name in special_files:
+                    continue
+                
+                template_id = enc_path.stem
+                
+                # 🛡️ Debug Guardrail: Check if the template falls into the disabled range
+                if skip_regex and skip_regex.match(template_id):
+                    logger.info(f"⏭️ Debug Guardrail: Skipping loading disabled template layer '{template_id}.enc'")
+                    continue
+                
+                decrypted = self._decrypt_file(enc_path)
+                if decrypted:
+                    try:
+                        template_data = json.loads(decrypted)
+                        self._bank_prompt_cache[template_id] = template_data
+                        logger.debug(f"💾 Cached bank template: {template_id} ({template_data.get('name', 'Unknown')})")
+                    except Exception as e:
+                        logger.error(f"Failed to parse template {enc_path.name}: {e}")
     
     def _is_valid_fallback_template(self, text: Optional[str]) -> bool:
         if not text or not text.strip():
@@ -298,7 +310,30 @@ class PromptManager:
 
 Classify this email into one category.
 
-Return JSON with: category, confidence, reason, amount, vendor, date, card_last4.
+For every field, scan the email body for the value before defaulting to empty —
+do not leave a field blank just because it wasn't obvious at a glance.
+
+Field-by-field extraction rules:
+- amount: the transaction/purchase total, digits only, no currency symbol (e.g. 45.20).
+- vendor: the merchant or company name the money was paid to.
+- date: the transaction date, converted to YYYY-MM-DD. Look for phrases like
+  "Date:", "Transaction Date:", "Posted on", or a date near the amount. If the
+  email gives a date in another format (e.g. "Jul 18, 2026" or "18/07/2026"),
+  convert it to YYYY-MM-DD yourself. If truly no date appears anywhere in the
+  email, use "".
+- card_last4: the last 4 digits of the card/account used. Look for phrases like
+  "ending in 1234", "card ending 1234", "x1234", "****1234", or "account ending
+  in 1234". Return just the 4 digits (e.g. "1234"). If no card/account number
+  appears anywhere in the email, use "0000".
+
+Only leave date or card_last4 empty/"0000" after you have actually searched the
+whole body for the patterns above — most bank and purchase emails contain both.
+
+Example (for a FINANCE_TRANSACTION email containing "Purchase Amount: $45.20"
+and "Card ending in 4321" and "Date: Jul 18, 2026"):
+{"category": "FINANCE_TRANSACTION", "confidence": 0.95, "reason": "purchase confirmation", "amount": 45.20, "vendor": "CO-OP", "date": "2026-07-18", "card_last4": "4321"}
+
+Return JSON with exactly these keys: category, confidence, reason, amount, vendor, date, card_last4.
 
 From: {sender}
 Subject: {subject}
@@ -359,7 +394,18 @@ Body: {body}
             f"You are the data parsing engine for {template.get('name', domain.upper())}.\n"
             f"Extract targets strictly: {', '.join(template.get('targets', ['amount', 'vendor', 'date']))}\n"
             f"Guardrail Constraints: {template.get('guardrail', 'No specific constraints')}\n"
-            f"Always extract: amount, vendor, date, card_last4"
+            f"Always extract: amount, vendor, date, card_last4\n\n"
+            f"date: search the whole body for the transaction/posting date "
+            f"(look for \"Date:\", \"Transaction Date:\", \"Posted on\", or a date "
+            f"sitting near the amount) and convert it to YYYY-MM-DD. Only use \"\" "
+            f"if no date appears anywhere in the body.\n"
+            f"card_last4: search the whole body for the last 4 digits of the card "
+            f"or account (look for \"ending in 1234\", \"x1234\", \"****1234\", "
+            f"\"account ending in 1234\") and return just those 4 digits. Only use "
+            f"\"0000\" if no card/account number appears anywhere in the body.\n"
+            f"Example: body contains \"Purchase Amount: $85.64\", \"Card ending in "
+            f"9021\", \"Date: Jul 18, 2026\" -> "
+            f"{{\"amount\": 85.64, \"vendor\": \"...\", \"date\": \"2026-07-18\", \"card_last4\": \"9021\"}}"
         )
         
         user_prompt = (
