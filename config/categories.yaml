@@ -5,11 +5,28 @@
 categories:
   # ─── FINANCE ──────────────────────────────────────────────────────────────
   FINANCE_TRANSACTION:
-    description: "Completed consumer purchases and financial transactions"
+    description: >
+      Completed consumer purchases and financial transactions.
+      CRITICAL EXTRACTION INSTRUCTIONS FOR THIS CATEGORY:
+      1. card_last4: Look for phrases like "card ending in", "Account ending in", or "************1234". Extract ONLY the final 4 digits. If NO card or account digits are explicitly stated in the email text, you MUST return "0000". Never invent or guess a number.
+      2. vendor: Extract the clean commercial merchant name. Strip platform routing junk or transaction prefixes.
+      3. amount: Extract totals or charges as a clean floating-point number.
     default_action: GENERATE
     requires_action: false
     is_purchase: true
     examples:
+      - |
+        REAL BANK ALERT EXAMPLE (Explicit Card Suffix):
+        SENDER: Alerts <alerts@rbc.com>
+        SUBJECT: RBC Royal Bank Alert - Transaction Notification
+        BODY: RBC Royal Bank Alert: You made a purchase of $44.10 CAD at 20 20 BLIND INSTALLATI on your Credit Card ending in 0698.
+        OUTPUT FIELDS: {"category": "FINANCE_TRANSACTION", "vendor": "20 20 BLIND INSTALLATI", "amount": 44.10, "card_last4": "0698"}
+      - |
+        MERCHANT INVOICE EXAMPLE (No Explicit Card Suffix):
+        SENDER: Notifications <notifications@housecallpro.com>
+        SUBJECT: Invoice from 2020 Blind Installations Inc.
+        BODY: Thank you for your business! Your job with 2020 Blind Installations Inc. is complete. Total Due: $44.10. Paid via online web processing portal.
+        OUTPUT FIELDS: {"category": "FINANCE_TRANSACTION", "vendor": "2020 Blind Installations Inc.", "amount": 44.10, "card_last4": "0000"}
       - "Credit card purchase at a store"
       - "PayPal payment to a merchant"
       - "Amazon order confirmation"

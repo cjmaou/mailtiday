@@ -58,6 +58,11 @@ LICENSE_TIER_MAX_ACCOUNTS = {
 }
 DEFAULT_LICENSE_TIER = "standard"
 
+# Hard backstop for the "silent dead socket" sleep/wake failure mode: if a
+# client hasn't completed a successful IDLE cycle in this long, force a full
+# disconnect+reconnect even though nothing has raised an exception.
+MAX_STALE_SECONDS = 180
+
 
 def _get_license_max_accounts() -> int:
     tier = os.getenv("LICENSE_TIER", DEFAULT_LICENSE_TIER).strip().lower()
@@ -93,6 +98,18 @@ class GmailIMAPClient:
         # hanging forever with no exception ever raised. This lock guarantees
         # only one logical IMAP operation touches the socket at a time.
         self._lock = threading.RLock()
+        # 🐛 FIX: every failure path in this class (is_connected()'s noop(),
+        # the except blocks below) only detects a dead connection if a call
+        # actually *raises*. After a laptop sleep/wake cycle the socket can
+        # go silently dead with nothing to catch: noop() can appear to
+        # succeed, or idle_check() just keeps returning "no data yet" (which
+        # is indistinguishable from a genuinely idle mailbox), so no
+        # exception is ever thrown, connect()/disconnect() never run, and
+        # the listener sits there forever "successfully" doing nothing.
+        # This timestamp gives a wall-clock backstop: if too long has
+        # passed since the last confirmed-good cycle, force a hard
+        # reconnect regardless of whether anything actually raised.
+        self._last_success_time = time.time()
     
 
     def set_message_callback(self, callback: Callable[[List[Any]], Any]):
@@ -104,6 +121,21 @@ class GmailIMAPClient:
         """Connect to Gmail IMAP server with low-level socket timeouts and keep-alives."""
         with self._lock:
             logger.debug(f"🔌 Connecting to {self.imap_server} as {mask_email(self.email)}")
+            # 🐛 FIX: the old client/socket was never closed before being
+            # replaced. Across repeated sleep/wake reconnects this leaked a
+            # dead file descriptor every time; also, an old connection stuck
+            # mid-IDLE was simply abandoned instead of being told DONE/
+            # logged out. Always tear down whatever's currently held first.
+            if self.client is not None:
+                try:
+                    self.client.idle_done()
+                except Exception:
+                    pass
+                try:
+                    self.client.logout()
+                except Exception:
+                    pass
+                self.client = None
             try:
                 # Enforce global timeout context window during synchronization handshakes
                 socket.setdefaulttimeout(30.0)
@@ -136,6 +168,7 @@ class GmailIMAPClient:
 
                 self.client.login(self.email, self.app_password)
                 self.client.select_folder("INBOX", readonly=True)
+                self._last_success_time = time.time()
                 logger.info(f"✅ Connected to Gmail IMAP: {mask_email(self.email)}")
                 return True
             except Exception as e:
@@ -263,6 +296,20 @@ class GmailIMAPClient:
         """
         with self._lock:
             try:
+                # 🐛 FIX: don't rely solely on is_connected()/exceptions to
+                # notice a dead connection - after a sleep/wake cycle the
+                # socket can go silently dead with noop() still "succeeding"
+                # and idle_check() just returning empty forever, so nothing
+                # ever raises. If it's been too long since the last
+                # confirmed-good cycle, force a full reconnect regardless.
+                stale = (time.time() - self._last_success_time) > MAX_STALE_SECONDS
+                if stale and self.client is not None:
+                    logger.warning(
+                        f"⏱️ [{mask_email(self.email)}] No confirmed-good IDLE cycle in "
+                        f"{MAX_STALE_SECONDS}s - forcing reconnect (likely a sleep/wake stale socket)."
+                    )
+                    self.disconnect()
+
                 if not self.is_connected():
                     logger.info(f"🔄 [{mask_email(self.email)}] Re-establishing broken connection context...")
                     if not self.connect():
@@ -282,6 +329,9 @@ class GmailIMAPClient:
                             got_new_mail = True
                             break
                 self.client.idle_done()
+                # A full IDLE window completed cleanly end-to-end - this is
+                # our confirmation the connection is genuinely alive.
+                self._last_success_time = time.time()
 
                 if got_new_mail:
                     unread_messages = self.fetch_unread()
@@ -308,6 +358,17 @@ class GmailIMAPClient:
         while self._running:
             try:
                 with self._lock:
+                    # 🐛 FIX: same wall-clock backstop as idle_once() - don't
+                    # trust is_connected() alone to catch a socket that went
+                    # silently dead across a sleep/wake cycle.
+                    stale = (time.time() - self._last_success_time) > MAX_STALE_SECONDS
+                    if stale and self.client is not None:
+                        logger.warning(
+                            f"⏱️ [{mask_email(self.email)}] No confirmed-good IDLE cycle in "
+                            f"{MAX_STALE_SECONDS}s - forcing reconnect (likely a sleep/wake stale socket)."
+                        )
+                        self.disconnect()
+
                     # ✅ MINIMAL CHANGE: Proactively check and recover connection health on wake up
                     if not self.is_connected():
                         logger.info(f"🔄 [{mask_email(self.email)}] Re-establishing broken connection context...")
@@ -335,6 +396,7 @@ class GmailIMAPClient:
                                 break
 
                     self.client.idle_done()
+                    self._last_success_time = time.time()
                     
                     if self._pending_notification:
                         self._pending_notification = False

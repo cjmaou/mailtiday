@@ -246,8 +246,6 @@ def _get_max_learn_patterns() -> int:
 _structured_cache = get_pattern_cache()
 _sender_cache = SenderCache()
 
-
-
 def create_classify_node(llm_client):
     """Create the classification node for the Gmail processing graph."""
 
@@ -343,7 +341,13 @@ def create_classify_node(llm_client):
                 confidence = data.get("confidence", 0.5)
                 llm_reason = data.get("reason", "")
                 
-                amount, vendor, date, card_last4, description = 0.0, "", "", "0000", ""
+                # 🛡️ EXPLICIT CLEAN STATE CLEARANCE: Prevent cross-leakage from any previous loop execution 
+                amount = 0.0
+                vendor = ""
+                date = ""
+                card_last4 = "0000"
+                description = ""
+
                 if primary_category == "FINANCE_TRANSACTION":
                     try:
                         amount = float(data.get("amount", 0) or 0)
@@ -352,7 +356,7 @@ def create_classify_node(llm_client):
                         
                     vendor = str(data.get("vendor", "") or "").strip()
                     date = str(data.get("date", "") or "").strip()
-                    card_last4 = str(data.get("card_last4", "") or "").strip()
+                    card_last4 = str(data.get("card_last4", "") or "0000").strip()
 
                     # Intercept and correct masked card sequence placeholders or zeroes
                     if not card_last4 or card_last4 == "0000" or "*" in card_last4 or "x" in card_last4.lower():
@@ -370,7 +374,7 @@ def create_classify_node(llm_client):
                         date = extract_date_from_text(body)
                     description = f"{vendor} — {subject}" if vendor else subject
 
-                action = prompt_manager.get_default_action(primary_category)
+                action = prompt_manager.get_default_action(primary_category).upper()
                 requires_action = prompt_manager.get_requires_action(primary_category)
                 
                 if action == 'KEEP' and primary_category == 'FINANCE_TRANSACTION':
@@ -395,207 +399,6 @@ def create_classify_node(llm_client):
                                 amount_pattern=_create_amount_pattern(body, amount),
                                 vendor_pattern=_create_vendor_pattern(body, vendor),
                             )
-
-                # Prompt self-learning trigger
-                if primary_category and action:
-                    try:
-                        learner.learn_from_email(
-                            sender=sender,
-                            category=primary_category,
-                            action=action,
-                            amount=amount,
-                            vendor=vendor,
-                            date=date,
-                            subject=subject,
-                            body=body
-                        )
-                    except Exception as learn_err:
-                        logger.warning(f"Self-learning failed completely: {learn_err}")
-
-                classified.append({
-                    "id": msg["id"], "msg": msg, "has_attachment": has_att, "is_forwarded": is_fwd,
-                    "sender": sender, "subject": subject,
-                    "importance": "important" if is_important else False, "category": primary_category.lower(),
-                    "primary_category": primary_category, "subcategory": "", "action": action.lower(),
-                    "vendor": vendor, "amount": amount, "date": date, "card_last4": card_last4,
-                    "description": description, "requires_action": requires_action, "priority": "medium",
-                    "reason": f"llm: {llm_reason} (conf: {confidence:.2f})",
-                })
-
-            except Exception as e:
-                logger.error(f"Classify error {msg.get('id','?')[:10]}: {e}", exc_info=True)
-                errors.append(str(e))
-                try:
-                    fallback_sender = get_header(msg, "From")
-                except Exception:
-                    fallback_sender = ""
-                fallback_sender = _derive_sender_from_domain(fallback_sender, fallback_sender)
-                try:
-                    fallback_subject = get_header(msg, "Subject")
-                except Exception:
-                    fallback_subject = ""
-                classified.append({
-                    "id": msg.get("id", ""), "msg": msg, "has_attachment": False, "is_forwarded": False,
-                    "sender": fallback_sender, "subject": fallback_subject,
-                    "importance": "important", "category": "other", "primary_category": "OTHER",
-                    "subcategory": "", "action": "keep", "vendor": "", "amount": 0, "date": "",
-                    "card_last4": "0000", "description": "", "requires_action": True, "priority": "low",
-                    "reason": f"error: {e}",
-                })
-
-        pm_stats = prompt_manager.get_stats()
-        logger.info(f"📊 PromptManager: {pm_stats['lookup_size']} domains mapped, {pm_stats['template_cache_size']} templates")
-        stats = _structured_cache.get_stats()
-        logger.info(f"📊 Cache: {stats.get('total_patterns', 0)} patterns")
-        learner_stats = learner.get_stats()
-        logger.info(f"📚 Self-Learning: {learner_stats.get('total_domains', 0)} domains, {learner_stats.get('total_emails_learned', 0)} emails")
-        
-        return {"classified": classified, "errors": errors}
-
-    return classify_email
-    """Create the classification node for the Gmail processing graph."""
-
-    def classify_email(state: GmailState) -> Dict:
-        logger.info("gmail.classify › classifying emails")
-        classified = []
-        errors = []
-        
-        prompt_manager = get_prompt_manager()
-        config = get_category_config()
-        learner = get_prompt_learner()
-
-        for msg in state.get("raw_messages", []):
-            try:
-                raw_sender = get_header(msg, "From")
-                raw_subject = get_header(msg, "Subject")
-                raw_body = get_email_body(msg, 2000)
-                has_att = has_attachment(msg)
-
-                email_data = preprocess_email(
-                    msg=msg,
-                    raw_subject=raw_subject,
-                    raw_sender=raw_sender,
-                    raw_body=_normalize_table_body(raw_body),
-                )
-
-                sender = email_data["sender"]
-                sender = _derive_sender_from_domain(sender, raw_sender)
-                subject = email_data["subject"]
-                body = email_data["body"]
-                is_fwd = email_data["is_forwarded"]
-                masked_sender = mask_sender(sender)
-
-                # User Rules (Instant hit)
-                user_hit = check_user_rules(sender, subject, body)
-                if user_hit:
-                    primary_category = user_hit["category"]
-                    action = user_hit["action"].lower()
-                    requires_action = prompt_manager.get_requires_action(primary_category)
-
-                    amount, vendor, date, card_last4, description = 0.0, "", "", "0000", ""
-                    if primary_category == "FINANCE_TRANSACTION" and action == "generate":
-                        amount = extract_amount_from_text(body)
-                        vendor = extract_vendor_from_description(body) or extract_vendor_from_text(body)
-                        date = extract_date_from_text(body)
-                        card_last4 = extract_card_last4_from_text(body) or "0000"
-                        description = f"{vendor} — {subject}" if vendor else subject
-
-                    classified.append({
-                        "id": msg["id"], "msg": msg, "has_attachment": has_att, "is_forwarded": is_fwd,
-                        "sender": sender, "subject": subject,
-                        "importance": "important" if action in ("keep", "generate") else False,
-                        "category": primary_category.lower(), "primary_category": primary_category,
-                        "subcategory": "", "action": action, "vendor": vendor, "amount": amount,
-                        "date": date, "card_last4": card_last4, "description": description,
-                        "requires_action": requires_action, "priority": "medium",
-                        "reason": f"user_rule_hit ({user_hit['confidence']})",
-                    })
-                    continue
-
-                # Pattern Cache Lookups (Ignore if cached vendor is flagged as an invalid phrase)
-                pattern, extraction = _structured_cache.get(sender, subject, body)
-                if pattern and extraction.success and extraction.amount > 0 and extraction.vendor.lower().strip() not in _INVALID_VENDOR_PHRASES:
-                    classified.append({
-                        "id": msg["id"], "msg": msg, "has_attachment": has_att, "is_forwarded": is_fwd,
-                        "sender": sender, "subject": subject,
-                        "importance": "important", "category": "bank_transaction", "primary_category": "FINANCE_TRANSACTION",
-                        "subcategory": "banking", "action": "generate", "vendor": extraction.vendor, "amount": extraction.amount,
-                        "date": extraction.date, "card_last4": extraction.card_last4,
-                        "description": f"{extraction.vendor} ${extraction.amount:.2f}" if extraction.vendor else f"${extraction.amount:.2f}",
-                        "requires_action": True, "priority": "medium", "reason": "structured_pattern_hit",
-                    })
-                    continue
-
-                # LLM execution fallback
-                prompt = _build_classification_prompt(sender, subject, body)
-                response = llm_client.generate(prompt)
-                
-                if isinstance(response, str):
-                    if response.strip().startswith("```json"):
-                        response = response.split("```json")[-1].split("```")[0].strip()
-                    elif response.strip().startswith("```"):
-                        response = response.split("```")[1].split("```")[0].strip()
-                
-                logger.info(f"llm response: {response}")
-                
-                if isinstance(response, dict):
-                    data = response
-                else:
-                    data = parse_json_response(response)
-                    
-                primary_category = str(data.get("category") or data.get("primary_category") or "OTHER").strip().upper()
-                confidence = data.get("confidence", 0.5)
-                llm_reason = data.get("reason", "")
-                
-                amount, vendor, date, card_last4, description = 0.0, "", "", "0000", ""
-                if primary_category == "FINANCE_TRANSACTION":
-                    try:
-                        amount = float(data.get("amount", 0) or 0)
-                    except (ValueError, TypeError):
-                        amount = 0.0
-                        
-                    vendor = str(data.get("vendor", "") or "").strip()
-                    date = str(data.get("date", "") or "").strip()
-                    card_last4 = str(data.get("card_last4", "") or "").strip()
-
-                    # Intercept and correct masked card sequence placeholders or zeroes
-                    if not card_last4 or card_last4 == "0000" or "*" in card_last4 or "x" in card_last4.lower():
-                        logger.warning(f"⚠️ LLM returned generic masked card sequence '{card_last4}'. Executing programmatic regex lookup.")
-                        card_last4 = extract_card_last4_from_text(body) or "0000"
-
-                    # Intercept invalid systemic boilerplate elements from vendor field
-                    if not vendor or vendor.lower().strip() in _INVALID_VENDOR_PHRASES:
-                        logger.warning(f"⚠️ LLM extracted invalid boilerplate vendor '{vendor}'. Forcing pattern extraction.")
-                        vendor = extract_vendor_from_description(body) or extract_vendor_from_text(body) or ""
-
-                    if amount <= 0:
-                        amount = extract_amount_from_text(body)
-                    if not date:
-                        date = extract_date_from_text(body)
-                    description = f"{vendor} — {subject}" if vendor else subject
-
-                action = prompt_manager.get_default_action(primary_category)
-                requires_action = prompt_manager.get_requires_action(primary_category)
-                
-                if action == 'KEEP' and primary_category == 'FINANCE_TRANSACTION':
-                    action = 'GENERATE'
-                    requires_action = False
-                
-                if action == "DELETE":
-                    action = "READ"
-
-                is_important = action in ("KEEP", "GENERATE")
-                logger.info(f"📧 {msg['id'][:10]}… → {primary_category} → {action.lower()} (conf: {confidence:.2f}) for {masked_sender}")
-
-                # Structured pattern-learning triggers (Strict filtering against boilerplate vendors)
-                if _is_learning_enabled() and amount > 0 and vendor and vendor.lower().strip() not in _INVALID_VENDOR_PHRASES:
-                    stats = _structured_cache.get_stats()
-                    if stats.get('total_patterns', 0) < _get_max_learn_patterns():
-                        _structured_cache.learn_pattern(
-                            sender=sender, subject=subject, body=body,
-                            amount_pattern=_create_amount_pattern(body, amount),
-                            vendor_pattern=_create_vendor_pattern(body, vendor),
-                        )
 
                 # Prompt self-learning trigger
                 if primary_category and action:
