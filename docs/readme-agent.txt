@@ -1,12 +1,14 @@
 ---------------------------------------------------------------------------------------
 TASK: update categories.enc 
 ---------------------------------------------------------------------------------------
-step 1: update 
-step 2: python scripts/init_config.py
+summary: prompts are composed at runtime from config/categories.yaml and config/prompt_template.txt. prompt_new.txt has been updated and  renamed as prompt_template.txt
+step 1: update config/categories.yaml
+step 2: python scripts/init_config.py ## scripts/, not script/
+step 3. python main.py
+(opt)
 step 3: python run_ui.py 
 step 4: in UI, create new RULE
-step 5: shutdown UI
-step 6: trigger check emails
+
 
 
 
@@ -51,17 +53,7 @@ git commit --amend --no-edit
 git push origin main --force-with-lease
 
 #########################################################update prompts
-# 1. Update prompt_new.txt with the changes above
-vi ai_agent/gmail/prompt_new.txt
 
-# 2. Reload the prompt
-python scripts/prompt_load.py
-
-# 3. Clear learning caches
-rm -f ~/.ai_agent/cache_gmail_*
-
-# 4. Run the agent
-python main.py
 
 #########################################################
 ~/.gmail_agent/

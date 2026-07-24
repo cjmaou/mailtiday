@@ -9,8 +9,12 @@ categories:
       Completed consumer purchases and financial transactions.
       CRITICAL EXTRACTION INSTRUCTIONS FOR THIS CATEGORY:
       1. card_last4: Look for phrases like "card ending in", "Account ending in", or "************1234". Extract ONLY the final 4 digits. If NO card or account digits are explicitly stated in the email text, you MUST return "0000". Never invent or guess a number.
-      2. vendor: Extract the clean commercial merchant name. Strip platform routing junk or transaction prefixes.
+      2. vendor: Extract the clean commercial merchant name that actually charged the money. Strip platform routing junk or transaction prefixes. The vendor must NEVER be: a URL or hyperlink fragment (e.g. "Learn more https..."), the email subject line verbatim, an order/tracking/confirmation number, the recipient's own name, email address, or shipping address, or an unrelated product/podcast/article mentioned in passing within the email body. If you cannot identify a real merchant name with confidence, do not guess — classify as OTHER instead.
       3. amount: Extract totals or charges as a clean floating-point number.
+      DO NOT CLASSIFY AS THIS CATEGORY (use the categories noted instead):
+      - Shipping, tracking, or delivery status notifications ("your order has shipped", "out for delivery", "delivered") — these belong under SHIPPING_UPDATE, even when sent by a shopping site like Temu, Amazon, or Shein, and even though the message references a past order number and dollar amount.
+      - Brokerage/investment platform emails (e.g. from schwab.com, fidelity.com, vanguard.com) about IPO alerts, coaching sessions, webinars, market commentary, or account education — brokerages do not email consumer purchase receipts, so route these to FINANCE_INVESTMENT_ALERT instead. Only a literal trade confirmation with executed shares/price counts as a transaction, and still is not a consumer "purchase".
+      - Any email where the only "amount" present is incidental (e.g. a donation ask, a suggested price, a mention of someone else's purchase) rather than a charge actually made to the recipient's own card/account.
     default_action: GENERATE
     requires_action: false
     is_purchase: true
@@ -30,6 +34,20 @@ categories:
       - "Credit card purchase at a store"
       - "PayPal payment to a merchant"
       - "Amazon order confirmation"
+      - |
+        NEGATIVE EXAMPLE - DELIVERY NOTIFICATION, NOT A TRANSACTION:
+        SENDER: Temu <no-reply@temu.com>
+        SUBJECT: Your Temu order delivered notification (#PO-037-03962512978552012)
+        BODY: Your Temu order has been delivered. Track your package or view order details.
+        WRONG: classifying this FINANCE_TRANSACTION and extracting the recipient's address or the subject line as "vendor".
+        CORRECT OUTPUT: {"category": "SHIPPING_UPDATE"} — no purchase receipt should be generated from this email; the original order confirmation (if any) is the only email that should have generated a receipt.
+      - |
+        NEGATIVE EXAMPLE - BROKERAGE EMAIL, NOT A TRANSACTION:
+        SENDER: Charles Schwab <schwab@schwab.com>
+        SUBJECT: New IPO opportunity now available
+        BODY: A new IPO is now open for participation in your Schwab account. Learn more about eligibility and coaching sessions.
+        WRONG: classifying this FINANCE_TRANSACTION with vendor extracted from a "Learn more" link or a coaching-session mention.
+        CORRECT OUTPUT: {"category": "FINANCE_INVESTMENT_ALERT"} — no purchase or dollar amount was actually charged to the recipient.
     
   FINANCE_STATEMENT:
     description: "Periodic statements and reports"
@@ -54,6 +72,13 @@ categories:
     default_action: READ
     requires_action: false
     is_purchase: false
+    examples:
+      - |
+        SENDER: Charles Schwab <schwab@schwab.com>
+        SUBJECT: New IPO opportunity now available
+        BODY: A new IPO is now open for participation in your Schwab account. Learn more about eligibility and coaching sessions.
+        OUTPUT FIELDS: {"category": "FINANCE_INVESTMENT_ALERT"}
+      - "Brokerage account alerts, IPO availability notices, market commentary, coaching/webinar invites from a brokerage"
     
   # ─── SECURITY ─────────────────────────────────────────────────────────────
   ACCOUNT_SECURITY:
@@ -84,6 +109,13 @@ categories:
     default_action: READ
     requires_action: false
     is_purchase: false
+    examples:
+      - |
+        SENDER: Temu <no-reply@temu.com>
+        SUBJECT: Your Temu order delivered notification (#PO-037-03962512978552012)
+        BODY: Your Temu order has been delivered. Track your package or view order details.
+        OUTPUT FIELDS: {"category": "SHIPPING_UPDATE"}
+      - "Package shipped/out for delivery/delivered notification from a shopping site or carrier"
     
   RETURNS_REFUNDS:
     description: "Returns and refunds"

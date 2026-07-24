@@ -180,9 +180,9 @@ class TelegramAgent:
         welcome = (
             "🤖 *Gmail Agent Dashboard Started*\n\n"
             "Tap any quick action command below directly:\n"
-            "🔹 /check\_email — Sweep mailbox & process items\n"
-            "🔹 /monthly\_expenses — View 3-month expense reports\n"
-            "🔹 /yearly\_expenses — View current year summary\n\n"
+            "🔹 /check\\_email — Sweep mailbox & process items\n"
+            "🔹 /monthly\\_expenses — View 3-month expense reports\n"
+            "🔹 /yearly\\_expenses — View current year summary\n\n"
             "💡 _You can also still type 'check email' naturally if preferred._"
         )
         await self._safe_send_message(update, welcome)
@@ -202,7 +202,7 @@ class TelegramAgent:
         else:
             await self._safe_send_message(
                 update, 
-                "❓ *Unknown instruction.*\nUse quick links: /check\_email, /monthly\_expenses, or /yearly\_expenses"
+                "❓ *Unknown instruction.*\nUse quick links: /check\\_email, /monthly\\_expenses, or /yearly\\_expenses"
             )
 
     async def check_email_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -290,7 +290,7 @@ class TelegramAgent:
             markdown_report = format_for_telegram(summary_data, months=3)
             
             # Append navigation shortcut links to text payload responses with escaped markdown underscores
-            markdown_report += "\n\nQuick Shortcuts: /check\_email | /monthly\_expenses | /yearly\_expenses"
+            markdown_report += "\n\nQuick Shortcuts: /check\\_email | /monthly\\_expenses | /yearly\\_expenses"
             await self._safe_send_message(update, markdown_report)
         except Exception as e:
             logger.error(f"Failed compiling monthly breakdown: {e}", exc_info=True)
@@ -303,7 +303,7 @@ class TelegramAgent:
             if summary_data["receipt_count"] == 0:
                 await self._safe_send_message(
                     update, 
-                    "📊 *Yearly Expense Summary*\n\nNo receipt records discovered.\n\nQuick Shortcuts: /check\_email"
+                    "📊 *Yearly Expense Summary*\n\nNo receipt records discovered.\n\nQuick Shortcuts: /check\\_email"
                 )
                 return
 
@@ -326,7 +326,7 @@ class TelegramAgent:
                 escaped_cat = self._escape_markdown(str(cat))
                 lines.append(f"  • {escaped_cat}: `${amt:.2f}`")
 
-            lines.append("\nQuick Shortcuts: /check\_email | /monthly\_expenses | /yearly\_expenses")
+            lines.append("\nQuick Shortcuts: /check\\_email | /monthly\\_expenses | /yearly\\_expenses")
             await self._safe_send_message(update, "\n".join(lines))
         except Exception as e:
             logger.error(f"Failed compiling yearly breakdown: {e}", exc_info=True)
