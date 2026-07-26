@@ -347,46 +347,75 @@ class TelegramAgent:
                 logger.error(f"Telegram context framework update error: {err}", exc_info=err)
 
     async def start(self):
-        """Asynchronous poller entry point built to function cleanly in explicit thread event loops."""
-        logger.info("🚀 Starting Telegram bot internal lifecycle frameworks...")
-        try:
-            await self.application.initialize()
-            await self.application.start()
+        """Asynchronous poller entry point built to function cleanly in explicit thread event loops.
 
-            # Start looking for updates via polling
-            await self.application.updater.start_polling(
-                allowed_updates=Update.ALL_TYPES,
-                drop_pending_updates=True,
-                poll_interval=1.0,
-                timeout=30,
-            )
+        🐛 FIX: previously, any exception other than CancelledError (e.g. a
+        transient "Timed out" while connecting during initialize()/
+        start_polling()) would run the finally-block cleanup and then
+        propagate straight out of this coroutine. Since whatever thread in
+        main.py calls this has no retry/supervisor logic of its own, that
+        silently killed the Telegram bot for the rest of the process's
+        life - IMAP kept running in its own self-healing loop, but Telegram
+        never came back until a full manual restart. This now retries with
+        backoff, rebuilding a fresh Application each time, instead of
+        letting a single transient error be permanent.
+        """
+        retry_delay = 5
+        max_retry_delay = 60
 
-            # Keep alive asynchronously while main architecture executes
-            await asyncio.Event().wait()
-
-        except asyncio.CancelledError:
-            logger.info("🛑 Telegram bot task cancelled")
-            raise
-
-        finally:
-            logger.info("🛑 Stopping Telegram bot internal lifecycle frameworks...")
+        while True:
+            logger.info("🚀 Starting Telegram bot internal lifecycle frameworks...")
             try:
-                if self.application.updater:
-                    await self.application.updater.stop()
-            except Exception as e:
-                logger.warning(f"Updater stop warning: {e}")
+                await self.application.initialize()
+                await self.application.start()
 
-            try:
-                await self.application.stop()
-            except Exception as e:
-                logger.warning(f"Application stop warning: {e}")
+                # Start looking for updates via polling
+                await self.application.updater.start_polling(
+                    allowed_updates=Update.ALL_TYPES,
+                    drop_pending_updates=True,
+                    poll_interval=1.0,
+                    timeout=30,
+                )
 
-            try:
-                await self.application.shutdown()
-            except Exception as e:
-                logger.warning(f"Application shutdown warning: {e}")
+                # Successfully up and polling - reset backoff for next time
+                retry_delay = 5
 
-            logger.info("✅ Telegram bot shutdown complete")
+                # Keep alive asynchronously while main architecture executes
+                await asyncio.Event().wait()
+
+            except asyncio.CancelledError:
+                logger.info("🛑 Telegram bot task cancelled")
+                raise
+
+            except Exception as e:
+                logger.error(f"⚠️ Telegram bot crashed ({e}); will rebuild and retry in {retry_delay}s...", exc_info=True)
+
+            finally:
+                logger.info("🛑 Stopping Telegram bot internal lifecycle frameworks...")
+                try:
+                    if self.application.updater:
+                        await self.application.updater.stop()
+                except Exception as e:
+                    logger.warning(f"Updater stop warning: {e}")
+
+                try:
+                    await self.application.stop()
+                except Exception as e:
+                    logger.warning(f"Application stop warning: {e}")
+
+                try:
+                    await self.application.shutdown()
+                except Exception as e:
+                    logger.warning(f"Application shutdown warning: {e}")
+
+                logger.info("✅ Telegram bot shutdown complete")
+
+            # Only reached after a non-cancellation crash: back off, rebuild
+            # a fresh Application/handlers (the old one may be in a broken
+            # state after a failed initialize/start), and try again.
+            await asyncio.sleep(retry_delay)
+            retry_delay = min(retry_delay * 2, max_retry_delay)
+            self._setup_application()
 
 
 __all__ = ["TelegramAgent"]

@@ -310,10 +310,28 @@ class GmailIMAPClient:
                     )
                     self.disconnect()
 
+                just_reconnected = False
                 if not self.is_connected():
                     logger.info(f"🔄 [{mask_email(self.email)}] Re-establishing broken connection context...")
                     if not self.connect():
                         return False
+                    just_reconnected = True
+
+                # 🐛 FIX: IDLE only reports mail that arrives *while a session
+                # is actively idling* - it tells us nothing about messages
+                # that already exist on the server when a fresh IDLE starts.
+                # If the connection was dead for hours (laptop asleep), any
+                # mail that arrived during that outage is otherwise invisible
+                # forever, until the next scheduled full scan or a manual
+                # restart. So immediately after any reconnect, do one explicit
+                # catch-up check for pending unread mail before resuming IDLE.
+                if just_reconnected:
+                    logger.info(f"📬 [{mask_email(self.email)}] Running post-reconnect catch-up scan for mail missed while offline...")
+                    catchup_messages = self.fetch_unread()
+                    if catchup_messages:
+                        logger.info(f"📥 [{mask_email(self.email)}] Catch-up scan found {len(catchup_messages)} unread message(s).")
+                        if self._on_message_callback:
+                            self._on_message_callback(catchup_messages)
 
                 self.client.idle()
                 idle_start = time.time()
@@ -337,7 +355,7 @@ class GmailIMAPClient:
                     unread_messages = self.fetch_unread()
                     if unread_messages and self._on_message_callback:
                         self._on_message_callback(unread_messages)
-                return got_new_mail
+                return got_new_mail or just_reconnected
 
             except (socket.timeout, socket.error, Exception) as err:
                 logger.warning(f"⚠️ [{mask_email(self.email)}] Network drop detected during idle window: {err}")
@@ -370,11 +388,27 @@ class GmailIMAPClient:
                         self.disconnect()
 
                     # ✅ MINIMAL CHANGE: Proactively check and recover connection health on wake up
+                    just_reconnected = False
                     if not self.is_connected():
                         logger.info(f"🔄 [{mask_email(self.email)}] Re-establishing broken connection context...")
                         if not self.connect():
                             time.sleep(10)
                             continue
+                        just_reconnected = True
+
+                    # 🐛 FIX: IDLE only reports mail that arrives while a
+                    # session is actively idling - it has no knowledge of
+                    # mail that already exists on the server when a fresh
+                    # session starts. After hours offline (laptop asleep),
+                    # that backlog would otherwise sit invisible forever.
+                    # Do one explicit catch-up check right after reconnecting.
+                    if just_reconnected:
+                        logger.info(f"📬 [{mask_email(self.email)}] Running post-reconnect catch-up scan for mail missed while offline...")
+                        catchup_messages = self.fetch_unread()
+                        if catchup_messages:
+                            logger.info(f"📥 [{mask_email(self.email)}] Catch-up scan found {len(catchup_messages)} unread message(s).")
+                            if self._on_message_callback:
+                                self._on_message_callback(catchup_messages)
 
                     # ✅ MINIMAL CHANGE: Pass a 2-minute (120s) timeout block to IDLE.
                     # This breaks the block safely to confirm that the OS didn't freeze or drop the socket.

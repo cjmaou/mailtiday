@@ -43,6 +43,43 @@ def _configure_logging(settings=None, service_mode: bool = False):
     logging.getLogger("telegram.ext").setLevel(logging.WARNING)
 
 _shutdown_requested = False
+_lock_file_handle = None
+
+
+def _acquire_single_instance_lock(settings):
+    """🐛 FIX: nothing previously stopped two copies of this process from
+    running at once (e.g. an old process surviving a laptop sleep/wake
+    while a new one is started by hand). Two processes sharing one
+    TELEGRAM_BOT_TOKEN both try to long-poll getUpdates, and Telegram kicks
+    one out with 'Conflict: terminated by other getUpdates request' -
+    which looks exactly like "Telegram is unresponsive" from the outside.
+    This takes an exclusive, non-blocking OS file lock at startup and exits
+    immediately with a clear message if another instance already holds it,
+    instead of silently starting a second competing poller."""
+    global _lock_file_handle
+    import fcntl
+
+    lock_dir = getattr(settings, "cache_dir", None) or settings.log_file.parent
+    lock_dir.mkdir(parents=True, exist_ok=True)
+    lock_path = lock_dir / "gmail_agent.lock"
+
+    fh = open(lock_path, "w")
+    try:
+        fcntl.flock(fh, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        print(
+            f"❌ Another instance of this agent already appears to be running "
+            f"(lock held on {lock_path}). Refusing to start a second copy, since "
+            f"two instances sharing one Telegram token will fight over getUpdates "
+            f"and one of them will silently stop responding."
+        )
+        sys.exit(1)
+
+    fh.write(str(os.getpid()))
+    fh.flush()
+    # Keep a reference alive for the life of the process - closing/GC'ing
+    # the handle would release the flock.
+    _lock_file_handle = fh
 
 
 def signal_handler(sig, frame):
@@ -64,12 +101,38 @@ def signal_handler(sig, frame):
 
 
 def run_telegram_bot(tg_agent):
-    try:
+    """🐛 FIX: previously this called tg_agent.start() exactly once. If it
+    ever raised (guaranteed on the very first transient network hiccup,
+    before telegram_agent.py's own retry loop was added) or simply
+    returned, this function fell off the end and the daemon thread quietly
+    died - permanently killing Telegram for the rest of the process's life,
+    with nothing here to notice or restart it. This wraps it in a restart
+    loop with backoff (mirroring the self-healing pattern already used for
+    the IMAP listener), and stops cleanly once a real shutdown was
+    requested rather than retrying forever during intentional exit."""
+    retry_delay = 5
+    max_retry_delay = 60
+    log = logging.getLogger(__name__)
+
+    while not _shutdown_requested:
         loop = asyncio.new_event_loop()
         asyncio.set_event_loop(loop)
-        loop.run_until_complete(tg_agent.start())
-    except Exception as e:
-        logging.getLogger(__name__).error(f"Telegram client engine thread crash: {e}")
+        try:
+            loop.run_until_complete(tg_agent.start())
+        except Exception as e:
+            log.error(f"Telegram client engine thread crash: {e}")
+        finally:
+            try:
+                loop.close()
+            except Exception:
+                pass
+
+        if _shutdown_requested:
+            break
+
+        log.warning(f"🔁 Telegram bot thread ended unexpectedly - restarting in {retry_delay}s...")
+        time.sleep(retry_delay)
+        retry_delay = min(retry_delay * 2, max_retry_delay)
 
 
 def main():
@@ -80,6 +143,7 @@ def main():
     settings = get_settings()
     
     _configure_logging(settings)
+    _acquire_single_instance_lock(settings)
     logger = logging.getLogger("main")
     logger.info("Initializing Workspace Orchestration Platforms...")
 
