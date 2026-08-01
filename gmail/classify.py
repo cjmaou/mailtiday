@@ -136,6 +136,32 @@ _INVALID_VENDOR_PHRASES = {
     "notification service", "dear customer", "account update"
 }
 
+# Structural patterns that are never a real merchant name, regardless of
+# what category the LLM picked. These catch investment-alert leakage
+# (bare tickers like "NVDA"/"QQQM"/"SGOV", option contracts like
+# "NVDA 06/16/2028 115.00 C") and bare digit fragments (street/unit/account
+# numbers like "3220" or "808509855") that get mistaken for a vendor.
+_TICKER_LIKE_RE = re.compile(r'^[A-Z]{1,5}$')
+_OPTION_CONTRACT_RE = re.compile(
+    r'^[A-Z]{1,5}\s+\d{1,2}[/\-]\d{1,2}[/\-]\d{2,4}\s+[\d.]+\s*[CP]?$', re.IGNORECASE
+)
+_DIGITS_ONLY_RE = re.compile(r'^\d+$')
+
+
+def _is_structurally_invalid_vendor(vendor: str, subject: str = "") -> bool:
+    """Reject vendor strings that can never be a real merchant, independent
+    of the boilerplate-phrase denylist above."""
+    v = (vendor or "").strip()
+    if not v:
+        return True
+    if _DIGITS_ONLY_RE.match(v):
+        return True
+    if _TICKER_LIKE_RE.match(v) or _OPTION_CONTRACT_RE.match(v):
+        return True
+    if subject and v.lower() == subject.strip().lower():
+        return True
+    return False
+
 def _create_vendor_pattern(body: str, vendor: str) -> str:
     if not vendor or vendor.lower().strip() in _INVALID_VENDOR_PHRASES:
         return r''
@@ -294,6 +320,14 @@ def create_classify_node(llm_client):
                         card_last4 = extract_card_last4_from_text(body) or "0000"
                         description = f"{vendor} — {subject}" if vendor else subject
 
+                        if _is_structurally_invalid_vendor(vendor, subject):
+                            logger.warning(
+                                f"⚠️ User-rule hit produced implausible vendor '{vendor}' "
+                                f"(ticker/account-number/subject-echo). Downgrading to read, no receipt."
+                            )
+                            action = "read"
+                            amount = 0.0
+
                     classified.append({
                         "id": msg["id"], "msg": msg, "has_attachment": has_att, "is_forwarded": is_fwd,
                         "sender": sender, "subject": subject,
@@ -308,7 +342,9 @@ def create_classify_node(llm_client):
 
                 # Pattern Cache Lookups (Ignore if cached vendor is flagged as an invalid phrase)
                 pattern, extraction = _structured_cache.get(sender, subject, body)
-                if pattern and extraction.success and extraction.amount > 0 and extraction.vendor.lower().strip() not in _INVALID_VENDOR_PHRASES:
+                if (pattern and extraction.success and extraction.amount > 0
+                        and extraction.vendor.lower().strip() not in _INVALID_VENDOR_PHRASES
+                        and not _is_structurally_invalid_vendor(extraction.vendor, subject)):
                     classified.append({
                         "id": msg["id"], "msg": msg, "has_attachment": has_att, "is_forwarded": is_fwd,
                         "sender": sender, "subject": subject,
@@ -364,7 +400,8 @@ def create_classify_node(llm_client):
                         card_last4 = extract_card_last4_from_text(body) or "0000"
 
                     # Intercept invalid systemic boilerplate elements from vendor field
-                    if not vendor or vendor.lower().strip() in _INVALID_VENDOR_PHRASES:
+                    if (not vendor or vendor.lower().strip() in _INVALID_VENDOR_PHRASES
+                            or _is_structurally_invalid_vendor(vendor, subject)):
                         logger.warning(f"⚠️ LLM extracted invalid boilerplate vendor '{vendor}'. Forcing pattern extraction.")
                         vendor = extract_vendor_from_description(body) or extract_vendor_from_text(body) or ""
 
@@ -374,10 +411,23 @@ def create_classify_node(llm_client):
                         date = extract_date_from_text(body)
                     description = f"{vendor} — {subject}" if vendor else subject
 
+                    # Final gate: even after fallback extraction, a vendor that's
+                    # a bare ticker, option contract, digit string, or an echo of
+                    # the subject line is never a real merchant. This is the
+                    # root-cause fix for investment/statement emails (NVDA,
+                    # QQQM, SGOV, index funds, address/account numbers like
+                    # "3220") getting misclassified into purchase receipts.
+                    if _is_structurally_invalid_vendor(vendor, subject):
+                        logger.warning(
+                            f"⚠️ Vendor '{vendor}' still implausible after fallback extraction. "
+                            f"Treating '{primary_category}' classification as unreliable; forcing no-receipt."
+                        )
+                        amount = 0.0
+
                 action = prompt_manager.get_default_action(primary_category).upper()
                 requires_action = prompt_manager.get_requires_action(primary_category)
                 
-                if action == 'KEEP' and primary_category == 'FINANCE_TRANSACTION':
+                if action == 'KEEP' and primary_category == 'FINANCE_TRANSACTION' and amount > 0:
                     action = 'GENERATE'
                     requires_action = False
                 

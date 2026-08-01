@@ -9,11 +9,13 @@ categories:
       Completed consumer purchases and financial transactions.
       CRITICAL EXTRACTION INSTRUCTIONS FOR THIS CATEGORY:
       1. card_last4: Look for phrases like "card ending in", "Account ending in", or "************1234". Extract ONLY the final 4 digits. If NO card or account digits are explicitly stated in the email text, you MUST return "0000". Never invent or guess a number.
-      2. vendor: Extract the clean commercial merchant name that actually charged the money. Strip platform routing junk or transaction prefixes. The vendor must NEVER be: a URL or hyperlink fragment (e.g. "Learn more https..."), the email subject line verbatim, an order/tracking/confirmation number, the recipient's own name, email address, or shipping address, or an unrelated product/podcast/article mentioned in passing within the email body. If you cannot identify a real merchant name with confidence, do not guess — classify as OTHER instead.
+      2. vendor: Extract the clean commercial merchant name that actually charged the money. Strip platform routing junk or transaction prefixes. The vendor must NEVER be: a URL or hyperlink fragment (e.g. "Learn more https..."), the email subject line verbatim, an order/tracking/confirmation number, an account number, a bare street address or unit number (e.g. "3220"), a stock/ETF ticker symbol or options contract (e.g. "NVDA", "SGOV", "NVDA 06/16/2028 115.00 C"), the recipient's own name, email address, or shipping address, or an unrelated product/podcast/article/book mentioned in passing within the email body (e.g. a newsletter that references "check out this episode" or "add this book to your shelf" — that referenced item is never the vendor). If you cannot identify a real merchant name with confidence, do not guess — classify as OTHER instead.
       3. amount: Extract totals or charges as a clean floating-point number.
       DO NOT CLASSIFY AS THIS CATEGORY (use the categories noted instead):
       - Shipping, tracking, or delivery status notifications ("your order has shipped", "out for delivery", "delivered") — these belong under SHIPPING_UPDATE, even when sent by a shopping site like Temu, Amazon, or Shein, and even though the message references a past order number and dollar amount.
       - Brokerage/investment platform emails (e.g. from schwab.com, fidelity.com, vanguard.com) about IPO alerts, coaching sessions, webinars, market commentary, or account education — brokerages do not email consumer purchase receipts, so route these to FINANCE_INVESTMENT_ALERT instead. Only a literal trade confirmation with executed shares/price counts as a transaction, and still is not a consumer "purchase".
+      - ANY email that mentions a stock ticker, ETF, options contract, mutual fund, or index (e.g. "NVDA", "QQQM", "SGOV", "S&P 500 Index", "NASDAQ 100 ETF") alongside a dollar figure — this is a price/balance/holdings update, not a purchase, regardless of the sending domain. A dollar amount next to a ticker is a market value or premium, never a charge to the recipient's card. Route to FINANCE_INVESTMENT_ALERT (price/holdings alerts) or FINANCE_STATEMENT (periodic account/fund statements, deposit account summaries).
+      - Credit-monitoring or credit-score update emails (e.g. Capital One CreditWise, Credit Karma) — these report a score or credit limit, they are not a purchase, even if a dollar figure appears. Route to FINANCE_STATEMENT.
       - Any email where the only "amount" present is incidental (e.g. a donation ask, a suggested price, a mention of someone else's purchase) rather than a charge actually made to the recipient's own card/account.
     default_action: GENERATE
     requires_action: false
@@ -48,9 +50,25 @@ categories:
         BODY: A new IPO is now open for participation in your Schwab account. Learn more about eligibility and coaching sessions.
         WRONG: classifying this FINANCE_TRANSACTION with vendor extracted from a "Learn more" link or a coaching-session mention.
         CORRECT OUTPUT: {"category": "FINANCE_INVESTMENT_ALERT"} — no purchase or dollar amount was actually charged to the recipient.
+      - |
+        NEGATIVE EXAMPLE - TICKER/OPTIONS PRICE ALERT, NOT A TRANSACTION:
+        SUBJECT: NVDA is up 4.2% today — now $115.00
+        BODY: Your watchlist alert: NVDA 06/16/2028 115.00 C is now trading at $3.40. View your portfolio for details.
+        WRONG: classifying this FINANCE_TRANSACTION with vendor="NVDA" and amount=115.00 or 3.40.
+        CORRECT OUTPUT: {"category": "FINANCE_INVESTMENT_ALERT"} — a ticker or option contract next to a dollar figure is a market price, not a charge to the recipient's card.
+      - |
+        NEGATIVE EXAMPLE - FUND/DEPOSIT STATEMENT, NOT A TRANSACTION:
+        SUBJECT: Your account summary is ready
+        BODY: Account #808509855 — S&P 500 Index Fund — current balance $12,430.11. Deposit Account xxxxxxxx2025 balance as of today: $2,204.50.
+        WRONG: classifying this FINANCE_TRANSACTION with vendor="808509855" or vendor="S&P 500 Index" and amount as the balance.
+        CORRECT OUTPUT: {"category": "FINANCE_STATEMENT"} — a balance or NAV is not a purchase, and an account number is never a vendor name.
     
   FINANCE_STATEMENT:
-    description: "Periodic statements and reports"
+    description: >
+      Periodic statements and reports, including index/mutual fund NAV
+      summaries and deposit/checking account balance summaries. A balance
+      figure here is never a purchase amount, and account numbers are
+      never vendor names.
     default_action: READ
     requires_action: false
     is_purchase: false
@@ -79,6 +97,7 @@ categories:
         BODY: A new IPO is now open for participation in your Schwab account. Learn more about eligibility and coaching sessions.
         OUTPUT FIELDS: {"category": "FINANCE_INVESTMENT_ALERT"}
       - "Brokerage account alerts, IPO availability notices, market commentary, coaching/webinar invites from a brokerage"
+      - "Stock/ETF/options price or watchlist alerts (e.g. NVDA, QQQM, SGOV, TSLA options) — a ticker plus a dollar figure is a market price, never a purchase"
     
   # ─── SECURITY ─────────────────────────────────────────────────────────────
   ACCOUNT_SECURITY:
@@ -151,7 +170,16 @@ categories:
     is_purchase: false
     
   WORK_NOTIFICATION:
-    description: "Automated work notifications"
+    description: >
+      Automated work notifications — system-generated messages (build
+      status, calendar invites-auto-sent, ticket auto-replies, standard
+      receipts of automated systems). Do NOT use this category just
+      because a message has a business-style signature block (phone,
+      address, booking/review links) — if the body itself is a
+      substantive, personally-written update from a named person about
+      an ongoing issue (e.g. a contractor explaining a repair delay),
+      that belongs under HOME_SERVICES or WORK_IMPORTANT instead, even
+      though the footer looks automated.
     default_action: READ
     requires_action: false
     is_purchase: false
@@ -188,10 +216,29 @@ categories:
     
   # ─── HOME ────────────────────────────────────────────────────────────────
   HOME_SERVICES:
-    description: "Home services"
+    description: >
+      Communications from contractors, repair techs, or service providers
+      about work being done at your home — status updates, scheduling,
+      diagnoses, parts/delays, and completion notices. These are usually
+      personally written by a named individual (a technician, owner, or
+      dispatcher), even when the email signature includes a standard
+      business footer (phone, address, booking link, review link). The
+      presence of that footer does NOT make it an automated notification —
+      judge by the body content, not the signature block.
     default_action: KEEP
     requires_action: true
     is_purchase: false
+    examples:
+      - |
+        REAL EXAMPLE - PERSONAL REPAIR STATUS UPDATE (has business footer, but human-written):
+        SENDER: Repairs <Repairs@2020blindservices.ca>
+        SUBJECT: Update on your blind repair
+        BODY: I have determined that the motor in your blind is dead. I have contacted Maxxmar about a replacement. Just waiting to hear back. I will let you know as soon I know more. Thank you Jeff
+        [Footer: address, phone, email, "Book online", "Leave a Google review" links]
+        WRONG: classifying this WORK_NOTIFICATION or MARKETING because of the footer, or READ because no action is explicitly requested from you.
+        CORRECT OUTPUT: {"category": "HOME_SERVICES"} — this is a named technician (Jeff) giving you a substantive, ongoing-issue status update. You need to see this and may need to follow up; it should be KEPT, not silently marked read.
+      - "Contractor emails about scheduling a repair, diagnosing an issue, or explaining a delay"
+      - "Technician follow-up on a job in progress, even without a dollar amount or explicit action request"
     
   # ─── SUBSCRIPTIONS ──────────────────────────────────────────────────────
   STREAMING_SUBSCRIPTIONS:

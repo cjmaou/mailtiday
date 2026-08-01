@@ -18,6 +18,36 @@ logger = logging.getLogger(__name__)
 
 
 # ============================================================================
+# Vendor Validity Guard (defense-in-depth backstop against misclassification)
+# ============================================================================
+
+# Bare ticker/option symbols that sometimes get extracted as "vendor" from
+# investment price-alert or brokerage emails. These are never real merchants.
+_TICKER_LIKE_RE = re.compile(r'^[A-Z]{1,5}$')
+_OPTION_CONTRACT_RE = re.compile(
+    r'^[A-Z]{1,5}[_\s]\d{1,2}[_/]\d{1,2}[_/]\d{2,4}[_\s]\d+[_.]?\d*[_\s]?[CP]?$'
+)
+_DIGITS_ONLY_RE = re.compile(r'^\d+$')  # street/unit/account numbers, no real merchant is bare digits
+
+
+def is_valid_vendor(vendor: str, subject: str = "") -> bool:
+    """Reject vendor values that are structurally unlikely to be a real
+    merchant, even if the upstream classifier said this was a transaction.
+    This is a last-resort guard: it does not replace correct classification,
+    it just stops a bad extraction from becoming a receipt."""
+    v = (vendor or "").strip()
+    if not v or v.lower() == "unknown":
+        return False
+    if _DIGITS_ONLY_RE.match(v):
+        return False
+    if _TICKER_LIKE_RE.match(v) or _OPTION_CONTRACT_RE.match(v.replace(" ", "_")):
+        return False
+    if subject and v.strip().lower() == subject.strip().lower():
+        return False
+    return True
+
+
+# ============================================================================
 # Transaction Context
 # ============================================================================
 
@@ -113,6 +143,14 @@ class CategoryValidationHandler:
             f"   - Date Found: '{context.date}'"
         )
 
+        # Vendor Validity Guardrail — reject ticker symbols, option contracts,
+        # bare account/address numbers, and vendor==subject, regardless of
+        # what the classifier decided upstream.
+        if not is_valid_vendor(context.vendor, context.subject):
+            context.mark_skip(f"Rejected implausible vendor '{context.vendor}' (likely misclassification)")
+            context.mark_read()
+            return False
+
         # Bank/Merchant Deduplication Guardrail
         receipts_dir = Path(context.settings.receipts_dir)
         try:
@@ -121,7 +159,7 @@ class CategoryValidationHandler:
             date_str = datetime.now().strftime('%Y%m%d')
 
         if receipts_dir.exists():
-            for existing_file in receipts_dir.glob(f"GEN-*_{date_str}*.json"):
+            for existing_file in receipts_dir.glob(f"{date_str}_*.json"):
                 try:
                     with open(existing_file, 'r', encoding='utf-8') as ef:
                         existing_data = json.load(ef)
@@ -163,13 +201,13 @@ class CategoryValidationHandler:
         card_suffix = context.card if context.card != '0000' else '****'
         receipt_number = f"GEN{date_str}-{card_suffix}-{int(context.amount * 100):03d}"
         
-        filename = f"GEN-{clean_vendor}_{date_str}.json"
+        filename = f"{date_str}_{clean_vendor}.json"
         filename = re.sub(r'_{2,}', '_', filename)
         filepath = receipts_dir / filename
         
         counter = 1
         while filepath.exists():
-            filename = f"GEN-{clean_vendor}_{date_str}_{counter}.json"
+            filename = f"{date_str}_{clean_vendor}_{counter}.json"
             filepath = receipts_dir / filename
             counter += 1
         
