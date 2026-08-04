@@ -17,7 +17,12 @@ logger = logging.getLogger(__name__)
 
 # 🧪 DEBUG SWITCH: Regex pattern matching template IDs to skip loading (e.g., r'^[1-9]00$' matches 100 to 900)
 # Set to None to load all templates normally.
-SKIP_TEMPLATES_PATTERN = r'^[1-9]00$'
+# NOTE: this was left active in production and was silently disabling the
+# TD Bank (100), Chase (200), and American Express (300) templates, forcing
+# every email from those banks through the generic fallback prompt instead
+# of their dedicated extraction template. Confirmed root cause of TD Bank
+# ACH alerts picking up stale example data (e.g. "20 20 BLIND INSTALLATI").
+SKIP_TEMPLATES_PATTERN = None
 
 class PromptManager:
     """
@@ -224,6 +229,13 @@ class PromptManager:
             
             # Compile debug exclusion switch if active
             skip_regex = re.compile(SKIP_TEMPLATES_PATTERN) if SKIP_TEMPLATES_PATTERN else None
+            if skip_regex:
+                logger.warning(
+                    f"🧪⚠️ SKIP_TEMPLATES_PATTERN is ACTIVE ('{SKIP_TEMPLATES_PATTERN}') — this is a debug "
+                    f"switch and should be None in production. Any bank template whose ID matches this "
+                    f"pattern will silently fall back to the generic prompt for every email from that bank."
+                )
+            skipped = []
             
             for enc_path in enc_files:
                 if enc_path.name in special_files:
@@ -233,7 +245,8 @@ class PromptManager:
                 
                 # 🛡️ Debug Guardrail: Check if the template falls into the disabled range
                 if skip_regex and skip_regex.match(template_id):
-                    logger.info(f"⏭️ Debug Guardrail: Skipping loading disabled template layer '{template_id}.enc'")
+                    skipped.append(template_id)
+                    logger.warning(f"⏭️ Debug Guardrail: Skipping loading disabled template layer '{template_id}.enc'")
                     continue
                 
                 decrypted = self._decrypt_file(enc_path)
@@ -244,6 +257,13 @@ class PromptManager:
                         logger.debug(f"💾 Cached bank template: {template_id} ({template_data.get('name', 'Unknown')})")
                     except Exception as e:
                         logger.error(f"Failed to parse template {enc_path.name}: {e}")
+
+            if skipped:
+                logger.warning(
+                    f"🧪⚠️ {len(skipped)} bank template(s) were NOT loaded due to the debug switch: {skipped}. "
+                    f"Every email routed to one of these templates is being misclassified with the generic "
+                    f"fallback prompt instead."
+                )
     
     def _is_valid_fallback_template(self, text: Optional[str]) -> bool:
         if not text or not text.strip():
@@ -377,8 +397,20 @@ Body: {body}
                             "bank_name": template.get('name', template_id),
                             "template_id": template_id
                         }
-                    except Exception:
-                        pass  # Silently drop into generic configuration if data reads fault
+                    except Exception as e:
+                        # This used to fail silently (`except Exception: pass`),
+                        # which is how a missing/skipped bank template (e.g. TD
+                        # Bank's "100" template) went undetected: every email
+                        # from that domain quietly fell through to the generic
+                        # fallback prompt with no trace in the logs. Always log
+                        # this — a domain mapped to a template_id that can't
+                        # actually be loaded means every email from that sender
+                        # is being classified with the wrong prompt.
+                        logger.warning(
+                            f"⚠️ Domain '{domain}' is mapped to template_id '{template_id}' but it "
+                            f"could not be loaded/used ({e}). Falling back to generic prompt — "
+                            f"this sender is NOT getting its bank-specific extraction rules."
+                        )
         
         # Safe structural fallback sequence without firing system alerts
         system_prompt, user_prompt = self._build_fallback_prompt(sender_email, subject, email_body)

@@ -146,6 +146,21 @@ _OPTION_CONTRACT_RE = re.compile(
     r'^[A-Z]{1,5}\s+\d{1,2}[/\-]\d{1,2}[/\-]\d{2,4}\s+[\d.]+\s*[CP]?$', re.IGNORECASE
 )
 _DIGITS_ONLY_RE = re.compile(r'^\d+$')
+_MASK_ARTIFACT_RE = re.compile(r'[A-Z]{1,}x{2,}[A-Z]{1,}')  # e.g. "CHxxMR" — card-mask syntax leaking into vendor
+
+
+def _appears_in_source(candidate: str, haystack: str) -> bool:
+    """Loose provenance check, ignoring case/punctuation/whitespace differences:
+    does a normalized version of `candidate` actually occur in `haystack`?
+    Used to catch fields (vendor, amount, card) that got pulled in from a
+    DIFFERENT email — e.g. a cached/learned template, a prior example, or a
+    previously-processed email in the same run — rather than the one
+    actually being classified right now."""
+    norm_candidate = re.sub(r'[^A-Za-z0-9]', '', candidate or '').lower()
+    norm_haystack = re.sub(r'[^A-Za-z0-9]', '', haystack or '').lower()
+    if len(norm_candidate) < 3:
+        return True  # too short to meaningfully check, don't false-flag
+    return norm_candidate in norm_haystack
 
 
 def _is_structurally_invalid_vendor(vendor: str, subject: str = "") -> bool:
@@ -157,6 +172,8 @@ def _is_structurally_invalid_vendor(vendor: str, subject: str = "") -> bool:
     if _DIGITS_ONLY_RE.match(v):
         return True
     if _TICKER_LIKE_RE.match(v) or _OPTION_CONTRACT_RE.match(v):
+        return True
+    if _MASK_ARTIFACT_RE.search(v):
         return True
     if subject and v.lower() == subject.strip().lower():
         return True
@@ -398,6 +415,18 @@ def create_classify_node(llm_client):
                     if not card_last4 or card_last4 == "0000" or "*" in card_last4 or "x" in card_last4.lower():
                         logger.warning(f"⚠️ LLM returned generic masked card sequence '{card_last4}'. Executing programmatic regex lookup.")
                         card_last4 = extract_card_last4_from_text(body) or "0000"
+                    elif card_last4 not in body and card_last4 not in subject:
+                        # The LLM returned a confident, well-formed 4-digit answer, but those
+                        # exact digits don't appear anywhere in the source email. This is how
+                        # digits from the prompt's own few-shot examples (e.g. "0698") get
+                        # echoed into unrelated emails instead of the "return 0000" instruction
+                        # being followed. Never trust a card number we can't verify against the
+                        # actual email text.
+                        logger.warning(
+                            f"⚠️ LLM returned card '{card_last4}' that does not appear in the email body/subject "
+                            f"— likely hallucinated from a prompt example. Discarding."
+                        )
+                        card_last4 = extract_card_last4_from_text(body) or "0000"
 
                     # Intercept invalid systemic boilerplate elements from vendor field
                     if (not vendor or vendor.lower().strip() in _INVALID_VENDOR_PHRASES
@@ -409,6 +438,47 @@ def create_classify_node(llm_client):
                         amount = extract_amount_from_text(body)
                     if not date:
                         date = extract_date_from_text(body)
+
+                    # Rhetorical Marketing Hook Check — "Would $3,000 a month
+                    # work for you?" style phrasing is a sales pitch, not a
+                    # charge, even though the dollar figure genuinely appears
+                    # in the text (so the provenance check below won't catch
+                    # it). Look for a hook phrase within ~60 chars of the
+                    # amount, or the amount's sentence ending in "?".
+                    if amount > 0:
+                        haystack = f"{subject}. {body}"
+                        amt_str = f"{amount:,.0f}"
+                        idx = haystack.find(f"${amt_str}")
+                        if idx == -1:
+                            idx = haystack.find(amt_str)
+                        if idx != -1:
+                            window = haystack[max(0, idx - 60):idx + 60].lower()
+                            hook_phrases = ("would ", "what if", "could you", "imagine ",
+                                            "what would you do with", "work for you")
+                            if "?" in window or any(h in window for h in hook_phrases):
+                                logger.warning(
+                                    f"⚠️ Amount {amount} appears inside rhetorical/marketing phrasing "
+                                    f"('{haystack[max(0,idx-30):idx+30]}...') — not a real charge. Discarding."
+                                )
+                                amount = 0.0
+
+                    # Amount Provenance Check — a real charge amount should be
+                    # findable, in some numeric form, in the actual email. If
+                    # the LLM's amount doesn't appear anywhere (accounting for
+                    # comma/currency formatting), it's likely fabricated
+                    # outright rather than an actual charge.
+                    if amount > 0:
+                        haystack = f"{subject} {body}"
+                        amount_variants = {
+                            f"{amount:.2f}", f"{amount:,.2f}", f"{amount:.0f}", f"{amount:,.0f}"
+                        }
+                        if not any(v in haystack for v in amount_variants):
+                            logger.warning(
+                                f"⚠️ Amount {amount} does not appear (in any formatting) in the source email "
+                                f"— likely fabricated, not a real charge. Discarding."
+                            )
+                            amount = 0.0
+
                     description = f"{vendor} — {subject}" if vendor else subject
 
                     # Final gate: even after fallback extraction, a vendor that's
@@ -417,10 +487,19 @@ def create_classify_node(llm_client):
                     # root-cause fix for investment/statement emails (NVDA,
                     # QQQM, SGOV, index funds, address/account numbers like
                     # "3220") getting misclassified into purchase receipts.
-                    if _is_structurally_invalid_vendor(vendor, subject):
+                    #
+                    # It's also gated on provenance: a vendor that doesn't
+                    # trace back to this email's own text at all is a sign of
+                    # cross-email contamination (a cached template, a prompt
+                    # example, or a different email's data attaching itself
+                    # here) — e.g. "20 20 BLIND INSTALLATI" showing up on an
+                    # unrelated TD Bank ACH alert that never mentions it.
+                    source_text = f"{subject} {body}"
+                    if _is_structurally_invalid_vendor(vendor, subject) or not _appears_in_source(vendor, source_text):
                         logger.warning(
-                            f"⚠️ Vendor '{vendor}' still implausible after fallback extraction. "
-                            f"Treating '{primary_category}' classification as unreliable; forcing no-receipt."
+                            f"⚠️ Vendor '{vendor}' is implausible or does not trace back to this email's text "
+                            f"(possible cross-email contamination). Treating '{primary_category}' classification "
+                            f"as unreliable; forcing no-receipt."
                         )
                         amount = 0.0
 

@@ -8,14 +8,15 @@ categories:
     description: >
       Completed consumer purchases and financial transactions.
       CRITICAL EXTRACTION INSTRUCTIONS FOR THIS CATEGORY:
-      1. card_last4: Look for phrases like "card ending in", "Account ending in", or "************1234". Extract ONLY the final 4 digits. If NO card or account digits are explicitly stated in the email text, you MUST return "0000". Never invent or guess a number.
+      1. card_last4: Look for phrases like "card ending in", "Account ending in", or "************1234". Extract ONLY the final 4 digits. If NO card or account digits are explicitly stated in the email text, you MUST return "0000". Never invent or guess a number. CRITICAL: every specific number in the examples below (card digits, dollar amounts) is illustrative only — never reuse any of them for a different email. Only return numbers that literally appear, verbatim, in the specific email you are currently classifying.
       2. vendor: Extract the clean commercial merchant name that actually charged the money. Strip platform routing junk or transaction prefixes. The vendor must NEVER be: a URL or hyperlink fragment (e.g. "Learn more https..."), the email subject line verbatim, an order/tracking/confirmation number, an account number, a bare street address or unit number (e.g. "3220"), a stock/ETF ticker symbol or options contract (e.g. "NVDA", "SGOV", "NVDA 06/16/2028 115.00 C"), the recipient's own name, email address, or shipping address, or an unrelated product/podcast/article/book mentioned in passing within the email body (e.g. a newsletter that references "check out this episode" or "add this book to your shelf" — that referenced item is never the vendor). If you cannot identify a real merchant name with confidence, do not guess — classify as OTHER instead.
-      3. amount: Extract totals or charges as a clean floating-point number.
+      3. amount: Extract totals or charges as a clean floating-point number. A dollar figure inside a rhetorical marketing hook (e.g. "Would $3,000 a month work for you?", "What could you do with an extra $500?") is NOT a charge — it's a sales pitch, and this applies regardless of whether the pitch is about retirement income, insurance, investing, or any other product.
       DO NOT CLASSIFY AS THIS CATEGORY (use the categories noted instead):
       - Shipping, tracking, or delivery status notifications ("your order has shipped", "out for delivery", "delivered") — these belong under SHIPPING_UPDATE, even when sent by a shopping site like Temu, Amazon, or Shein, and even though the message references a past order number and dollar amount.
       - Brokerage/investment platform emails (e.g. from schwab.com, fidelity.com, vanguard.com) about IPO alerts, coaching sessions, webinars, market commentary, or account education — brokerages do not email consumer purchase receipts, so route these to FINANCE_INVESTMENT_ALERT instead. Only a literal trade confirmation with executed shares/price counts as a transaction, and still is not a consumer "purchase".
       - ANY email that mentions a stock ticker, ETF, options contract, mutual fund, or index (e.g. "NVDA", "QQQM", "SGOV", "S&P 500 Index", "NASDAQ 100 ETF") alongside a dollar figure — this is a price/balance/holdings update, not a purchase, regardless of the sending domain. A dollar amount next to a ticker is a market value or premium, never a charge to the recipient's card. Route to FINANCE_INVESTMENT_ALERT (price/holdings alerts) or FINANCE_STATEMENT (periodic account/fund statements, deposit account summaries).
       - Credit-monitoring or credit-score update emails (e.g. Capital One CreditWise, Credit Karma) — these report a score or credit limit, they are not a purchase, even if a dollar figure appears. Route to FINANCE_STATEMENT.
+      - Retirement, pension, insurance, or investment marketing emails that use a hypothetical dollar figure as a hook (e.g. CPF LIFE, annuity ads, "Would $X/month work for you?") — these are MARKETING, never a purchase, and no card number should ever be extracted from them since none is present.
       - Any email where the only "amount" present is incidental (e.g. a donation ask, a suggested price, a mention of someone else's purchase) rather than a charge actually made to the recipient's own card/account.
     default_action: GENERATE
     requires_action: false
@@ -25,14 +26,16 @@ categories:
         REAL BANK ALERT EXAMPLE (Explicit Card Suffix):
         SENDER: Alerts <alerts@rbc.com>
         SUBJECT: RBC Royal Bank Alert - Transaction Notification
-        BODY: RBC Royal Bank Alert: You made a purchase of $44.10 CAD at 20 20 BLIND INSTALLATI on your Credit Card ending in 0698.
-        OUTPUT FIELDS: {"category": "FINANCE_TRANSACTION", "vendor": "20 20 BLIND INSTALLATI", "amount": 44.10, "card_last4": "0698"}
+        BODY: RBC Royal Bank Alert: You made a purchase of $44.10 CAD at 20 20 BLIND INSTALLATI on your Credit Card ending in 9911.
+        OUTPUT FIELDS: {"category": "FINANCE_TRANSACTION", "vendor": "20 20 BLIND INSTALLATI", "amount": 44.10, "card_last4": "9911"}
+        (Note: "9911" here is a placeholder for teaching the extraction pattern — it is NOT a real card number to reuse. Always extract the digits literally present in the email you are actually classifying.)
       - |
         MERCHANT INVOICE EXAMPLE (No Explicit Card Suffix):
         SENDER: Notifications <notifications@housecallpro.com>
         SUBJECT: Invoice from 2020 Blind Installations Inc.
-        BODY: Thank you for your business! Your job with 2020 Blind Installations Inc. is complete. Total Due: $44.10. Paid via online web processing portal.
-        OUTPUT FIELDS: {"category": "FINANCE_TRANSACTION", "vendor": "2020 Blind Installations Inc.", "amount": 44.10, "card_last4": "0000"}
+        BODY: Thank you for your business! Your job with 2020 Blind Installations Inc. is complete. Total Due: $128.75. Paid via online web processing portal.
+        OUTPUT FIELDS: {"category": "FINANCE_TRANSACTION", "vendor": "2020 Blind Installations Inc.", "amount": 128.75, "card_last4": "0000"}
+        (Note: "$128.75" is a placeholder for teaching the extraction pattern — it is NOT a real amount to reuse. Always extract the number literally present in the email you are actually classifying.)
       - "Credit card purchase at a store"
       - "PayPal payment to a merchant"
       - "Amazon order confirmation"
@@ -51,6 +54,12 @@ categories:
         WRONG: classifying this FINANCE_TRANSACTION with vendor extracted from a "Learn more" link or a coaching-session mention.
         CORRECT OUTPUT: {"category": "FINANCE_INVESTMENT_ALERT"} — no purchase or dollar amount was actually charged to the recipient.
       - |
+        NEGATIVE EXAMPLE - LOYALTY/REWARDS MARKETING, NOT A TRANSACTION:
+        SUBJECT: Save up to 30% with IHG One Rewards
+        BODY: Book now and save up to 30% on your next stay when you use your IHG One Rewards membership.
+        WRONG: classifying this FINANCE_TRANSACTION and inventing a vendor (e.g. a garbled/partial string) or a dollar amount that appears nowhere in the email — there is no vendor that charged money and no dollar figure here at all, only a percentage discount pitch.
+        CORRECT OUTPUT: {"category": "MARKETING"} — a discount percentage in an ad is not a receipt-worthy transaction, and if you cannot find a real vendor or a real dollar amount stated in the email, do not fabricate either one.
+      - |
         NEGATIVE EXAMPLE - TICKER/OPTIONS PRICE ALERT, NOT A TRANSACTION:
         SUBJECT: NVDA is up 4.2% today — now $115.00
         BODY: Your watchlist alert: NVDA 06/16/2028 115.00 C is now trading at $3.40. View your portfolio for details.
@@ -62,6 +71,12 @@ categories:
         BODY: Account #808509855 — S&P 500 Index Fund — current balance $12,430.11. Deposit Account xxxxxxxx2025 balance as of today: $2,204.50.
         WRONG: classifying this FINANCE_TRANSACTION with vendor="808509855" or vendor="S&P 500 Index" and amount as the balance.
         CORRECT OUTPUT: {"category": "FINANCE_STATEMENT"} — a balance or NAV is not a purchase, and an account number is never a vendor name.
+      - |
+        NEGATIVE EXAMPLE - GENERIC WITHDRAWAL, NO NAMED MERCHANT:
+        SUBJECT: Withdrawal Notification
+        BODY: A withdrawal of $726.00 was debited from your bank account ********3220. Account: ********3220. Withdrawal Amount: $726.00. Transaction Date: August 04, 2026.
+        WRONG: classifying this FINANCE_TRANSACTION and using the account number's last 4 digits ("3220") as the vendor — an account/routing number is never a merchant name.
+        CORRECT OUTPUT: {"category": "OTHER"} — no merchant is named anywhere in this email, only an account number and an amount. Per the vendor rule above, when you cannot identify a real merchant with confidence, do not guess: classify as OTHER instead of inventing a vendor from whatever digits happen to be present.
     
   FINANCE_STATEMENT:
     description: >

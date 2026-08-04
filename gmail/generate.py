@@ -28,9 +28,23 @@ _OPTION_CONTRACT_RE = re.compile(
     r'^[A-Z]{1,5}[_\s]\d{1,2}[_/]\d{1,2}[_/]\d{2,4}[_\s]\d+[_.]?\d*[_\s]?[CP]?$'
 )
 _DIGITS_ONLY_RE = re.compile(r'^\d+$')  # street/unit/account numbers, no real merchant is bare digits
+_MASK_ARTIFACT_RE = re.compile(r'[A-Z]{1,}x{2,}[A-Z]{1,}')  # e.g. "CHxxMR" — card-mask syntax leaking into vendor
 
 
-def is_valid_vendor(vendor: str, subject: str = "") -> bool:
+def _appears_in_source(candidate: str, haystack: str) -> bool:
+    """Loose provenance check, ignoring case/punctuation/whitespace: does a
+    normalized version of `candidate` occur in `haystack`? Catches fields
+    pulled in from a different email (cached template, prompt example, or a
+    previously-processed email) rather than the one actually being written
+    to a receipt right now."""
+    norm_candidate = re.sub(r'[^A-Za-z0-9]', '', candidate or '').lower()
+    norm_haystack = re.sub(r'[^A-Za-z0-9]', '', haystack or '').lower()
+    if len(norm_candidate) < 3:
+        return True  # too short to meaningfully check, don't false-flag
+    return norm_candidate in norm_haystack
+
+
+def is_valid_vendor(vendor: str, subject: str = "", body: str = "") -> bool:
     """Reject vendor values that are structurally unlikely to be a real
     merchant, even if the upstream classifier said this was a transaction.
     This is a last-resort guard: it does not replace correct classification,
@@ -42,7 +56,14 @@ def is_valid_vendor(vendor: str, subject: str = "") -> bool:
         return False
     if _TICKER_LIKE_RE.match(v) or _OPTION_CONTRACT_RE.match(v.replace(" ", "_")):
         return False
+    if _MASK_ARTIFACT_RE.search(v):
+        return False
     if subject and v.strip().lower() == subject.strip().lower():
+        return False
+    # Provenance: the vendor should trace back to this email's own text
+    # (subject or body). If it doesn't appear anywhere, it likely leaked in
+    # from a different email or a cached/example template.
+    if not _appears_in_source(v, f"{subject} {body}"):
         return False
     return True
 
@@ -133,7 +154,21 @@ class CategoryValidationHandler:
         
         raw_card = str(context.item.get("card_last4", "0000")).strip()
         clean_card = re.sub(r'\D', '', raw_card)
-        context.card = clean_card if len(clean_card) == 4 and clean_card != "0000" else "0000"
+        card_candidate = clean_card if len(clean_card) == 4 and clean_card != "0000" else "0000"
+
+        # Card Hallucination Guardrail — a real card suffix must appear
+        # verbatim in the source email. If it doesn't, the LLM most likely
+        # echoed a digit sequence from its own few-shot examples (this is
+        # how a fabricated "****0698" ended up on an unrelated CPF LIFE
+        # marketing email) rather than actually reading it from this email.
+        if card_candidate != "0000" and card_candidate not in context.body and card_candidate not in context.subject:
+            logger.warning(
+                f"⚠️ Card suffix '{card_candidate}' does not appear anywhere in the source email "
+                f"— treating as hallucinated and discarding."
+            )
+            card_candidate = "0000"
+
+        context.card = card_candidate
 
         logger.info(
             f"🧠 Utilizing First-Pass Classify Extraction Payload [Email ID: {context.email_id}]:\n"
@@ -146,7 +181,7 @@ class CategoryValidationHandler:
         # Vendor Validity Guardrail — reject ticker symbols, option contracts,
         # bare account/address numbers, and vendor==subject, regardless of
         # what the classifier decided upstream.
-        if not is_valid_vendor(context.vendor, context.subject):
+        if not is_valid_vendor(context.vendor, context.subject, context.body):
             context.mark_skip(f"Rejected implausible vendor '{context.vendor}' (likely misclassification)")
             context.mark_read()
             return False
