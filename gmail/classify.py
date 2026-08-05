@@ -148,6 +148,67 @@ _OPTION_CONTRACT_RE = re.compile(
 _DIGITS_ONLY_RE = re.compile(r'^\d+$')
 _MASK_ARTIFACT_RE = re.compile(r'[A-Z]{1,}x{2,}[A-Z]{1,}')  # e.g. "CHxxMR" — card-mask syntax leaking into vendor
 
+# Common English function words. A "vendor" that's mostly made of these is
+# almost certainly a stray sentence fragment pulled from body text (e.g.
+# "it is how to avoid it"), not a business name.
+_STOPWORDS = {
+    "a", "an", "the", "is", "are", "was", "were", "it", "this", "that", "to",
+    "of", "in", "on", "for", "how", "what", "why", "when", "where", "who",
+    "which", "and", "or", "but", "not", "no", "do", "does", "did", "can",
+    "could", "would", "should", "will", "shall", "if", "as", "by", "with",
+    "from", "at", "be", "been", "being", "you", "your", "we", "they", "he",
+    "she", "there", "here", "so", "than", "then", "just", "get", "got",
+}
+
+
+def _looks_like_sentence_fragment(vendor: str) -> bool:
+    words = re.findall(r"[a-zA-Z']+", (vendor or "").lower())
+    if len(words) < 3:
+        return False
+    stop_count = sum(1 for w in words if w in _STOPWORDS)
+    return (stop_count / len(words)) >= 0.5
+
+
+# Brokerages/investment platforms never email consumer purchase receipts —
+# see the FINANCE_TRANSACTION category rules in categories.yaml. This is a
+# hard code-level backstop for that rule: these institutions have no
+# bank-specific template (see prompt_manager.py) and every one of their
+# emails routes through the shared fallback prompt, so any staleness or
+# drift in that cached prompt bypasses the categories.yaml guidance
+# entirely. A digit/structural check alone won't catch "Schwab" — it's a
+# real word — so it needs its own explicit denylist.
+_NON_MERCHANT_INSTITUTIONS = {
+    "schwab", "charles schwab", "fidelity", "vanguard", "td ameritrade",
+    "robinhood", "etrade", "e*trade", "merrill lynch", "merrill edge",
+    "edward jones", "raymond james", "interactive brokers", "webull",
+    "wealthsimple", "questrade", "ally invest",
+}
+
+
+def _is_known_non_merchant_institution(vendor: str) -> bool:
+    v = re.sub(r'[^a-z ]', '', (vendor or '').lower()).strip()
+    return v in _NON_MERCHANT_INSTITUTIONS or any(
+        inst in v for inst in _NON_MERCHANT_INSTITUTIONS
+    )
+
+
+# A trade confirmation can have a perfectly legitimate-looking vendor
+# (the actual security name, e.g. "NVIDIA CORP CDR C$HDG") and a real
+# dollar amount that genuinely appears in the email — so neither the
+# structural vendor checks nor the amount-provenance check catch it. Only
+# the language itself gives it away: this is a securities trade, not a
+# consumer purchase, whether it's a buy or (as here) a sell.
+_TRADE_CONFIRMATION_RE = re.compile(
+    r'status change of a transaction|trade confirmation|order execution'
+    r'|\(buy\)|\(sell\)|\(bought\)|\(sold\)|shares (bought|sold|executed)|settlement date'
+    r'|action:\s*(bought|sold)|principal amount',
+    re.IGNORECASE
+)
+
+
+def _is_trade_confirmation(*texts: str) -> bool:
+    return any(_TRADE_CONFIRMATION_RE.search(t or '') for t in texts)
+
 
 def _appears_in_source(candidate: str, haystack: str) -> bool:
     """Loose provenance check, ignoring case/punctuation/whitespace differences:
@@ -174,6 +235,10 @@ def _is_structurally_invalid_vendor(vendor: str, subject: str = "") -> bool:
     if _TICKER_LIKE_RE.match(v) or _OPTION_CONTRACT_RE.match(v):
         return True
     if _MASK_ARTIFACT_RE.search(v):
+        return True
+    if _looks_like_sentence_fragment(v):
+        return True
+    if _is_known_non_merchant_institution(v):
         return True
     if subject and v.lower() == subject.strip().lower():
         return True
@@ -495,11 +560,13 @@ def create_classify_node(llm_client):
                     # here) — e.g. "20 20 BLIND INSTALLATI" showing up on an
                     # unrelated TD Bank ACH alert that never mentions it.
                     source_text = f"{subject} {body}"
-                    if _is_structurally_invalid_vendor(vendor, subject) or not _appears_in_source(vendor, source_text):
+                    if (_is_structurally_invalid_vendor(vendor, subject)
+                            or not _appears_in_source(vendor, source_text)
+                            or _is_trade_confirmation(subject, body, description)):
                         logger.warning(
-                            f"⚠️ Vendor '{vendor}' is implausible or does not trace back to this email's text "
-                            f"(possible cross-email contamination). Treating '{primary_category}' classification "
-                            f"as unreliable; forcing no-receipt."
+                            f"⚠️ Vendor '{vendor}' is implausible, does not trace back to this email's text, "
+                            f"or this is a securities trade confirmation (buy/sell), not a purchase. "
+                            f"Treating '{primary_category}' classification as unreliable; forcing no-receipt."
                         )
                         amount = 0.0
 

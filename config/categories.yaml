@@ -77,6 +77,18 @@ categories:
         BODY: A withdrawal of $726.00 was debited from your bank account ********3220. Account: ********3220. Withdrawal Amount: $726.00. Transaction Date: August 04, 2026.
         WRONG: classifying this FINANCE_TRANSACTION and using the account number's last 4 digits ("3220") as the vendor — an account/routing number is never a merchant name.
         CORRECT OUTPUT: {"category": "OTHER"} — no merchant is named anywhere in this email, only an account number and an amount. Per the vendor rule above, when you cannot identify a real merchant with confidence, do not guess: classify as OTHER instead of inventing a vendor from whatever digits happen to be present.
+      - |
+        NEGATIVE EXAMPLE - SECURITIES TRADE CONFIRMATION, NOT A PURCHASE:
+        SUBJECT: Status change of a transaction (Sell)
+        BODY: Your order for NVIDIA CORP CDR C$HDG has been executed. Status: Sell. Amount: $46.92.
+        WRONG: classifying this FINANCE_TRANSACTION with vendor="NVIDIA CORP CDR C$HDG" and treating it as a "PURCHASE" — the vendor and dollar amount are both real and really do appear in the email, which is exactly why this is easy to get wrong, but a "(Sell)" status change means shares were SOLD, which brings money IN, not a charge to a card.
+        CORRECT OUTPUT: {"category": "FINANCE_INVESTMENT_ALERT"} — any "status change of a transaction", "trade confirmation", "(Buy)"/"(Sell)" notification is a securities trade, never a consumer purchase, regardless of direction (buy or sell).
+      - |
+        NEGATIVE EXAMPLE - STRUCTURED TRADE EXECUTION NOTICE (Buy), NOT A PURCHASE:
+        SENDER: Schwab <schwab@schwab.com>
+        BODY: We executed a trade in your account ending in 001. Settlement date: 08/05/2026. Action: Bought. Quantity: 17. Symbol: QQQM. Unit price: $294.42. Principal amount $5,005.14. Thank you for investing with Schwab.
+        WRONG: classifying this FINANCE_TRANSACTION with vendor="QQQM" or "Schwab" and amount=5005.14 — "Principal amount" reads exactly like a total charged, and "Action: Bought" reads exactly like a purchase confirmation.
+        CORRECT OUTPUT: {"category": "FINANCE_INVESTMENT_ALERT"} — buying securities (Action: Bought) moves money from the recipient's own bank into their own brokerage account; it is never a merchant charging a card, no matter how much the "Principal amount" line looks like a total due.
     
   FINANCE_STATEMENT:
     description: >
@@ -113,6 +125,13 @@ categories:
         OUTPUT FIELDS: {"category": "FINANCE_INVESTMENT_ALERT"}
       - "Brokerage account alerts, IPO availability notices, market commentary, coaching/webinar invites from a brokerage"
       - "Stock/ETF/options price or watchlist alerts (e.g. NVDA, QQQM, SGOV, TSLA options) — a ticker plus a dollar figure is a market price, never a purchase"
+      - |
+        REAL EXAMPLE - STRUCTURED TRADE EXECUTION NOTICE (Buy):
+        SENDER: Schwab <schwab@schwab.com>
+        SUBJECT: Trade execution confirmation
+        BODY: Account ending: 001. We executed a trade in your account. Here are the details for the trade executed on 08/04/2026 in your account ending in 001: Settlement date: 08/05/2026. Action: Bought. Quantity: 17. Symbol: QQQM. Unit price: $294.42. Principal amount $5,005.14*. Watch for your official trade confirmation via U.S. mail or email, detailing commissions and fees not included in the principal amount listed above. Thank you for investing with Schwab.
+        OUTPUT FIELDS: {"category": "FINANCE_INVESTMENT_ALERT"}
+        NOTE: "Principal amount $5,005.14" looks exactly like a charge amount, and "Action: Bought" plus a real ticker/quantity looks exactly like a legitimate transaction — that's what makes this easy to misclassify. It is still not a consumer purchase: buying securities moves money between the recipient's own bank and brokerage accounts, it is never a merchant charging a card. Route ALL trade execution/confirmation emails (buy or sell) here, marked READ, never GENERATE.
     
   # ─── SECURITY ─────────────────────────────────────────────────────────────
   ACCOUNT_SECURITY:

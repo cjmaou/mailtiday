@@ -30,6 +30,50 @@ _OPTION_CONTRACT_RE = re.compile(
 _DIGITS_ONLY_RE = re.compile(r'^\d+$')  # street/unit/account numbers, no real merchant is bare digits
 _MASK_ARTIFACT_RE = re.compile(r'[A-Z]{1,}x{2,}[A-Z]{1,}')  # e.g. "CHxxMR" — card-mask syntax leaking into vendor
 
+_STOPWORDS = {
+    "a", "an", "the", "is", "are", "was", "were", "it", "this", "that", "to",
+    "of", "in", "on", "for", "how", "what", "why", "when", "where", "who",
+    "which", "and", "or", "but", "not", "no", "do", "does", "did", "can",
+    "could", "would", "should", "will", "shall", "if", "as", "by", "with",
+    "from", "at", "be", "been", "being", "you", "your", "we", "they", "he",
+    "she", "there", "here", "so", "than", "then", "just", "get", "got",
+}
+
+
+def _looks_like_sentence_fragment(vendor: str) -> bool:
+    words = re.findall(r"[a-zA-Z']+", (vendor or "").lower())
+    if len(words) < 3:
+        return False
+    stop_count = sum(1 for w in words if w in _STOPWORDS)
+    return (stop_count / len(words)) >= 0.5
+
+
+_NON_MERCHANT_INSTITUTIONS = {
+    "schwab", "charles schwab", "fidelity", "vanguard", "td ameritrade",
+    "robinhood", "etrade", "e*trade", "merrill lynch", "merrill edge",
+    "edward jones", "raymond james", "interactive brokers", "webull",
+    "wealthsimple", "questrade", "ally invest",
+}
+
+
+def _is_known_non_merchant_institution(vendor: str) -> bool:
+    v = re.sub(r'[^a-z ]', '', (vendor or '').lower()).strip()
+    return v in _NON_MERCHANT_INSTITUTIONS or any(
+        inst in v for inst in _NON_MERCHANT_INSTITUTIONS
+    )
+
+
+_TRADE_CONFIRMATION_RE = re.compile(
+    r'status change of a transaction|trade confirmation|order execution'
+    r'|\(buy\)|\(sell\)|\(bought\)|\(sold\)|shares (bought|sold|executed)|settlement date'
+    r'|action:\s*(bought|sold)|principal amount',
+    re.IGNORECASE
+)
+
+
+def _is_trade_confirmation(*texts: str) -> bool:
+    return any(_TRADE_CONFIRMATION_RE.search(t or '') for t in texts)
+
 
 def _appears_in_source(candidate: str, haystack: str) -> bool:
     """Loose provenance check, ignoring case/punctuation/whitespace: does a
@@ -57,6 +101,10 @@ def is_valid_vendor(vendor: str, subject: str = "", body: str = "") -> bool:
     if _TICKER_LIKE_RE.match(v) or _OPTION_CONTRACT_RE.match(v.replace(" ", "_")):
         return False
     if _MASK_ARTIFACT_RE.search(v):
+        return False
+    if _looks_like_sentence_fragment(v):
+        return False
+    if _is_known_non_merchant_institution(v):
         return False
     if subject and v.strip().lower() == subject.strip().lower():
         return False
@@ -183,6 +231,17 @@ class CategoryValidationHandler:
         # what the classifier decided upstream.
         if not is_valid_vendor(context.vendor, context.subject, context.body):
             context.mark_skip(f"Rejected implausible vendor '{context.vendor}' (likely misclassification)")
+            context.mark_read()
+            return False
+
+        # Trade Confirmation Guardrail — a stock/security buy or sell can have
+        # a completely legitimate-looking vendor (the security name) and a
+        # real dollar amount, so neither check above catches it. Only the
+        # language itself ("Status change of a transaction (Sell)", etc.)
+        # gives it away. Securities transactions are never a consumer
+        # purchase, per categories.yaml.
+        if _is_trade_confirmation(context.subject, context.body, context.description):
+            context.mark_skip(f"Rejected: '{context.vendor}' looks like a securities trade confirmation, not a purchase")
             context.mark_read()
             return False
 
