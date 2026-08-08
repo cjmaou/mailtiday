@@ -27,7 +27,7 @@ _TICKER_LIKE_RE = re.compile(r'^[A-Z]{1,5}$')
 _OPTION_CONTRACT_RE = re.compile(
     r'^[A-Z]{1,5}[_\s]\d{1,2}[_/]\d{1,2}[_/]\d{2,4}[_\s]\d+[_.]?\d*[_\s]?[CP]?$'
 )
-_DIGITS_ONLY_RE = re.compile(r'^\d+$')  # street/unit/account numbers, no real merchant is bare digits
+_DIGITS_ONLY_RE = re.compile(r'^[\d*xX#\s]+$')  # bare or masked account/card numbers, e.g. "3220", "********3220"
 _MASK_ARTIFACT_RE = re.compile(r'[A-Z]{1,}x{2,}[A-Z]{1,}')  # e.g. "CHxxMR" — card-mask syntax leaking into vendor
 
 _STOPWORDS = {
@@ -73,6 +73,17 @@ _TRADE_CONFIRMATION_RE = re.compile(
 
 def _is_trade_confirmation(*texts: str) -> bool:
     return any(_TRADE_CONFIRMATION_RE.search(t or '') for t in texts)
+
+
+_INCOMING_FUNDS_RE = re.compile(
+    r'deposit (notice|alert|confirmation)|funds (have been |were )?deposited'
+    r'|account (has been |was )?credited|direct deposit|payment received',
+    re.IGNORECASE
+)
+
+
+def _is_incoming_funds_notice(*texts: str) -> bool:
+    return any(_INCOMING_FUNDS_RE.search(t or '') for t in texts)
 
 
 def _appears_in_source(candidate: str, haystack: str) -> bool:
@@ -242,6 +253,11 @@ class CategoryValidationHandler:
         # purchase, per categories.yaml.
         if _is_trade_confirmation(context.subject, context.body, context.description):
             context.mark_skip(f"Rejected: '{context.vendor}' looks like a securities trade confirmation, not a purchase")
+            context.mark_read()
+            return False
+
+        if _is_incoming_funds_notice(context.subject, context.body, context.description):
+            context.mark_skip(f"Rejected: '{context.vendor}' looks like an incoming-funds notice (deposit/credit), not a purchase")
             context.mark_read()
             return False
 

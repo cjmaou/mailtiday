@@ -78,6 +78,12 @@ categories:
         WRONG: classifying this FINANCE_TRANSACTION and using the account number's last 4 digits ("3220") as the vendor — an account/routing number is never a merchant name.
         CORRECT OUTPUT: {"category": "OTHER"} — no merchant is named anywhere in this email, only an account number and an amount. Per the vendor rule above, when you cannot identify a real merchant with confidence, do not guess: classify as OTHER instead of inventing a vendor from whatever digits happen to be present.
       - |
+        NEGATIVE EXAMPLE - DEPOSIT NOTICE, NOT A PURCHASE:
+        SUBJECT: Deposit Notice
+        BODY: A deposit of $900.00 was made to your account ********3220.
+        WRONG: classifying this FINANCE_TRANSACTION, type "PURCHASE", with vendor="********3220" (a masked account number is never a vendor) and amount=900.00 treated as a charge.
+        CORRECT OUTPUT: {"category": "OTHER"} — a deposit is money moving INTO the account, the opposite direction of a purchase, and there is no named merchant here at all. Never generate a purchase receipt for a deposit, credit, or incoming-funds notice, regardless of the amount.
+      - |
         NEGATIVE EXAMPLE - SECURITIES TRADE CONFIRMATION, NOT A PURCHASE:
         SUBJECT: Status change of a transaction (Sell)
         BODY: Your order for NVIDIA CORP CDR C$HDG has been executed. Status: Sell. Amount: $46.92.

@@ -145,7 +145,7 @@ _TICKER_LIKE_RE = re.compile(r'^[A-Z]{1,5}$')
 _OPTION_CONTRACT_RE = re.compile(
     r'^[A-Z]{1,5}\s+\d{1,2}[/\-]\d{1,2}[/\-]\d{2,4}\s+[\d.]+\s*[CP]?$', re.IGNORECASE
 )
-_DIGITS_ONLY_RE = re.compile(r'^\d+$')
+_DIGITS_ONLY_RE = re.compile(r'^[\d*xX#\s]+$')  # bare or masked account/card numbers, e.g. "3220", "********3220"
 _MASK_ARTIFACT_RE = re.compile(r'[A-Z]{1,}x{2,}[A-Z]{1,}')  # e.g. "CHxxMR" — card-mask syntax leaking into vendor
 
 # Common English function words. A "vendor" that's mostly made of these is
@@ -208,6 +208,21 @@ _TRADE_CONFIRMATION_RE = re.compile(
 
 def _is_trade_confirmation(*texts: str) -> bool:
     return any(_TRADE_CONFIRMATION_RE.search(t or '') for t in texts)
+
+
+# Deposits/credits are money moving IN to the account — the opposite
+# direction of a purchase — regardless of what vendor name (if any) is
+# attached. Catches "Deposit Notice" style alerts even when a masked
+# account number gets extracted as a plausible-looking vendor.
+_INCOMING_FUNDS_RE = re.compile(
+    r'deposit (notice|alert|confirmation)|funds (have been |were )?deposited'
+    r'|account (has been |was )?credited|direct deposit|payment received',
+    re.IGNORECASE
+)
+
+
+def _is_incoming_funds_notice(*texts: str) -> bool:
+    return any(_INCOMING_FUNDS_RE.search(t or '') for t in texts)
 
 
 def _appears_in_source(candidate: str, haystack: str) -> bool:
@@ -562,11 +577,13 @@ def create_classify_node(llm_client):
                     source_text = f"{subject} {body}"
                     if (_is_structurally_invalid_vendor(vendor, subject)
                             or not _appears_in_source(vendor, source_text)
-                            or _is_trade_confirmation(subject, body, description)):
+                            or _is_trade_confirmation(subject, body, description)
+                            or _is_incoming_funds_notice(subject, body, description)):
                         logger.warning(
                             f"⚠️ Vendor '{vendor}' is implausible, does not trace back to this email's text, "
-                            f"or this is a securities trade confirmation (buy/sell), not a purchase. "
-                            f"Treating '{primary_category}' classification as unreliable; forcing no-receipt."
+                            f"is a securities trade confirmation, or is an incoming-funds notice (deposit/credit) "
+                            f"— none of these are a purchase. Treating '{primary_category}' classification "
+                            f"as unreliable; forcing no-receipt."
                         )
                         amount = 0.0
 
