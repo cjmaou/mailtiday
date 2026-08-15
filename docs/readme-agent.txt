@@ -3,7 +3,8 @@ TASK: update categories.enc
 ---------------------------------------------------------------------------------------
 summary: prompts are composed at runtime from config/categories.yaml and config/prompt_template.txt. prompt_new.txt has been updated and  renamed as prompt_template.txt
 step 1: update config/categories.yaml
-step 2: python scripts/init_config.py ## scripts/, not script/
+## scripts/, not script/
+step 2: python scripts/init_config.py 
 step 3. python main.py
 (opt)
 step 3: python run_ui.py 

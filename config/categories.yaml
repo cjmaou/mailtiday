@@ -113,10 +113,27 @@ categories:
     is_purchase: false
     
   FINANCE_TAX:
-    description: "Tax and government financial notices"
+    description: >
+      Tax and government financial notices — including "you have new mail"
+      alerts from a tax authority's online portal (CRA My Account, IRS
+      online account, etc.). These often have automated "do not reply" /
+      "automated notification" boilerplate, which does NOT make them a
+      passive READ-only notification — the recipient needs to sign in and
+      check the actual mail, even if the email itself says no immediate
+      action is needed. When in doubt about a tax-authority "new mail"
+      alert, prefer KEEP over READ.
     default_action: KEEP
     requires_action: true
     is_purchase: false
+    examples:
+      - |
+        REAL EXAMPLE - CRA "NEW MAIL" NOTIFICATION:
+        SUBJECT: You have new mail from the CRA
+        BODY: The Canada Revenue Agency (CRA) sent you new mail online called: Instalment reminder. This mail may require your attention. If you are expecting a payment, you don't need to take any further action... Sign in to your CRA account, select My Account and click on Mail... This is an automated email notification. Please do not reply.
+        WRONG: classifying this NEWS_DIGESTS or WORK_NOTIFICATION (READ) because of the "automated notification" / "do not reply" boilerplate, or because the body says no further action is needed if expecting a payment.
+        CORRECT OUTPUT: {"category": "FINANCE_TAX"} — this is a government tax authority telling you there is mail waiting in your account that you need to go read yourself; the "automated" footer is standard for ALL CRA notifications, important or not, and doesn't downgrade the content. KEEP, requires action (sign in and check).
+      - "IRS or CRA notices about tax filings, refunds, instalments, audits, or account balances"
+      - "'New mail' or 'new message' alerts from a government tax portal, even when phrased as no action needed"
     
   FINANCE_INVESTMENT_ALERT:
     description: "Investment and brokerage alerts"
@@ -242,7 +259,11 @@ categories:
     is_purchase: false
     
   NEWS_DIGESTS:
-    description: "News and digest newsletters"
+    description: >
+      News and digest newsletters. Does NOT include "you have new mail"
+      alerts from a government or tax-authority portal (e.g. CRA, IRS) —
+      those go under FINANCE_TAX or GOVERNMENT_LEGAL regardless of how
+      automated/boilerplate the notification email itself sounds.
     default_action: READ
     requires_action: false
     is_purchase: false
@@ -302,7 +323,11 @@ categories:
     
   # ─── LEGAL ───────────────────────────────────────────────────────────────
   GOVERNMENT_LEGAL:
-    description: "Government and legal notices"
+    description: >
+      Government and legal notices not specifically about taxes (e.g.
+      court/legal correspondence, licensing, permits, government benefits
+      other than tax refunds/instalments). For tax-authority "new mail"
+      alerts (CRA, IRS, etc.), use FINANCE_TAX instead — see its examples.
     default_action: KEEP
     requires_action: true
     is_purchase: false
