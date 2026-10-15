@@ -187,6 +187,105 @@ class GmailIMAPClient:
             except Exception:
                 return False
 
+
+    def list_all_message_ids(self) -> List[str]:
+        """Return all INBOX message UIDs newest-first without changing message flags."""
+        with self._lock:
+            if not self.is_connected() and not self.connect():
+                return []
+            try:
+                uids = self.client.search(["ALL"])
+                return [str(uid) for uid in sorted(uids, key=lambda value: int(value), reverse=True)]
+            except Exception as e:
+                logger.error(f"Error listing messages for {mask_email(self.email)}: {e}")
+                return []
+
+    def list_all_message_ids_with_dates(self) -> List[tuple]:
+        """Return (UID, timestamp) pairs for all INBOX messages, newest-first."""
+        with self._lock:
+            if not self.is_connected() and not self.connect():
+                return []
+            try:
+                uids = self.client.search(["ALL"])
+                if not uids:
+                    return []
+                fetched = self.client.fetch(uids, ["INTERNALDATE"])
+                dated = []
+                for uid in uids:
+                    value = fetched.get(uid, {}).get(b"INTERNALDATE")
+                    if value is None:
+                        value = fetched.get(uid, {}).get("INTERNALDATE")
+                    try:
+                        timestamp = value.timestamp() if value is not None else float(uid)
+                    except (AttributeError, TypeError, ValueError, OverflowError):
+                        timestamp = float(uid)
+                    dated.append((str(uid), timestamp))
+                dated.sort(key=lambda pair: pair[1], reverse=True)
+                return dated
+            except Exception as e:
+                logger.error(f"Error listing dated messages for {mask_email(self.email)}: {e}")
+                return [(uid, float(uid)) for uid in self.list_all_message_ids()]
+
+    def fetch_message_for_browse(self, msg_id: Any) -> Optional[Dict[str, Any]]:
+        """Fetch one message's display metadata and short body preview using BODY.PEEK."""
+        with self._lock:
+            if not self.is_connected() and not self.connect():
+                return None
+            try:
+                response = self.client.fetch([int(msg_id)], [_PEEK_FETCH_ITEM])
+                entry = response.get(int(msg_id), {})
+                raw_bytes = entry.get(_PEEK_RESPONSE_KEY)
+                if not raw_bytes:
+                    # Some IMAPClient versions return a string key for extensions.
+                    raw_bytes = entry.get("BODY[]") or entry.get(b"RFC822")
+                if not raw_bytes:
+                    return None
+                msg = email.message_from_bytes(raw_bytes)
+
+                def _decode_header_value(value):
+                    if not value:
+                        return ""
+                    pieces = []
+                    for part, encoding in decode_header(value):
+                        if isinstance(part, bytes):
+                            try:
+                                pieces.append(part.decode(encoding or "utf-8", errors="replace"))
+                            except LookupError:
+                                pieces.append(part.decode("utf-8", errors="replace"))
+                        else:
+                            pieces.append(part)
+                    return "".join(pieces).strip()
+
+                body_text = ""
+                try:
+                    if msg.is_multipart():
+                        for part in msg.walk():
+                            if part.get_content_type() == "text/plain" and not part.get("Content-Disposition", "").lower().startswith("attachment"):
+                                payload = part.get_payload(decode=True)
+                                if payload:
+                                    charset = part.get_content_charset() or "utf-8"
+                                    body_text = payload.decode(charset, errors="replace")
+                                    break
+                    else:
+                        payload = msg.get_payload(decode=True)
+                        if payload:
+                            body_text = payload.decode(msg.get_content_charset() or "utf-8", errors="replace")
+                except Exception:
+                    body_text = ""
+
+                # Collapse whitespace and limit the preview stored for learning.
+                body_text = " ".join((body_text or "").split())[:2000]
+                return {
+                    "id": str(msg_id),
+                    "sender": _decode_header_value(msg.get("From", "")),
+                    "subject": _decode_header_value(msg.get("Subject", "")) or "(No subject)",
+                    "date": msg.get("Date", ""),
+                    "body": body_text,
+                }
+            except Exception as e:
+                logger.error(f"Error fetching browse message {msg_id} for {mask_email(self.email)}: {e}")
+                return None
+
     def fetch_unread(self) -> List[Dict[str, Any]]:
         """Pure read-only fetch using BODY.PEEK to keep message state intact."""
         with self._lock:

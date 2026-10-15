@@ -39,9 +39,23 @@ ACCOUNT_SECURITY, URGENT_ACTION_REQUIRED, FINANCE_TRANSACTION,
 FINANCE_STATEMENT, FINANCE_BILL_DUE, FINANCE_TAX, FINANCE_INVESTMENT_ALERT,
 HOME_SERVICES, STREAMING_SUBSCRIPTIONS, SOFTWARE_SUBSCRIPTIONS,
 ORDER_CONFIRMATION, SHIPPING_UPDATE, RETURNS_REFUNDS,
-TRAVEL_BOOKING, TRAVEL_STATUS, HEALTHCARE, GOVERNMENT_LEGAL,
-WORK_IMPORTANT, WORK_NOTIFICATION, PERSONAL, REFERENCE_ARCHIVE,
+TRAVEL_BOOKING, TRAVEL_STATUS, HEALTHCARE, GOVERNMENT_HEALTH, GOVERNMENT_LEGAL,
+IDENTITY_CREDIT, WORK_IMPORTANT, WORK_NOTIFICATION, PERSONAL, REFERENCE_ARCHIVE,
 SOCIAL_MEDIA, MARKETING, NEWS_DIGESTS, SPAM_LOW_VALUE
+
+SENSITIVE MAIL - NEVER choose READ for these; always KEEP:
+- Government mail of any level (federal, provincial/state, municipal), e.g.
+  "Government of Alberta <noreply@health.alberta.ca>" -> GOVERNMENT_HEALTH or GOVERNMENT_LEGAL.
+- Identity and credit-bureau mail (TransUnion, Equifax, Experian, ID verification,
+  identity monitoring), e.g. "TransUnion <transunion@em-tuci.transunion.com>"
+  -> IDENTITY_CREDIT. This applies even when the email looks promotional.
+- Health mail: patient portals, clinics, labs, pharmacies, health authorities,
+  e.g. "MyChart <DoNotReplyConnectCareMyChart@ahs.ca>" -> HEALTHCARE.
+- Tax, legal and security notices -> FINANCE_TAX, GOVERNMENT_LEGAL, ACCOUNT_SECURITY.
+
+CONFIDENCE: be honest and conservative. If you are not clearly above 0.85 sure an
+email is harmless (newsletter, promotion, social notification), answer KEEP.
+A wrongly kept email costs the user one click; a wrongly read one can cost far more.
 
 Default to KEEP if uncertain."""
 

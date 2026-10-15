@@ -13,6 +13,7 @@ from .helpers import (
     mark_email_read, extract_amount_from_text
 )
 from gmail.category_config import get_category_config
+from .review_queue import ReviewQueue, should_flag_for_review
 
 logger = logging.getLogger(__name__)
 
@@ -99,6 +100,62 @@ def _appears_in_source(candidate: str, haystack: str) -> bool:
     return norm_candidate in norm_haystack
 
 
+def _resolve_transaction_date(raw_date: str, msg) -> tuple[str, bool]:
+    """Return (date_str, used_fallback) - a safe 'YYYY-MM-DD' transaction
+    date that's never a future date, plus whether a fallback had to be
+    used (i.e. the extracted date was missing/invalid/future). Callers can
+    treat used_fallback=True as a signal worth surfacing for review, since
+    it means the raw extraction didn't hold up to a sanity check.
+
+    Precedence:
+      1. The LLM-extracted date, if it parses AND is not in the future.
+      2. The email's own received date (its Date header) - NOT today's
+         date - if the extracted date is missing, unparseable, or future.
+      3. Today's date, as an absolute last resort (only if the Date header
+         itself is missing or unparseable too).
+
+    This exists because "date" as extracted by the classifier is sometimes
+    actually a payment due date, statement cutoff, or other future-dated
+    deadline mentioned in the email body rather than the real transaction
+    date (see categories.yaml's extraction guardrail #4). Trusting it
+    blindly previously produced a real receipt filed under a September
+    2026 due date pulled straight from a credit card statement email. The
+    previous fallback-on-parse-failure here was also `datetime.now()`
+    rather than the email's received date, which is wrong for the same
+    reason: "today" (whenever this script happens to run) is not when the
+    purchase happened.
+    """
+    today = datetime.now().date()
+
+    candidate = (raw_date or "").strip()[:10]
+    if candidate:
+        try:
+            parsed = datetime.strptime(candidate, "%Y-%m-%d").date()
+            if parsed <= today:
+                return parsed.strftime("%Y-%m-%d"), False
+            logger.warning(
+                f"⚠️ Extracted transaction date '{candidate}' is in the future - discarding it "
+                f"(likely a due date/deadline mentioned in the email, not the actual transaction date) "
+                f"and falling back to the email's received date."
+            )
+        except (ValueError, TypeError):
+            logger.debug(f"Extracted date '{candidate}' did not parse as YYYY-MM-DD - falling back to received date.")
+
+    received_header = get_header(msg, "Date") if msg else ""
+    if received_header:
+        try:
+            from email.utils import parsedate_to_datetime
+            received = parsedate_to_datetime(received_header)
+            if received is not None:
+                received_date = received.date()
+                if received_date <= today:
+                    return received_date.strftime("%Y-%m-%d"), True
+        except Exception:
+            logger.debug(f"Could not parse email Date header '{received_header}' - falling back to today.")
+
+    return today.strftime("%Y-%m-%d"), True
+
+
 def is_valid_vendor(vendor: str, subject: str = "", body: str = "") -> bool:
     """Reject vendor values that are structurally unlikely to be a real
     merchant, even if the upstream classifier said this was a transaction.
@@ -149,6 +206,7 @@ class TransactionContext:
         self.vendor: str = ""
         self.amount: float = 0.0
         self.date: str = ""
+        self.date_used_fallback: bool = False
         self.card: str = ""
         self.description: str = ""
         self.transaction_type: str = ""
@@ -170,7 +228,7 @@ class TransactionContext:
     
     def mark_read(self):
         if not self.marked_read and self.email_id and self.email_id != "unknown":
-            if mark_email_read(self.gmail_agent.service, self.email_id):
+            if mark_email_read(self.gmail_agent.service, self.email_id, msg=self.item.get("msg"), item=self.item):
                 self.marked_read = True
                 logger.info(f"📧 Marked email {self.email_id[:10]}... as read")
 
@@ -208,7 +266,7 @@ class CategoryValidationHandler:
         # Direct inheritance from the correct first execution pass payload
         context.vendor = context.item.get("vendor", "Unknown")
         context.amount = context.item.get("amount", 0.0)
-        context.date = context.item.get("date", "")
+        context.date, context.date_used_fallback = _resolve_transaction_date(context.item.get("date", ""), msg)
         context.description = context.item.get("description", "")
         
         raw_card = str(context.item.get("card_last4", "0000")).strip()
@@ -241,8 +299,16 @@ class CategoryValidationHandler:
         # bare account/address numbers, and vendor==subject, regardless of
         # what the classifier decided upstream.
         if not is_valid_vendor(context.vendor, context.subject, context.body):
-            context.mark_skip(f"Rejected implausible vendor '{context.vendor}' (likely misclassification)")
+            reason = f"Rejected implausible vendor '{context.vendor}' (likely misclassification)"
+            context.mark_skip(reason)
             context.mark_read()
+            # Surface the reject for a human glance rather than only a
+            # silent skip - a guardrail can itself be wrong (e.g. reject a
+            # legitimate but unusually-formatted vendor name), and this is
+            # exactly the kind of case worth a quick confirm/override.
+            if should_flag_for_review(context.item, guardrail_failed=True):
+                account_email = getattr(context.gmail_agent, "email", "")
+                ReviewQueue.enqueue(context.item, account_email=account_email, reason=f"guardrail: {reason}", body=context.body)
             return False
 
         # Trade Confirmation Guardrail — a stock/security buy or sell can have
@@ -264,6 +330,9 @@ class CategoryValidationHandler:
         # Bank/Merchant Deduplication Guardrail
         receipts_dir = Path(context.settings.receipts_dir)
         try:
+            # context.date was already resolved by _resolve_transaction_date()
+            # above (never empty, never future, always 'YYYY-MM-DD') - this
+            # try/except is just a defensive backstop and shouldn't trigger.
             date_str = datetime.strptime(context.date[:10], '%Y-%m-%d').strftime('%Y%m%d')
         except:
             date_str = datetime.now().strftime('%Y%m%d')
@@ -303,6 +372,8 @@ class CategoryValidationHandler:
         clean_vendor = re.sub(r'_+', '_', clean_vendor).strip('_') or "Unknown"
         
         try:
+            # Same as above: context.date is already a resolved, safe
+            # 'YYYY-MM-DD' string by this point - defensive backstop only.
             date_obj = datetime.strptime(context.date[:10], '%Y-%m-%d')
             date_str = date_obj.strftime('%Y%m%d')
         except (ValueError, TypeError):
@@ -348,6 +419,16 @@ class CategoryValidationHandler:
         
         logger.info(f"✅ Generated receipt: {filename} (${context.amount:.2f}) - #: {receipt_number}")
         context.mark_read()
+
+        if context.date_used_fallback and should_flag_for_review(context.item, guardrail_failed=True):
+            account_email = getattr(context.gmail_agent, "email", "")
+            ReviewQueue.enqueue(
+                context.item,
+                account_email=account_email,
+                reason=f"date fallback used - resolved to {context.date} from the email's received date, not an extracted transaction date",
+                body=context.body,
+            )
+
         return True
 
 
@@ -382,9 +463,12 @@ class TransactionProcessor:
                         "type": "PURCHASE"
                     }
         
-        if context.email_id and context.email_id != "unknown":
-            mark_email_read(self.gmail_agent.service, context.email_id)
-            logger.info(f"📧 Marked email {context.email_id[:10]}... as read")
+        # Only items the classifier actually meant to read/generate may be marked
+        # read here - an explicit KEEP must never fall through to mark-read.
+        if (context.email_id and context.email_id != "unknown"
+                and str(context.action).lower() in ("generate", "read")):
+            if mark_email_read(self.gmail_agent.service, context.email_id, msg=item.get("msg"), item=item):
+                logger.info(f"📧 Marked email {context.email_id[:10]}... as read")
         else:
             logger.info(f"⏭️ Skipping: {context.category} → READ (no expense)")
         

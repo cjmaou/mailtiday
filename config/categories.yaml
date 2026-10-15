@@ -8,15 +8,15 @@ categories:
     description: >
       Completed consumer purchases and financial transactions.
       CRITICAL EXTRACTION INSTRUCTIONS FOR THIS CATEGORY:
-      1. card_last4: Look for phrases like "card ending in", "Account ending in", or "************1234". Extract ONLY the final 4 digits. If NO card or account digits are explicitly stated in the email text, you MUST return "0000". Never invent or guess a number. CRITICAL: every specific number in the examples below (card digits, dollar amounts) is illustrative only — never reuse any of them for a different email. Only return numbers that literally appear, verbatim, in the specific email you are currently classifying.
-      2. vendor: Extract the clean commercial merchant name that actually charged the money. Strip platform routing junk or transaction prefixes. The vendor must NEVER be: a URL or hyperlink fragment (e.g. "Learn more https..."), the email subject line verbatim, an order/tracking/confirmation number, an account number, a bare street address or unit number (e.g. "3220"), a stock/ETF ticker symbol or options contract (e.g. "NVDA", "SGOV", "NVDA 06/16/2028 115.00 C"), the recipient's own name, email address, or shipping address, or an unrelated product/podcast/article/book mentioned in passing within the email body (e.g. a newsletter that references "check out this episode" or "add this book to your shelf" — that referenced item is never the vendor). If you cannot identify a real merchant name with confidence, do not guess — classify as OTHER instead.
-      3. amount: Extract totals or charges as a clean floating-point number. A dollar figure inside a rhetorical marketing hook (e.g. "Would $3,000 a month work for you?", "What could you do with an extra $500?") is NOT a charge — it's a sales pitch, and this applies regardless of whether the pitch is about retirement income, insurance, investing, or any other product.
+      1. card_last4: Look for phrases like "card ending in", "Account ending in", or "************1234". Extract ONLY the final 4 digits. If NO card or account digits are explicitly stated in the email text, you MUST return "0000". Never invent or guess a number.
+      2. vendor: Extract the clean commercial merchant name that actually charged the money. Strip platform routing junk or transaction prefixes. The vendor must NEVER be: a URL or hyperlink fragment (e.g. "Learn more https..."), the email subject line verbatim, an order/tracking/confirmation number, the recipient's own name, email address, or shipping address, or an unrelated product/podcast/article mentioned in passing within the email body. If you cannot identify a real merchant name with confidence, do not guess — classify as OTHER instead.
+      3. amount: Extract totals or charges as a clean floating-point number.
+      4. date: Extract the date the transaction/purchase actually occurred — never a future-dated deadline. Emails frequently contain OTHER dates that are NOT the transaction date and must never be used as one: "payment due date", "minimum payment due by", statement "cutoff" dates, renewal dates, or any date that is in the future relative to when the email was sent. If no explicit transaction/purchase date is stated in the email body, leave the date field empty/unset rather than guessing — the caller falls back to the email's own received date in that case. A transaction date must never be later than the email's received date.
       DO NOT CLASSIFY AS THIS CATEGORY (use the categories noted instead):
       - Shipping, tracking, or delivery status notifications ("your order has shipped", "out for delivery", "delivered") — these belong under SHIPPING_UPDATE, even when sent by a shopping site like Temu, Amazon, or Shein, and even though the message references a past order number and dollar amount.
-      - Brokerage/investment platform emails (e.g. from schwab.com, fidelity.com, vanguard.com) about IPO alerts, coaching sessions, webinars, market commentary, or account education — brokerages do not email consumer purchase receipts, so route these to FINANCE_INVESTMENT_ALERT instead. Only a literal trade confirmation with executed shares/price counts as a transaction, and still is not a consumer "purchase".
-      - ANY email that mentions a stock ticker, ETF, options contract, mutual fund, or index (e.g. "NVDA", "QQQM", "SGOV", "S&P 500 Index", "NASDAQ 100 ETF") alongside a dollar figure — this is a price/balance/holdings update, not a purchase, regardless of the sending domain. A dollar amount next to a ticker is a market value or premium, never a charge to the recipient's card. Route to FINANCE_INVESTMENT_ALERT (price/holdings alerts) or FINANCE_STATEMENT (periodic account/fund statements, deposit account summaries).
-      - Credit-monitoring or credit-score update emails (e.g. Capital One CreditWise, Credit Karma) — these report a score or credit limit, they are not a purchase, even if a dollar figure appears. Route to FINANCE_STATEMENT.
-      - Retirement, pension, insurance, or investment marketing emails that use a hypothetical dollar figure as a hook (e.g. CPF LIFE, annuity ads, "Would $X/month work for you?") — these are MARKETING, never a purchase, and no card number should ever be extracted from them since none is present.
+      - Credit card / account STATEMENT notices ("your statement is available online", "statement balance", "minimum payment", "payment due date") — these belong under FINANCE_STATEMENT, not FINANCE_TRANSACTION, even though they contain dollar amounts and a card/account. A statement is a periodic summary, not a completed purchase, and its "payment due date" is a future deadline, never a transaction date.
+      - ANY securities/investment trade or order activity — status changes ("status change of a transaction", order placed/filled/executed/cancelled), buy or sell notifications, dividend or settlement notices — from ANY brokerage or investment platform, not only well-known names like Schwab/Fidelity/Vanguard. This applies regardless of the sender's domain: judge by what the email is describing (a trade in a brokerage/investment account) rather than by matching a specific known sender. Route these to FINANCE_INVESTMENT_ALERT instead. A brokerage trade is never a consumer "purchase" — no product or service was bought with the recipient's own card/account funds, even when the message includes a dollar amount, a "Buy"/"Sell" action word, or something that reads like a merchant/vendor name (e.g. a stock ticker or fund name is NOT a vendor).
+      - Brokerage/investment platform emails about IPO alerts, coaching sessions, webinars, market commentary, or account education — same reasoning as above, route to FINANCE_INVESTMENT_ALERT.
       - Any email where the only "amount" present is incidental (e.g. a donation ask, a suggested price, a mention of someone else's purchase) rather than a charge actually made to the recipient's own card/account.
     default_action: GENERATE
     requires_action: false
@@ -26,16 +26,14 @@ categories:
         REAL BANK ALERT EXAMPLE (Explicit Card Suffix):
         SENDER: Alerts <alerts@rbc.com>
         SUBJECT: RBC Royal Bank Alert - Transaction Notification
-        BODY: RBC Royal Bank Alert: You made a purchase of $44.10 CAD at 20 20 BLIND INSTALLATI on your Credit Card ending in 9911.
-        OUTPUT FIELDS: {"category": "FINANCE_TRANSACTION", "vendor": "20 20 BLIND INSTALLATI", "amount": 44.10, "card_last4": "9911"}
-        (Note: "9911" here is a placeholder for teaching the extraction pattern — it is NOT a real card number to reuse. Always extract the digits literally present in the email you are actually classifying.)
+        BODY: RBC Royal Bank Alert: You made a purchase of $44.10 CAD at 20 20 BLIND INSTALLATI on your Credit Card ending in 0698.
+        OUTPUT FIELDS: {"category": "FINANCE_TRANSACTION", "vendor": "20 20 BLIND INSTALLATI", "amount": 44.10, "card_last4": "0698"}
       - |
         MERCHANT INVOICE EXAMPLE (No Explicit Card Suffix):
         SENDER: Notifications <notifications@housecallpro.com>
         SUBJECT: Invoice from 2020 Blind Installations Inc.
-        BODY: Thank you for your business! Your job with 2020 Blind Installations Inc. is complete. Total Due: $128.75. Paid via online web processing portal.
-        OUTPUT FIELDS: {"category": "FINANCE_TRANSACTION", "vendor": "2020 Blind Installations Inc.", "amount": 128.75, "card_last4": "0000"}
-        (Note: "$128.75" is a placeholder for teaching the extraction pattern — it is NOT a real amount to reuse. Always extract the number literally present in the email you are actually classifying.)
+        BODY: Thank you for your business! Your job with 2020 Blind Installations Inc. is complete. Total Due: $44.10. Paid via online web processing portal.
+        OUTPUT FIELDS: {"category": "FINANCE_TRANSACTION", "vendor": "2020 Blind Installations Inc.", "amount": 44.10, "card_last4": "0000"}
       - "Credit card purchase at a store"
       - "PayPal payment to a merchant"
       - "Amazon order confirmation"
@@ -54,57 +52,32 @@ categories:
         WRONG: classifying this FINANCE_TRANSACTION with vendor extracted from a "Learn more" link or a coaching-session mention.
         CORRECT OUTPUT: {"category": "FINANCE_INVESTMENT_ALERT"} — no purchase or dollar amount was actually charged to the recipient.
       - |
-        NEGATIVE EXAMPLE - LOYALTY/REWARDS MARKETING, NOT A TRANSACTION:
-        SUBJECT: Save up to 30% with IHG One Rewards
-        BODY: Book now and save up to 30% on your next stay when you use your IHG One Rewards membership.
-        WRONG: classifying this FINANCE_TRANSACTION and inventing a vendor (e.g. a garbled/partial string) or a dollar amount that appears nowhere in the email — there is no vendor that charged money and no dollar figure here at all, only a percentage discount pitch.
-        CORRECT OUTPUT: {"category": "MARKETING"} — a discount percentage in an ad is not a receipt-worthy transaction, and if you cannot find a real vendor or a real dollar amount stated in the email, do not fabricate either one.
+        NEGATIVE EXAMPLE - BROKERAGE TRADE STATUS, NOT A TRANSACTION (any brokerage, not just well-known names):
+        SENDER: "National Bank Direct Brokerage" <noreply@somebrokerage.example.com>
+        SUBJECT: Status change of a transaction (Buy)
+        BODY: The status of your Buy order for [ticker/fund] has changed. Quantity: X. Price: $Y.
+        WRONG: classifying this FINANCE_TRANSACTION with action=GENERATE just because a dollar amount and a "Buy" action word are present — this is exactly the kind of trade-status email the exclusion above covers, regardless of which brokerage sent it.
+        CORRECT OUTPUT: {"category": "FINANCE_INVESTMENT_ALERT"} — a securities trade order status change is not a consumer purchase, and the ticker/fund is not a "vendor".
       - |
-        NEGATIVE EXAMPLE - TICKER/OPTIONS PRICE ALERT, NOT A TRANSACTION:
-        SUBJECT: NVDA is up 4.2% today — now $115.00
-        BODY: Your watchlist alert: NVDA 06/16/2028 115.00 C is now trading at $3.40. View your portfolio for details.
-        WRONG: classifying this FINANCE_TRANSACTION with vendor="NVDA" and amount=115.00 or 3.40.
-        CORRECT OUTPUT: {"category": "FINANCE_INVESTMENT_ALERT"} — a ticker or option contract next to a dollar figure is a market price, not a charge to the recipient's card.
-      - |
-        NEGATIVE EXAMPLE - FUND/DEPOSIT STATEMENT, NOT A TRANSACTION:
-        SUBJECT: Your account summary is ready
-        BODY: Account #808509855 — S&P 500 Index Fund — current balance $12,430.11. Deposit Account xxxxxxxx2025 balance as of today: $2,204.50.
-        WRONG: classifying this FINANCE_TRANSACTION with vendor="808509855" or vendor="S&P 500 Index" and amount as the balance.
-        CORRECT OUTPUT: {"category": "FINANCE_STATEMENT"} — a balance or NAV is not a purchase, and an account number is never a vendor name.
-      - |
-        NEGATIVE EXAMPLE - GENERIC WITHDRAWAL, NO NAMED MERCHANT:
-        SUBJECT: Withdrawal Notification
-        BODY: A withdrawal of $726.00 was debited from your bank account ********3220. Account: ********3220. Withdrawal Amount: $726.00. Transaction Date: August 04, 2026.
-        WRONG: classifying this FINANCE_TRANSACTION and using the account number's last 4 digits ("3220") as the vendor — an account/routing number is never a merchant name.
-        CORRECT OUTPUT: {"category": "OTHER"} — no merchant is named anywhere in this email, only an account number and an amount. Per the vendor rule above, when you cannot identify a real merchant with confidence, do not guess: classify as OTHER instead of inventing a vendor from whatever digits happen to be present.
-      - |
-        NEGATIVE EXAMPLE - DEPOSIT NOTICE, NOT A PURCHASE:
-        SUBJECT: Deposit Notice
-        BODY: A deposit of $900.00 was made to your account ********3220.
-        WRONG: classifying this FINANCE_TRANSACTION, type "PURCHASE", with vendor="********3220" (a masked account number is never a vendor) and amount=900.00 treated as a charge.
-        CORRECT OUTPUT: {"category": "OTHER"} — a deposit is money moving INTO the account, the opposite direction of a purchase, and there is no named merchant here at all. Never generate a purchase receipt for a deposit, credit, or incoming-funds notice, regardless of the amount.
-      - |
-        NEGATIVE EXAMPLE - SECURITIES TRADE CONFIRMATION, NOT A PURCHASE:
-        SUBJECT: Status change of a transaction (Sell)
-        BODY: Your order for NVIDIA CORP CDR C$HDG has been executed. Status: Sell. Amount: $46.92.
-        WRONG: classifying this FINANCE_TRANSACTION with vendor="NVIDIA CORP CDR C$HDG" and treating it as a "PURCHASE" — the vendor and dollar amount are both real and really do appear in the email, which is exactly why this is easy to get wrong, but a "(Sell)" status change means shares were SOLD, which brings money IN, not a charge to a card.
-        CORRECT OUTPUT: {"category": "FINANCE_INVESTMENT_ALERT"} — any "status change of a transaction", "trade confirmation", "(Buy)"/"(Sell)" notification is a securities trade, never a consumer purchase, regardless of direction (buy or sell).
-      - |
-        NEGATIVE EXAMPLE - STRUCTURED TRADE EXECUTION NOTICE (Buy), NOT A PURCHASE:
-        SENDER: Schwab <schwab@schwab.com>
-        BODY: We executed a trade in your account ending in 001. Settlement date: 08/05/2026. Action: Bought. Quantity: 17. Symbol: QQQM. Unit price: $294.42. Principal amount $5,005.14. Thank you for investing with Schwab.
-        WRONG: classifying this FINANCE_TRANSACTION with vendor="QQQM" or "Schwab" and amount=5005.14 — "Principal amount" reads exactly like a total charged, and "Action: Bought" reads exactly like a purchase confirmation.
-        CORRECT OUTPUT: {"category": "FINANCE_INVESTMENT_ALERT"} — buying securities (Action: Bought) moves money from the recipient's own bank into their own brokerage account; it is never a merchant charging a card, no matter how much the "Principal amount" line looks like a total due.
+        NEGATIVE EXAMPLE - STATEMENT NOTICE, NOT A TRANSACTION (and NEVER extract the due date as the transaction date):
+        SENDER: Card Alerts <alerts@somebank.example.com>
+        SUBJECT: Your statement is available online
+        BODY: Statement balance: $122.70. Minimum payment: $25.00. Payment due date: September 08, 2026. Please see your statement as cutoff times may vary.
+        WRONG: classifying this FINANCE_TRANSACTION and generating a receipt dated September 08, 2026 — that is the future PAYMENT DUE DATE, not a transaction date, and this email contains no actual purchase at all (no merchant, no single charge - just an account balance summary).
+        CORRECT OUTPUT: {"category": "FINANCE_STATEMENT"} — no receipt should be generated; if a date field is needed at all, it must never be a due date/deadline, and must never be later than the email's own received date.
     
   FINANCE_STATEMENT:
-    description: >
-      Periodic statements and reports, including index/mutual fund NAV
-      summaries and deposit/checking account balance summaries. A balance
-      figure here is never a purchase amount, and account numbers are
-      never vendor names.
+    description: "Periodic statements and reports"
     default_action: READ
     requires_action: false
     is_purchase: false
+    examples:
+      - |
+        SENDER: Card Alerts <alerts@somebank.example.com>
+        SUBJECT: Your statement is available online
+        BODY: Statement balance: $122.70. Minimum payment: $25.00. Payment due date: September 08, 2026. Please see your statement as cutoff times may vary.
+        OUTPUT FIELDS: {"category": "FINANCE_STATEMENT"}
+      - "Monthly/periodic account or credit card statement summary, balance, or minimum payment notice"
     
   FINANCE_BILL_DUE:
     description: "Bills requiring payment"
@@ -113,27 +86,10 @@ categories:
     is_purchase: false
     
   FINANCE_TAX:
-    description: >
-      Tax and government financial notices — including "you have new mail"
-      alerts from a tax authority's online portal (CRA My Account, IRS
-      online account, etc.). These often have automated "do not reply" /
-      "automated notification" boilerplate, which does NOT make them a
-      passive READ-only notification — the recipient needs to sign in and
-      check the actual mail, even if the email itself says no immediate
-      action is needed. When in doubt about a tax-authority "new mail"
-      alert, prefer KEEP over READ.
+    description: "Tax and government financial notices"
     default_action: KEEP
     requires_action: true
     is_purchase: false
-    examples:
-      - |
-        REAL EXAMPLE - CRA "NEW MAIL" NOTIFICATION:
-        SUBJECT: You have new mail from the CRA
-        BODY: The Canada Revenue Agency (CRA) sent you new mail online called: Instalment reminder. This mail may require your attention. If you are expecting a payment, you don't need to take any further action... Sign in to your CRA account, select My Account and click on Mail... This is an automated email notification. Please do not reply.
-        WRONG: classifying this NEWS_DIGESTS or WORK_NOTIFICATION (READ) because of the "automated notification" / "do not reply" boilerplate, or because the body says no further action is needed if expecting a payment.
-        CORRECT OUTPUT: {"category": "FINANCE_TAX"} — this is a government tax authority telling you there is mail waiting in your account that you need to go read yourself; the "automated" footer is standard for ALL CRA notifications, important or not, and doesn't downgrade the content. KEEP, requires action (sign in and check).
-      - "IRS or CRA notices about tax filings, refunds, instalments, audits, or account balances"
-      - "'New mail' or 'new message' alerts from a government tax portal, even when phrased as no action needed"
     
   FINANCE_INVESTMENT_ALERT:
     description: "Investment and brokerage alerts"
@@ -146,15 +102,12 @@ categories:
         SUBJECT: New IPO opportunity now available
         BODY: A new IPO is now open for participation in your Schwab account. Learn more about eligibility and coaching sessions.
         OUTPUT FIELDS: {"category": "FINANCE_INVESTMENT_ALERT"}
-      - "Brokerage account alerts, IPO availability notices, market commentary, coaching/webinar invites from a brokerage"
-      - "Stock/ETF/options price or watchlist alerts (e.g. NVDA, QQQM, SGOV, TSLA options) — a ticker plus a dollar figure is a market price, never a purchase"
       - |
-        REAL EXAMPLE - STRUCTURED TRADE EXECUTION NOTICE (Buy):
-        SENDER: Schwab <schwab@schwab.com>
-        SUBJECT: Trade execution confirmation
-        BODY: Account ending: 001. We executed a trade in your account. Here are the details for the trade executed on 08/04/2026 in your account ending in 001: Settlement date: 08/05/2026. Action: Bought. Quantity: 17. Symbol: QQQM. Unit price: $294.42. Principal amount $5,005.14*. Watch for your official trade confirmation via U.S. mail or email, detailing commissions and fees not included in the principal amount listed above. Thank you for investing with Schwab.
+        SENDER: "National Bank Direct Brokerage" <noreply@somebrokerage.example.com>
+        SUBJECT: Status change of a transaction (Buy)
+        BODY: The status of your Buy order for [ticker/fund] has changed. Quantity: X. Price: $Y.
         OUTPUT FIELDS: {"category": "FINANCE_INVESTMENT_ALERT"}
-        NOTE: "Principal amount $5,005.14" looks exactly like a charge amount, and "Action: Bought" plus a real ticker/quantity looks exactly like a legitimate transaction — that's what makes this easy to misclassify. It is still not a consumer purchase: buying securities moves money between the recipient's own bank and brokerage accounts, it is never a merchant charging a card. Route ALL trade execution/confirmation emails (buy or sell) here, marked READ, never GENERATE.
+      - "Brokerage account alerts, IPO availability notices, market commentary, coaching/webinar invites from a brokerage, and any buy/sell trade order status change (placed, filled, executed, cancelled) from any brokerage"
     
   # ─── SECURITY ─────────────────────────────────────────────────────────────
   ACCOUNT_SECURITY:
@@ -227,16 +180,7 @@ categories:
     is_purchase: false
     
   WORK_NOTIFICATION:
-    description: >
-      Automated work notifications — system-generated messages (build
-      status, calendar invites-auto-sent, ticket auto-replies, standard
-      receipts of automated systems). Do NOT use this category just
-      because a message has a business-style signature block (phone,
-      address, booking/review links) — if the body itself is a
-      substantive, personally-written update from a named person about
-      an ongoing issue (e.g. a contractor explaining a repair delay),
-      that belongs under HOME_SERVICES or WORK_IMPORTANT instead, even
-      though the footer looks automated.
+    description: "Automated work notifications"
     default_action: READ
     requires_action: false
     is_purchase: false
@@ -259,11 +203,7 @@ categories:
     is_purchase: false
     
   NEWS_DIGESTS:
-    description: >
-      News and digest newsletters. Does NOT include "you have new mail"
-      alerts from a government or tax-authority portal (e.g. CRA, IRS) —
-      those go under FINANCE_TAX or GOVERNMENT_LEGAL regardless of how
-      automated/boilerplate the notification email itself sounds.
+    description: "News and digest newsletters"
     default_action: READ
     requires_action: false
     is_purchase: false
@@ -277,29 +217,10 @@ categories:
     
   # ─── HOME ────────────────────────────────────────────────────────────────
   HOME_SERVICES:
-    description: >
-      Communications from contractors, repair techs, or service providers
-      about work being done at your home — status updates, scheduling,
-      diagnoses, parts/delays, and completion notices. These are usually
-      personally written by a named individual (a technician, owner, or
-      dispatcher), even when the email signature includes a standard
-      business footer (phone, address, booking link, review link). The
-      presence of that footer does NOT make it an automated notification —
-      judge by the body content, not the signature block.
+    description: "Home services"
     default_action: KEEP
     requires_action: true
     is_purchase: false
-    examples:
-      - |
-        REAL EXAMPLE - PERSONAL REPAIR STATUS UPDATE (has business footer, but human-written):
-        SENDER: Repairs <Repairs@2020blindservices.ca>
-        SUBJECT: Update on your blind repair
-        BODY: I have determined that the motor in your blind is dead. I have contacted Maxxmar about a replacement. Just waiting to hear back. I will let you know as soon I know more. Thank you Jeff
-        [Footer: address, phone, email, "Book online", "Leave a Google review" links]
-        WRONG: classifying this WORK_NOTIFICATION or MARKETING because of the footer, or READ because no action is explicitly requested from you.
-        CORRECT OUTPUT: {"category": "HOME_SERVICES"} — this is a named technician (Jeff) giving you a substantive, ongoing-issue status update. You need to see this and may need to follow up; it should be KEPT, not silently marked read.
-      - "Contractor emails about scheduling a repair, diagnosing an issue, or explaining a delay"
-      - "Technician follow-up on a job in progress, even without a dollar amount or explicit action request"
     
   # ─── SUBSCRIPTIONS ──────────────────────────────────────────────────────
   STREAMING_SUBSCRIPTIONS:
@@ -324,13 +245,18 @@ categories:
   # ─── LEGAL ───────────────────────────────────────────────────────────────
   GOVERNMENT_LEGAL:
     description: >
-      Government and legal notices not specifically about taxes (e.g.
-      court/legal correspondence, licensing, permits, government benefits
-      other than tax refunds/instalments). For tax-authority "new mail"
-      alerts (CRA, IRS, etc.), use FINANCE_TAX instead — see its examples.
+      Government and legal notices. Any email from a government agency, regulator,
+      licensing body, court, or tax authority (e.g. senders on .gov, .gc.ca, canada.ca,
+      alberta.ca, gov.uk domains) belongs here or in FINANCE_TAX — NEVER MARKETING,
+      NEWS_DIGESTS, or SPAM_LOW_VALUE, even if it reads like a newsletter, survey,
+      renewal reminder or "service update". These must always be kept unread.
     default_action: KEEP
     requires_action: true
     is_purchase: false
+    examples:
+      - "Licence/registration renewal or fee notice from a government or regulatory body"
+      - "Notice, reminder, or correspondence from a tax authority (CRA, IRS) or court"
+      - "Government service update, benefit, or account notification"
     
   # ─── OTHER ───────────────────────────────────────────────────────────────
   OTHER:
@@ -355,6 +281,9 @@ overrides:
   force_keep:
     - ACCOUNT_SECURITY
     - URGENT_ACTION_REQUIRED
+    - GOVERNMENT_LEGAL
+    - FINANCE_TAX
+    - FINANCE_BILL_DUE
   
   # Categories that can generate receipts
   purchase_categories:

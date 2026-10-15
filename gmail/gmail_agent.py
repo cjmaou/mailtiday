@@ -8,11 +8,15 @@ from pathlib import Path
 from datetime import datetime
 
 
+from .safety import evaluate_read, protection_reason
+
 logger = logging.getLogger(__name__)
 
 # Categories that the classify node considers non-important.
 # Kept in one place so gmail_agent and classify stay in sync.
-NON_IMPORTANT_CATEGORIES = {"marketing", "other"}
+# NOTE: "other" was removed - its configured default action is KEEP
+# (uncategorised mail should be reviewed by the user, not silently read).
+NON_IMPORTANT_CATEGORIES = {"marketing"}
 
 
 class SenderImportanceCache:
@@ -192,6 +196,14 @@ class GmailAPI:
             category = item.get("category", "other")
             action = item.get("action", "")
             is_important = category not in NON_IMPORTANT_CATEGORIES
+
+            # 🛡️ Safety policy (gmail/safety.py) - this path removes UNREAD directly
+            # via modify_message, bypassing helpers.mark_email_read, so it must apply
+            # the policy itself. An explicit KEEP wins; protected / low-confidence /
+            # unverifiable items are never treated as non-important, so the sender
+            # cache can never learn "TransUnion is unimportant" either.
+            if not is_important and (action == "keep" or not evaluate_read(item).allowed):
+                is_important = True
 
             # ── Receipt generation: write JSON to receipts_dir ───────────
             # This is the bridge that was missing — classify.py could
@@ -409,7 +421,14 @@ class GmailAPI:
             sender = self._extract_sender(msg)
             cached = self._sender_cache.get(sender)
 
-            if cached is None:
+            subject = self._extract_header(msg, "Subject")
+            if sender == "unknown" or protection_reason(None, sender, subject):
+                # Can't identify the sender, or it is government / health /
+                # identity / sensitive mail: never mark read, never learn it as
+                # unimportant. (An "unknown" sender key would otherwise be shared
+                # by every unparseable message.)
+                is_important = True
+            elif cached is None:
                 # Unknown sender — conservative default: keep unread until
                 # the full classify pipeline has seen and learned this sender.
                 is_important = True
@@ -434,16 +453,29 @@ class GmailAPI:
         }
 
     @staticmethod
-    def _extract_sender(msg: Dict) -> str:
-        """Pull the From header out of a raw Gmail message dict."""
+    def _extract_header(msg, name: str) -> str:
+        """Pull a header out of a raw message: an email.message.Message (what the
+        IMAP client / classify node produce) or a Gmail-API style dict."""
         try:
+            if hasattr(msg, "is_multipart"):  # email.message.Message
+                value = msg.get(name, "")
+                if value:
+                    return str(value)
             headers = msg.get('payload', {}).get('headers', [])
             for h in headers:
-                if h.get('name', '').lower() == 'from':
+                if h.get('name', '').lower() == name.lower():
                     return h['value']
         except Exception:
             pass
-        return "unknown"
+        return ""
+
+    @staticmethod
+    def _extract_sender(msg) -> str:
+        """Pull the From header out of a raw message ('unknown' if absent).
+        Previously this only understood Gmail-API dicts, so for the
+        email.message.Message objects the pipeline really uses it always
+        returned 'unknown' and every sender shared one cache entry."""
+        return GmailAPI._extract_header(msg, "From") or "unknown"
 
 
 # Export the class

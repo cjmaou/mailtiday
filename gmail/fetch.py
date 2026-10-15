@@ -15,15 +15,33 @@ def create_fetch_node(gmail_agent):
     def fetch_emails(state: GmailState) -> Dict:
         logger.info("gmail.fetch › fetching unread emails")
         
-        # Safe extraction fallback path string mapping lookups
-        env_key = os.getenv("GMAIL_MAX_FETCH", "max_results")
-        max_results = state.get(env_key) if state.get(env_key) is not None else state.get("max_results", 50)
+        # 🐛 FIX: the original logic here was tautological when GMAIL_MAX_FETCH
+        # was unset (looked up state["max_results"] via two different code
+        # paths that always agreed), which just obscured what it does. This
+        # is equivalent for the common case, but clearer about the actual
+        # intent: GMAIL_MAX_FETCH lets an operator override which state key
+        # holds the limit; otherwise fall back to state["max_results"].
+        override_key = os.getenv("GMAIL_MAX_FETCH")
+        if override_key and state.get(override_key) is not None:
+            max_results = state.get(override_key)
+        else:
+            max_results = state.get("max_results", 50)
         
         # Query explicit adapter endpoints safely
         if hasattr(gmail_agent, 'fetch_all_unread'):
             raw_messages = gmail_agent.fetch_all_unread()
         elif hasattr(gmail_agent, 'fetch_unread'):
-            raw_messages = gmail_agent.fetch_unread(max_results)
+            # 🐛 FIX: GmailIMAPClient.fetch_unread() takes no arguments
+            # beyond self (see imap_client.py) - calling it with a
+            # positional max_results here would raise
+            # "TypeError: fetch_unread() takes 1 positional argument but 2
+            # were given" if this fallback branch were ever actually
+            # reached (it's currently dead code since _SingleAccountView
+            # always defines fetch_all_unread, but a real fallback path
+            # shouldn't be one signature away from crashing). The
+            # new_messages[:max_results] truncation below already applies
+            # the limit, so no argument is needed here.
+            raw_messages = gmail_agent.fetch_unread()
         elif hasattr(gmail_agent, 'fetch_emails'):
             raw_messages = gmail_agent.fetch_emails(max_results)
         else:

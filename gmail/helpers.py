@@ -359,21 +359,52 @@ def sanitize_for_logs(text: str, mask_pii: bool = True) -> str:
 
 # ─── GMAIL ACTION HELPERS ──────────────────────────────────────────────────
 
-def mark_email_read(imap_client, msg_id: int) -> bool:
+def mark_email_read(imap_client, msg_id: int, msg=None, item=None) -> bool:
     """
     Mark a Gmail message as read using IMAP client.
     
     Args:
-        imap_client: GmailIMAPClient instance
+        imap_client: GmailIMAPClient instance, or a _SingleAccountView
+            wrapping one (see gmail/account_manager.py)
         msg_id: Message ID (int)
+        msg: Optional - the actual email.message.Message being marked
+            read. When the underlying client is a _SingleAccountView, this
+            lets UnifiedTracker also record the email's real received date
+            (from its Date header) alongside the processed timestamp - see
+            _SingleAccountView.mark_as_read()/UnifiedTracker.
+            Safe to omit; safe to pass even when the underlying client is
+            a raw GmailIMAPClient that doesn't accept it (falls back to
+            the plain call below rather than raising).
+        item: Optional - the classified item (adds its category to the safety
+            check). Pass msg and/or item: with neither, the call is refused
+            (fails closed) because there is nothing to verify.
     
     Returns:
         bool: True if successful, False otherwise
     """
     if not imap_client or not msg_id:
         return False
-    
+
+    # 🛡️ Last line of defence at the single choke point every mark-read goes
+    # through (unimportant.py, generate.py receipts, download.py, ...): never
+    # mark government / health / identity / sensitive mail as read, regardless
+    # of how we got here. See gmail/safety.py. FAILS CLOSED: if the check can't
+    # run, or no message context was supplied, the message stays unread.
+    from .safety import mark_read_block_reason
+    block = mark_read_block_reason(msg=msg, item=item)
+    if block:
+        logger.warning(f"🛡️ Refusing to mark {str(msg_id)[:10]}... as read: {block}")
+        return False
+
     try:
+        if msg is not None:
+            try:
+                return imap_client.mark_as_read(msg_id, msg=msg)
+            except TypeError:
+                # Underlying client doesn't accept a msg kwarg (e.g. a raw
+                # GmailIMAPClient rather than a _SingleAccountView) - this
+                # helper is used with both, so fall back rather than raise.
+                pass
         # Use IMAP client's mark_as_read method
         return imap_client.mark_as_read(msg_id)
     except Exception as e:

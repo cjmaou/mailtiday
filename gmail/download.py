@@ -28,7 +28,9 @@ def create_download_node(gmail_agent, settings):
             
             downloaded = download_attachments(gmail_agent.service, item["msg"], receipts_dir)
             paths.extend(downloaded)
-            mark_email_read(gmail_agent.service, item["id"])
+            # Pass msg + item so the safety check at the choke point can run
+            # (it fails closed when given no message context).
+            mark_email_read(gmail_agent.service, item["id"], msg=item.get("msg"), item=item)
         
         logger.info(f"Downloaded {len(paths)} attachments")
         return {"receipt_paths": paths}

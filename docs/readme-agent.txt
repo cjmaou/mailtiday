@@ -262,3 +262,7 @@ python scripts/show_prompts.py --edit \
     --description "Google account security notifications - mark as read" \
     --action mark_read \
     --priority 3
+
+###utility
+cleanup email tracker to run rule again
+vi  ~/.gmail_agent/cache/tracker_email.json 

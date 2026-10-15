@@ -183,6 +183,49 @@ class PromptManager:
                     "default_action": "KEEP",
                     "requires_action": True,
                     "is_purchase": False
+                },
+                # Protected categories: never auto-marked read (see gmail/safety.py)
+                "HEALTHCARE": {
+                    "description": "Patient portals (MyChart / AHS), clinics, labs, pharmacies: appointments, results, referrals",
+                    "default_action": "KEEP",
+                    "requires_action": True,
+                    "is_purchase": False
+                },
+                "GOVERNMENT_HEALTH": {
+                    "description": "Government health notices (Alberta Health, public health, health card)",
+                    "default_action": "KEEP",
+                    "requires_action": True,
+                    "is_purchase": False
+                },
+                "GOVERNMENT_LEGAL": {
+                    "description": "Government and legal notices (federal, provincial, municipal, courts, licences)",
+                    "default_action": "KEEP",
+                    "requires_action": True,
+                    "is_purchase": False
+                },
+                "IDENTITY_CREDIT": {
+                    "description": "Credit bureaus and identity services (TransUnion, Equifax, Experian): reports, alerts, verification",
+                    "default_action": "KEEP",
+                    "requires_action": True,
+                    "is_purchase": False
+                },
+                "FINANCE_TAX": {
+                    "description": "Tax notices, assessments, slips and refunds",
+                    "default_action": "KEEP",
+                    "requires_action": True,
+                    "is_purchase": False
+                },
+                "ACCOUNT_SECURITY": {
+                    "description": "Security alerts and authentication",
+                    "default_action": "KEEP",
+                    "requires_action": True,
+                    "is_purchase": False
+                },
+                "URGENT_ACTION_REQUIRED": {
+                    "description": "Urgent actions needed",
+                    "default_action": "KEEP",
+                    "requires_action": True,
+                    "is_purchase": False
                 }
             }
         }
@@ -329,6 +372,18 @@ class PromptManager:
         return """You are an email classification AI.
 
 Classify this email into one category.
+
+SENSITIVE MAIL - classify it into its own category, never into MARKETING or any
+auto-read category, even when it looks promotional:
+- Government mail of any level (e.g. "Government of Alberta <noreply@health.alberta.ca>")
+  -> GOVERNMENT_HEALTH or GOVERNMENT_LEGAL
+- Credit bureaus / identity services (e.g. TransUnion, Equifax, Experian)
+  -> IDENTITY_CREDIT
+- Patient portals, clinics, labs, health authorities (e.g. MyChart via ahs.ca)
+  -> HEALTHCARE
+- Tax, legal and security notices -> FINANCE_TAX, GOVERNMENT_LEGAL, ACCOUNT_SECURITY
+Be conservative with "confidence": report below 0.85 whenever you are not clearly
+sure the email is harmless. When unsure, prefer OTHER (kept for the user to review).
 
 For every field, scan the email body for the value before defaulting to empty —
 do not leave a field blank just because it wasn't obvious at a glance.

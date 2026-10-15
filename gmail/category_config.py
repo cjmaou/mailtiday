@@ -188,13 +188,31 @@ class CategoryConfig:
                     "is_purchase": False
                 },
                 "HEALTHCARE": {
-                    "description": "Healthcare and medical",
+                    "description": "Healthcare and medical: patient portals (e.g. MyChart / AHS Connect Care), clinics, labs, pharmacies - appointments, test results, referrals, prescriptions. NEVER auto-read.",
+                    "default_action": "KEEP",
+                    "requires_action": True,
+                    "is_purchase": False
+                },
+                "GOVERNMENT_HEALTH": {
+                    "description": "Government health notices (e.g. Government of Alberta / Alberta Health, public health, health-card, immunization records). NEVER auto-read.",
                     "default_action": "KEEP",
                     "requires_action": True,
                     "is_purchase": False
                 },
                 "GOVERNMENT_LEGAL": {
-                    "description": "Government and legal notices",
+                    "description": "Government and legal notices: federal / provincial / municipal agencies, courts, licences, immigration, benefits. NEVER auto-read.",
+                    "default_action": "KEEP",
+                    "requires_action": True,
+                    "is_purchase": False
+                },
+                "IDENTITY_CREDIT": {
+                    "description": "Identity and credit-bureau mail (TransUnion, Equifax, Experian, ID-verification and identity-monitoring services): credit report / score changes, fraud alerts, new inquiries, identity verification. NEVER auto-read.",
+                    "default_action": "KEEP",
+                    "requires_action": True,
+                    "is_purchase": False
+                },
+                "FINANCE_TAX": {
+                    "description": "Tax notices, assessments, slips and refunds (CRA, IRS, ...). NEVER auto-read.",
                     "default_action": "KEEP",
                     "requires_action": True,
                     "is_purchase": False
@@ -252,9 +270,26 @@ class CategoryConfig:
                     "PERSONAL_FRIENDS",
                     "PERSONAL_APPOINTMENT",
                     "HEALTHCARE",
+                    "GOVERNMENT_HEALTH",
                     "GOVERNMENT_LEGAL",
+                    "IDENTITY_CREDIT",
+                    "FINANCE_TAX",
                     "HOME_SERVICES",
                     "PRODUCT_SUPPORT"
+                ],
+                # Categories that must NEVER be auto-marked read, whatever any
+                # classifier / rule / cache says (enforced by gmail/safety.py,
+                # which unions this list with its own hardcoded set - so editing
+                # this list can only ADD protection, never remove it).
+                "never_read": [
+                    "GOVERNMENT_LEGAL",
+                    "GOVERNMENT_HEALTH",
+                    "HEALTHCARE",
+                    "IDENTITY_CREDIT",
+                    "FINANCE_TAX",
+                    "FINANCE_BILL_DUE",
+                    "ACCOUNT_SECURITY",
+                    "URGENT_ACTION_REQUIRED"
                 ],
                 "purchase_categories": ["FINANCE_TRANSACTION", "ORDER_CONFIRMATION", "RETURNS_REFUNDS"],
                 "generate_categories": ["FINANCE_TRANSACTION", "ORDER_CONFIRMATION", "RETURNS_REFUNDS"]
@@ -306,6 +341,11 @@ class CategoryConfig:
         overrides = self.config.get('overrides', {})
         return overrides.get('force_keep', [])
     
+    def get_never_read_categories(self) -> List[str]:
+        """Categories that must never be auto-marked read (see gmail/safety.py)."""
+        overrides = self.config.get('overrides', {})
+        return overrides.get('never_read') or []
+
     def get_purchase_categories(self) -> List[str]:
         """Get categories that are purchases."""
         overrides = self.config.get('overrides', {})

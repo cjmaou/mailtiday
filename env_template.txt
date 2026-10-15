@@ -74,3 +74,14 @@ LICENSE_SERVER_URL=http://localhost:8080
 LICENSE_KEY=your_license_key_here
 AI_AGENT_LICENSE_KEY=your_ai_agent_license_key_here
 AI_AGENT_DATA_DIR=~/your/path/here
+
+# ── Never-auto-read safety policy (see gmail/safety.py) ─────────────────────
+# Government / health / identity (TransUnion etc.) / tax / legal / security mail is
+# ALWAYS kept unread for review. Extend the built-in lists without code changes:
+# GMAIL_AGENT_PROTECTED_DOMAINS=myhospital.org,mycity.example     # sender domains (suffix match)
+# GMAIL_AGENT_PROTECTED_KEYWORDS=my clinic,dr smith               # words in subject / sender name
+# An auto-READ decision below this confidence is kept unread instead (0 disables this gate;
+# the protected rules above still apply). Higher = more mail kept for review.
+# GMAIL_READ_MIN_CONFIDENCE=0.80
+# Only if you really need mark_email_read() to run without any message context:
+# GMAIL_AGENT_ALLOW_UNVERIFIED_READ=false

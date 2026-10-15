@@ -26,6 +26,7 @@ from gmail.prompt_manager import get_prompt_manager
 from gmail.category_config import get_category_config
 from .prompt_learner import get_prompt_learner
 from learning.graph_integration import check_user_rules
+from .safety import coerce_confidence, enforce_read_policy, evaluate_read
 
 logger = logging.getLogger(__name__)
 
@@ -135,129 +136,6 @@ _INVALID_VENDOR_PHRASES = {
     "rbc royal bank", "royal bank", "credit card alert", "bank alert",
     "notification service", "dear customer", "account update"
 }
-
-# Structural patterns that are never a real merchant name, regardless of
-# what category the LLM picked. These catch investment-alert leakage
-# (bare tickers like "NVDA"/"QQQM"/"SGOV", option contracts like
-# "NVDA 06/16/2028 115.00 C") and bare digit fragments (street/unit/account
-# numbers like "3220" or "808509855") that get mistaken for a vendor.
-_TICKER_LIKE_RE = re.compile(r'^[A-Z]{1,5}$')
-_OPTION_CONTRACT_RE = re.compile(
-    r'^[A-Z]{1,5}\s+\d{1,2}[/\-]\d{1,2}[/\-]\d{2,4}\s+[\d.]+\s*[CP]?$', re.IGNORECASE
-)
-_DIGITS_ONLY_RE = re.compile(r'^[\d*xX#\s]+$')  # bare or masked account/card numbers, e.g. "3220", "********3220"
-_MASK_ARTIFACT_RE = re.compile(r'[A-Z]{1,}x{2,}[A-Z]{1,}')  # e.g. "CHxxMR" — card-mask syntax leaking into vendor
-
-# Common English function words. A "vendor" that's mostly made of these is
-# almost certainly a stray sentence fragment pulled from body text (e.g.
-# "it is how to avoid it"), not a business name.
-_STOPWORDS = {
-    "a", "an", "the", "is", "are", "was", "were", "it", "this", "that", "to",
-    "of", "in", "on", "for", "how", "what", "why", "when", "where", "who",
-    "which", "and", "or", "but", "not", "no", "do", "does", "did", "can",
-    "could", "would", "should", "will", "shall", "if", "as", "by", "with",
-    "from", "at", "be", "been", "being", "you", "your", "we", "they", "he",
-    "she", "there", "here", "so", "than", "then", "just", "get", "got",
-}
-
-
-def _looks_like_sentence_fragment(vendor: str) -> bool:
-    words = re.findall(r"[a-zA-Z']+", (vendor or "").lower())
-    if len(words) < 3:
-        return False
-    stop_count = sum(1 for w in words if w in _STOPWORDS)
-    return (stop_count / len(words)) >= 0.5
-
-
-# Brokerages/investment platforms never email consumer purchase receipts —
-# see the FINANCE_TRANSACTION category rules in categories.yaml. This is a
-# hard code-level backstop for that rule: these institutions have no
-# bank-specific template (see prompt_manager.py) and every one of their
-# emails routes through the shared fallback prompt, so any staleness or
-# drift in that cached prompt bypasses the categories.yaml guidance
-# entirely. A digit/structural check alone won't catch "Schwab" — it's a
-# real word — so it needs its own explicit denylist.
-_NON_MERCHANT_INSTITUTIONS = {
-    "schwab", "charles schwab", "fidelity", "vanguard", "td ameritrade",
-    "robinhood", "etrade", "e*trade", "merrill lynch", "merrill edge",
-    "edward jones", "raymond james", "interactive brokers", "webull",
-    "wealthsimple", "questrade", "ally invest",
-}
-
-
-def _is_known_non_merchant_institution(vendor: str) -> bool:
-    v = re.sub(r'[^a-z ]', '', (vendor or '').lower()).strip()
-    return v in _NON_MERCHANT_INSTITUTIONS or any(
-        inst in v for inst in _NON_MERCHANT_INSTITUTIONS
-    )
-
-
-# A trade confirmation can have a perfectly legitimate-looking vendor
-# (the actual security name, e.g. "NVIDIA CORP CDR C$HDG") and a real
-# dollar amount that genuinely appears in the email — so neither the
-# structural vendor checks nor the amount-provenance check catch it. Only
-# the language itself gives it away: this is a securities trade, not a
-# consumer purchase, whether it's a buy or (as here) a sell.
-_TRADE_CONFIRMATION_RE = re.compile(
-    r'status change of a transaction|trade confirmation|order execution'
-    r'|\(buy\)|\(sell\)|\(bought\)|\(sold\)|shares (bought|sold|executed)|settlement date'
-    r'|action:\s*(bought|sold)|principal amount',
-    re.IGNORECASE
-)
-
-
-def _is_trade_confirmation(*texts: str) -> bool:
-    return any(_TRADE_CONFIRMATION_RE.search(t or '') for t in texts)
-
-
-# Deposits/credits are money moving IN to the account — the opposite
-# direction of a purchase — regardless of what vendor name (if any) is
-# attached. Catches "Deposit Notice" style alerts even when a masked
-# account number gets extracted as a plausible-looking vendor.
-_INCOMING_FUNDS_RE = re.compile(
-    r'deposit (notice|alert|confirmation)|funds (have been |were )?deposited'
-    r'|account (has been |was )?credited|direct deposit|payment received',
-    re.IGNORECASE
-)
-
-
-def _is_incoming_funds_notice(*texts: str) -> bool:
-    return any(_INCOMING_FUNDS_RE.search(t or '') for t in texts)
-
-
-def _appears_in_source(candidate: str, haystack: str) -> bool:
-    """Loose provenance check, ignoring case/punctuation/whitespace differences:
-    does a normalized version of `candidate` actually occur in `haystack`?
-    Used to catch fields (vendor, amount, card) that got pulled in from a
-    DIFFERENT email — e.g. a cached/learned template, a prior example, or a
-    previously-processed email in the same run — rather than the one
-    actually being classified right now."""
-    norm_candidate = re.sub(r'[^A-Za-z0-9]', '', candidate or '').lower()
-    norm_haystack = re.sub(r'[^A-Za-z0-9]', '', haystack or '').lower()
-    if len(norm_candidate) < 3:
-        return True  # too short to meaningfully check, don't false-flag
-    return norm_candidate in norm_haystack
-
-
-def _is_structurally_invalid_vendor(vendor: str, subject: str = "") -> bool:
-    """Reject vendor strings that can never be a real merchant, independent
-    of the boilerplate-phrase denylist above."""
-    v = (vendor or "").strip()
-    if not v:
-        return True
-    if _DIGITS_ONLY_RE.match(v):
-        return True
-    if _TICKER_LIKE_RE.match(v) or _OPTION_CONTRACT_RE.match(v):
-        return True
-    if _MASK_ARTIFACT_RE.search(v):
-        return True
-    if _looks_like_sentence_fragment(v):
-        return True
-    if _is_known_non_merchant_institution(v):
-        return True
-    if subject and v.lower() == subject.strip().lower():
-        return True
-    return False
 
 def _create_vendor_pattern(body: str, vendor: str) -> str:
     if not vendor or vendor.lower().strip() in _INVALID_VENDOR_PHRASES:
@@ -417,14 +295,21 @@ def create_classify_node(llm_client):
                         card_last4 = extract_card_last4_from_text(body) or "0000"
                         description = f"{vendor} — {subject}" if vendor else subject
 
-                        if _is_structurally_invalid_vendor(vendor, subject):
-                            logger.warning(
-                                f"⚠️ User-rule hit produced implausible vendor '{vendor}' "
-                                f"(ticker/account-number/subject-echo). Downgrading to read, no receipt."
-                            )
-                            action = "read"
-                            amount = 0.0
-
+                    _confidence_raw = user_hit.get("confidence")
+                    # 🐛 GUARD: user_hit comes from learning.graph_integration.
+                    # check_user_rules(), a wrapper this codebase doesn't
+                    # currently have visibility into. The underlying
+                    # UserRuleStore.RuleMatch.confidence field is actually a
+                    # STRING match-type label ("exact_sender"/"sender_domain"/
+                    # "keyword"), not a numeric 0-1 score like the LLM path
+                    # produces - it's unverified whether check_user_rules()
+                    # converts that before returning it here. Coerce
+                    # defensively rather than propagate a string into a
+                    # field downstream code (review_queue.py) numerically
+                    # thresholds - and default to full trust (1.0) since a
+                    # user-taught rule is authoritative regardless of which
+                    # match tier fired.
+                    _confidence_value = _confidence_raw if isinstance(_confidence_raw, (int, float)) else 1.0
                     classified.append({
                         "id": msg["id"], "msg": msg, "has_attachment": has_att, "is_forwarded": is_fwd,
                         "sender": sender, "subject": subject,
@@ -434,14 +319,18 @@ def create_classify_node(llm_client):
                         "date": date, "card_last4": card_last4, "description": description,
                         "requires_action": requires_action, "priority": "medium",
                         "reason": f"user_rule_hit ({user_hit['confidence']})",
+                        # 🐛 FIX: confidence was previously only embedded inside the
+                        # free-text `reason` string above (in a different format per
+                        # code path), so nothing downstream could reliably read it.
+                        # Exposed as its own field so a review-queue/triage layer can
+                        # threshold on it consistently across all three code paths.
+                        "confidence": _confidence_value,
                     })
                     continue
 
                 # Pattern Cache Lookups (Ignore if cached vendor is flagged as an invalid phrase)
                 pattern, extraction = _structured_cache.get(sender, subject, body)
-                if (pattern and extraction.success and extraction.amount > 0
-                        and extraction.vendor.lower().strip() not in _INVALID_VENDOR_PHRASES
-                        and not _is_structurally_invalid_vendor(extraction.vendor, subject)):
+                if pattern and extraction.success and extraction.amount > 0 and extraction.vendor.lower().strip() not in _INVALID_VENDOR_PHRASES:
                     classified.append({
                         "id": msg["id"], "msg": msg, "has_attachment": has_att, "is_forwarded": is_fwd,
                         "sender": sender, "subject": subject,
@@ -450,6 +339,10 @@ def create_classify_node(llm_client):
                         "date": extraction.date, "card_last4": extraction.card_last4,
                         "description": f"{extraction.vendor} ${extraction.amount:.2f}" if extraction.vendor else f"${extraction.amount:.2f}",
                         "requires_action": True, "priority": "medium", "reason": "structured_pattern_hit",
+                        # No LLM guess involved - this matched a pattern the user (or a
+                        # prior confirmed extraction) already established, so it's
+                        # treated as fully trusted rather than needing review.
+                        "confidence": 1.0,
                     })
                     continue
 
@@ -471,7 +364,8 @@ def create_classify_node(llm_client):
                     data = parse_json_response(response)
                     
                 primary_category = str(data.get("category") or data.get("primary_category") or "OTHER").strip().upper()
-                confidence = data.get("confidence", 0.5)
+                _conf = coerce_confidence(data.get("confidence"))
+                confidence = _conf if _conf is not None else 0.5
                 llm_reason = data.get("reason", "")
                 
                 # 🛡️ EXPLICIT CLEAN STATE CLEARANCE: Prevent cross-leakage from any previous loop execution 
@@ -495,22 +389,9 @@ def create_classify_node(llm_client):
                     if not card_last4 or card_last4 == "0000" or "*" in card_last4 or "x" in card_last4.lower():
                         logger.warning(f"⚠️ LLM returned generic masked card sequence '{card_last4}'. Executing programmatic regex lookup.")
                         card_last4 = extract_card_last4_from_text(body) or "0000"
-                    elif card_last4 not in body and card_last4 not in subject:
-                        # The LLM returned a confident, well-formed 4-digit answer, but those
-                        # exact digits don't appear anywhere in the source email. This is how
-                        # digits from the prompt's own few-shot examples (e.g. "0698") get
-                        # echoed into unrelated emails instead of the "return 0000" instruction
-                        # being followed. Never trust a card number we can't verify against the
-                        # actual email text.
-                        logger.warning(
-                            f"⚠️ LLM returned card '{card_last4}' that does not appear in the email body/subject "
-                            f"— likely hallucinated from a prompt example. Discarding."
-                        )
-                        card_last4 = extract_card_last4_from_text(body) or "0000"
 
                     # Intercept invalid systemic boilerplate elements from vendor field
-                    if (not vendor or vendor.lower().strip() in _INVALID_VENDOR_PHRASES
-                            or _is_structurally_invalid_vendor(vendor, subject)):
+                    if not vendor or vendor.lower().strip() in _INVALID_VENDOR_PHRASES:
                         logger.warning(f"⚠️ LLM extracted invalid boilerplate vendor '{vendor}'. Forcing pattern extraction.")
                         vendor = extract_vendor_from_description(body) or extract_vendor_from_text(body) or ""
 
@@ -518,84 +399,31 @@ def create_classify_node(llm_client):
                         amount = extract_amount_from_text(body)
                     if not date:
                         date = extract_date_from_text(body)
-
-                    # Rhetorical Marketing Hook Check — "Would $3,000 a month
-                    # work for you?" style phrasing is a sales pitch, not a
-                    # charge, even though the dollar figure genuinely appears
-                    # in the text (so the provenance check below won't catch
-                    # it). Look for a hook phrase within ~60 chars of the
-                    # amount, or the amount's sentence ending in "?".
-                    if amount > 0:
-                        haystack = f"{subject}. {body}"
-                        amt_str = f"{amount:,.0f}"
-                        idx = haystack.find(f"${amt_str}")
-                        if idx == -1:
-                            idx = haystack.find(amt_str)
-                        if idx != -1:
-                            window = haystack[max(0, idx - 60):idx + 60].lower()
-                            hook_phrases = ("would ", "what if", "could you", "imagine ",
-                                            "what would you do with", "work for you")
-                            if "?" in window or any(h in window for h in hook_phrases):
-                                logger.warning(
-                                    f"⚠️ Amount {amount} appears inside rhetorical/marketing phrasing "
-                                    f"('{haystack[max(0,idx-30):idx+30]}...') — not a real charge. Discarding."
-                                )
-                                amount = 0.0
-
-                    # Amount Provenance Check — a real charge amount should be
-                    # findable, in some numeric form, in the actual email. If
-                    # the LLM's amount doesn't appear anywhere (accounting for
-                    # comma/currency formatting), it's likely fabricated
-                    # outright rather than an actual charge.
-                    if amount > 0:
-                        haystack = f"{subject} {body}"
-                        amount_variants = {
-                            f"{amount:.2f}", f"{amount:,.2f}", f"{amount:.0f}", f"{amount:,.0f}"
-                        }
-                        if not any(v in haystack for v in amount_variants):
-                            logger.warning(
-                                f"⚠️ Amount {amount} does not appear (in any formatting) in the source email "
-                                f"— likely fabricated, not a real charge. Discarding."
-                            )
-                            amount = 0.0
-
                     description = f"{vendor} — {subject}" if vendor else subject
-
-                    # Final gate: even after fallback extraction, a vendor that's
-                    # a bare ticker, option contract, digit string, or an echo of
-                    # the subject line is never a real merchant. This is the
-                    # root-cause fix for investment/statement emails (NVDA,
-                    # QQQM, SGOV, index funds, address/account numbers like
-                    # "3220") getting misclassified into purchase receipts.
-                    #
-                    # It's also gated on provenance: a vendor that doesn't
-                    # trace back to this email's own text at all is a sign of
-                    # cross-email contamination (a cached template, a prompt
-                    # example, or a different email's data attaching itself
-                    # here) — e.g. "20 20 BLIND INSTALLATI" showing up on an
-                    # unrelated TD Bank ACH alert that never mentions it.
-                    source_text = f"{subject} {body}"
-                    if (_is_structurally_invalid_vendor(vendor, subject)
-                            or not _appears_in_source(vendor, source_text)
-                            or _is_trade_confirmation(subject, body, description)
-                            or _is_incoming_funds_notice(subject, body, description)):
-                        logger.warning(
-                            f"⚠️ Vendor '{vendor}' is implausible, does not trace back to this email's text, "
-                            f"is a securities trade confirmation, or is an incoming-funds notice (deposit/credit) "
-                            f"— none of these are a purchase. Treating '{primary_category}' classification "
-                            f"as unreliable; forcing no-receipt."
-                        )
-                        amount = 0.0
 
                 action = prompt_manager.get_default_action(primary_category).upper()
                 requires_action = prompt_manager.get_requires_action(primary_category)
                 
-                if action == 'KEEP' and primary_category == 'FINANCE_TRANSACTION' and amount > 0:
+                if action == 'KEEP' and primary_category == 'FINANCE_TRANSACTION':
                     action = 'GENERATE'
                     requires_action = False
                 
                 if action == "DELETE":
                     action = "READ"
+
+                # 🛡️ READ-POLICY GATE (gmail/safety.py). Runs before the learners
+                # below so they learn the corrected KEEP, not the raw LLM verdict
+                # (otherwise a domain like transunion.com would be taught "READ").
+                policy_note = ""
+                if action == "READ":
+                    _decision = evaluate_read({
+                        "msg": msg, "sender": sender, "subject": subject,
+                        "primary_category": primary_category, "confidence": confidence,
+                    })
+                    if not _decision.allowed:
+                        policy_note = f"safety_override[{_decision.code}]: {_decision.detail}; kept unread for review"
+                        action = "KEEP"
+                        requires_action = True
 
                 is_important = action in ("KEEP", "GENERATE")
                 logger.info(f"📧 {msg['id'][:10]}… → {primary_category} → {action.lower()} (conf: {confidence:.2f}) for {masked_sender}")
@@ -636,7 +464,10 @@ def create_classify_node(llm_client):
                     "primary_category": primary_category, "subcategory": "", "action": action.lower(),
                     "vendor": vendor, "amount": amount, "date": date, "card_last4": card_last4,
                     "description": description, "requires_action": requires_action, "priority": "medium",
-                    "reason": f"llm: {llm_reason} (conf: {confidence:.2f})",
+                    "reason": f"llm: {llm_reason} (conf: {confidence:.2f})" + (f" | {policy_note}" if policy_note else ""),
+                    "confidence": confidence,
+                    "needs_review": bool(policy_note),
+                    "review_reason": policy_note,
                 })
 
             except Exception as e:
@@ -659,6 +490,14 @@ def create_classify_node(llm_client):
                     "card_last4": "0000", "description": "", "requires_action": True, "priority": "low",
                     "reason": f"error: {e}",
                 })
+
+        # 🛡️ SAFETY OVERRIDE (see gmail/safety.py): runs after EVERY classification
+        # path (user rule, pattern cache, LLM) so no rule, cache or model output can
+        # cause government / identity / health / tax / legal / security mail - or any
+        # low-confidence guess - to be auto-marked read. Flips action=read -> keep
+        # and flags the item for user review.
+        for item in classified:
+            enforce_read_policy(item)
 
         pm_stats = prompt_manager.get_stats()
         logger.info(f"📊 PromptManager: {pm_stats['lookup_size']} domains mapped, {pm_stats['template_cache_size']} templates")
