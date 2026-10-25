@@ -117,4 +117,3 @@ def create_process_gmail_task(gmail_manager):
         except Exception as e:
             logger.error(f"Gmail processing failed: {e}")
     return task
-

@@ -48,15 +48,7 @@ _lock_file_handle = None
 
 
 def _acquire_single_instance_lock(settings):
-    """🐛 FIX: nothing previously stopped two copies of this process from
-    running at once (e.g. an old process surviving a laptop sleep/wake
-    while a new one is started by hand). Two processes sharing one
-    TELEGRAM_BOT_TOKEN both try to long-poll getUpdates, and Telegram kicks
-    one out with 'Conflict: terminated by other getUpdates request' -
-    which looks exactly like "Telegram is unresponsive" from the outside.
-    This takes an exclusive, non-blocking OS file lock at startup and exits
-    immediately with a clear message if another instance already holds it,
-    instead of silently starting a second competing poller."""
+    """Takes an exclusive, non-blocking OS file lock at startup to prevent dual polling."""
     global _lock_file_handle
     import fcntl
 
@@ -78,8 +70,6 @@ def _acquire_single_instance_lock(settings):
 
     fh.write(str(os.getpid()))
     fh.flush()
-    # Keep a reference alive for the life of the process - closing/GC'ing
-    # the handle would release the flock.
     _lock_file_handle = fh
 
 
@@ -101,32 +91,26 @@ def signal_handler(sig, frame):
     os._exit(0)
 
 
-def run_telegram_bot(tg_agent):
-    """🐛 FIX: previously this called tg_agent.start() exactly once. If it
-    ever raised (guaranteed on the very first transient network hiccup,
-    before telegram_agent.py's own retry loop was added) or simply
-    returned, this function fell off the end and the daemon thread quietly
-    died - permanently killing Telegram for the rest of the process's life,
-    with nothing here to notice or restart it. This wraps it in a restart
-    loop with backoff (mirroring the self-healing pattern already used for
-    the IMAP listener), and stops cleanly once a real shutdown was
-    requested rather than retrying forever during intentional exit."""
+def run_telegram_bot(settings, master_orchestrator):
+    """Runs the Telegram agent on a dedicated event loop and handles reconnects safely."""
+    from telegram_agent import TelegramAgent
+
     retry_delay = 5
     max_retry_delay = 60
     log = logging.getLogger(__name__)
 
+    # Bind one event loop permanently to this thread context
+    loop = asyncio.new_event_loop()
+    asyncio.set_event_loop(loop)
+
     while not _shutdown_requested:
-        loop = asyncio.new_event_loop()
-        asyncio.set_event_loop(loop)
         try:
-            loop.run_until_complete(tg_agent.start())
+            # Re-instantiate TelegramAgent so all internal locks/events bind to current loop
+            agent = TelegramAgent(settings, master_orchestrator)
+            agent.gmail_manager = getattr(master_orchestrator, 'gmail_manager', None)
+            loop.run_until_complete(agent.start())
         except Exception as e:
             log.error(f"Telegram client engine thread crash: {e}")
-        finally:
-            try:
-                loop.close()
-            except Exception:
-                pass
 
         if _shutdown_requested:
             break
@@ -135,11 +119,15 @@ def run_telegram_bot(tg_agent):
         time.sleep(retry_delay)
         retry_delay = min(retry_delay * 2, max_retry_delay)
 
+    try:
+        loop.close()
+    except Exception:
+        pass
+
 
 def main():
     global _master_orchestrator, _telegram_agent
     
-    # Trigger loading sequence: locks foreground thread, handles getpass, and maps to os.environ
     from gmail.settings import get_settings
     settings = get_settings()
     
@@ -150,7 +138,6 @@ def main():
 
     from utils.secrets_vault import get_secret
     from master_orchestrator import MasterOrchestrator
-    from telegram_agent import TelegramAgent
     
     try:
         _master_orchestrator = MasterOrchestrator(settings)
@@ -171,10 +158,11 @@ def main():
         settings.telegram_user_id = user_id
         
         logger.info("Connecting Telegram Interface Core Context...")
-        _telegram_agent = TelegramAgent(settings, _master_orchestrator)
-        _telegram_agent.gmail_manager = gmail_manager
-        
-        tg_thread = threading.Thread(target=run_telegram_bot, args=(_telegram_agent,), daemon=True)
+        tg_thread = threading.Thread(
+            target=run_telegram_bot,
+            args=(settings, _master_orchestrator),
+            daemon=True
+        )
         tg_thread.start()
         logger.info("✅ Telegram bot active and monitoring commands.")
     else:
@@ -189,14 +177,13 @@ def main():
     try:
         result = gmail_manager.process_all(50)
         if isinstance(result, dict):
-                    # Using logger instead of print ensures the file identity is logged
-                    logger.info(
-                        f"✅ Initial processing cycle completed successfully.\n"
-                        f"   Scanned: {result.get('scanned', 0)} | "
-                        f"Receipts Saved: {result.get('receipts_saved', 0)} | "
-                        f"Expenses Total: ${result.get('expenses_total', 0.0):.2f}"
-                    )
-                    logger.debug(f"Initial processing cycle completed: {result}")
+            logger.info(
+                f"✅ Initial processing cycle completed successfully.\n"
+                f"   Scanned: {result.get('scanned', 0)} | "
+                f"Receipts Saved: {result.get('receipts_saved', 0)} | "
+                f"Expenses Total: ${result.get('expenses_total', 0.0):.2f}"
+            )
+            logger.debug(f"Initial processing cycle completed: {result}")
         else:
             logger.info(f"✅ Initial processing cycle completed: {result}")
 
