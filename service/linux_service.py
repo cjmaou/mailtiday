@@ -1,3 +1,4 @@
+from __future__ import annotations
 # service/linux_service.py
 """
 Linux systemd service installation.

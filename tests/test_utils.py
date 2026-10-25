@@ -1,3 +1,4 @@
+from __future__ import annotations
 # ai_agent/tests/test_utils.py
 import unittest
 import tempfile

@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+from __future__ import annotations
 # ============================================================
 # Script: show_patterns.py
 # Purpose: Display all cached patterns (classification, bank, structured)

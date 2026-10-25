@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+from __future__ import annotations
 import sys
 sys.path.insert(0, '/home/john/myrepo/ai_agent')
 

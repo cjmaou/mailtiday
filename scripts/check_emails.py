@@ -1,4 +1,5 @@
 #!/usr/bin/env python
+from __future__ import annotations
 """Check Gmail inbox status - unread count, today's emails, etc."""
 
 import sys

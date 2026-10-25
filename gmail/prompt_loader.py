@@ -1,3 +1,4 @@
+from __future__ import annotations
 # ai_agent/gmail/prompt_loader.py
 """
 Prompt loader with default prompts and utilities.

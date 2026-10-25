@@ -1,3 +1,4 @@
+from __future__ import annotations
 # utils/llm_utils.py - Updated to support both backends
 """
 LLM client utilities - supports Ollama (HTTP) and local llama.cpp.

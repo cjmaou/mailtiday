@@ -1,3 +1,4 @@
+from __future__ import annotations
 # gmail/category_config.py
 
 import os

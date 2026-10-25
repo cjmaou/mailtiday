@@ -1,3 +1,4 @@
+from __future__ import annotations
 # gmail/classify.py - LLM only classifies, code decides action
 
 import json

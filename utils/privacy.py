@@ -1,3 +1,4 @@
+from __future__ import annotations
 # utils/privacy.py
 """Privacy masking utilities."""
 import os

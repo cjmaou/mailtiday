@@ -1,3 +1,4 @@
+from __future__ import annotations
 # scripts/manage_processed_tracker.py
 """
 Manage the processed email tracker.

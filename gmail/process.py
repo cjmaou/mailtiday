@@ -1,3 +1,4 @@
+from __future__ import annotations
 # ai_agent/agents/gmail/process.py
 """Process receipts with expenses agent."""
 import logging

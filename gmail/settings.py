@@ -1,3 +1,4 @@
+from __future__ import annotations
 # gmail/settings.py
 """Settings - Load from .env file and Secure Vault."""
 

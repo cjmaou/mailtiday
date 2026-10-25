@@ -1,3 +1,4 @@
+from __future__ import annotations
 # ai_agent/agents/gmail/keep.py
 """Keep personal emails unread."""
 import logging

@@ -1,3 +1,4 @@
+from __future__ import annotations
 """
 Standalone demo of the learning/ package — run directly to see the full
 "user uploads a labeled email -> system remembers -> next similar email

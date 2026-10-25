@@ -1,3 +1,4 @@
+from __future__ import annotations
 # gmail/processed_tracker.py
 
 import json

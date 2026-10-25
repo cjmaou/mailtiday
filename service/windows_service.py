@@ -1,3 +1,4 @@
+from __future__ import annotations
 # service/windows_service.py
 """
 Windows Service implementation using pywin32.

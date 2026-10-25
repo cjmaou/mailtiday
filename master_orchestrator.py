@@ -1,3 +1,4 @@
+from __future__ import annotations
 # master_orchestrator.py
 
 import logging

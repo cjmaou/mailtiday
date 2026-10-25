@@ -1,3 +1,4 @@
+from __future__ import annotations
 # scripts/prompt_load.py
 """
 Load new prompts into encrypted cache.

@@ -1,3 +1,4 @@
+from __future__ import annotations
 """
 tests/test_classify_user_rules.py  (v2)
 

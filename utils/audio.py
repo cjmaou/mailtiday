@@ -1,3 +1,4 @@
+from __future__ import annotations
 # utils/audio.py
 import os
 import logging

@@ -1,3 +1,4 @@
+from __future__ import annotations
 # gmail/review_queue.py
 """
 Confidence-based review queue for the Telegram/web-dashboard correction

@@ -1,3 +1,4 @@
+from __future__ import annotations
 # ai_agent/gmail/gmail_orchestrator.py
 """UnifiedGmailAPI wrapper class."""
 import logging

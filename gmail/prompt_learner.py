@@ -1,3 +1,4 @@
+from __future__ import annotations
 # ai_agent/gmail/prompt_learner.py
 """
 Self-learning prompt builder.

@@ -1,3 +1,4 @@
+from __future__ import annotations
 # ai_agent/tests/test_all.py
 #!/usr/bin/env python
 """Run all tests for the AI Agent"""

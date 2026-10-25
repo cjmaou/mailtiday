@@ -1,3 +1,4 @@
+from __future__ import annotations
 # ai_agent/gmail/expense_summary.py
 """
 Builds a month + category expense summary from the receipt JSON files

@@ -1,3 +1,4 @@
+from __future__ import annotations
 # service/core.py
 """
 Service core - shared logic for running as a service across platforms.

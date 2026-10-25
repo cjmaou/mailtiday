@@ -1,15 +1,16 @@
+from __future__ import annotations
 # telegram_agent.py
 
 import logging
 import asyncio
 import os
+import re
 from datetime import datetime
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import Application, CommandHandler, MessageHandler, CallbackQueryHandler, filters, ContextTypes
 
 from gmail.expense_summary import build_summary, format_for_telegram
 from gmail.review_queue import ReviewQueue, _resolve_action_for_category
-from gmail.safety import is_protected, is_protected_sender
 from learning.user_rule_store import get_user_rule_store
 
 logger = logging.getLogger(__name__)
@@ -23,11 +24,11 @@ class TelegramAgent:
         self.master_agent = master_agent
         self.gmail_manager = getattr(master_agent, 'gmail_manager', None)
         self.application = None
-        self._browse_sessions = {}
-        self._browse_item_to_chat = {}
         self._setup_application()
         # Track background tasks firmly to prevent silent garbage collection mid-execution
         self._background_tasks = set()
+        # Guards against overlapping /check_email sweeps (concurrent_updates is on)
+        self._sweep_running = False
         logger.info("TelegramAgent initialized successfully")
 
     def _setup_application(self):
@@ -55,14 +56,10 @@ class TelegramAgent:
         self.application.add_handler(CommandHandler("help", self.start_command))
         
         # Clickable Explicit Slash Commands
-        self.application.add_handler(CommandHandler("check_email", self.check_email_command))
+        self.application.add_handler(CommandHandler(["check_email", "checkemail", "check"], self.check_email_command))
         self.application.add_handler(CommandHandler("monthly_expenses", self.monthly_expenses_command))
         self.application.add_handler(CommandHandler("yearly_expenses", self.yearly_expenses_command))
         self.application.add_handler(CommandHandler("review", self.review_command))
-        self.application.add_handler(CommandHandler("browse", self.browse_command))
-        self.application.add_handler(CommandHandler("cancel_browse", self.cancel_browse_command))
-        self.application.add_handler(CommandHandler("rules", self.rules_command))
-        self.application.add_handler(CallbackQueryHandler(self.handle_rules_callback, pattern=r"^ru\|"))
         self.application.add_handler(CallbackQueryHandler(self.handle_review_callback, pattern=r"^rv\|"))
         
         # Text Command Bindings (handles natural text queries backward-compatibility)
@@ -81,12 +78,31 @@ class TelegramAgent:
         return user_id == config_id
 
     def _escape_markdown(self, text: str) -> str:
-        """Helper to escape standalone markdown symbols that break the Telegram entity parser."""
+        """Escape text for Telegram's legacy parse_mode="Markdown".
+
+        Legacy Markdown only recognises _ * ` [ as special (and only those can be
+        backslash-escaped). Escaping anything else (. - ( ) | ! ...) would show up
+        as literal backslashes in the message."""
         if not text:
             return ""
-        # Escape characters that have special meaning outside of planned bold/code blocks
-        for char in ['_', '*', '[', ']', '(', ')', '~', '`', '>', '#', '+', '-', '=', '|', '{', '}', '.', '!']:
+        for char in ['_', '*', '`', '[']:
             text = text.replace(char, f"\\{char}")
+        return text
+
+    @staticmethod
+    def _code_safe(text: str, length: int = 300) -> str:
+        """Text for use inside a `code span` (no escaping allowed there)."""
+        text = (text or "").replace("`", "'")
+        return text if len(text) <= length else text[:length - 1] + "…"
+
+    @staticmethod
+    def _to_plain_text(text: str) -> str:
+        """Strip legacy-Markdown markers but keep literal (escaped) _ * ` [ characters."""
+        stash = {"_": "\x00u", "*": "\x00s", "`": "\x00b", "[": "\x00l"}
+        text = re.sub(r"\\([_*`\[])", lambda m: stash[m.group(1)], text)
+        text = text.replace("*", "").replace("`", "").replace("_", "")
+        for char, token in stash.items():
+            text = text.replace(token, char)
         return text
 
     def _truncate(self, text: str, length: int) -> str:
@@ -147,14 +163,16 @@ class TelegramAgent:
             reason = self._escape_markdown(self._truncate(item.get("reason", "No reason provided."), 100))
             todo = self._escape_markdown(item.get("todo", ""))
 
-            account_suffix = f" \\({account}\\)" if account else ""
-            entry = (
-                f"*{idx}\\.* 👤 {sender}{account_suffix}\n"
-                f"   ✉️ {subject}\n"
-                f"   🏷 {category} → {action}\n"
-                f"   💬 {reason}\n"
-                f"   {todo}\n"
-            )
+            account_suffix = f" ({account})" if account else ""
+            lines = [
+                f"*{idx}.* 👤 {sender}{account_suffix}",
+                f"   ✉️ {subject}",
+                f"   🏷 {category} → {action}",
+                f"   💬 {reason}",
+            ]
+            if todo:
+                lines.append(f"   {todo}")
+            entry = "\n".join(lines) + "\n"
             entries.append(entry)
 
         chunks = []
@@ -177,7 +195,7 @@ class TelegramAgent:
             logger.error(f"Failed to transmit Telegram message packet: {e}")
             # Fallback execution: Try transmitting as unformatted plain text to preserve system operations
             try:
-                clean_text = text.replace("*", "").replace("`", "").replace("_", "")
+                clean_text = self._to_plain_text(text)
                 await update.message.reply_text(clean_text, parse_mode=None)
                 return True
             except Exception as fallback_err:
@@ -194,10 +212,7 @@ class TelegramAgent:
             "🔹 /check\\_email — Sweep mailbox & process items\n"
             "🔹 /monthly\\_expenses — View 3-month expense reports\n"
             "🔹 /yearly\\_expenses — View current year summary\n"
-            "🔹 /review — Review low-confidence classifications\n"
-            "🔹 /browse — Browse emails newest to oldest\n"
-            "🔹 /cancel_browse — Stop the current browse session\n"
-            "🔹 /rules — View, change or delete learned sender rules\n\n"
+            "🔹 /review — Verify category & fix flagged emails\n\n"
             "💡 _You can also still type 'check email' naturally if preferred._"
         )
         await self._safe_send_message(update, welcome)
@@ -221,34 +236,55 @@ class TelegramAgent:
             )
 
     async def check_email_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
-            """Dispatcher: Instantly acknowledges the request and spins off a background task thread."""
-            if not self._is_authorized(update):
+        """Dispatcher: instantly acknowledges the request and spins off a background task."""
+        if not self._is_authorized(update):
+            return
+
+        # "/check" is accepted as an alias for people typing "/check email"; anything
+        # else after it is almost certainly a different request.
+        if update.message and update.message.text:
+            cmd = update.message.text.split()[0].lstrip("/").split("@")[0].lower()
+            args = [a.lower() for a in (context.args or [])]
+            if cmd == "check" and args not in ([], ["email"]):
+                await self._safe_send_message(update, "❓ Did you mean /check\\_email ?")
                 return
 
+        manager = self.gmail_manager or getattr(self.master_agent, 'gmail_manager', None)
+        if not manager:
+            await self._safe_send_message(update, "❌ *Error*: Gmail account engine manager unavailable.")
+            return
+
+        # Check-and-set with no await in between, so two quick taps can't both pass.
+        if self._sweep_running:
+            await self._safe_send_message(
+                update, "⏳ *A mailbox sweep is already running.* I'll send the report when it finishes."
+            )
+            return
+        self._sweep_running = True
+
+        try:
             await self._safe_send_message(update, "🔎 *Initiating fresh Gmail mailbox sweep scan in background...*")
-            
-            manager = self.gmail_manager or getattr(self.master_agent, 'gmail_manager', None)
-            if not manager:
-                await self._safe_send_message(update, "❌ *Error*: Gmail account engine manager unavailable.")
-                return
-
-            # Fire and forget the heavy scanning job as an independent task
             task = asyncio.create_task(self._run_background_email_sweep(update, manager))
-            
-            # Keep a strong reference to prevent garbage collection mid-run
-            self._background_tasks.add(task)
-            task.add_done_callback(self._background_tasks.discard)
+        except Exception:
+            self._sweep_running = False
+            raise
+
+        # Keep a strong reference to prevent garbage collection mid-run
+        self._background_tasks.add(task)
+        task.add_done_callback(self._background_tasks.discard)
 
     async def _run_background_email_sweep(self, update: Update, manager):
-        """Worker: Handles the execution regardless of time constraints, reporting back when finished."""
+        """Worker: runs the sweep regardless of duration, reporting back when finished."""
         try:
-            # Shift the heavy synchronous execution safely out of the async thread loop
+            # Heavy synchronous work runs off the event loop
             result = await asyncio.to_thread(manager.process_all, 50)
-            
-            scanned = result.get('scanned', 0)
-            receipts_saved = result.get('receipts_saved', 0)
-            expenses_total = result.get('expenses_total', 0.0)
-            processed_emails = result.get('processed_emails', [])
+            if not isinstance(result, dict):
+                raise RuntimeError(f"process_all returned {type(result).__name__}, expected a dict")
+
+            scanned = result.get('scanned') or 0
+            receipts_saved = result.get('receipts_saved') or 0
+            expenses_total = result.get('expenses_total') or 0.0
+            processed_emails = result.get('processed_emails') or []
 
             summary = (
                 f"✅ *Mail Check Complete!*\n\n"
@@ -258,164 +294,56 @@ class TelegramAgent:
             )
             await self._safe_send_message(update, summary)
 
-            # Send the detailed per-email breakdown (who / why / what) as follow-up messages
+            # Per-email breakdown (who / what / why) as follow-up messages
             for chunk in self._build_email_detail_report(processed_emails):
                 await self._safe_send_message(update, chunk)
 
             await self._safe_send_message(
                 update,
-                "Quick Shortcuts: /check\\_email | /monthly\\_expenses | /yearly\\_expenses"
+                "Quick Shortcuts: /check\\_email | /monthly\\_expenses | /yearly\\_expenses | /review"
             )
 
-            # ─── 🔊 AUDIO VOICE NOTIFICATION CAPABILITY OVERLAY ───
-            try:
-                from gtts import gTTS
-                
-                audio_text = self._build_audio_summary_text(scanned, receipts_saved, expenses_total, processed_emails)
-                
-                audio_dir = self.settings.cache_dir
-                audio_dir.mkdir(parents=True, exist_ok=True)
-                audio_path = audio_dir / "email_summary.mp3"
-                
-                tts = gTTS(text=audio_text, lang='en', slow=False)
-                tts.save(str(audio_path))
-
-                if audio_path.exists() and update.message:
-                    with open(audio_path, 'rb') as audio_file:
-                        await update.message.reply_voice(
-                            voice=audio_file,
-                            caption="🔊 Audio Scan Summary Report"
-                        )
-                    import os
-                    os.remove(audio_path)
-            except Exception as audio_err:
-                logger.debug(f"Audio voice generation summary skipped: {audio_err}")
+            await self._send_audio_summary(
+                update,
+                self._build_audio_summary_text(scanned, receipts_saved, expenses_total, processed_emails),
+            )
 
         except Exception as e:
-            logger.error(f"Telegram background manual scan execution crashed: {e}")
-            await self._safe_send_message(update, f"❌ *Processing Fault*: `{self._escape_markdown(str(e))}`")
+            logger.error(f"Telegram background manual scan execution crashed: {e}", exc_info=True)
+            await self._safe_send_message(update, f"❌ *Processing Fault*: `{self._code_safe(str(e))}`")
+        finally:
+            self._sweep_running = False
 
-    # ─── INTERACTIVE MAILBOX BROWSING ────────────────────────────────────────
-    async def browse_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
-        """Browse INBOX emails newest-to-oldest, one at a time, until cancelled."""
-        if not self._is_authorized(update):
-            return
-        manager = self.gmail_manager or getattr(self.master_agent, "gmail_manager", None)
-        clients = getattr(manager, "clients", None) if manager else None
-        if not clients:
-            await self._safe_send_message(update, "❌ Gmail account engine manager unavailable.")
-            return
+    @staticmethod
+    def _synthesize_speech(text: str, path) -> None:
+        from gtts import gTTS
+        gTTS(text=text, lang='en', slow=False).save(str(path))
 
-        chat_id = update.effective_chat.id
-        dated_refs = []
-        for account_email, client in list(clients.items()):
-            try:
-                list_dated = getattr(client, "list_all_message_ids_with_dates", None)
-                if callable(list_dated):
-                    dated_ids = list_dated()
-                else:
-                    list_ids = getattr(client, "list_all_message_ids", None)
-                    dated_ids = [(uid, float(uid)) for uid in list_ids()] if callable(list_ids) else []
-                for uid, timestamp in dated_ids:
-                    dated_refs.append((float(timestamp), account_email, client, str(uid)))
-            except Exception as exc:
-                logger.warning("Unable to list browse messages for one account: %s", exc)
-
-        if not dated_refs:
-            await self._safe_send_message(update, "📭 No emails were found in the configured inboxes.")
-            return
-
-        # Compare IMAP INTERNALDATE across accounts, not just each account's UID sequence.
-        dated_refs.sort(key=lambda item: item[0], reverse=True)
-        ordered = [(account_email, client, uid)
-                   for _, account_email, client, uid in dated_refs]
-
-        self._browse_sessions[chat_id] = {
-            "items": ordered, "index": 0, "total": len(ordered), "active": True,
-        }
-        await self._safe_send_message(
-            update,
-            f"📬 *Browse started:* {len(ordered)} email(s), newest first. "
-            "Tap Correct or choose a replacement category. Send /cancel_browse to stop."
-        )
-        await self._show_next_browse_email(chat_id, context)
-
-    async def cancel_browse_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
-        if not self._is_authorized(update):
-            return
-        chat_id = update.effective_chat.id
-        session = self._browse_sessions.pop(chat_id, None)
-        if session:
-            session["active"] = False
-            for item_id, mapped_chat_id in list(self._browse_item_to_chat.items()):
-                if mapped_chat_id == chat_id:
-                    self._browse_item_to_chat.pop(item_id, None)
-            await self._safe_send_message(
-                update, f"🛑 Browse cancelled. Reviewed {session['index']} of {session['total']} email(s)."
-            )
-        else:
-            await self._safe_send_message(update, "There is no active browse session.")
-
-    async def _show_next_browse_email(self, chat_id: int, context: ContextTypes.DEFAULT_TYPE):
-        session = self._browse_sessions.get(chat_id)
-        if not session or not session.get("active"):
-            return
-        if session["index"] >= len(session["items"]):
-            self._browse_sessions.pop(chat_id, None)
-            await context.bot.send_message(
-                chat_id=chat_id, text=f"✅ Browse complete. Reviewed all {session['total']} email(s)."
-            )
-            return
-
-        account_email, client, uid = session["items"][session["index"]]
-        session["index"] += 1
+    async def _send_audio_summary(self, update: Update, audio_text: str):
+        """🔊 Optional voice note. gTTS makes a blocking network call, so it runs in a
+        worker thread; a failure here must never affect the text report."""
+        audio_path = None
         try:
-            fetch_one = getattr(client, "fetch_message_for_browse", None)
-            email_item = fetch_one(uid) if callable(fetch_one) else None
-        except Exception as exc:
-            logger.warning("Browse fetch failed for message %s: %s", uid, exc)
-            email_item = None
+            audio_dir = self.settings.cache_dir
+            audio_dir.mkdir(parents=True, exist_ok=True)
+            audio_path = audio_dir / f"email_summary_{update.update_id}.mp3"
 
-        if not email_item:
-            await context.bot.send_message(
-                chat_id=chat_id, text=f"⚠️ Could not read one email (UID {uid}); moving to the next."
-            )
-            await self._show_next_browse_email(chat_id, context)
-            return
+            await asyncio.to_thread(self._synthesize_speech, audio_text, audio_path)
 
-        sender = email_item.get("sender", "") or "Unknown sender"
-        subject = email_item.get("subject", "") or "(No subject)"
-        body = email_item.get("body", "") or ""
-        matched_rule = get_user_rule_store().match(sender, subject, body)
-        category = getattr(matched_rule, "category", None) or "UNCLASSIFIED"
-        browse_id = "br_" + __import__("hashlib").sha256(
-            f"{account_email}|{uid}".encode("utf-8")
-        ).hexdigest()[:20]
-
-        ReviewQueue.enqueue(
-            {"id": browse_id, "sender": sender, "subject": subject,
-             "primary_category": category, "date": email_item.get("date", ""),
-             "confidence": 1.0 if matched_rule else None},
-            account_email=account_email, reason="Interactive mailbox browse", body=body,
-        )
-        self._browse_item_to_chat[browse_id] = chat_id
-        text = (
-            f"📧 *Email {session['index']} of {session['total']}*\n"
-            f"👤 {self._escape_markdown(self._truncate(sender, 160))}\n"
-            f"✉️ {self._escape_markdown(self._truncate(subject, 220))}\n"
-            f"🗓 {self._escape_markdown(self._truncate(email_item.get('date', ''), 80))}\n"
-            f"🏷 Suggested category: *{self._escape_markdown(category)}*\n"
-            f"📝 {self._escape_markdown(self._truncate(body, 700) or '(No text preview available)')}"
-        )
-        await context.bot.send_message(
-            chat_id=chat_id, text=text, parse_mode="Markdown",
-            reply_markup=self._review_item_keyboard(browse_id),
-        )
-
-    async def _advance_browse_if_active(self, message_id: str, context: ContextTypes.DEFAULT_TYPE):
-        chat_id = self._browse_item_to_chat.pop(message_id, None)
-        if chat_id is not None:
-            await self._show_next_browse_email(chat_id, context)
+            if audio_path.exists() and update.message:
+                with open(audio_path, 'rb') as audio_file:
+                    await update.message.reply_voice(
+                        voice=audio_file,
+                        caption="🔊 Audio Scan Summary Report"
+                    )
+        except Exception as audio_err:
+            logger.warning(f"Audio voice summary skipped: {audio_err}")
+        finally:
+            if audio_path is not None:
+                try:
+                    audio_path.unlink(missing_ok=True)
+                except Exception:
+                    pass
 
     # ─── REVIEW / CORRECTION WORKFLOW ───────────────────────────────────────
     # Curated subset for one-tap correction - the full category enum lives in
@@ -428,11 +356,16 @@ class TelegramAgent:
         "MARKETING", "SHIPPING_UPDATE", "OTHER",
     ]
 
-    def _review_item_keyboard(self, message_id: str) -> InlineKeyboardMarkup:
-        buttons = [[
+    def _review_item_keyboard(self, message_id: str, suggested: str = None) -> InlineKeyboardMarkup:
+        buttons = []
+        if suggested:
+            data = f"rv|cat|{message_id}|{suggested}"
+            if len(data.encode("utf-8")) <= 64:  # Telegram's callback_data limit
+                buttons.append([InlineKeyboardButton(f"🔄 Update to {suggested}", callback_data=data)])
+        buttons.append([
             InlineKeyboardButton("✅ Correct", callback_data=f"rv|confirm|{message_id}"),
             InlineKeyboardButton("✏️ Wrong category", callback_data=f"rv|wrong|{message_id}"),
-        ]]
+        ])
         ui_base_url = getattr(self.settings, "ui_base_url", None)
         if ui_base_url:
             buttons.append([InlineKeyboardButton(
@@ -459,12 +392,53 @@ class TelegramAgent:
             )])
         return InlineKeyboardMarkup(rows)
 
+    _UNCATEGORIZED = {"", "UNKNOWN", "UNCLASSIFIED", "UNCATEGORIZED"}
+    _VERDICT_ORDER = {"update": 0, "unverified": 1, "ok": 2}
+
+    @staticmethod
+    def _rule_category(rule):
+        if rule is None:
+            return None
+        if isinstance(rule, dict):
+            return rule.get("category")
+        return getattr(rule, "category", None)
+
+    def _verify_category(self, entry: dict) -> dict:
+        """Re-check a flagged item's category against the live learned-rule store.
+
+        Returns {"status": "update" | "ok" | "unverified",
+                 "suggested": <category or None>, "note": <short explanation>}."""
+        current = (entry.get("primary_category") or "").strip().upper()
+        suggested = None
+        try:
+            rule = get_user_rule_store().match(
+                entry.get("sender", "") or "", entry.get("subject", "") or "", entry.get("body", "") or ""
+            )
+            suggested = self._rule_category(rule)
+        except Exception as e:
+            logger.warning(f"Category verification lookup failed for {entry.get('message_id')}: {e}")
+
+        if suggested and str(suggested).strip().upper() != current:
+            return {"status": "update", "suggested": str(suggested).strip(),
+                    "note": f"a learned rule for this sender says {suggested}"}
+        if current in self._UNCATEGORIZED:
+            return {"status": "update", "suggested": None,
+                    "note": "no valid category assigned - please pick one"}
+        if suggested:
+            return {"status": "ok", "suggested": None,
+                    "note": "matches the learned rule for this sender"}
+
+        confidence = entry.get("confidence")
+        threshold = getattr(self.settings, "review_confidence_threshold", 0.7)
+        if isinstance(confidence, (int, float)) and confidence >= threshold:
+            return {"status": "ok", "suggested": None, "note": f"confidence {confidence:.0%}"}
+        return {"status": "unverified", "suggested": None,
+                "note": "no learned rule and low confidence - please confirm"}
+
     async def review_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
-        """On-demand pull of everything currently flagged for review. (A
-        scheduled push digest - reusing utils/scheduler.py's existing daily
-        job - is the natural next step here, once that module's exact
-        scheduling API is confirmed; this command works standalone in the
-        meantime.)"""
+        """On-demand pull of everything currently flagged for review. Each item's
+        category is re-verified first, and items that need an update are shown first
+        with a one-tap update button when a better category is known."""
         if not self._is_authorized(update):
             return
 
@@ -473,9 +447,19 @@ class TelegramAgent:
             await self._safe_send_message(update, "✅ *Nothing needs review right now.*")
             return
 
-        await self._safe_send_message(update, f"📋 *{len(pending)} item(s) need review:*")
+        verified = [(entry, self._verify_category(entry)) for entry in pending]
+        verified.sort(key=lambda pair: self._VERDICT_ORDER[pair[1]["status"]])  # stable
 
-        for entry in pending[:10]:  # cap per invocation - avoid flooding the chat
+        n_update = sum(1 for _, v in verified if v["status"] == "update")
+        n_unverified = sum(1 for _, v in verified if v["status"] == "unverified")
+        n_ok = len(verified) - n_update - n_unverified
+        await self._safe_send_message(
+            update,
+            f"📋 *{len(verified)} item(s) need review* — "
+            f"🔄 {n_update} need a category update, ⚠️ {n_unverified} unverified, ✅ {n_ok} look correct:"
+        )
+
+        for entry, verdict in verified[:10]:  # cap per invocation - avoid flooding the chat
             message_id = entry["message_id"]
             sender = self._escape_markdown(self._truncate(entry.get("sender", "Unknown"), 40))
             subject = self._escape_markdown(self._truncate(entry.get("subject", "No subject"), 60))
@@ -486,21 +470,31 @@ class TelegramAgent:
             confidence = entry.get("confidence")
             conf_str = f"{confidence:.0%}" if isinstance(confidence, (int, float)) else "n/a"
 
+            note = self._escape_markdown(verdict["note"])
+            if verdict["status"] == "update":
+                verdict_line = f"🔄 *Update needed:* {note}"
+            elif verdict["status"] == "ok":
+                verdict_line = f"✅ *No update needed:* {note}"
+            else:
+                verdict_line = f"⚠️ *Unverified:* {note}"
+
             text = (
                 f"👤 {sender}\n"
                 f"✉️ {subject}\n"
-                f"🏷 {category} \\| 💵 ${amount:.2f} \\| {vendor}\n"
+                f"🏷 {category} | 💵 ${amount:.2f} | {vendor}\n"
                 f"📊 confidence: {conf_str}\n"
-                f"💬 {reason}"
+                f"💬 {reason}\n"
+                f"{verdict_line}"
             )
             try:
                 await update.message.reply_text(
-                    text, parse_mode="Markdown", reply_markup=self._review_item_keyboard(message_id)
+                    text, parse_mode="Markdown",
+                    reply_markup=self._review_item_keyboard(message_id, verdict["suggested"]),
                 )
             except Exception as e:
                 logger.error(f"Failed to send review item {message_id}: {e}")
 
-        remaining = len(pending) - 10
+        remaining = len(verified) - 10
         if remaining > 0:
             await self._safe_send_message(update, f"…and {remaining} more. Run /review again to see the rest.")
 
@@ -527,7 +521,6 @@ class TelegramAgent:
         if action == "confirm":
             ReviewQueue.resolve(message_id, resolved_by="telegram")
             await query.edit_message_text(f"{query.message.text}\n\n✅ *Confirmed correct.*", parse_mode="Markdown")
-            await self._advance_browse_if_active(message_id, context)
 
         elif action == "wrong":
             await query.edit_message_reply_markup(reply_markup=self._category_choice_keyboard(message_id))
@@ -541,148 +534,11 @@ class TelegramAgent:
                     f"Future emails from this sender will use this automatically.",
                     parse_mode="Markdown",
                 )
-                await self._advance_browse_if_active(message_id, context)
             else:
                 await query.edit_message_text(
                     f"{query.message.text}\n\n⚠️ *Could not apply correction - item no longer pending.*",
                     parse_mode="Markdown",
                 )
-
-    # ─── RULE MANAGEMENT (/rules) ───────────────────────────────────────────
-    # Lets you change or delete rules in the live UserRuleStore (the same
-    # singleton classify.py consults), so edits take effect immediately -
-    # no restart and no risk of the running agent overwriting a hand-edit.
-    _RULE_CATEGORIES = [
-        "GOVERNMENT_LEGAL", "FINANCE_TAX", "FINANCE_TRANSACTION", "FINANCE_STATEMENT",
-        "FINANCE_INVESTMENT_ALERT", "MARKETING", "SHIPPING_UPDATE", "PERSONAL", "OTHER",
-    ]
-
-    def _callback_authorized(self, query) -> bool:
-        if self.settings.telegram_user_id:
-            return str(query.from_user.id) == str(self.settings.telegram_user_id).strip()
-        return True
-
-    @staticmethod
-    def _find_rule(store, rule_id: str):
-        for r in store.list_rules():
-            if r.get("rule_id") == rule_id:
-                return r
-        return None
-
-    def _rule_text(self, rule) -> str:
-        sender = self._escape_markdown(self._truncate(rule.get("sender_pattern", ""), 45))
-        shield = "🛡️ " if is_protected_sender(rule.get("sender_pattern", "")) else ""
-        scope = rule.get("match_scope", "exact_sender")
-        subj = " + subject pattern" if rule.get("subject_pattern") else ""
-        text = (
-            f"{shield}{sender}\n"
-            f"scope: {self._escape_markdown(scope)}{subj}\n"
-            f"→ {self._escape_markdown(rule.get('category', '?'))} / {self._escape_markdown(str(rule.get('action', '?')))}"
-            f" \\| used {rule.get('uses', 0)}×"
-        )
-        if shield and str(rule.get("action", "")).upper() == "READ":
-            text += "\n⚠️ _Protected sender: will always stay unread regardless of this rule._"
-        return text
-
-    def _rule_keyboard(self, rule_id: str) -> InlineKeyboardMarkup:
-        return InlineKeyboardMarkup([[
-            InlineKeyboardButton("✏️ Change category", callback_data=f"ru|chg|{rule_id}"),
-            InlineKeyboardButton("🗑 Delete", callback_data=f"ru|del|{rule_id}"),
-        ]])
-
-    async def rules_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
-        if not self._is_authorized(update):
-            return
-        store = get_user_rule_store()
-        rules = store.list_rules()
-        if not rules:
-            await self._safe_send_message(update, "📭 *No learned rules yet.*")
-            return
-
-        rules = sorted(rules, key=lambda r: r.get("last_updated", ""), reverse=True)
-        await self._safe_send_message(update, f"📚 *{len(rules)} rule(s)* — showing the 8 most recently changed:")
-        for rule in rules[:8]:
-            try:
-                await update.message.reply_text(
-                    self._rule_text(rule), parse_mode="Markdown",
-                    reply_markup=self._rule_keyboard(rule["rule_id"]),
-                )
-            except Exception as e:
-                logger.error(f"Failed to send rule {rule.get('rule_id')}: {e}")
-
-    async def handle_rules_callback(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
-        """callback_data: 'ru|chg|<id>', 'ru|set|<id>|<CATEGORY>', 'ru|del|<id>',
-        'ru|delyes|<id>', 'ru|cancel|<id>'."""
-        query = update.callback_query
-        if not query or not query.data:
-            return
-        if not self._callback_authorized(query):
-            await query.answer("Not authorized.", show_alert=True)
-            return
-        await query.answer()
-
-        parts = query.data.split("|")
-        action = parts[1] if len(parts) > 1 else ""
-        rule_id = parts[2] if len(parts) > 2 else ""
-        store = get_user_rule_store()
-        rule = self._find_rule(store, rule_id)
-
-        if rule is None:
-            await query.edit_message_text("⚠️ This rule no longer exists.")
-            return
-
-        if action == "chg":
-            rows, row = [], []
-            for cat in self._RULE_CATEGORIES:
-                row.append(InlineKeyboardButton(cat, callback_data=f"ru|set|{rule_id}|{cat}"))
-                if len(row) == 2:
-                    rows.append(row); row = []
-            if row:
-                rows.append(row)
-            rows.append([InlineKeyboardButton("↩️ Cancel", callback_data=f"ru|cancel|{rule_id}")])
-            await query.edit_message_reply_markup(reply_markup=InlineKeyboardMarkup(rows))
-
-        elif action == "set":
-            new_category = parts[3] if len(parts) > 3 else ""
-            new_action = _resolve_action_for_category(new_category)
-            # Safety: never let a protected sender be turned into an auto-READ rule.
-            if str(new_action).upper() == "READ" and is_protected(new_category, rule.get("sender_pattern", "")):
-                await query.edit_message_text(
-                    f"🛡️ *Refused:* {self._escape_markdown(rule.get('sender_pattern', ''))} is a protected "
-                    f"(government/tax/legal) sender and can't be set to {self._escape_markdown(new_category)} "
-                    f"({self._escape_markdown(str(new_action))}). Pick a category that keeps it unread.",
-                    parse_mode="Markdown", reply_markup=self._rule_keyboard(rule_id),
-                )
-                return
-            # add_rule() with an identical (sender, scope, subject_pattern) key
-            # updates that rule in place rather than creating a duplicate.
-            store.add_rule(
-                sender_pattern=rule["sender_pattern"], category=new_category, action=new_action,
-                match_scope=rule.get("match_scope", "exact_sender"),
-                subject_pattern=rule.get("subject_pattern"), keywords=rule.get("keywords"),
-                notes="Edited via Telegram /rules",
-            )
-            updated = self._find_rule(store, rule_id) or rule
-            await query.edit_message_text(
-                f"✅ *Updated*\n{self._rule_text(updated)}", parse_mode="Markdown",
-                reply_markup=self._rule_keyboard(rule_id),
-            )
-
-        elif action == "del":
-            await query.edit_message_reply_markup(reply_markup=InlineKeyboardMarkup([[
-                InlineKeyboardButton("✅ Yes, delete", callback_data=f"ru|delyes|{rule_id}"),
-                InlineKeyboardButton("↩️ Cancel", callback_data=f"ru|cancel|{rule_id}"),
-            ]]))
-
-        elif action == "delyes":
-            store.delete_rule(rule_id)
-            await query.edit_message_text(
-                f"🗑 *Deleted.* Future mail from {self._escape_markdown(rule.get('sender_pattern', ''))} "
-                f"goes back through normal classification.", parse_mode="Markdown",
-            )
-
-        elif action == "cancel":
-            await query.edit_message_reply_markup(reply_markup=self._rule_keyboard(rule_id))
 
     async def monthly_expenses_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
         try:
@@ -695,7 +551,7 @@ class TelegramAgent:
             await self._safe_send_message(update, markdown_report)
         except Exception as e:
             logger.error(f"Failed compiling monthly breakdown: {e}", exc_info=True)
-            await self._safe_send_message(update, f"❌ *Summary Error*: `{self._escape_markdown(str(e))}`")
+            await self._safe_send_message(update, f"❌ *Summary Error*: `{self._code_safe(str(e))}`")
 
     async def yearly_expenses_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
         try:
@@ -731,7 +587,7 @@ class TelegramAgent:
             await self._safe_send_message(update, "\n".join(lines))
         except Exception as e:
             logger.error(f"Failed compiling yearly breakdown: {e}", exc_info=True)
-            await self._safe_send_message(update, f"❌ *Summary Error*: `{self._escape_markdown(str(e))}`")
+            await self._safe_send_message(update, f"❌ *Summary Error*: `{self._code_safe(str(e))}`")
 
     async def error_handler(self, update: object, context: ContextTypes.DEFAULT_TYPE):
             """Globally intercept errors happening inside the PTB framework."""

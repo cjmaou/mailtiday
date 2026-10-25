@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+from __future__ import annotations
 # rebuild_bank_prompts.py
 import sys
 import os

@@ -1,3 +1,4 @@
+from __future__ import annotations
 # scripts/load_prompts_complete.py
 """
 Complete script to load prompts from file with verification.

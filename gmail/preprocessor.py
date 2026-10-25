@@ -1,3 +1,4 @@
+from __future__ import annotations
 # gmail_agent/gmail/preprocessor.py
 
 import re

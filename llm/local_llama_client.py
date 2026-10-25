@@ -1,3 +1,4 @@
+from __future__ import annotations
 """Local LLM client using llama-cpp-python with optimized settings."""
 
 import logging

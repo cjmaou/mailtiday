@@ -1,3 +1,4 @@
+from __future__ import annotations
 # ai_agent/agents/gmail/state.py
 """State definitions for Gmail processing graph."""
 from typing import Any, Dict, List, TypedDict

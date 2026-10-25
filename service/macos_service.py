@@ -1,3 +1,4 @@
+from __future__ import annotations
 # service/macos_service.py
 """
 macOS launchd service installation.

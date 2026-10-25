@@ -1,3 +1,4 @@
+from __future__ import annotations
 # ai_agent/utils/billing_period.py
 
 import re

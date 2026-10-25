@@ -1,3 +1,4 @@
+from __future__ import annotations
 # ai_agent/gmail/recovery.py
 """
 Crash recovery system for Gmail agent.

@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+from __future__ import annotations
 # ============================================================
 # Script: show_prompts.py
 # Location: ai_agent/scripts/show_prompts.py

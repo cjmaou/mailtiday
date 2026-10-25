@@ -1,3 +1,4 @@
+from __future__ import annotations
 # gmail/generate.py - Reusing first-pass extraction values securely
 
 import logging

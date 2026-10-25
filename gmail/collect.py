@@ -1,3 +1,4 @@
+from __future__ import annotations
 # ai_agent/gmail/collect.py
 """Collect results and mark emails as processed."""
 

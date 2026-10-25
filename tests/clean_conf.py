@@ -1,3 +1,4 @@
+from __future__ import annotations
 # cleanup_config.py
 import os
 import re

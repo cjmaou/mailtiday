@@ -1,3 +1,4 @@
+from __future__ import annotations
 # scripts/test_llm_resp.py
 """
 Test the LLM response directly using the actual LLM client.

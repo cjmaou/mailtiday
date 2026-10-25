@@ -1,3 +1,4 @@
+from __future__ import annotations
 # gmail/account_manager.py
 
 import json

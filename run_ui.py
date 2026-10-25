@@ -1,4 +1,5 @@
 #!/usr/bin/env python
+from __future__ import annotations
 """Run the UI server (optional, on-demand)."""
 
 import sys

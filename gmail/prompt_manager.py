@@ -1,3 +1,4 @@
+from __future__ import annotations
 # gmail/prompt_manager.py
 
 import os

@@ -1,3 +1,4 @@
+from __future__ import annotations
 # ai_agent/gmail/cache_sender.py
 """
 Sender importance cache.

@@ -1,3 +1,4 @@
+from __future__ import annotations
 # scripts/prompt_quick_update.py
 """
 Quick update prompts from a text file.

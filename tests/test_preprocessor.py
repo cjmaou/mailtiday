@@ -1,3 +1,4 @@
+from __future__ import annotations
 # gmail_agent/tests/test_preprocessor.py
 
 import os

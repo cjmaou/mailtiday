@@ -1,3 +1,4 @@
+from __future__ import annotations
 """Test bootstrap: isolate HOME (gmail.* writes caches under ~/.gmail_agent at import
 time), put the project root on sys.path and stub langgraph if it isn't installed."""
 import os

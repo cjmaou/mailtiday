@@ -1,3 +1,4 @@
+from __future__ import annotations
 # ai_agent/tests/test_enhanced_agent.py
 #!/usr/bin/env python
 """Test script for EnhancedMasterOrchestrator"""

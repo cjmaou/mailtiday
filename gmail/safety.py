@@ -1,3 +1,4 @@
+from __future__ import annotations
 # gmail/safety.py
 """
 Hard safety policy: some mail must NEVER be auto-marked read, no matter what

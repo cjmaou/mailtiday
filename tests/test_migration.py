@@ -1,3 +1,4 @@
+from __future__ import annotations
 """Migration script: dry-run writes nothing, --apply patches both files idempotently."""
 import os
 import sys

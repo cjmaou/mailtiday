@@ -1,3 +1,4 @@
+from __future__ import annotations
 # ai_agent/agents/gmail/unimportant.py
 
 """Mark marketing/unimportant emails as read (keep in inbox, just mark read)."""

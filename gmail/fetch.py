@@ -1,3 +1,4 @@
+from __future__ import annotations
 # ai_agent/gmail/fetch.py
 """Fetch unread emails from Gmail."""
 

@@ -1,3 +1,4 @@
+from __future__ import annotations
 # scripts/prompt_update.py
 """
 Manually update encrypted prompts and examples.

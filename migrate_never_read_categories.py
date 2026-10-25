@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+from __future__ import annotations
 """
 One-off migration: bring an EXISTING encrypted config up to the never-auto-READ policy.
 

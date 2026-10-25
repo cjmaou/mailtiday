@@ -1,3 +1,4 @@
+from __future__ import annotations
 # ai_agent/learning/rule_builder.py
 """
 Turns "here's an email, it's category X, action Y" (as taught by a user via

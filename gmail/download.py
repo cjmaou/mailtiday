@@ -1,3 +1,4 @@
+from __future__ import annotations
 # ai_agent/agents/gmail/download.py
 """Download attachments from vendor receipt emails."""
 import logging

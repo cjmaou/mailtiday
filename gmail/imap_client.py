@@ -1,3 +1,4 @@
+from __future__ import annotations
 # gmail/imap_client.py - explicit-mutation-only IMAP client (fetch_unread is
 # read-only via BODY.PEEK; mark_as_read/unread are deliberate, explicit state
 # changes performed only when the caller asks for them)

@@ -1,3 +1,4 @@
+from __future__ import annotations
 """Regression tests for the never-auto-READ policy (gmail/safety.py and its call sites).
 
 The three senders from the original bug report are used throughout:

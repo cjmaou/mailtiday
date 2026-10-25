@@ -1,3 +1,4 @@
+from __future__ import annotations
 # utils/secrets_vault.py
 #
 # Loads sensitive credentials (Gmail app passwords, Telegram bot token,

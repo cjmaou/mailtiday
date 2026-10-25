@@ -1,3 +1,4 @@
+from __future__ import annotations
 # ai_agent/learning/user_rule_store.py
 """
 User-assisted self-learning: explicit rules taught by the user via the

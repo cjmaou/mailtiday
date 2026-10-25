@@ -1,3 +1,4 @@
+from __future__ import annotations
 """
 UI Server - FastAPI backend for the learning UI.
 All configuration comes from .env via settings.py

@@ -1,3 +1,4 @@
+from __future__ import annotations
 # utils/scheduler.py
 """Scheduler utilities."""
 

@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+from __future__ import annotations
 # scripts/encrypt_category.py
 """Initialize encrypted configuration files using ENCRYPTION_KEY from the Vault."""
 

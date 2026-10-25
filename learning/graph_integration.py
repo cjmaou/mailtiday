@@ -1,3 +1,4 @@
+from __future__ import annotations
 # ai_agent/learning/graph_integration.py
 """
 Adapter between UserRuleStore and the existing classify graph.

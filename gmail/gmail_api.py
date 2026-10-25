@@ -1,3 +1,4 @@
+from __future__ import annotations
 # ai_agent/gmail/gmail_api.py
 """Gmail API wrapper for IMAP client."""
 

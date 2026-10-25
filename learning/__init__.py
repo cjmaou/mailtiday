@@ -1,3 +1,4 @@
+from __future__ import annotations
 # ai_agent/learning/__init__.py
 """
 User-assisted self-learning for the Gmail agent.

@@ -1,3 +1,4 @@
+from __future__ import annotations
 """
 CacheManager - Unified facade for all caches.
 

@@ -1,3 +1,4 @@
+from __future__ import annotations
 # gmail/__init__.py
 """
 Gmail package — all Gmail functionality in one place.

@@ -1,3 +1,4 @@
+from __future__ import annotations
 # gmail/log_filter.py
 """Global logging filter to mask personal data in all log messages."""
 

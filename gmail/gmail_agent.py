@@ -1,3 +1,4 @@
+from __future__ import annotations
 # ai_agent/agents/gmail_agent.py
 import os
 import json
