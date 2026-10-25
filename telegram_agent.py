@@ -3,17 +3,42 @@ from __future__ import annotations
 
 import logging
 import asyncio
+import functools
 import os
 import re
 from datetime import datetime
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
-from telegram.ext import Application, CommandHandler, MessageHandler, CallbackQueryHandler, filters, ContextTypes
+from telegram.ext import (
+    Application, CommandHandler, MessageHandler, CallbackQueryHandler,
+    TypeHandler, filters, ContextTypes,
+)
 
 from gmail.expense_summary import build_summary, format_for_telegram
 from gmail.review_queue import ReviewQueue, _resolve_action_for_category
 from learning.user_rule_store import get_user_rule_store
 
 logger = logging.getLogger(__name__)
+
+
+def _guarded(label: str):
+    """Decorator for command handlers: authorizes the caller and guarantees that
+    any exception is logged with a traceback AND reported back to the chat.
+    Without this, an exception in a handler only reaches error_handler, so the
+    user just sees the bot "not responding"."""
+    def decorator(fn):
+        @functools.wraps(fn)
+        async def wrapper(self, update, context):
+            if not self._is_authorized(update):
+                return
+            try:
+                await fn(self, update, context)
+            except Exception as e:
+                logger.error(f"{label} handler failed: {e}", exc_info=True)
+                await self._safe_send_message(
+                    update, f"❌ *{label} failed*: `{self._code_safe(str(e))}`"
+                )
+        return wrapper
+    return decorator
 
 
 class TelegramAgent:
@@ -52,6 +77,10 @@ class TelegramAgent:
 
     def setup_handlers(self):
         """Register conversation command routes."""
+        # Diagnostic tap: runs in its own group so it never consumes an update.
+        # One log line per incoming update shows whether Telegram is delivering it.
+        self.application.add_handler(TypeHandler(Update, self._log_incoming_update), group=-1)
+
         self.application.add_handler(CommandHandler("start", self.start_command))
         self.application.add_handler(CommandHandler("help", self.start_command))
         
@@ -67,15 +96,33 @@ class TelegramAgent:
             filters.TEXT & (~filters.COMMAND), 
             self.handle_natural_text_commands
         ))
+        # Registered last: only fires when no CommandHandler above matched.
+        self.application.add_handler(MessageHandler(filters.COMMAND, self.handle_unknown_command))
 
     def _is_authorized(self, update: Update) -> bool:
         """Enforce strict user matching using TELEGRAM_USER_ID configuration."""
         if not self.settings.telegram_user_id:
             return True
-        
-        user_id = str(update.effective_user.id)
-        config_id = str(self.settings.telegram_user_id).strip()
-        return user_id == config_id
+
+        user = update.effective_user
+        if user is None:
+            return False
+        allowed = str(user.id) == str(self.settings.telegram_user_id).strip()
+        if not allowed:
+            logger.warning(f"Rejected update {update.update_id} from unauthorized user id {user.id}")
+        return allowed
+
+    async def _log_incoming_update(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
+        msg = update.effective_message
+        text = getattr(msg, "text", None) or ""
+        if update.callback_query is not None:
+            shown = "callback:" + "|".join((update.callback_query.data or "").split("|")[:2])
+        elif text.startswith("/"):
+            shown = text.split()[0][:40]
+        else:
+            shown = f"<text len={len(text)}>"
+        user = update.effective_user
+        logger.info(f"📥 update={update.update_id} user={user.id if user else None} {shown}")
 
     def _escape_markdown(self, text: str) -> str:
         """Escape text for Telegram's legacy parse_mode="Markdown".
@@ -186,21 +233,45 @@ class TelegramAgent:
             chunks.append(current)
         return chunks
 
+    _TG_LIMIT = 4000  # Telegram hard limit is 4096 chars per message
+
+    @classmethod
+    def _split_for_telegram(cls, text: str) -> list:
+        if len(text) <= cls._TG_LIMIT:
+            return [text]
+        chunks, current = [], ""
+        for line in text.split("\n"):
+            while len(line) > cls._TG_LIMIT:  # pathological single line
+                if current:
+                    chunks.append(current)
+                    current = ""
+                chunks.append(line[:cls._TG_LIMIT])
+                line = line[cls._TG_LIMIT:]
+            if current and len(current) + len(line) + 1 > cls._TG_LIMIT:
+                chunks.append(current)
+                current = line
+            else:
+                current = f"{current}\n{line}" if current else line
+        if current:
+            chunks.append(current)
+        return chunks
+
     async def _safe_send_message(self, update: Update, text: str, parse_mode: str = "Markdown") -> bool:
-        try:
-            if update.message:
-                await update.message.reply_text(text, parse_mode=parse_mode)
-                return True
-        except Exception as e:
-            logger.error(f"Failed to transmit Telegram message packet: {e}")
-            # Fallback execution: Try transmitting as unformatted plain text to preserve system operations
+        message = update.effective_message
+        if message is None:
+            return False
+        ok = True
+        for chunk in self._split_for_telegram(text):
             try:
-                clean_text = self._to_plain_text(text)
-                await update.message.reply_text(clean_text, parse_mode=None)
-                return True
-            except Exception as fallback_err:
-                logger.error(f"Telegram critical transport failure: {fallback_err}")
-        return False
+                await message.reply_text(chunk, parse_mode=parse_mode)
+            except Exception as e:
+                logger.warning(f"Formatted send failed ({e}); retrying as plain text")
+                try:
+                    await message.reply_text(self._to_plain_text(chunk), parse_mode=None)
+                except Exception as fallback_err:
+                    logger.error(f"Telegram critical transport failure: {fallback_err}")
+                    ok = False
+        return ok
 
     async def start_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
         if not self._is_authorized(update):
@@ -217,23 +288,25 @@ class TelegramAgent:
         )
         await self._safe_send_message(update, welcome)
 
+    @_guarded("Text command")
     async def handle_natural_text_commands(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
         """Routes regular chat expressions matching your exact requirements."""
-        if not self._is_authorized(update):
-            return
-            
-        text = update.message.text.lower().strip().replace("  ", " ")
+        text = " ".join((update.message.text or "").lower().split())  # collapse all whitespace
         if text == "check email":
             await self.check_email_command(update, context)
-        elif text == "check monthly expenses":
+        elif text in ("check monthly expenses", "check monthly expense"):
             await self.monthly_expenses_command(update, context)
-        elif text == "check yearly expense":
+        elif text in ("check yearly expenses", "check yearly expense"):
             await self.yearly_expenses_command(update, context)
         else:
             await self._safe_send_message(
-                update, 
+                update,
                 "❓ *Unknown instruction.*\nUse quick links: /check\\_email, /monthly\\_expenses, or /yearly\\_expenses"
             )
+
+    @_guarded("Command")
+    async def handle_unknown_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
+        await self._safe_send_message(update, "❓ *Unknown command.* Send /start to see what I can do.")
 
     async def check_email_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
         """Dispatcher: instantly acknowledges the request and spins off a background task."""
@@ -435,20 +508,24 @@ class TelegramAgent:
         return {"status": "unverified", "suggested": None,
                 "note": "no learned rule and low confidence - please confirm"}
 
+    @_guarded("Review")
     async def review_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
         """On-demand pull of everything currently flagged for review. Each item's
         category is re-verified first, and items that need an update are shown first
         with a one-tap update button when a better category is known."""
-        if not self._is_authorized(update):
-            return
 
-        pending = ReviewQueue.list_pending()
-        if not pending:
+        def _load():
+            # Blocking store/rule lookups run in a worker thread, same as the
+            # /check_email sweep, so they can never stall the bot's event loop.
+            pending = ReviewQueue.list_pending()
+            verified = [(entry, self._verify_category(entry)) for entry in pending]
+            verified.sort(key=lambda pair: self._VERDICT_ORDER[pair[1]["status"]])  # stable
+            return verified
+
+        verified = await asyncio.to_thread(_load)
+        if not verified:
             await self._safe_send_message(update, "✅ *Nothing needs review right now.*")
             return
-
-        verified = [(entry, self._verify_category(entry)) for entry in pending]
-        verified.sort(key=lambda pair: self._VERDICT_ORDER[pair[1]["status"]])  # stable
 
         n_update = sum(1 for _, v in verified if v["status"] == "update")
         n_unverified = sum(1 for _, v in verified if v["status"] == "unverified")
@@ -459,13 +536,20 @@ class TelegramAgent:
             f"🔄 {n_update} need a category update, ⚠️ {n_unverified} unverified, ✅ {n_ok} look correct:"
         )
 
+        message = update.effective_message
         for entry, verdict in verified[:10]:  # cap per invocation - avoid flooding the chat
-            message_id = entry["message_id"]
+            message_id = entry.get("message_id")
+            if not message_id:
+                logger.warning("Skipping review entry without message_id")
+                continue
             sender = self._escape_markdown(self._truncate(entry.get("sender", "Unknown"), 40))
             subject = self._escape_markdown(self._truncate(entry.get("subject", "No subject"), 60))
             category = self._escape_markdown(entry.get("primary_category", "UNKNOWN"))
             vendor = self._escape_markdown(entry.get("vendor", "") or "—")
-            amount = entry.get("amount", 0.0) or 0.0
+            try:
+                amount = float(entry.get("amount") or 0.0)
+            except (TypeError, ValueError):
+                amount = 0.0
             reason = self._escape_markdown(self._truncate(entry.get("reason", ""), 80))
             confidence = entry.get("confidence")
             conf_str = f"{confidence:.0%}" if isinstance(confidence, (int, float)) else "n/a"
@@ -486,13 +570,15 @@ class TelegramAgent:
                 f"💬 {reason}\n"
                 f"{verdict_line}"
             )
+            keyboard = self._review_item_keyboard(str(message_id), verdict["suggested"])
             try:
-                await update.message.reply_text(
-                    text, parse_mode="Markdown",
-                    reply_markup=self._review_item_keyboard(message_id, verdict["suggested"]),
-                )
+                await message.reply_text(text, parse_mode="Markdown", reply_markup=keyboard)
             except Exception as e:
-                logger.error(f"Failed to send review item {message_id}: {e}")
+                logger.warning(f"Review item {message_id} failed as Markdown ({e}); retrying as plain text")
+                try:
+                    await message.reply_text(self._to_plain_text(text), reply_markup=keyboard)
+                except Exception as e2:
+                    logger.error(f"Failed to send review item {message_id}: {e2}")
 
         remaining = len(verified) - 10
         if remaining > 0:
@@ -505,8 +591,8 @@ class TelegramAgent:
         if not query or not query.data:
             return
 
-        # Authorization: inline buttons don't go through _is_authorized's
-        # update.message path, so check the callback's own effective_user.
+        # Inline buttons don't go through _is_authorized's message path,
+        # so check the callback's own user.
         if self.settings.telegram_user_id:
             if str(query.from_user.id) != str(self.settings.telegram_user_id).strip():
                 await query.answer("Not authorized.", show_alert=True)
@@ -517,77 +603,85 @@ class TelegramAgent:
         parts = query.data.split("|")
         action = parts[1] if len(parts) > 1 else ""
         message_id = parts[2] if len(parts) > 2 else ""
+        # query.message.text is the *rendered* text (entities stripped), so it may
+        # contain raw _ * ` [ from sender/subject. Re-sending it with parse_mode
+        # Markdown can fail to parse, so the edits below are plain text.
+        base = getattr(query.message, "text", None) or ""
 
-        if action == "confirm":
-            ReviewQueue.resolve(message_id, resolved_by="telegram")
-            await query.edit_message_text(f"{query.message.text}\n\n✅ *Confirmed correct.*", parse_mode="Markdown")
+        try:
+            if action == "confirm":
+                await asyncio.to_thread(ReviewQueue.resolve, message_id, resolved_by="telegram")
+                await query.edit_message_text(f"{base}\n\n✅ Confirmed correct.")
 
-        elif action == "wrong":
-            await query.edit_message_reply_markup(reply_markup=self._category_choice_keyboard(message_id))
+            elif action == "wrong":
+                await query.edit_message_reply_markup(reply_markup=self._category_choice_keyboard(message_id))
 
-        elif action == "cat":
-            corrected_category = parts[3] if len(parts) > 3 else ""
-            ok = ReviewQueue.resolve(message_id, corrected_category=corrected_category, resolved_by="telegram")
-            if ok:
-                await query.edit_message_text(
-                    f"{query.message.text}\n\n✏️ *Corrected to {self._escape_markdown(corrected_category)}.* "
-                    f"Future emails from this sender will use this automatically.",
-                    parse_mode="Markdown",
+            elif action == "cat":
+                corrected_category = parts[3] if len(parts) > 3 else ""
+                ok = await asyncio.to_thread(
+                    ReviewQueue.resolve, message_id,
+                    corrected_category=corrected_category, resolved_by="telegram",
                 )
-            else:
-                await query.edit_message_text(
-                    f"{query.message.text}\n\n⚠️ *Could not apply correction - item no longer pending.*",
-                    parse_mode="Markdown",
-                )
+                if ok:
+                    await query.edit_message_text(
+                        f"{base}\n\n✏️ Corrected to {corrected_category}. "
+                        f"Future emails from this sender will use this automatically."
+                    )
+                else:
+                    await query.edit_message_text(
+                        f"{base}\n\n⚠️ Could not apply correction - item no longer pending."
+                    )
+        except Exception as e:
+            logger.error(f"Review callback '{query.data}' failed: {e}", exc_info=True)
+            try:
+                await query.message.reply_text(f"❌ Review action failed: {self._truncate(str(e), 200)}")
+            except Exception:
+                pass
 
+    @_guarded("Monthly expenses")
     async def monthly_expenses_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
-        try:
-            receipts_path = getattr(self.settings, "receipts_dir", None)
-            summary_data = build_summary(receipts_path)
-            markdown_report = format_for_telegram(summary_data, months=3)
-            
-            # Append navigation shortcut links to text payload responses with escaped markdown underscores
-            markdown_report += "\n\nQuick Shortcuts: /check\\_email | /monthly\\_expenses | /yearly\\_expenses"
-            await self._safe_send_message(update, markdown_report)
-        except Exception as e:
-            logger.error(f"Failed compiling monthly breakdown: {e}", exc_info=True)
-            await self._safe_send_message(update, f"❌ *Summary Error*: `{self._code_safe(str(e))}`")
+        receipts_path = getattr(self.settings, "receipts_dir", None)
 
+        def _build():
+            return format_for_telegram(build_summary(receipts_path), months=3)
+
+        markdown_report = await asyncio.to_thread(_build)
+        # Navigation shortcuts, with escaped markdown underscores
+        markdown_report += "\n\nQuick Shortcuts: /check\\_email | /monthly\\_expenses | /yearly\\_expenses"
+        await self._safe_send_message(update, markdown_report)
+
+    @_guarded("Yearly expenses")
     async def yearly_expenses_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
-        try:
-            receipts_path = getattr(self.settings, "receipts_dir", None)
-            summary_data = build_summary(receipts_path)
-            if summary_data["receipt_count"] == 0:
-                await self._safe_send_message(
-                    update, 
-                    "📊 *Yearly Expense Summary*\n\nNo receipt records discovered.\n\nQuick Shortcuts: /check\\_email"
-                )
-                return
+        receipts_path = getattr(self.settings, "receipts_dir", None)
+        summary_data = await asyncio.to_thread(build_summary, receipts_path)
+        if summary_data["receipt_count"] == 0:
+            await self._safe_send_message(
+                update,
+                "📊 *Yearly Expense Summary*\n\nNo receipt records discovered.\n\nQuick Shortcuts: /check\\_email"
+            )
+            return
 
-            current_year = str(datetime.now().year)
-            yearly_total = 0.0
-            category_breakdown = {}
+        current_year = str(datetime.now().year)
+        yearly_total = 0.0
+        category_breakdown = {}
 
-            for month_str, cats in summary_data.get("by_month_category", {}).items():
-                if month_str.startswith(current_year):
-                    for cat, amt in cats.items():
-                        category_breakdown[cat] = category_breakdown.get(cat, 0.0) + amt
-                        yearly_total += amt
+        for month_str, cats in summary_data.get("by_month_category", {}).items():
+            if month_str.startswith(current_year):
+                for cat, amt in cats.items():
+                    category_breakdown[cat] = category_breakdown.get(cat, 0.0) + amt
+                    yearly_total += amt
 
-            lines = [
-                f"📊 *Yearly Financial Summary ({current_year})*",
-                f"💰 Total Expensed: `${yearly_total:.2f}`\n",
-                "*Spending by Category:*"
-            ]
-            for cat, amt in sorted(category_breakdown.items(), key=lambda x: -x[1]):
-                escaped_cat = self._escape_markdown(str(cat))
-                lines.append(f"  • {escaped_cat}: `${amt:.2f}`")
+        lines = [
+            f"📊 *Yearly Financial Summary ({current_year})*",
+            f"💰 Total Expensed: `${yearly_total:.2f}`\n",
+            "*Spending by Category:*"
+        ]
+        for cat, amt in sorted(category_breakdown.items(), key=lambda x: -x[1]):
+            escaped_cat = self._escape_markdown(str(cat))
+            lines.append(f"  • {escaped_cat}: `${amt:.2f}`")
 
-            lines.append("\nQuick Shortcuts: /check\\_email | /monthly\\_expenses | /yearly\\_expenses")
-            await self._safe_send_message(update, "\n".join(lines))
-        except Exception as e:
-            logger.error(f"Failed compiling yearly breakdown: {e}", exc_info=True)
-            await self._safe_send_message(update, f"❌ *Summary Error*: `{self._code_safe(str(e))}`")
+        lines.append("\nQuick Shortcuts: /check\\_email | /monthly\\_expenses | /yearly\\_expenses")
+        await self._safe_send_message(update, "\n".join(lines))
 
     async def error_handler(self, update: object, context: ContextTypes.DEFAULT_TYPE):
             """Globally intercept errors happening inside the PTB framework."""
