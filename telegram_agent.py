@@ -6,7 +6,8 @@ import asyncio
 import functools
 import os
 import re
-from datetime import datetime
+from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import (
     Application, CommandHandler, MessageHandler, CallbackQueryHandler,
@@ -52,8 +53,10 @@ class TelegramAgent:
         self._setup_application()
         # Track background tasks firmly to prevent silent garbage collection mid-execution
         self._background_tasks = set()
-        # Guards against overlapping /check_email sweeps (concurrent_updates is on)
+        # Guards against overlapping /email sweeps (concurrent_updates is on)
         self._sweep_running = False
+        # chat_id -> {'cards': [...], 'next': int} for the 'show next batch' button
+        self._card_backlog = {}
         logger.info("TelegramAgent initialized successfully")
 
     def _setup_application(self):
@@ -85,11 +88,11 @@ class TelegramAgent:
         self.application.add_handler(CommandHandler("help", self.start_command))
         
         # Clickable Explicit Slash Commands
-        self.application.add_handler(CommandHandler(["check_email", "checkemail", "check"], self.check_email_command))
+        # /email is the single entry point: sweep, then review. The old names stay as aliases.
+        self.application.add_handler(CommandHandler(["email", "check_email", "checkemail", "check"], self.email_command))
         self.application.add_handler(CommandHandler("monthly_expenses", self.monthly_expenses_command))
         self.application.add_handler(CommandHandler("yearly_expenses", self.yearly_expenses_command))
-        self.application.add_handler(CommandHandler("review", self.review_command))
-        self.application.add_handler(CallbackQueryHandler(self.handle_review_callback, pattern=r"^rv\|"))
+        self.application.add_handler(CallbackQueryHandler(self.handle_review_callback, pattern=r"^(rv|em)\|"))
         
         # Text Command Bindings (handles natural text queries backward-compatibility)
         self.application.add_handler(MessageHandler(
@@ -280,10 +283,10 @@ class TelegramAgent:
         welcome = (
             "🤖 *Gmail Agent Dashboard Started*\n\n"
             "Tap any quick action command below directly:\n"
-            "🔹 /check\\_email — Sweep mailbox & process items\n"
+            "🔹 /email — Sweep mailbox, then confirm or fix each email's category\n"
             "🔹 /monthly\\_expenses — View 3-month expense reports\n"
             "🔹 /yearly\\_expenses — View current year summary\n"
-            "🔹 /review — Verify category & fix flagged emails\n\n"
+            "\n"
             "💡 _You can also still type 'check email' naturally if preferred._"
         )
         await self._safe_send_message(update, welcome)
@@ -293,7 +296,7 @@ class TelegramAgent:
         """Routes regular chat expressions matching your exact requirements."""
         text = " ".join((update.message.text or "").lower().split())  # collapse all whitespace
         if text == "check email":
-            await self.check_email_command(update, context)
+            await self.email_command(update, context)
         elif text in ("check monthly expenses", "check monthly expense"):
             await self.monthly_expenses_command(update, context)
         elif text in ("check yearly expenses", "check yearly expense"):
@@ -301,17 +304,18 @@ class TelegramAgent:
         else:
             await self._safe_send_message(
                 update,
-                "❓ *Unknown instruction.*\nUse quick links: /check\\_email, /monthly\\_expenses, or /yearly\\_expenses"
+                "❓ *Unknown instruction.*\nUse quick links: /email, /monthly\\_expenses, or /yearly\\_expenses"
             )
 
     @_guarded("Command")
     async def handle_unknown_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
         await self._safe_send_message(update, "❓ *Unknown command.* Send /start to see what I can do.")
 
-    async def check_email_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
-        """Dispatcher: instantly acknowledges the request and spins off a background task."""
-        if not self._is_authorized(update):
-            return
+    @_guarded("Email")
+    async def email_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
+        """/email: sweep the mailbox, then let the user confirm or correct the
+        category of every processed email (plus anything still pending from earlier
+        sweeps). Acknowledges instantly and does the work in a background task."""
 
         # "/check" is accepted as an alias for people typing "/check email"; anything
         # else after it is almost certainly a different request.
@@ -319,7 +323,7 @@ class TelegramAgent:
             cmd = update.message.text.split()[0].lstrip("/").split("@")[0].lower()
             args = [a.lower() for a in (context.args or [])]
             if cmd == "check" and args not in ([], ["email"]):
-                await self._safe_send_message(update, "❓ Did you mean /check\\_email ?")
+                await self._safe_send_message(update, "❓ Did you mean /email ?")
                 return
 
         manager = self.gmail_manager or getattr(self.master_agent, 'gmail_manager', None)
@@ -336,7 +340,7 @@ class TelegramAgent:
         self._sweep_running = True
 
         try:
-            await self._safe_send_message(update, "🔎 *Initiating fresh Gmail mailbox sweep scan in background...*")
+            await self._safe_send_message(update, "🔎 *Sweeping your mailbox - results and review cards will follow...*")
             task = asyncio.create_task(self._run_background_email_sweep(update, manager))
         except Exception:
             self._sweep_running = False
@@ -347,7 +351,7 @@ class TelegramAgent:
         task.add_done_callback(self._background_tasks.discard)
 
     async def _run_background_email_sweep(self, update: Update, manager):
-        """Worker: runs the sweep regardless of duration, reporting back when finished."""
+        """Worker: sweep, summarize, then present one review card per email."""
         try:
             # Heavy synchronous work runs off the event loop
             result = await asyncio.to_thread(manager.process_all, 50)
@@ -359,22 +363,26 @@ class TelegramAgent:
             expenses_total = result.get('expenses_total') or 0.0
             processed_emails = result.get('processed_emails') or []
 
-            summary = (
+            await self._safe_send_message(
+                update,
                 f"✅ *Mail Check Complete!*\n\n"
                 f"• Emails Scanned: `{scanned}`\n"
                 f"• Receipts Saved: `{receipts_saved}`\n"
-                f"• Expenses Added: `${expenses_total:.2f}`\n"
+                f"• Expenses Added: `${expenses_total:.2f}`\n\n"
+                f"Quick Shortcuts: /email | /monthly\\_expenses | /yearly\\_expenses"
             )
-            await self._safe_send_message(update, summary)
 
-            # Per-email breakdown (who / what / why) as follow-up messages
-            for chunk in self._build_email_detail_report(processed_emails):
-                await self._safe_send_message(update, chunk)
-
-            await self._safe_send_message(
-                update,
-                "Quick Shortcuts: /check\\_email | /monthly\\_expenses | /yearly\\_expenses | /review"
-            )
+            cards = await asyncio.to_thread(self._collect_cards, processed_emails)
+            if cards:
+                await self._safe_send_message(
+                    update,
+                    f"📋 *{len(cards)} email(s) to confirm*, newest first - same order as your inbox.\n"
+                    f"Showing the latest {min(self._CARDS_PER_BATCH, len(cards))} now; "
+                    f"tap ✅ to confirm or ✏️ to pick the right category:"
+                )
+                await self._present_cards(update.effective_message, cards)
+            else:
+                await self._safe_send_message(update, "📭 *No emails to confirm right now.*")
 
             await self._send_audio_summary(
                 update,
@@ -508,85 +516,180 @@ class TelegramAgent:
         return {"status": "unverified", "suggested": None,
                 "note": "no learned rule and low confidence - please confirm"}
 
-    @_guarded("Review")
-    async def review_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
-        """On-demand pull of everything currently flagged for review. Each item's
-        category is re-verified first, and items that need an update are shown first
-        with a one-tap update button when a better category is known."""
+    # ─── PER-EMAIL CONFIRMATION CARDS (used by /email) ──────────────────────
+    _CARDS_PER_BATCH = 5  # cards shown before asking whether to continue (set to 1 for strictly one-at-a-time)
+    _DATE_KEYS = ("date", "received_at", "received", "internal_date", "timestamp", "datetime", "sent_at")
+    _MESSAGE_ID_KEYS = ("message_id", "id", "msg_id", "gmail_id")
 
-        def _load():
-            # Blocking store/rule lookups run in a worker thread, same as the
-            # /check_email sweep, so they can never stall the bot's event loop.
-            pending = ReviewQueue.list_pending()
-            verified = [(entry, self._verify_category(entry)) for entry in pending]
-            verified.sort(key=lambda pair: self._VERDICT_ORDER[pair[1]["status"]])  # stable
-            return verified
-
-        verified = await asyncio.to_thread(_load)
-        if not verified:
-            await self._safe_send_message(update, "✅ *Nothing needs review right now.*")
-            return
-
-        n_update = sum(1 for _, v in verified if v["status"] == "update")
-        n_unverified = sum(1 for _, v in verified if v["status"] == "unverified")
-        n_ok = len(verified) - n_update - n_unverified
-        await self._safe_send_message(
-            update,
-            f"📋 *{len(verified)} item(s) need review* — "
-            f"🔄 {n_update} need a category update, ⚠️ {n_unverified} unverified, ✅ {n_ok} look correct:"
-        )
-
-        message = update.effective_message
-        for entry, verdict in verified[:10]:  # cap per invocation - avoid flooding the chat
-            message_id = entry.get("message_id")
-            if not message_id:
-                logger.warning("Skipping review entry without message_id")
-                continue
-            sender = self._escape_markdown(self._truncate(entry.get("sender", "Unknown"), 40))
-            subject = self._escape_markdown(self._truncate(entry.get("subject", "No subject"), 60))
-            category = self._escape_markdown(entry.get("primary_category", "UNKNOWN"))
-            vendor = self._escape_markdown(entry.get("vendor", "") or "—")
-            try:
-                amount = float(entry.get("amount") or 0.0)
-            except (TypeError, ValueError):
-                amount = 0.0
-            reason = self._escape_markdown(self._truncate(entry.get("reason", ""), 80))
-            confidence = entry.get("confidence")
-            conf_str = f"{confidence:.0%}" if isinstance(confidence, (int, float)) else "n/a"
-
-            note = self._escape_markdown(verdict["note"])
-            if verdict["status"] == "update":
-                verdict_line = f"🔄 *Update needed:* {note}"
-            elif verdict["status"] == "ok":
-                verdict_line = f"✅ *No update needed:* {note}"
+    @staticmethod
+    def _parse_timestamp(value):
+        """Best-effort conversion of an email date (datetime, epoch s/ms, ISO or RFC 2822
+        string) to a UTC epoch float. Returns None when it can't be read."""
+        if value is None or value == "":
+            return None
+        try:
+            if isinstance(value, datetime):
+                dt = value
             else:
-                verdict_line = f"⚠️ *Unverified:* {note}"
+                if isinstance(value, str):
+                    value = value.strip()
+                    if value.isdigit():
+                        value = int(value)
+                if isinstance(value, (int, float)):
+                    return float(value) / 1000.0 if value > 1e11 else float(value)  # epoch ms vs s
+                try:
+                    dt = datetime.fromisoformat(value.replace("Z", "+00:00"))
+                except ValueError:
+                    dt = parsedate_to_datetime(value)  # e.g. "Sat, 24 Oct 2026 09:15:00 -0600"
+            if dt.tzinfo is None:
+                dt = dt.replace(tzinfo=timezone.utc)
+            return dt.timestamp()
+        except Exception:
+            return None
 
-            text = (
-                f"👤 {sender}\n"
-                f"✉️ {subject}\n"
-                f"🏷 {category} | 💵 ${amount:.2f} | {vendor}\n"
-                f"📊 confidence: {conf_str}\n"
-                f"💬 {reason}\n"
-                f"{verdict_line}"
+    def _normalize_card(self, item: dict, origin: str) -> dict:
+        """Maps either a sweep result row or a ReviewQueue entry onto one card shape."""
+        message_id = next((str(item[k]) for k in self._MESSAGE_ID_KEYS if item.get(k)), "")
+        try:
+            amount = float(item.get("amount") or 0.0)
+        except (TypeError, ValueError):
+            amount = 0.0
+        return {
+            "message_id": message_id,
+            "origin": origin,
+            "ts": next((t for t in (self._parse_timestamp(item.get(k)) for k in self._DATE_KEYS) if t is not None), None),
+            "sender": item.get("sender") or "Unknown",
+            "subject": item.get("subject") or "No subject",
+            "primary_category": item.get("primary_category") or item.get("category") or "UNKNOWN",
+            "vendor": item.get("vendor") or "",
+            "amount": amount,
+            "reason": item.get("reason") or "",
+            "confidence": item.get("confidence"),
+            "action": item.get("action") or "",
+            "body": item.get("body") or "",
+        }
+
+    def _collect_cards(self, processed_emails: list) -> list:
+        """Blocking (runs in a worker thread). Every email processed in this sweep,
+        plus items still pending from earlier sweeps, de-duplicated by message id,
+        each category re-verified, newest email first."""
+        cards, seen = [], set()
+        for item in processed_emails or []:
+            card = self._normalize_card(item, "sweep")
+            if card["message_id"]:
+                seen.add(card["message_id"])
+            cards.append(card)
+
+        try:
+            for item in ReviewQueue.list_pending():
+                card = self._normalize_card(item, "earlier")
+                if card["message_id"] and card["message_id"] in seen:
+                    continue
+                cards.append(card)
+        except Exception as e:
+            logger.warning(f"Could not load earlier pending reviews: {e}")
+
+        for card in cards:
+            card["verdict"] = self._verify_category(card)
+
+        # Same order as the Gmail inbox: newest first. No importance ranking - the
+        # verdict is shown on each card but never changes where the card appears.
+        if any(c["ts"] is not None for c in cards):
+            cards.sort(key=lambda c: c["ts"] if c["ts"] is not None else float("-inf"), reverse=True)
+        else:
+            logger.warning(
+                "No date field found on processed emails (looked for %s); showing them in the "
+                "order process_all returned them.", ", ".join(self._DATE_KEYS))
+        return cards
+
+    def _card_text(self, card: dict, number: int, total: int) -> str:
+        verdict = card["verdict"]
+        sender = self._escape_markdown(self._truncate(card["sender"], 40))
+        subject = self._escape_markdown(self._truncate(card["subject"], 60))
+        category = self._escape_markdown(card["primary_category"])
+        vendor = self._escape_markdown(card["vendor"] or "—")
+        reason = self._escape_markdown(self._truncate(card["reason"], 80))
+        confidence = card["confidence"]
+        conf_str = f"{confidence:.0%}" if isinstance(confidence, (int, float)) else "n/a"
+        note = self._escape_markdown(verdict["note"])
+
+        if verdict["status"] == "update":
+            verdict_line = f"🔄 *Update needed:* {note}"
+        elif verdict["status"] == "ok":
+            verdict_line = f"✅ *No update needed:* {note}"
+        else:
+            verdict_line = f"⚠️ *Unverified:* {note}"
+
+        lines = [
+            f"*{number}/{total}* 👤 {sender}" + (" · 🕘 earlier" if card["origin"] == "earlier" else ""),
+            f"✉️ {subject}",
+            f"🏷 {category} | 💵 ${card['amount']:.2f} | {vendor}",
+            f"📊 confidence: {conf_str}",
+        ]
+        if card["action"]:
+            lines.append(f"⚙️ action taken: {self._escape_markdown(str(card['action']))}")
+        if reason:
+            lines.append(f"💬 {reason}")
+        lines.append(verdict_line)
+        if not card["message_id"]:
+            lines.append("ℹ️ _No message id - this one can't be corrected from Telegram._")
+        return "\n".join(lines)
+
+    async def _present_cards(self, message, cards: list):
+        """Stores the full list for this chat and sends the first batch."""
+        self._card_backlog[message.chat_id] = {"cards": cards, "next": 0}
+        await self._send_next_batch(message)
+
+    async def _send_next_batch(self, message):
+        state = self._card_backlog.get(message.chat_id)
+        if not state:
+            return
+        cards, start = state["cards"], state["next"]
+        end = min(start + self._CARDS_PER_BATCH, len(cards))
+        state["next"] = end  # claim the batch before awaiting, so a double-tap can't resend it
+
+        for number in range(start, end):
+            card = cards[number]
+            text = self._card_text(card, number + 1, len(cards))
+            keyboard = (
+                self._review_item_keyboard(card["message_id"], card["verdict"]["suggested"])
+                if card["message_id"] else None
             )
-            keyboard = self._review_item_keyboard(str(message_id), verdict["suggested"])
             try:
                 await message.reply_text(text, parse_mode="Markdown", reply_markup=keyboard)
             except Exception as e:
-                logger.warning(f"Review item {message_id} failed as Markdown ({e}); retrying as plain text")
+                logger.warning(f"Card {card['message_id'] or number} failed as Markdown ({e}); retrying as plain text")
                 try:
                     await message.reply_text(self._to_plain_text(text), reply_markup=keyboard)
                 except Exception as e2:
-                    logger.error(f"Failed to send review item {message_id}: {e2}")
+                    logger.error(f"Failed to send review card {card['message_id'] or number}: {e2}")
 
-        remaining = len(verified) - 10
+        remaining = len(cards) - end
         if remaining > 0:
-            await self._safe_send_message(update, f"…and {remaining} more. Run /review again to see the rest.")
+            more = InlineKeyboardMarkup([[InlineKeyboardButton(
+                f"▶️ Show next {min(self._CARDS_PER_BATCH, remaining)} ({remaining} left)",
+                callback_data="em|more",
+            )]])
+            await message.reply_text(f"…{remaining} more email(s) to confirm.", reply_markup=more)
+        else:
+            self._card_backlog.pop(message.chat_id, None)
+
+    async def _handle_more_cards(self, query):
+        message = query.message
+        try:
+            await query.edit_message_reply_markup(reply_markup=None)  # one tap per button
+        except Exception:
+            pass
+        if message is None:
+            return
+        if message.chat_id not in self._card_backlog:
+            await message.reply_text("⌛ That list has expired. Run /email again.")
+            return
+        await self._send_next_batch(message)
 
     async def handle_review_callback(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
-        """Handles taps on the /review inline buttons. callback_data shape:
-        'rv|confirm|<id>', 'rv|wrong|<id>', or 'rv|cat|<id>|<CATEGORY>'."""
+        """Handles taps on the /email card buttons. callback_data shape:
+        'em|more', 'rv|confirm|<id>', 'rv|wrong|<id>', or 'rv|cat|<id>|<CATEGORY>'."""
         query = update.callback_query
         if not query or not query.data:
             return
@@ -603,6 +706,13 @@ class TelegramAgent:
         parts = query.data.split("|")
         action = parts[1] if len(parts) > 1 else ""
         message_id = parts[2] if len(parts) > 2 else ""
+        if parts[0] == "em":
+            try:
+                await self._handle_more_cards(query)
+            except Exception as e:
+                logger.error(f"Show-more callback failed: {e}", exc_info=True)
+            return
+
         # query.message.text is the *rendered* text (entities stripped), so it may
         # contain raw _ * ` [ from sender/subject. Re-sending it with parse_mode
         # Markdown can fail to parse, so the edits below are plain text.
@@ -629,7 +739,7 @@ class TelegramAgent:
                     )
                 else:
                     await query.edit_message_text(
-                        f"{base}\n\n⚠️ Could not apply correction - item no longer pending."
+                        f"{base}\n\n⚠️ Could not save the correction - the item is not in the review queue or was already resolved."
                     )
         except Exception as e:
             logger.error(f"Review callback '{query.data}' failed: {e}", exc_info=True)
@@ -640,48 +750,55 @@ class TelegramAgent:
 
     @_guarded("Monthly expenses")
     async def monthly_expenses_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
-        receipts_path = getattr(self.settings, "receipts_dir", None)
+        try:
+            receipts_path = getattr(self.settings, "receipts_dir", None)
+            # Blocking file/summary work runs in a worker thread so it can't stall the bot's loop
+            summary_data = await asyncio.to_thread(build_summary, receipts_path)
+            markdown_report = format_for_telegram(summary_data, months=3)
 
-        def _build():
-            return format_for_telegram(build_summary(receipts_path), months=3)
-
-        markdown_report = await asyncio.to_thread(_build)
-        # Navigation shortcuts, with escaped markdown underscores
-        markdown_report += "\n\nQuick Shortcuts: /check\\_email | /monthly\\_expenses | /yearly\\_expenses"
-        await self._safe_send_message(update, markdown_report)
+            # Append navigation shortcut links to text payload responses with escaped markdown underscores
+            markdown_report += "\n\nQuick Shortcuts: /check\\_email | /monthly\\_expenses | /yearly\\_expenses"
+            await self._safe_send_message(update, markdown_report)
+        except Exception as e:
+            logger.error(f"Failed compiling monthly breakdown: {e}", exc_info=True)
+            await self._safe_send_message(update, f"❌ *Summary Error*: `{self._code_safe(str(e))}`")
 
     @_guarded("Yearly expenses")
     async def yearly_expenses_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
-        receipts_path = getattr(self.settings, "receipts_dir", None)
-        summary_data = await asyncio.to_thread(build_summary, receipts_path)
-        if summary_data["receipt_count"] == 0:
-            await self._safe_send_message(
-                update,
-                "📊 *Yearly Expense Summary*\n\nNo receipt records discovered.\n\nQuick Shortcuts: /check\\_email"
-            )
-            return
+        try:
+            receipts_path = getattr(self.settings, "receipts_dir", None)
+            summary_data = await asyncio.to_thread(build_summary, receipts_path)
+            if summary_data["receipt_count"] == 0:
+                await self._safe_send_message(
+                    update,
+                    "📊 *Yearly Expense Summary*\n\nNo receipt records discovered.\n\nQuick Shortcuts: /check\\_email"
+                )
+                return
 
-        current_year = str(datetime.now().year)
-        yearly_total = 0.0
-        category_breakdown = {}
+            current_year = str(datetime.now().year)
+            yearly_total = 0.0
+            category_breakdown = {}
 
-        for month_str, cats in summary_data.get("by_month_category", {}).items():
-            if month_str.startswith(current_year):
-                for cat, amt in cats.items():
-                    category_breakdown[cat] = category_breakdown.get(cat, 0.0) + amt
-                    yearly_total += amt
+            for month_str, cats in summary_data.get("by_month_category", {}).items():
+                if month_str.startswith(current_year):
+                    for cat, amt in cats.items():
+                        category_breakdown[cat] = category_breakdown.get(cat, 0.0) + amt
+                        yearly_total += amt
 
-        lines = [
-            f"📊 *Yearly Financial Summary ({current_year})*",
-            f"💰 Total Expensed: `${yearly_total:.2f}`\n",
-            "*Spending by Category:*"
-        ]
-        for cat, amt in sorted(category_breakdown.items(), key=lambda x: -x[1]):
-            escaped_cat = self._escape_markdown(str(cat))
-            lines.append(f"  • {escaped_cat}: `${amt:.2f}`")
+            lines = [
+                f"📊 *Yearly Financial Summary ({current_year})*",
+                f"💰 Total Expensed: `${yearly_total:.2f}`\n",
+                "*Spending by Category:*"
+            ]
+            for cat, amt in sorted(category_breakdown.items(), key=lambda x: -x[1]):
+                escaped_cat = self._escape_markdown(str(cat))
+                lines.append(f"  • {escaped_cat}: `${amt:.2f}`")
 
-        lines.append("\nQuick Shortcuts: /check\\_email | /monthly\\_expenses | /yearly\\_expenses")
-        await self._safe_send_message(update, "\n".join(lines))
+            lines.append("\nQuick Shortcuts: /check\\_email | /monthly\\_expenses | /yearly\\_expenses")
+            await self._safe_send_message(update, "\n".join(lines))
+        except Exception as e:
+            logger.error(f"Failed compiling yearly breakdown: {e}", exc_info=True)
+            await self._safe_send_message(update, f"❌ *Summary Error*: `{self._code_safe(str(e))}`")
 
     async def error_handler(self, update: object, context: ContextTypes.DEFAULT_TYPE):
             """Globally intercept errors happening inside the PTB framework."""
