@@ -99,13 +99,11 @@ def run_telegram_bot(settings, master_orchestrator):
     max_retry_delay = 60
     log = logging.getLogger(__name__)
 
-    # Bind one event loop permanently to this thread context
     loop = asyncio.new_event_loop()
     asyncio.set_event_loop(loop)
 
     while not _shutdown_requested:
         try:
-            # Re-instantiate TelegramAgent so all internal locks/events bind to current loop
             agent = TelegramAgent(settings, master_orchestrator)
             agent.gmail_manager = getattr(master_orchestrator, 'gmail_manager', None)
             loop.run_until_complete(agent.start())
