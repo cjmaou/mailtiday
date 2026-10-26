@@ -211,7 +211,6 @@ def setup_vault():
         ("Telegram bot token (leave blank to skip)", "TELEGRAM_BOT_TOKEN", True),
         ("Telegram user ID (leave blank to skip)", "TELEGRAM_USER_ID", False),
         ("Fernet encryption key (leave blank to auto-generate)", "ENCRYPTION_KEY", True),
-        ("Prompt-manager encryption key (leave blank to reuse ENCRYPTION_KEY)", "PROMPT_ENCRYPTION_KEY", True),
     ]
 
     for label, key, hidden in prompts:
@@ -226,8 +225,12 @@ def setup_vault():
         blob["ENCRYPTION_KEY"] = Fernet.generate_key().decode()
         print("Generated a new ENCRYPTION_KEY.")
 
-    if not blob.get("PROMPT_ENCRYPTION_KEY"):
-        blob["PROMPT_ENCRYPTION_KEY"] = blob["ENCRYPTION_KEY"]
+    # PROMPT_ENCRYPTION_KEY is retired: every encrypted file uses ENCRYPTION_KEY.
+    if "PROMPT_ENCRYPTION_KEY" in blob:
+        differed = blob["PROMPT_ENCRYPTION_KEY"] != blob["ENCRYPTION_KEY"]
+        del blob["PROMPT_ENCRYPTION_KEY"]
+        print("Removed the retired PROMPT_ENCRYPTION_KEY"
+              + (" (it differed from ENCRYPTION_KEY but was never read)." if differed else "."))
 
     try:
         keyring.set_password(SERVICE_NAME, VAULT_ENTRY, json.dumps(blob))
@@ -273,6 +276,29 @@ def show_vault(reveal: bool = False):
         )
 
 
+def remove_secret(name: str, force: bool = False):
+    """Delete one named secret from the vault blob, leaving everything else intact."""
+    if not _KEYRING_AVAILABLE or not _ensure_usable_backend():
+        print("❌ No usable keyring backend.")
+        return
+    if name == "ENCRYPTION_KEY" and not force:
+        print("❌ Refusing to remove ENCRYPTION_KEY - your .enc files depend on it. Use --force if you really mean it.")
+        return
+    blob = dict(_load_vault_blob(force_reload=True))
+    if name not in blob:
+        print(f"Nothing to remove: {name} is not in the vault.")
+        return
+    del blob[name]
+    try:
+        keyring.set_password(SERVICE_NAME, VAULT_ENTRY, json.dumps(blob))
+    except Exception as e:
+        print(f"❌ Failed to write to the vault: {e}")
+        return
+    global _cache
+    _cache = blob
+    print(f"🗑️ Removed {name} from the vault ({len(blob)} credential(s) remain).")
+
+
 def clear_vault():
     """Remove the stored credential blob from the OS vault entirely."""
     if not _KEYRING_AVAILABLE:
@@ -292,6 +318,8 @@ if __name__ == "__main__":
     args = sys.argv[1:]
     if args and args[0] == "setup":
         setup_vault()
+    elif args and args[0] == "remove" and len(args) > 1:
+        remove_secret(args[1], force="--force" in args)
     elif args and args[0] == "clear":
         clear_vault()
     elif args and args[0] == "show":
@@ -302,5 +330,6 @@ if __name__ == "__main__":
             "  python -m utils.secrets_vault setup            # add/update credentials\n"
             "  python -m utils.secrets_vault show              # list keys with masked values\n"
             "  python -m utils.secrets_vault show --reveal     # list keys with full values (your screen only)\n"
+            "  python -m utils.secrets_vault remove NAME       # delete one secret, keep the rest\n"
             "  python -m utils.secrets_vault clear             # remove all stored credentials"
         )

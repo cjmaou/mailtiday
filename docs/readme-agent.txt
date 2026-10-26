@@ -10,8 +10,23 @@ $ python mani.py
 the gmail_agent will not call gmail cloud directly, in stead, it use smtp the standard protocol to download your emails.the enduser owns all the data in your laptop.
 
 ---------------------------------------------------------------------------------------
-TASK: update categories.enc 
+TASK: update categories.enc , rotate encryption key
 ---------------------------------------------------------------------------------------
+python scripts/rotatekeyring.py  --apply
+ENCRYPTION_KEY is saved in keyring vault for each user
+---------------------------------------------------------------------------------------
+$ python -m utils.secrets_vault show
+Please enter password for encrypted keyring: 
+🔐 Vault contents (file EncryptedKeyring):
+
+  GMAIL_EMAIL = ny********************************om
+  GMAIL_APP_PASSWORD = ox***********************************dj
+  TELEGRAM_BOT_TOKEN = 87******************************************wE
+  TELEGRAM_USER_ID = 87******36
+  ENCRYPTION_KEY = II****************************************w=
+---------------------------------------------------------------------------------------
+
+
 summary: prompts are composed at runtime from config/categories.yaml and config/prompt_template.txt. prompt_new.txt has been updated and  renamed as prompt_template.txt
 step 1: update config/categories.yaml
 ## scripts/, not script/
@@ -30,7 +45,7 @@ step 4: in UI, create new RULE
 
 ###history command
 ### jumphost linux
-for i in {1..2}; do history -d $(history 1 | awk '{print $1}'); done && history
+for i in {1..5}; do history -d $(history 1 | awk '{print $1}'); done && history
 
 ### macbook, not working
 ###for i in {1..2}; do history -d -1; done && history -w && history
