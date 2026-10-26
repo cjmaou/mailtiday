@@ -12,9 +12,7 @@ import re
 from pathlib import Path
 from datetime import datetime
 from typing import Dict, Optional
-from dotenv import load_dotenv
-
-load_dotenv()
+from utils.env_loader import load_project_env  # noqa: F401
 
 logger = logging.getLogger(__name__)
 

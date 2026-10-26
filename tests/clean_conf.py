@@ -4,7 +4,7 @@ import os
 import re
 
 def clean_env():
-    env_path = ".env"
+    env_path = "config.env"
     if os.path.exists(env_path):
         with open(env_path, "r") as f:
             lines = f.readlines()
@@ -14,7 +14,7 @@ def clean_env():
         
         with open(env_path, "w") as f:
             f.writelines(new_lines)
-        print("✅ Removed LLM_CONTEXT_LENGTH from .env")
+        print("✅ Removed LLM_CONTEXT_LENGTH from config.env")
 
 def clean_python_files():
     # Scan files for any references to llm_context_length and remove/bypass them

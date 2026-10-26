@@ -14,6 +14,7 @@ from datetime import datetime
 from typing import Dict, Optional, List, Any
 from collections import defaultdict
 from cryptography.fernet import Fernet
+from pathlib import Path
 
 logger = logging.getLogger(__name__)
 
@@ -63,7 +64,10 @@ class PromptLearner:
     
     def _load_learning_data(self):
         """Load learning data from cache."""
-        learning_file = self.template_dir / os.getenv("GMAIL_LEARN_JSON", "learning_data.json")
+        
+        _cache_dir = Path.home() / ".gmail_agent" / "cache"
+        _cache_dir.mkdir(parents=True, exist_ok=True)
+        learning_file = _cache_dir / os.getenv("GMAIL_LEARN_JSON", "learning_data.json")
         if learning_file.exists():
             try:
                 with open(learning_file, 'r') as f:

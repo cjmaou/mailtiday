@@ -272,6 +272,29 @@ class UserRuleStore:
             self.cache_file.unlink()
         logger.info("User rule store cleared")
 
+    def get_default_action_for_category(self, category: str) -> Optional[str]:
+        """
+        Return the most recent user-confirmed action for a category.
+
+        Scans all rules matching the category, returns the action from the
+        most recently updated rule. Returns None if no matching rule exists
+        so the caller can fall through to the next resolution source
+        (categories.enc → hardcoded fallback).
+        """
+        category_upper = category.strip().upper()
+        matching = [
+            r for r in self.rules
+            if r.get("category", "").strip().upper() == category_upper
+        ]
+        if not matching:
+            return None
+        # Most recently updated rule wins
+        best = max(
+            matching,
+            key=lambda r: r.get("last_updated") or r.get("created") or "",
+        )
+        return best.get("action") or None
+
 
 def hash_email_for_audit(sender: str, subject: str, body: str) -> str:
     """
@@ -283,8 +306,10 @@ def hash_email_for_audit(sender: str, subject: str, body: str) -> str:
 
 
 # ─── Singleton, matching the convention in cache_pattern.py / cache_sender.py ──
+# invalidate_user_rule_store() MUST be called after every write so the
+# classifier picks up new rules immediately without a restart.
 
-_user_rule_store = None
+_user_rule_store: Optional[UserRuleStore] = None
 
 
 def get_user_rule_store() -> UserRuleStore:
@@ -292,3 +317,16 @@ def get_user_rule_store() -> UserRuleStore:
     if _user_rule_store is None:
         _user_rule_store = UserRuleStore()
     return _user_rule_store
+
+
+def invalidate_user_rule_store() -> None:
+    """
+    Discard the in-memory singleton so the next call to get_user_rule_store()
+    reloads from disk.
+
+    Call this after any write (add_rule, delete_rule) so the classifier
+    always sees the latest rules without a restart.
+    """
+    global _user_rule_store
+    _user_rule_store = None
+    logger.debug("🔄 UserRuleStore singleton invalidated — will reload on next access")

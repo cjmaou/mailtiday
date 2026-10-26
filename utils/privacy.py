@@ -5,7 +5,7 @@ import os
 import re
 import logging
 from typing import List, Tuple, Any, Dict, Optional, Union
-# Load the custom mask name from environment variables (.env)
+# Load the custom mask name from environment variables (config.env)
 CUSTOM_NAME = os.getenv("CUSTOM_MASK_NAME", "John Smith").strip()
 logger = logging.getLogger(__name__)
 
@@ -94,7 +94,7 @@ def mask_with_presidio(text: str) -> str:
     if not text:
         return text
     
-    # ✅ Dynamically mask custom name loaded from .env (case-insensitive)
+    # ✅ Dynamically mask custom name loaded from config.env (case-insensitive)
     if CUSTOM_NAME:
         # Escape any special regex characters in the custom name just in case
         escaped_name = re.escape(CUSTOM_NAME)

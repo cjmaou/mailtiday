@@ -201,7 +201,7 @@ Effective prompts need:
 ### Files Not in Git (Keep Local)
 
 - `prompts-license.env` - Your full prompts (IP)
-- `.env` - Configuration with encryption key
+- `config.env` - Configuration with encryption key
 - `*.enc` files - Machine-specific encrypted caches
 
 

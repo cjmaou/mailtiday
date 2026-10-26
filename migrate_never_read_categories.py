@@ -25,7 +25,7 @@ Usage (dry-run by default - nothing is written):
     python migrate_never_read_categories.py --config-dir path/to/config
 
 The key is read like the rest of the project: ENCRYPTION_KEY (or PROMPT_ENCRYPTION_KEY)
-from the secrets vault / environment / .env.
+from the secrets vault / environment / config.env.
 """
 import argparse
 import os
@@ -58,12 +58,12 @@ def load_key() -> bytes:
     try:
         from utils.secrets_vault import get_secret
     except Exception:
-        from dotenv import load_dotenv
-        load_dotenv()
+        from utils.env_loader import load_project_env
+        load_project_env()
         get_secret = lambda name, default=None: os.getenv(name, default)  # noqa: E731
     key = get_secret("ENCRYPTION_KEY") or get_secret("PROMPT_ENCRYPTION_KEY")
     if not key:
-        sys.exit("ERROR: no ENCRYPTION_KEY / PROMPT_ENCRYPTION_KEY found (vault, environment or .env).")
+        sys.exit("ERROR: no ENCRYPTION_KEY / PROMPT_ENCRYPTION_KEY found (vault, environment or config.env).")
     return key.encode() if isinstance(key, str) else key
 
 

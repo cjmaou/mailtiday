@@ -12,9 +12,7 @@ import logging
 from pathlib import Path
 from typing import Dict, Optional, List, Any, NamedTuple, Tuple
 from datetime import datetime
-from dotenv import load_dotenv
-
-load_dotenv()
+from utils.env_loader import load_project_env  # noqa: F401
 
 logger = logging.getLogger(__name__)
 

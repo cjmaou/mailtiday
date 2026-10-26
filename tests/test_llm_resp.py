@@ -42,8 +42,8 @@ def get_llm_client():
         # Try from dotenv
         if settings is None:
             try:
-                from dotenv import load_dotenv
-                load_dotenv()
+                from utils.env_loader import load_project_env
+                load_project_env()
                 
                 # Create minimal settings
                 class MinimalSettings:
@@ -59,7 +59,7 @@ def get_llm_client():
                         self.llm_model = os.getenv('LLM_MODEL', 'llama3.2')
                         self.llm_endpoint = os.getenv('LLM_ENDPOINT', 'http://localhost:11434/api/generate')
                 settings = MinimalSettings()
-                print("✅ Settings from .env")
+                print("✅ Settings from config.env")
             except:
                 pass
         
@@ -159,7 +159,7 @@ def test_llm_response():
         print("\n❌ Could not get LLM client")
         print("\n💡 Please check your setup:")
         print("   - Make sure master_orchestrator.py exists")
-        print("   - Make sure .env is configured")
+        print("   - Make sure config.env is configured")
         print("   - Or make sure Ollama is running: ollama serve")
         return
     

@@ -12,12 +12,14 @@ import sys
 from pathlib import Path
 from typing import Optional, Any
 
-from dotenv import load_dotenv
+from utils.env_loader import load_project_env
 
 from gmail.settings import get_settings
 from gmail.imap_client import get_imap_client
 from gmail.account_manager import GmailAccountManager
 from utils.llm_utils import LLMClient
+from utils.env_loader import load_project_env
+
 
 logger = logging.getLogger(__name__)
 
@@ -110,7 +112,7 @@ class AgentService:
         if self._initialized:
             return True
         
-        load_dotenv()
+        load_project_env()
         self.settings = get_settings()
         configure_logging(self.settings)
         

@@ -7,9 +7,7 @@ import logging
 from pathlib import Path
 from typing import Optional, Dict, Any
 from cryptography.fernet import Fernet
-from dotenv import load_dotenv
-
-load_dotenv()
+from utils.env_loader import load_project_env  # noqa: F401
 logger = logging.getLogger(__name__)
 
 

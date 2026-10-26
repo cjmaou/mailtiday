@@ -3,7 +3,7 @@ from __future__ import annotations
 #
 # Loads sensitive credentials (Gmail app passwords, Telegram bot token,
 # encryption keys, etc.) from the OS-native secure credential store instead
-# of a plaintext .env file:
+# of a plaintext config.env file:
 #   - Windows  -> Credential Manager (DPAPI-backed)
 #   - macOS    -> Keychain
 #   - Linux    -> Secret Service (GNOME Keyring / KWallet), via the
@@ -179,7 +179,7 @@ def get_secret(name: str, default: Optional[str] = None) -> Optional[str]:
     env_val = os.getenv(name)
     if env_val:
         logger.warning(
-            f"⚠️ {name} loaded from .env/environment, not the OS vault. "
+            f"⚠️ {name} loaded from config.env/environment, not the OS vault. "
             "Run `python -m utils.secrets_vault setup` to move it into the vault."
         )
         return env_val
@@ -238,7 +238,7 @@ def setup_vault():
     global _cache
     _cache = blob
     print(f"\n✅ Saved {len(blob)} credential(s) to the vault ({_backend_name()}).")
-    print("You can now remove these values from your .env file.")
+    print("You can now remove these values from your config.env file.")
 
 
 def _mask_value(value: str) -> str:

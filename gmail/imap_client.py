@@ -13,9 +13,7 @@ from email.header import decode_header
 from typing import Optional, Dict, List, Callable, Any
 
 from imapclient import IMAPClient
-from dotenv import load_dotenv
-
-load_dotenv()
+from utils.env_loader import load_project_env  # noqa: F401
 
 logger = logging.getLogger(__name__)
 
@@ -26,7 +24,7 @@ except ImportError:
     # rather than crash the whole client (with a loud warning so it's obvious
     # this fallback is happening).
     def get_secret(name: str, default: Optional[str] = None) -> Optional[str]:
-        logger.warning(f"⚠️ utils.secrets_vault unavailable - reading {name} from .env/environment instead of the OS vault")
+        logger.warning(f"⚠️ utils.secrets_vault unavailable - reading {name} from config.env/environment instead of the OS vault")
         return os.getenv(name, default)
 
 try:
@@ -581,7 +579,7 @@ class GmailIMAPClient:
 
 
 def get_all_imap_credentials() -> List[Dict[str, str]]:
-    """Parse one or more comma-separated Gmail accounts from .env.
+    """Parse one or more comma-separated Gmail accounts from config.env.
 
     GMAIL_EMAIL and GMAIL_APP_PASSWORD are matched positionally by comma-split
     order, e.g.:
@@ -590,7 +588,7 @@ def get_all_imap_credentials() -> List[Dict[str, str]]:
 
     The number of accounts actually used is capped by the current license
     tier (see LICENSE_TIER_MAX_ACCOUNTS) - extra accounts beyond the cap are
-    dropped with a warning, keeping the first N in .env order.
+    dropped with a warning, keeping the first N in config.env order.
     """
     emails_raw = get_secret("GMAIL_EMAIL", "") or ""
     passwords_raw = get_secret("GMAIL_APP_PASSWORD", "") or ""
@@ -600,7 +598,7 @@ def get_all_imap_credentials() -> List[Dict[str, str]]:
     passwords = [p.strip() for p in passwords_raw.split(",") if p.strip()]
 
     if not emails or not passwords:
-        logger.warning("⚠️ GMAIL_EMAIL or GMAIL_APP_PASSWORD not set in .env")
+        logger.warning("⚠️ GMAIL_EMAIL or GMAIL_APP_PASSWORD not set in config.env")
         return []
 
     if len(emails) != len(passwords):
@@ -616,9 +614,9 @@ def get_all_imap_credentials() -> List[Dict[str, str]]:
     if len(emails) > max_accounts:
         dropped = [mask_email(e) for e in emails[max_accounts:]]
         logger.warning(
-            f"⚠️ {len(emails)} Gmail account(s) configured in .env, but your current "
+            f"⚠️ {len(emails)} Gmail account(s) configured in config.env, but your current "
             f"license tier allows a maximum of {max_accounts}. Using the first "
-            f"{max_accounts} account(s) in .env order; ignoring: {', '.join(dropped)}"
+            f"{max_accounts} account(s) in config.env order; ignoring: {', '.join(dropped)}"
         )
         emails = emails[:max_accounts]
         passwords = passwords[:max_accounts]

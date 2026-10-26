@@ -18,17 +18,17 @@ LOG_LEVEL=your_log_level_here
 LOG_FILE=your_log_file.log
 
 # Telegram Configuration
-TELEGRAM_BOT_TOKEN=your_telegram_bot_token_here  # Set this in your environment variables or .env file
-TELEGRAM_USER_ID=your_telegram_user_id.env file  # Set this in your environment variables or .env file
+TELEGRAM_BOT_TOKEN=your_telegram_bot_token_here  # Set this in your environment variables or config.env file
+TELEGRAM_USER_ID=your_telegram_user_id           # Set this in your environment variables or config.env file
 
 
-# .env  (optional overrides)
+# config.env  (optional overrides)
 SCHEDULE_GMAIL_TIME=your_schedule_gmail_time_here
 SCHEDULE_EXPENSES_TIME=your_schedule_expenses_time_here
 SCHEDULE_NOTES_TIME=your_schedule_notes_time_here
 ###to be deleted, replace with license key derive encryption keys
 ENCRYPTION_KEY=your_encryption_key_here
-# .env - IMAP IDLE Configuration
+# config.env - IMAP IDLE Configuration
 # Remove Google Cloud credentials, use App Password
 
 # ─── IMAP IDLE Configuration ──────────────────────────────────────────────

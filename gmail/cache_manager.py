@@ -8,7 +8,7 @@ Manages:
 - UserRuleStore (user-defined rules)
 - ProcessedTracker (processed email tracker)
 
-Uses settings from settings.py and .env
+Uses settings from settings.py and config.env
 """
 
 import logging

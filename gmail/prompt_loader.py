@@ -8,7 +8,7 @@ import json
 import os
 from typing import Dict, List, Optional
 from pathlib import Path
-from dotenv import load_dotenv
+from utils.env_loader import load_project_env  # noqa: F401  (side-effect import)
 
 # ─── DEFAULT PROMPT (Fallback) ──────────────────────────────────────────────
 
@@ -160,28 +160,28 @@ def print_enc_and_prompts() -> None:
         print(f"   Current directory: {Path.cwd()}")
         print("   Using default prompts (built-in)")
     
-    # Check if .env exists (might be decrypted version)
+    # Check if config.env exists (might be decrypted version)
     env_path = None
     current_dir = Path.cwd()
     for parent in [current_dir] + list(current_dir.parents):
-        env_file = parent / '.env'
+        env_file = parent / 'config.env'
         if env_file.exists():
             env_path = str(env_file)
             break
     
     if env_path:
-        print(f"\n📄 Associated .env file: {env_path}")
+        print(f"\n📄 Associated config.env file: {env_path}")
     else:
-        print("\n📄 No associated .env file found")
+        print("\n📄 No associated config.env file found")
     
-    # Load from .env if exists (decrypted content)
+    # Load from config.env if exists (decrypted content)
     if env_path:
-        load_dotenv(env_path)
+        load_project_env()
         env_prompt = os.getenv('GMAIL_SYSTEM_PROMPT')
         env_examples = os.getenv('GMAIL_EXAMPLES')
         
         if env_prompt:
-            print("\n📋 SYSTEM PROMPT (from .env / decrypted):")
+            print("\n📋 SYSTEM PROMPT (from config.env / decrypted):")
             print("-" * 40)
             print(f"Length: {len(env_prompt)} characters")
             print("\n--- CONTENT ---")
@@ -196,13 +196,13 @@ def print_enc_and_prompts() -> None:
         if env_examples:
             try:
                 examples_data = json.loads(env_examples)
-                print("\n\n📚 EXAMPLES (from .env / decrypted):")
+                print("\n\n📚 EXAMPLES (from config.env / decrypted):")
                 print("-" * 40)
                 print(f"Count: {len(examples_data)}")
                 print("\n--- CONTENT ---")
                 print(json.dumps(examples_data, indent=2))
             except json.JSONDecodeError:
-                print("\n\n📚 EXAMPLES (using default - .env parse error):")
+                print("\n\n📚 EXAMPLES (using default - config.env parse error):")
                 print("-" * 40)
                 print(f"Count: {len(DEFAULT_EXAMPLES)}")
                 print("\n--- CONTENT ---")
@@ -214,7 +214,7 @@ def print_enc_and_prompts() -> None:
             print("\n--- CONTENT ---")
             print(json.dumps(DEFAULT_EXAMPLES, indent=2))
     else:
-        # No .env found, print defaults
+        # No config.env found, print defaults
         print("\n📋 SYSTEM PROMPT (using default):")
         print("-" * 40)
         print(f"Length: {len(DEFAULT_SYSTEM_PROMPT)} characters")

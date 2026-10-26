@@ -6,8 +6,7 @@ import sys
 import os
 from pathlib import Path
 
-from dotenv import load_dotenv
-load_dotenv()
+from utils.env_loader import load_project_env  # noqa: F401
 
 # Setup logging
 import logging

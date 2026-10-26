@@ -28,39 +28,67 @@ class CategoryConfig:
         self._load_config()
     
     def _load_config(self):
-        """Load configuration from best available source."""
-        
-        # Try 1: Load from encrypted categories.enc
-        categories_enc_path = self.config_dir / os.getenv("GMAIL_PROJ_CONFIG_CATEGORIES", "categories.enc")
+        """Load configuration from best available source.
+
+        Priority (runtime — categories.yaml is BUILD-TIME ONLY):
+          1. categories.enc  — encrypted, source of truth for production
+          2. categories.yaml — plain text, development / bootstrap only
+          3. Hardcoded defaults — last resort, always warns
+        """
+
+        # ── Try 1: categories.enc (encrypted — production source of truth) ──
+        enc_filename = os.getenv("GMAIL_PROJ_CONFIG_CATEGORIES", "categories.enc")
+        categories_enc_path = self.config_dir / enc_filename
+
         if categories_enc_path.exists():
             try:
                 from cryptography.fernet import Fernet
-                from dotenv import load_dotenv
-                
-                load_dotenv()
-                key_str = os.getenv('ENCRYPTION_KEY')
-                
+                from utils.env_loader import load_project_env
+                from utils.secrets_vault import get_secret
+
+                load_project_env()
+                key_str = get_secret("ENCRYPTION_KEY")  # vault → config.env fallback
+
                 if key_str:
-                    key = key_str.encode()
-                    cipher = Fernet(key)
-                    
-                    with open(categories_enc_path, 'rb') as f:
-                        encrypted_data = f.read()
-                    
-                    decrypted = cipher.decrypt(encrypted_data)
-                    content = decrypted.decode('utf-8')
-                    self.config = yaml.safe_load(content) or {}
-                    self._loaded_from = "categories.enc (encrypted)"
-                    
-                    num_categories = len(self.get_categories())
-                    logger.info(f"✅ Loaded {num_categories} categories from {categories_enc_path}")
+                    cipher    = Fernet(
+                        key_str.encode() if isinstance(key_str, str) else key_str
+                    )
+                    encrypted = categories_enc_path.read_bytes()
+                    content   = cipher.decrypt(encrypted).decode("utf-8")
+                    self.config       = yaml.safe_load(content) or {}
+                    self._loaded_from = f"categories.enc (encrypted) @ {categories_enc_path}"
+                    logger.info(
+                        f"✅ Loaded {len(self.get_categories())} categories "
+                        f"from {categories_enc_path}"
+                    )
                     return
-            except Exception as e:
-                logger.warning(f"Failed to decrypt categories.enc: {e}, trying fallback...")
-        
-    
-        
-        # Try 3: Ultimate fallback - hardcoded defaults
+                else:
+                    logger.warning(
+                        "categories.enc found but ENCRYPTION_KEY unavailable — "
+                        "trying categories.yaml fallback."
+                    )
+            except Exception as exc:
+                logger.warning(
+                    f"Failed to decrypt categories.enc: {exc} — "
+                    "trying categories.yaml fallback."
+                )
+
+        # ── Try 2: categories.yaml (plain text — build-time / dev only) ──────
+        yaml_path = self.config_dir / "categories.yaml"
+        if yaml_path.exists():
+            try:
+                self.config       = yaml.safe_load(yaml_path.read_text()) or {}
+                self._loaded_from = f"categories.yaml (plain text) @ {yaml_path}"
+                logger.warning(
+                    f"⚠️ Loaded categories from plain-text {yaml_path} — "
+                    "run scripts/encrypt_category.py to generate categories.enc "
+                    "for production use."
+                )
+                return
+            except Exception as exc:
+                logger.warning(f"Failed to load categories.yaml: {exc}")
+
+        # ── Try 3: Hardcoded defaults (last resort) ───────────────────────────
         self._load_defaults()
         self._loaded_from = "hardcoded defaults"
     
@@ -374,16 +402,24 @@ class CategoryConfig:
         self._load_config()
 
 
-# ─── SINGLETON ──────────────────────────────────────────────────────────────
+# ─── SINGLETON ───────────────────────────────────────────────────────────────
 
-_category_config = None
+_category_config: Optional[CategoryConfig] = None
 
 
 def get_category_config(config_dir: str = "config") -> CategoryConfig:
     """Get or create the global CategoryConfig instance."""
     global _category_config
-    
     if _category_config is None:
         _category_config = CategoryConfig(config_dir=config_dir)
-    
     return _category_config
+
+
+def invalidate_category_config() -> None:
+    """
+    Discard the singleton so the next call to get_category_config()
+    reloads from disk. Call this after re-encrypting categories.enc.
+    """
+    global _category_config
+    _category_config = None
+    logger.debug("🔄 CategoryConfig singleton invalidated — will reload on next access")

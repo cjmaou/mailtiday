@@ -10,7 +10,7 @@ from pathlib import Path
 # Add parent directory to path to import from ai_agent
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from dotenv import load_dotenv
+from utils.env_loader import load_project_env
 # new — change to this everywhere
 from gmail.settings import get_settings
 settings = get_settings()
@@ -24,9 +24,8 @@ def test_enhanced_agent():
     print("Testing Enhanced Master Agent")
     print("=" * 60)
     
-    # Load environment - look for .env in parent directory
-    env_path = Path(__file__).parent.parent / '.env'
-    load_dotenv(env_path)
+    # Load environment from config.env in project root
+    load_project_env(force=True)
     
     # Initialize settings
     settings = Settings()

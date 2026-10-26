@@ -12,4 +12,7 @@ find . -type d -name "__pycache__" -exec rm -rf {} +
 # Delete pytest cache directories
 find . -type d -name ".pytest_cache" -exec rm -rf {} +
 
+# Delete backup files
+find . -type f -name "*.bak_202*" -delete
+
 echo "Cleanup complete."

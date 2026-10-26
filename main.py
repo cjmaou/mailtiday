@@ -1,5 +1,14 @@
 from __future__ import annotations
-# main.py
+
+from utils.env_loader import load_project_env
+load_project_env()
+
+# ── DEBUG: confirm env is loaded before anything else ─────────────────────
+import os
+print(f"DEBUG LLM_BACKEND = {os.getenv('LLM_BACKEND')!r}")   # must print 'local'
+print(f"DEBUG config.env loaded = {os.getenv('LOG_LEVEL')!r}")  # must print 'INFO'
+# ── END DEBUG ──────────────────────────────────────────────────────────────
+
 
 import logging
 import os

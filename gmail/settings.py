@@ -1,11 +1,11 @@
 from __future__ import annotations
 # gmail/settings.py
-"""Settings - Load from .env file and Secure Vault."""
+"""Settings - Load from config.env file and Secure Vault."""
 
 import os
 from pathlib import Path
 from typing import Optional
-from dotenv import load_dotenv
+from utils.env_loader import load_project_env, ENV_FILE_PATH
 from pydantic_settings import BaseSettings
 from pydantic import ConfigDict
 
@@ -14,7 +14,7 @@ class Settings(BaseSettings):
     
     model_config = ConfigDict(
         extra="ignore",
-        env_file=".env",
+        env_file=str(ENV_FILE_PATH),
         env_file_encoding="utf-8",
         arbitrary_types_allowed=True,
     )
@@ -169,8 +169,8 @@ def get_settings() -> Settings:
     global _settings
     
     if _settings is None:
-        # 1. First ingest standard .env variables
-        load_dotenv()
+        # 1. First ingest config.env variables
+        load_project_env()
         
         # 2. Synchronously intercept and unlock vault keys on the main thread
         try:

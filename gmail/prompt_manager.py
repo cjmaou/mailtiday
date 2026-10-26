@@ -695,7 +695,7 @@ def get_prompt_manager(config_dir: str = "config", encryption_key: bytes = None)
                 else:
                     from cryptography.fernet import Fernet
                     encryption_key = Fernet.generate_key()
-                    logger.warning("⚠️ No encryption key found in vault or .env - using a freshly generated key")
+                    logger.warning("⚠️ No encryption key found in vault or config.env - using a freshly generated key")
         
         _prompt_manager = PromptManager(
             config_dir=config_dir,
