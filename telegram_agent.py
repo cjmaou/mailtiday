@@ -8,6 +8,7 @@ import os
 import re
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
+from utils.license import get_license, upgrade_text
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import (
     Application, CommandHandler, MessageHandler, CallbackQueryHandler,
@@ -750,6 +751,9 @@ class TelegramAgent:
 
     @_guarded("Monthly expenses")
     async def monthly_expenses_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
+        if not get_license().allows("reports"):
+            await self._safe_send_message(update, upgrade_text("reports"))
+            return
         try:
             receipts_path = getattr(self.settings, "receipts_dir", None)
             # Blocking file/summary work runs in a worker thread so it can't stall the bot's loop
@@ -765,6 +769,9 @@ class TelegramAgent:
 
     @_guarded("Yearly expenses")
     async def yearly_expenses_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
+        if not get_license().allows("reports"):
+            await self._safe_send_message(update, upgrade_text("reports"))
+            return
         try:
             receipts_path = getattr(self.settings, "receipts_dir", None)
             summary_data = await asyncio.to_thread(build_summary, receipts_path)

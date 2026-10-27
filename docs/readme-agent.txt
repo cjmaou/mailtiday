@@ -25,6 +25,18 @@ Please enter password for encrypted keyring:
   TELEGRAM_USER_ID = 87******36
   ENCRYPTION_KEY = II****************************************w=
 ---------------------------------------------------------------------------------------
+Generate license with free upgrade 24 months
+
+$ python3 scripts/license_tool.py init
+Passphrase to protect the private key (Enter for none): 
+✅ Private key : /home/john/.gmail_agent_license/private_key.pem   (back this up; never ship it)
+✅ Public key  : /home/john/myrepo/gmail_agent/utils/license_pubkey.py   (ships with the app)
+
+$ python scripts/license_tool.py issue --email nych.mao@gmail.com --months 24
+✅ L-1A7A8645 for nych.mao@gmail.com, updates until 2028-10-26
+   File  : /home/john/myrepo/gmail_agent/license_L-1A7A8645.lic
+   Ledger: /home/john/.gmail_agent_license/issued.csv
+
 
 
 summary: prompts are composed at runtime from config/categories.yaml and config/prompt_template.txt. prompt_new.txt has been updated and  renamed as prompt_template.txt

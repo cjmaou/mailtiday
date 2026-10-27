@@ -1,14 +1,5 @@
 from __future__ import annotations
-
-from utils.env_loader import load_project_env
-load_project_env()
-
-# ── DEBUG: confirm env is loaded before anything else ─────────────────────
-import os
-print(f"DEBUG LLM_BACKEND = {os.getenv('LLM_BACKEND')!r}")   # must print 'local'
-print(f"DEBUG config.env loaded = {os.getenv('LOG_LEVEL')!r}")  # must print 'INFO'
-# ── END DEBUG ──────────────────────────────────────────────────────────────
-
+# main.py
 
 import logging
 import os
@@ -142,6 +133,15 @@ def main():
     _acquire_single_instance_lock(settings)
     logger = logging.getLogger("main")
     logger.info("Initializing Workspace Orchestration Platforms...")
+
+    from utils.license import get_license
+    lic = get_license()
+    if lic.licensed:
+        logger.info(f"🔑 Licensed to {mask_email(lic.email or '')} ({lic.license_id}), "
+                    f"updates until {lic.updates_until}")
+    else:
+        logger.warning(f"🧪 Trial mode: {lic.reason}. One mailbox only; receipt generation "
+                       f"and monthly/yearly reports are disabled.")
 
     from utils.secrets_vault import get_secret
     from master_orchestrator import MasterOrchestrator
