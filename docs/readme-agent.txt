@@ -304,3 +304,8 @@ python scripts/show_prompts.py --edit \
 ###utility
 cleanup email tracker to run rule again
 vi  ~/.gmail_agent/cache/tracker_email.json 
+
+######################################### 2026-1101
+GMAIL_AGENT_SKIP_TRACKED=false ,or not set it
+=false or unset means tracked emails are not skipped. Anything still unread (NEW) in the inbox gets processed, even if its ID is in tracker_email.json. This is what you want for re-processing.
+=true means tracked emails are skipped. Your re-marked email would be ignored, as it was before the change.

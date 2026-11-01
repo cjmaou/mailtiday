@@ -53,25 +53,37 @@ def create_fetch_node(gmail_agent):
             logger.info("No unread emails found")
             return {"raw_messages": [], "total_emails": 0}
         
-        # Filter out already processed emails using the unified tracker format
+        # Tracker-based skipping is optional: by default every UNREAD email is
+        # processed, even if tracker_email.json already lists it (the tracker keeps
+        # being updated in collect_results). Enable skipping with
+        # GMAIL_AGENT_SKIP_TRACKED=true.
         from gmail.account_manager import UnifiedTracker
+        skip_tracked = UnifiedTracker.skip_enabled()
         new_messages = []
         skipped_count = 0
+        reprocess_count = 0
         
         for msg in raw_messages:
             msg_id = msg.get("id", "")
             if not msg_id:
                 continue
             
-            if UnifiedTracker.is_processed(str(msg_id)):
+            already_tracked = UnifiedTracker.is_processed(str(msg_id))
+            if skip_tracked and already_tracked:
                 skipped_count += 1
-            else:
-                new_messages.append(msg)
+                continue
+            if already_tracked:
+                reprocess_count += 1
+            new_messages.append(msg)
                 
         if len(new_messages) > max_results:
             new_messages = new_messages[:max_results]
         
-        logger.info(f"📬 Fetched {len(raw_messages)} unread emails, {skipped_count} already processed, {len(new_messages)} new")
+        logger.info(
+            f"📬 Fetched {len(raw_messages)} unread emails: {len(new_messages)} to process "
+            f"({reprocess_count} previously tracked, being re-processed), "
+            f"{skipped_count} skipped (tracker skip {'ON' if skip_tracked else 'OFF'})"
+        )
         
         return {
             "raw_messages": new_messages,

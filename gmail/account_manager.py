@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import time
 from pathlib import Path
 from typing import Dict, Any, Optional, List
@@ -33,8 +34,25 @@ class UnifiedTracker:
         base_path.mkdir(parents=True, exist_ok=True)
         return base_path / "tracker_email.json"
 
+    @staticmethod
+    def skip_enabled() -> bool:
+        """Whether already-tracked emails are bypassed when fetching.
+
+        Default is OFF: every email that is still UNREAD in the inbox is processed,
+        even if its ID is in tracker_email.json (the tracker is still updated, so
+        the history is kept). This allows wrongly classified emails to be
+        re-processed by marking them unread again. Set GMAIL_AGENT_SKIP_TRACKED=true
+        to restore the old "never process the same email twice" behaviour."""
+        return os.getenv("GMAIL_AGENT_SKIP_TRACKED", "false").strip().lower() in ("1", "true", "yes", "on")
+
+    @classmethod
+    def should_skip(cls, message_id: str) -> bool:
+        """True only when skipping is enabled AND the email is already tracked."""
+        return cls.skip_enabled() and cls.is_processed(message_id)
+
     @classmethod
     def is_processed(cls, message_id: str) -> bool:
+        """Pure lookup: is this ID recorded in tracker_email.json? (Does not decide skipping.)"""
         path = cls.get_path()
         if not path.exists() or path.stat().st_size == 0:
             return False
@@ -87,7 +105,8 @@ class _SingleAccountView:
 
     def fetch_all_unread(self) -> List[Dict]:
         raw_unread = self._client.fetch_all_unread()
-        return [msg for msg in raw_unread if not self.is_email_processed(str(msg.get("id")))]
+        # Tracker-based skipping is optional (see UnifiedTracker.skip_enabled).
+        return [msg for msg in raw_unread if not UnifiedTracker.should_skip(str(msg.get("id")))]
 
     def mark_as_read(self, msg_id):
         UnifiedTracker.mark_processed_batch([str(msg_id)])
