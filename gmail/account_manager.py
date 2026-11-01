@@ -236,6 +236,10 @@ class GmailAccountManager:
                 logger.error(f"Error executing unified graph process for {masked}: {e}", exc_info=True)
                 combined_summary["accounts"][email] = {"status": "error", "message": str(e)}
 
+        # One global newest-first list across all accounts (stable sort: ties keep
+        # per-account order).
+        combined_summary["processed_emails"].sort(key=lambda e: e.get("received_ts", 0.0), reverse=True)
+
         combined_summary["status"] = "success" if any_success else "error"
         return combined_summary
 

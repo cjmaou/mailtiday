@@ -6,6 +6,7 @@ import logging
 from datetime import datetime
 from typing import Dict
 from .state import GmailState
+from .fetch import received_timestamp
 
 logger = logging.getLogger(__name__)
 
@@ -40,8 +41,14 @@ def collect_results(state: GmailState) -> Dict:
         else:
             todo = "💤 No action required (classified as unimportant & auto-marked as read)."
 
+        msg_obj = item.get("msg")
+        received_ts = received_timestamp(msg_obj) if msg_obj is not None else 0.0
+        received_str = datetime.fromtimestamp(received_ts).isoformat(timespec="minutes").replace("T", " ") if received_ts else ""
+
         processed_emails.append({
             "id": item.get("id"),
+            "received": received_str,      # when the email was sent (local time), for display
+            "received_ts": received_ts,     # epoch, used for sorting
             "account": item.get("account", ""),  # filled in by GmailAccountManager (which mailbox this came from)
             "sender": sender,
             "subject": subject,
@@ -53,6 +60,9 @@ def collect_results(state: GmailState) -> Dict:
             "vendor": vendor,
             "timestamp": datetime.now().isoformat(timespec="seconds"),
         })
+
+    # Newest first. Stable sort: ties keep the order fetch.py produced (date, then UID).
+    processed_emails.sort(key=lambda e: e.get("received_ts", 0.0), reverse=True)
 
     result = {
         "status": "success" if not errors else "partial",
