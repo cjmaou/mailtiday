@@ -282,7 +282,7 @@ def create_classify_node(llm_client):
                 masked_sender = mask_sender(sender)
 
                 # User Rules (Instant hit)
-                user_hit = check_user_rules(sender, subject, body)
+                user_hit = check_user_rules(sender, subject, body, raw_sender=raw_sender)
                 if user_hit:
                     primary_category = user_hit["category"]
                     action = user_hit["action"].lower()

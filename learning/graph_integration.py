@@ -41,13 +41,16 @@ from .user_rule_store import get_user_rule_store
 logger = logging.getLogger(__name__)
 
 
-def check_user_rules(sender: str, subject: str, body: str) -> Optional[Dict[str, Any]]:
+def check_user_rules(sender: str, subject: str, body: str, raw_sender: str = "") -> Optional[Dict[str, Any]]:
     """
     Returns {"category": ..., "action": ..., "reason": "user_rule_hit",
     "confidence": ..., "rule_id": ...} if a user rule matches, else None.
+
+    `raw_sender` is the raw From header (real address/domain). Optional for backward
+    compatibility, but passing it lets rules match on the true sender address.
     """
     store = get_user_rule_store()
-    match = store.match(sender=sender, subject=subject, body=body)
+    match = store.match(sender=sender, subject=subject, body=body, raw_sender=raw_sender)
     if match is None:
         return None
 

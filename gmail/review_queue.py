@@ -97,36 +97,54 @@ def _resolve_action_for_category(category: str) -> str:
     return fallback
 
 
+def _category_default_action(category: str) -> str:
+    """Default action for a category taken from the category config itself (NOT from some other
+    sender's rule - one READ rule must not turn every later correction to that category into READ)."""
+    category_upper = category.strip().upper()
+    try:
+        from gmail.category_config import get_category_config
+        cfg = get_category_config()
+        if cfg.get_category(category_upper) is not None:
+            return str(cfg.get_default_action(category_upper)).upper()
+    except Exception as exc:
+        logger.debug(f"category_config default-action lookup skipped: {exc}")
+    return _CATEGORY_ACTION_FALLBACK.get(category_upper, "KEEP")
+
+
 def apply_correction_to_rule_store(
     sender: str,
     subject: str,
     body: str,
     corrected_category: str,
-) -> None:
+    raw_sender: str = "",
+) -> Dict[str, Any]:
     """
-    Write a correction into the durable per-sender rule store so the same
-    sender is auto-handled — bypassing the LLM — from now on.
+    Turn a correction into a durable rule (sender + subject words + body keywords).
 
-    After writing, the singleton is invalidated so the classifier picks up
-    the new rule immediately without a restart.
+    Returns {"ok": bool, "rule_id": str|None, "summary": str, "reason": str}. NEVER raises and
+    NEVER pretends: when no rule was created, `reason` says why, so the user is told the truth.
     """
+    result: Dict[str, Any] = {"ok": False, "rule_id": None, "summary": "", "reason": ""}
     try:
         from learning.rule_builder import build_rule
-        from learning.user_rule_store import invalidate_user_rule_store
+        from learning.user_rule_store import UserRuleStore, get_user_rule_store, invalidate_user_rule_store
 
-        action = _resolve_action_for_category(corrected_category)
+        action = _category_default_action(corrected_category)
 
-        # 🛡️ Never create an auto-READ rule for a protected sender
+        # 🛡️ Never create an auto-READ rule for a protected sender / category / subject.
+        # Check the real From header AND the classifier's display-name sender.
         from .safety import is_protected
-        if str(action).upper() == "READ" and is_protected(
-            corrected_category, sender, subject
+        if action == "READ" and (
+            is_protected(corrected_category, raw_sender or sender, subject)
+            or is_protected(corrected_category, sender, subject)
         ):
+            result["reason"] = ("this sender/category is protected (government, health, identity, tax, "
+                                "security...) and must never be auto-marked read, so no auto-read rule was created")
             logger.warning(
-                f"🛡️ Refused to create a READ rule for protected sender "
-                f"{sender!r} (category {corrected_category}); "
-                f"correction recorded in the review queue only."
+                f"🛡️ Refused to create a READ rule for protected sender {raw_sender or sender!r} "
+                f"(category {corrected_category}); correction recorded in the review queue only."
             )
-            return
+            return result
 
         rule_id = build_rule(
             sender=sender,
@@ -136,17 +154,22 @@ def apply_correction_to_rule_store(
             action=action,
             match_scope="exact_sender",
             notes="Correction via Telegram review workflow",
+            raw_sender=raw_sender,
         )
 
-        # ── Invalidate singleton so classifier reloads rules immediately ──
+        # Reload so the classifier sees the rule immediately (the store also auto-reloads on change)
         invalidate_user_rule_store()
-
-        logger.info(
-            f"✅ Correction applied as rule {rule_id}: "
-            f"{sender} -> {corrected_category}/{action}"
+        rule = get_user_rule_store().get_rule(rule_id)
+        result.update(
+            ok=True,
+            rule_id=rule_id,
+            summary=UserRuleStore.describe_rule(rule) if rule else f"{rule_id} → {corrected_category} ({action})",
         )
+        logger.info(f"✅ Correction applied as rule {rule_id}: {raw_sender or sender} -> {corrected_category}/{action}")
     except Exception as exc:
-        logger.error(f"Failed to apply correction to rule store: {exc}")
+        logger.error(f"Failed to apply correction to rule store: {exc}", exc_info=True)
+        result["reason"] = f"internal error while saving the rule ({type(exc).__name__}: {exc})"
+    return result
 
 
 # ── Queue path ────────────────────────────────────────────────────────────────
@@ -206,10 +229,22 @@ class ReviewQueue:
     def _save(cls, data: Dict[str, Any]) -> None:
         path = cls.get_path()
         try:
-            with open(path, "w", encoding="utf-8") as f:
+            tmp = path.with_suffix(".json.tmp")
+            with open(tmp, "w", encoding="utf-8") as f:
                 json.dump(data, f, indent=2)
+            os.replace(tmp, path)  # atomic: no half-written queue file
         except Exception as exc:
             logger.error(f"Failed to write review queue: {exc}")
+
+    @staticmethod
+    def _prune(data: Dict[str, Any], max_age_days: int = 45) -> int:
+        """Drop resolved items older than max_age_days (they only bloat the file)."""
+        cutoff = int(time.time()) - max_age_days * 86400
+        stale = [k for k, v in data["items"].items()
+                 if v.get("status") == "resolved" and int(v.get("resolved_at", 0) or 0) < cutoff]
+        for k in stale:
+            del data["items"][k]
+        return len(stale)
 
     @classmethod
     def enqueue(
@@ -225,9 +260,19 @@ class ReviewQueue:
             logger.warning("Refusing to enqueue a review item with no message id")
             return
 
+        # The classifier's `sender` can be a display name ("Chase"); keep the REAL From header too,
+        # so a correction can become a rule keyed on the true address/domain.
+        raw_from = ""
+        try:
+            from .safety import _header
+            raw_from = _header(item.get("msg"), "From") or ""
+        except Exception:
+            pass
+
         data["items"][msg_id] = {
             "account_email":    account_email,
             "sender":           item.get("sender", ""),
+            "raw_from":         raw_from[:300],
             "subject":          item.get("subject", ""),
             "body":             (body or "")[:2000],
             "primary_category": item.get("primary_category", ""),
@@ -239,6 +284,7 @@ class ReviewQueue:
             "status":           "pending",
             "flagged_at":       int(time.time()),
         }
+        cls._prune(data)
         cls._save(data)
         logger.info(f"📋 Flagged for review: {msg_id[:10]}… ({reason})")
 
@@ -260,18 +306,42 @@ class ReviewQueue:
         return {"message_id": str(message_id), **entry}
 
     @classmethod
-    def resolve(
+    def resolve_with_result(
         cls,
         message_id: str,
         corrected_category: Optional[str] = None,
         corrected_vendor: Optional[str] = None,
         resolved_by: str = "telegram",
-    ) -> bool:
+    ) -> Dict[str, Any]:
+        """Resolve a review item and report exactly what happened:
+        {"ok", "rule_created", "rule_id", "summary", "reason"}."""
+        out: Dict[str, Any] = {"ok": False, "rule_created": False, "rule_id": None, "summary": "", "reason": ""}
         data  = cls._load()
         entry = data["items"].get(str(message_id))
         if entry is None:
             logger.warning(f"resolve() called for unknown review item {message_id}")
-            return False
+            out["reason"] = "item no longer in the review queue"
+            return out
+
+        wants_rule = bool(corrected_category) and (
+            corrected_category.strip().upper() != str(entry.get("primary_category") or "").strip().upper()
+        )
+        if wants_rule:
+            res = apply_correction_to_rule_store(
+                sender=entry.get("sender", ""),
+                subject=entry.get("subject", ""),
+                body=entry.get("body", ""),
+                corrected_category=corrected_category,
+                raw_sender=entry.get("raw_from", ""),
+            )
+            out.update(rule_created=bool(res["ok"]), rule_id=res["rule_id"],
+                       summary=res["summary"], reason=res["reason"])
+            entry["rule_status"] = "created" if res["ok"] else "not_created"
+            entry["rule_id"] = res["rule_id"]
+            if res["reason"]:
+                entry["rule_reason"] = res["reason"]
+        else:
+            out["reason"] = "category unchanged - no rule needed"
 
         entry["status"]      = "resolved"
         entry["resolved_by"] = resolved_by
@@ -280,16 +350,23 @@ class ReviewQueue:
             entry["corrected_category"] = corrected_category
         if corrected_vendor:
             entry["corrected_vendor"] = corrected_vendor
+        entry["body"] = ""  # no longer needed once resolved - keeps the queue file small and private
         cls._save(data)
+        out["ok"] = True
+        return out
 
-        if corrected_category and corrected_category != entry.get("primary_category"):
-            apply_correction_to_rule_store(
-                sender=entry.get("sender", ""),
-                subject=entry.get("subject", ""),
-                body=entry.get("body", ""),
-                corrected_category=corrected_category,
-            )
-        return True
+    @classmethod
+    def resolve(
+        cls,
+        message_id: str,
+        corrected_category: Optional[str] = None,
+        corrected_vendor: Optional[str] = None,
+        resolved_by: str = "telegram",
+    ) -> bool:
+        """Backward-compatible wrapper: True if the item was resolved."""
+        return cls.resolve_with_result(
+            message_id, corrected_category, corrected_vendor, resolved_by
+        )["ok"]
 
     @classmethod
     def pending_count(cls) -> int:

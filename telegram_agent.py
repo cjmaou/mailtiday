@@ -6,6 +6,7 @@ import os
 import re
 from datetime import datetime
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
+from telegram.error import BadRequest
 from telegram.ext import Application, CommandHandler, MessageHandler, CallbackQueryHandler, filters, ContextTypes
 
 from gmail.expense_summary import build_summary, format_for_telegram
@@ -385,6 +386,7 @@ class TelegramAgent:
                 row = []
         if row:
             rows.append(row)
+        rows.append([InlineKeyboardButton("⬅ Back", callback_data=f"rv|back|{message_id}")])
         ui_base_url = getattr(self.settings, "ui_base_url", None)
         if ui_base_url:
             rows.append([InlineKeyboardButton(
@@ -413,7 +415,8 @@ class TelegramAgent:
         suggested = None
         try:
             rule = get_user_rule_store().match(
-                entry.get("sender", "") or "", entry.get("subject", "") or "", entry.get("body", "") or ""
+                entry.get("sender", "") or "", entry.get("subject", "") or "", entry.get("body", "") or "",
+                raw_sender=entry.get("raw_from", "") or "", record_usage=False,
             )
             suggested = self._rule_category(rule)
         except Exception as e:
@@ -520,26 +523,87 @@ class TelegramAgent:
         message_id = parts[2] if len(parts) > 2 else ""
 
         if action == "confirm":
-            ReviewQueue.resolve(message_id, resolved_by="telegram")
-            await query.edit_message_text(f"{query.message.text}\n\n✅ *Confirmed correct.*", parse_mode="Markdown")
+            try:
+                await asyncio.to_thread(ReviewQueue.resolve, message_id, resolved_by="telegram")
+            except Exception as e:
+                logger.error(f"Review confirm failed for {message_id}: {e}", exc_info=True)
+                await self._close_review_message(
+                    query, f"❌ *Could not save:* `{self._code_safe(str(e), 120)}` - try again.", keep_buttons=True)
+                return
+            await self._close_review_message(query, "✅ *Confirmed correct.*")
 
         elif action == "wrong":
-            await query.edit_message_reply_markup(reply_markup=self._category_choice_keyboard(message_id))
+            try:
+                await query.edit_message_reply_markup(reply_markup=self._category_choice_keyboard(message_id))
+            except BadRequest as e:
+                logger.debug(f"wrong-category keyboard not changed: {e}")
+
+        elif action == "back":
+            try:
+                await query.edit_message_reply_markup(reply_markup=self._review_item_keyboard(message_id))
+            except BadRequest as e:
+                logger.debug(f"back keyboard not changed: {e}")
 
         elif action == "cat":
             corrected_category = parts[3] if len(parts) > 3 else ""
-            ok = ReviewQueue.resolve(message_id, corrected_category=corrected_category, resolved_by="telegram")
-            if ok:
-                await query.edit_message_text(
-                    f"{query.message.text}\n\n✏️ *Corrected to {self._escape_markdown(corrected_category)}.* "
-                    f"Future emails from this sender will use this automatically.",
-                    parse_mode="Markdown",
+            try:
+                result = await asyncio.to_thread(
+                    ReviewQueue.resolve_with_result, message_id,
+                    corrected_category=corrected_category, resolved_by="telegram",
+                )
+            except Exception as e:
+                logger.error(f"Review correction failed for {message_id}: {e}", exc_info=True)
+                await self._close_review_message(
+                    query, f"❌ *Could not save correction:* `{self._code_safe(str(e), 120)}` - tap a category to retry.",
+                    keep_buttons=True)
+                return
+
+            cat = self._escape_markdown(corrected_category)
+            if not result.get("ok"):
+                reason = self._escape_markdown(result.get("reason") or "item no longer pending")
+                await self._close_review_message(query, f"⚠️ *Could not apply correction:* {reason}")
+            elif result.get("rule_created"):
+                summary = self._escape_markdown(result.get("summary") or "")
+                await self._close_review_message(
+                    query,
+                    f"✏️ *Corrected to {cat}.*\n🧠 *Rule saved:* {summary}\n"
+                    f"Similar emails from this sender will be classified this way automatically.",
                 )
             else:
-                await query.edit_message_text(
-                    f"{query.message.text}\n\n⚠️ *Could not apply correction - item no longer pending.*",
-                    parse_mode="Markdown",
-                )
+                reason = self._escape_markdown(result.get("reason") or "no rule needed")
+                await self._close_review_message(
+                    query, f"✏️ *Corrected to {cat}.*\n⚠️ *No rule saved:* {reason}")
+
+    async def _close_review_message(self, query, note: str, keep_buttons: bool = False):
+        """Replace a /review card with its final state and remove its buttons.
+
+        query.message.text is PLAIN text (formatting and escapes already stripped), so it
+        must be re-escaped before being sent back with parse_mode="Markdown" - otherwise any
+        '_' or '*' in a sender/category (e.g. FINANCE_TRANSACTION) makes Telegram reject the
+        edit and the buttons stay on screen. Falls back to plain text, and as a last resort
+        just removes the keyboard, so the card always closes."""
+        base = (query.message.text or "") if query.message else ""
+        markup = query.message.reply_markup if (keep_buttons and query.message) else None
+        try:
+            await query.edit_message_text(
+                f"{self._escape_markdown(base)}\n\n{note}", parse_mode="Markdown", reply_markup=markup)
+            return
+        except BadRequest as e:
+            if "not modified" in str(e).lower():
+                return
+            logger.warning(f"Markdown edit of review card failed, retrying as plain text: {e}")
+        try:
+            await query.edit_message_text(f"{base}\n\n{self._to_plain_text(note)}", reply_markup=markup)
+            return
+        except BadRequest as e:
+            if "not modified" in str(e).lower():
+                return
+            logger.warning(f"Plain-text edit of review card failed: {e}")
+        if not keep_buttons:
+            try:
+                await query.edit_message_reply_markup(reply_markup=None)
+            except Exception as e:
+                logger.warning(f"Could not remove review buttons: {e}")
 
     async def monthly_expenses_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
         try:

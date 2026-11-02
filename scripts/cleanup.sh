@@ -15,4 +15,7 @@ find . -type d -name ".pytest_cache" -exec rm -rf {} +
 # Delete backup files
 find . -type f -name "*.bak_202*" -delete
 
+# Delete backup files
+find ~ -type f -name "*.enc*.backup" -delete
+
 echo "Cleanup complete."

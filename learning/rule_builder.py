@@ -19,7 +19,16 @@ import logging
 import re
 from typing import Any, Dict, List, Optional
 
-from .user_rule_store import UserRuleStore, get_user_rule_store, hash_email_for_audit
+from .user_rule_store import (
+    UserRuleStore,
+    get_user_rule_store,
+    hash_email_for_audit,
+    subject_tokens as _subject_tokens,
+    body_keywords as _body_keywords,
+    _base_domain,
+    _domain_of,
+    _normalise_sender,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -90,51 +99,59 @@ def build_rule(
     include_subject_pattern: bool = True,
     notes: str = "",
     store: Optional[UserRuleStore] = None,
+    raw_sender: str = "",
 ) -> str:
     """
     Build and persist a rule from already-parsed sender/subject/body strings.
 
+    The rule remembers WHO (real address from `raw_sender` when given, plus the
+    classifier's display-name `sender` as an alias), the stable WORDS of the subject
+    (numbers/dates dropped) and a few distinctive BODY keywords. At match time the sender
+    must fit AND the subject or body must resemble what was taught, so the rule
+    generalises to "November statement" after being taught on "October statement" without
+    swallowing everything else the same sender sends.
+
     match_scope:
-      - "exact_sender"       — match this exact address only (default, safest)
-      - "sender_domain"      — match any address at this sender's domain
-      - "sender_and_subject" — exact sender AND the subject template must match
+      - "exact_sender"  - this address (default); a different address on the same
+                          non-generic domain also matches if subject AND body agree
+      - "sender_domain" - any address at this sender's domain
 
     Returns the new (or updated) rule_id.
     """
     store = store or get_user_rule_store()
 
-    subject_pattern = None
-    if include_subject_pattern or match_scope == "sender_and_subject":
-        subject_pattern = templatize_subject(subject)
-
-    keywords = extract_keywords(subject, body)
-    audit_hash = hash_email_for_audit(sender, subject, body)
-
-    effective_scope = match_scope
-    if match_scope == "sender_and_subject":
-        effective_scope = "exact_sender"  # subject_pattern presence does the rest
-    elif match_scope not in ("exact_sender", "sender_domain"):
+    if match_scope not in ("exact_sender", "sender_domain", "sender_and_subject"):
         logger.warning(f"Unknown match_scope '{match_scope}', defaulting to exact_sender")
-        effective_scope = "exact_sender"
+        match_scope = "exact_sender"
+    effective_scope = "exact_sender" if match_scope == "sender_and_subject" else match_scope
 
-    # For pure sender/domain scopes without an explicit subject requirement,
-    # don't attach a subject_pattern — it would over-narrow the rule.
-    if match_scope in ("exact_sender", "sender_domain") and not include_subject_pattern:
-        subject_pattern = None
+    primary_sender = raw_sender or sender
+    alias = sender if (raw_sender and sender and sender != raw_sender) else None
+
+    subject_pattern = templatize_subject(subject) if include_subject_pattern else None
+    tokens = _subject_tokens(subject)
+    # The sender is already matched separately, so its own brand ("northbank") is a wasted keyword slot
+    brand = {_base_domain(_domain_of(_normalise_sender(primary_sender))).split(".")[0]}
+    brand.update(re.findall(r"[^\W\d_]{3,}", (alias or sender or "").lower()))
+    bkw = _body_keywords(body, max_keywords=8, exclude=list(tokens) + sorted(b for b in brand if b))
+    audit_hash = hash_email_for_audit(primary_sender, subject, body)
 
     rule_id = store.add_rule(
-        sender_pattern=sender,
+        sender_pattern=primary_sender,
         category=category,
         action=action,
         match_scope=effective_scope,
         subject_pattern=subject_pattern,
-        keywords=keywords,
+        keywords=tokens[:6],
         source_email_hash=audit_hash,
         notes=notes,
+        sender_alias=alias,
+        subject_tokens=tokens,
+        body_keywords=bkw,
     )
     logger.info(
-        f"✅ Rule {rule_id} built: scope={effective_scope}, "
-        f"subject_pattern={'yes' if subject_pattern else 'no'}, category={category}, action={action}"
+        f"✅ Rule {rule_id} built: scope={effective_scope}, subject_words={len(tokens)}, "
+        f"body_keywords={len(bkw)}, category={category}, action={action}"
     )
     return rule_id
 
