@@ -54,6 +54,7 @@ logger = logging.getLogger(__name__)
 # ─── 1. CATEGORIES ─────────────────────────────────────────────────────────
 # Names match config/categories.yaml / categories.enc. Unknown names are harmless.
 PROTECTED_CATEGORIES = {
+    "GOVERNMENT",              # general government mail (never auto-read)
     "GOVERNMENT_LEGAL",
     "GOVERNMENT_HEALTH",
     "HEALTHCARE",
@@ -300,6 +301,19 @@ def sender_protection_reason(sender: str) -> Optional[str]:
         return "sender:government-display-name"
     if any(kw in lowered for kw in _extra_keywords()):
         return "sender:configured-keyword"
+    return None
+
+
+def government_sender_reason(sender: str) -> Optional[str]:
+    """Why this sender is a GOVERNMENT sender, judged by DOMAIN only (e.g. health.alberta.ca, gov.ab.ca,
+    update.ssa.gov, cra-arc.gc.ca), or None. Deliberately narrower than sender_protection_reason(): no
+    display-name guessing, because this decides a category, not just "keep it unread"."""
+    text = _decode(sender)
+    if not text.strip():
+        return None
+    for d in sorted(_domains_of(text)):
+        if any(rx.search(d) for rx in _GOV_RE):
+            return f"government-domain:{d}"
     return None
 
 

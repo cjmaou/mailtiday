@@ -27,7 +27,8 @@ from gmail.prompt_manager import get_prompt_manager
 from gmail.category_config import get_category_config
 from .prompt_learner import get_prompt_learner
 from learning.graph_integration import check_user_rules
-from .safety import coerce_confidence, enforce_read_policy, evaluate_read
+from .safety import coerce_confidence, enforce_read_policy, evaluate_read, government_sender_reason
+from .category_normalizer import normalize_category
 
 logger = logging.getLogger(__name__)
 
@@ -286,7 +287,10 @@ def create_classify_node(llm_client):
                 if user_hit:
                     primary_category = user_hit["category"]
                     action = user_hit["action"].lower()
-                    requires_action = prompt_manager.get_requires_action(primary_category)
+                    try:
+                        requires_action = prompt_manager.get_requires_action(primary_category)
+                    except Exception:
+                        requires_action = True  # category unknown to the config: assume it needs attention
 
                     amount, vendor, date, card_last4, description = 0.0, "", "", "0000", ""
                     if primary_category == "FINANCE_TRANSACTION" and action == "generate":
@@ -329,6 +333,24 @@ def create_classify_node(llm_client):
                     })
                     continue
 
+                # Government senders (health.alberta.ca, gov.ab.ca, *.gov, gc.ca ...): classified
+                # deterministically by domain - no LLM call (saves 10-60s each), nothing for the
+                # prompt learner to mis-learn, and always kept unread. User rules above still win.
+                gov_reason = government_sender_reason(raw_sender)
+                if gov_reason:
+                    logger.info(f"🏛️ Government sender ({gov_reason}) → GOVERNMENT/keep for {masked_sender}")
+                    classified.append({
+                        "id": msg["id"], "msg": msg, "has_attachment": has_att, "is_forwarded": is_fwd,
+                        "sender": sender, "subject": subject,
+                        "importance": "important", "category": "government", "primary_category": "GOVERNMENT",
+                        "subcategory": "", "action": "keep", "vendor": "", "amount": 0.0,
+                        "date": "", "card_last4": "0000", "description": "",
+                        "requires_action": True, "priority": "medium",
+                        "reason": f"government_domain ({gov_reason})",
+                        "confidence": 1.0,
+                    })
+                    continue
+
                 # Pattern Cache Lookups (Ignore if cached vendor is flagged as an invalid phrase)
                 pattern, extraction = _structured_cache.get(sender, subject, body)
                 if pattern and extraction.success and extraction.amount > 0 and extraction.vendor.lower().strip() not in _INVALID_VENDOR_PHRASES:
@@ -365,6 +387,13 @@ def create_classify_node(llm_client):
                     data = parse_json_response(response)
                     
                 primary_category = str(data.get("category") or data.get("primary_category") or "OTHER").strip().upper()
+                # The LLM sometimes invents category names ("Transaction Alert"); an unknown name silently
+                # becomes action=keep, skips receipt extraction and gets learned. Map it to a real category.
+                _llm_category = primary_category
+                primary_category, _how = normalize_category(primary_category, config)
+                if primary_category != _llm_category:
+                    logger.warning(f"↪️ LLM category {_llm_category!r} is not in the category list → "
+                                   f"{primary_category} ({_how})")
                 _conf = coerce_confidence(data.get("confidence"))
                 confidence = _conf if _conf is not None else 0.5
                 llm_reason = data.get("reason", "")

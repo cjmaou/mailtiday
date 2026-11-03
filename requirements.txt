@@ -40,3 +40,4 @@ keyring>=24.0.0; sys_platform != 'linux'  # Alternative simpler approach
 imapclient>=3.0.0
 gTTS>=2.3.0
 keyring
+mcp>=2,<3

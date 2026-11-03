@@ -7,8 +7,12 @@ import os
 import time
 from pathlib import Path
 from typing import Dict, Any, Optional, List
-from .imap_client import get_imap_clients, reset_imap_clients, GmailIMAPClient
+from typing import TYPE_CHECKING
+from .client_factory import get_gmail_clients, reset_gmail_clients   # in-process IMAP or MCP, see GMAIL_AGENT_TRANSPORT
 from .gmail_orchestrator import UnifiedGmailAPI
+
+if TYPE_CHECKING:                       # only for annotations: keeps imap_client/keyring out of the agent process in MCP mode
+    from .imap_client import GmailIMAPClient
 
 try:
     from utils.privacy import mask_email
@@ -135,7 +139,7 @@ class GmailAccountManager:
         self._idle_thread = None
 
         self.clients: Dict[str, GmailIMAPClient] = {}
-        for client in get_imap_clients(force_reconnect=True):
+        for client in get_gmail_clients(force_reconnect=True):
             self.clients[client.email] = client
             client.set_message_callback(self._on_new_email_notification)
 
@@ -164,7 +168,7 @@ class GmailAccountManager:
 
     def _ensure_clients(self):
         if not self.clients:
-            for client in get_imap_clients(force_reconnect=True):
+            for client in get_gmail_clients(force_reconnect=True):
                 self.clients[client.email] = client
                 client.set_message_callback(self._on_new_email_notification)
 
@@ -185,7 +189,7 @@ class GmailAccountManager:
         }
 
         if not self.clients:
-            reset_imap_clients()
+            reset_gmail_clients()
             self._ensure_clients()
             if not self.clients:
                 logger.error("❌ IMAP client connection failed during processing")
