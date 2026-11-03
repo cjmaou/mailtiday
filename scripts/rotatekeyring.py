@@ -13,6 +13,14 @@ Usage:
     python scripts/rotatekeyring.py --apply     # execute for real
     python scripts/rotatekeyring.py --show      # show vault contents (encryption keys in full,
                                                 # other secrets masked)
+    python scripts/rotatekeyring.py --list-enc  # list config/*.enc files and whether they decrypt
+    python scripts/rotatekeyring.py --dump              # print ALL decrypted config/*.enc files
+    python scripts/rotatekeyring.py --dump bank         # only files whose name contains "bank"
+    python scripts/rotatekeyring.py --dump bank --redact  # also mask values of secret-looking keys
+    python scripts/rotatekeyring.py --dump bank > bank_templates.txt   # save to share (status
+                                                # messages go to stderr, so the file stays clean)
+
+--list-enc and --dump are READ-ONLY: nothing in config/ or the vault is modified.
 
 Safety model (--apply):
     1. Every .enc file is decrypted in memory with the old key first; any failure aborts
@@ -26,8 +34,11 @@ Safety model (--apply):
 from __future__ import annotations
 
 import argparse
+import base64
+import fnmatch
 import json
 import os
+import re
 import shutil
 import sys
 import tempfile
@@ -63,8 +74,10 @@ PREVIOUS_KEY_FIELD = "ENCRYPTION_KEY_PREVIOUS"
 
 
 # ── Vault access (all through utils.secrets_vault) ────────────────────────────
-def open_vault() -> None:
-    """Initialise the exact backend the agent uses; exits if there isn't one."""
+def open_vault(out=None) -> None:
+    """Initialise the exact backend the agent uses; exits if there isn't one.
+    `out` is where the status lines go (stderr for --dump, so stdout carries only the content)."""
+    out = out or sys.stdout
     try:
         usable = vault._ensure_usable_backend()
     except Exception as exc:  # locked / broken keyring can raise anything during the probe
@@ -73,10 +86,10 @@ def open_vault() -> None:
         sys.exit("❌ No usable keyring backend (same check utils.secrets_vault performs).")
     backend = keyring.get_keyring()
     location = getattr(backend, "file_path", None)
-    print(f"🔐 Vault backend : {vault._backend_name()}")
+    print(f"🔐 Vault backend : {vault._backend_name()}", file=out)
     if location:
-        print(f"   Vault file    : {location}")
-    print(f"   Vault entry   : {vault.SERVICE_NAME}/{vault.VAULT_ENTRY}")
+        print(f"   Vault file    : {location}", file=out)
+    print(f"   Vault entry   : {vault.SERVICE_NAME}/{vault.VAULT_ENTRY}", file=out)
 
 
 def read_vault_blob() -> dict[str, str] | None:
@@ -234,6 +247,136 @@ def delete_json_files(json_files: list[Path], *, apply: bool) -> None:
             print(f"   🔍 DRY-RUN  {rel}  — would delete")
 
 
+# ── Read-only: list / dump the encrypted config files ─────────────────────────
+_SECRET_NAME = r"api[_-]?key|token|secret|passw(?:or)?d|private[_-]?key|credential"
+_SECRET_KEY_RE = re.compile(_SECRET_NAME, re.IGNORECASE)
+_SECRET_LINE_RE = re.compile(rf"^(\s*[\w.-]*(?:{_SECRET_NAME})[\w.-]*\s*[:=]\s*)(\S.*)$", re.IGNORECASE | re.MULTILINE)
+
+
+def decrypt_keys(blob: dict[str, str] | None) -> list[tuple[str, Fernet]]:
+    """Keys to try, newest first: the current key, then the one kept from the last rotation."""
+    keys: list[tuple[str, Fernet]] = []
+    candidates = []
+    if blob:
+        candidates += [("current key", blob.get("ENCRYPTION_KEY")), ("previous key", blob.get(PREVIOUS_KEY_FIELD))]
+    if not any(k for _, k in candidates):
+        candidates = [("config.env key", load_old_key(blob))]   # exits if there is no key anywhere
+    for label, key in candidates:
+        if not key:
+            continue
+        try:
+            keys.append((label, Fernet(key.encode())))
+        except ValueError:
+            print(f"⚠️  The {label} is not a valid Fernet key - skipping it.", file=sys.stderr)
+    if not keys:
+        sys.exit("❌ No usable encryption key found.")
+    return keys
+
+
+def decrypt_with_any(path: Path, keys: list[tuple[str, Fernet]]) -> tuple[bytes | None, str]:
+    token = path.read_bytes()
+    for label, fernet in keys:
+        try:
+            return fernet.decrypt(token), label
+        except InvalidToken:
+            continue
+    return None, ""
+
+
+def _mask(value) -> str:
+    try:
+        return vault._mask_value(str(value))
+    except Exception:
+        return "***"
+
+
+def _redact_obj(obj):
+    if isinstance(obj, dict):
+        return {k: (_mask(v) if _SECRET_KEY_RE.search(str(k)) and isinstance(v, (str, int)) else _redact_obj(v))
+                for k, v in obj.items()}
+    if isinstance(obj, list):
+        return [_redact_obj(i) for i in obj]
+    return obj
+
+
+def render_plaintext(data: bytes, redact: bool) -> tuple[str, str]:
+    """(kind, text): JSON is pretty-printed, other text kept as-is, binary shown as base64."""
+    try:
+        text = data.decode("utf-8")
+    except UnicodeDecodeError:
+        return "binary/base64", base64.b64encode(data).decode()
+    try:
+        obj = json.loads(text)
+    except ValueError:
+        if redact:
+            text = _SECRET_LINE_RE.sub(lambda m: m.group(1) + _mask(m.group(2).strip().strip("'\"")), text)
+        return "text", text
+    if redact:
+        obj = _redact_obj(obj)
+    return "json", json.dumps(obj, indent=2, ensure_ascii=False)
+
+
+def select_enc_files(patterns: list[str] | None) -> list[Path]:
+    """All config/*.enc, or only those whose name contains / glob-matches any pattern."""
+    files = discover_enc_files()
+    if not patterns:
+        return files
+    pats = [p.lower() for p in patterns]
+    return [f for f in files if any(p in f.name.lower() or fnmatch.fnmatch(f.name.lower(), p) for p in pats)]
+
+
+def _vault_keys_quiet() -> list[tuple[str, Fernet]]:
+    open_vault(out=sys.stderr)
+    try:
+        blob = read_vault_blob()
+    except Exception as exc:
+        sys.exit(f"❌ Could not read the vault entry: {exc}")
+    return decrypt_keys(blob)
+
+
+def list_enc_files() -> None:
+    """Read-only: every config/*.enc with its size and whether it decrypts."""
+    keys = _vault_keys_quiet()
+    print(f"\n📂 Encrypted files in {CONFIG_DIR.relative_to(PROJECT_ROOT)}/:")
+    for path in discover_enc_files():
+        data, used = decrypt_with_any(path, keys)
+        status = f"✅ decrypts ({used})" if data is not None else "❌ cannot decrypt with any known key"
+        print(f"   {path.name:40} {path.stat().st_size:>9} bytes   {status}")
+
+
+def dump_enc_files(patterns: list[str] | None, redact: bool) -> None:
+    """Read-only: print the DECRYPTED content of config/*.enc so it can be copied or shared.
+    Status messages go to stderr; only the BEGIN/END-delimited content goes to stdout."""
+    keys = _vault_keys_quiet()
+    files = select_enc_files(patterns)
+    if not files:
+        names = ", ".join(f.name for f in discover_enc_files())
+        sys.exit(f"❌ No config/*.enc file matches {patterns}. Available: {names}")
+
+    err = sys.stderr
+    print(f"📤 Decrypting {len(files)} file(s) (read-only - nothing is modified)"
+          f"{' · secret-looking values masked' if redact else ''}", file=err)
+    failures = 0
+    for path in files:
+        rel = path.relative_to(PROJECT_ROOT)
+        data, used = decrypt_with_any(path, keys)
+        if data is None:
+            print(f"❌ {rel}: cannot decrypt with any known key", file=err)
+            failures += 1
+            continue
+        kind, text = render_plaintext(data, redact)
+        note = "" if used == keys[0][0] else f", decrypted with the {used}"
+        print(f"===== BEGIN {rel} ({kind}, {len(data)} bytes{note}) =====")
+        print(text)
+        print(f"===== END {rel} =====\n")
+    print("⚠️  This is PLAINTEXT. Read it before sharing: prompts and templates are fine, but "
+          "remove anything that looks like a key, token, password or personal data.", file=err)
+    if not redact:
+        print("   (add --redact to mask values of keys named *key / *token / *secret / *password)", file=err)
+    if failures:
+        sys.exit(1)
+
+
 # ── The rotation itself ───────────────────────────────────────────────────────
 def apply_rotation(plaintexts: dict[Path, bytes], original_blob: dict[str, str] | None,
                    old_key: str, new_key: str) -> None:
@@ -298,10 +441,29 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Rotate ENCRYPTION_KEY in the unified secrets vault.")
     parser.add_argument("--apply", action="store_true", help="Apply changes to disk and vault")
     parser.add_argument("--show", action="store_true", help="Show vault contents: encryption keys in full, other secrets masked")
+    parser.add_argument("--list-enc", action="store_true",
+                        help="List config/*.enc files and whether they decrypt (read-only)")
+    parser.add_argument("--dump", nargs="*", metavar="PATTERN",
+                        help="Print DECRYPTED config/*.enc files (read-only). Optional PATTERN(s) select files by "
+                             "name, e.g. --dump bank")
+    parser.add_argument("--redact", action="store_true",
+                        help="With --dump: mask values of keys named like key/token/secret/password")
     args = parser.parse_args()
+
+    read_only = args.show or args.list_enc or args.dump is not None
+    if read_only and args.apply:
+        parser.error("--apply cannot be combined with --show / --list-enc / --dump (those are read-only)")
+    if args.redact and args.dump is None:
+        parser.error("--redact only applies to --dump")
 
     if args.show:
         show_vault_contents()
+        return
+    if args.list_enc:
+        list_enc_files()
+        return
+    if args.dump is not None:
+        dump_enc_files(args.dump, args.redact)
         return
 
     apply = args.apply

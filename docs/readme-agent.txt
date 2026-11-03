@@ -309,3 +309,6 @@ vi  ~/.gmail_agent/cache/tracker_email.json
 GMAIL_AGENT_SKIP_TRACKED=false ,or not set it
 =false or unset means tracked emails are not skipped. Anything still unread (NEW) in the inbox gets processed, even if its ID is in tracker_email.json. This is what you want for re-processing.
 =true means tracked emails are skipped. Your re-marked email would be ignored, as it was before the change.
+########################################## 2026-1102
+python3 scripts/rotatekeyring.py --list-enc
+python3 scripts/rotatekeyring.py --dump bank 
