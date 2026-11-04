@@ -1,386 +1,692 @@
 from __future__ import annotations
-# master_orchestrator.py
 
+import json
 import logging
 from datetime import datetime
-from typing import Any, Dict, Optional, TypedDict
 from pathlib import Path
+from typing import Any, Dict, Optional, TypedDict
 
 from langgraph.graph import END, StateGraph
 
 from gmail.account_manager import GmailAccountManager
-from gmail.expense_summary import build_summary, format_for_telegram
+from gmail.expense_summary import (
+    build_summary,
+    format_for_telegram,
+)
 
-# Try to import optional agents
 try:
     from credit_cards import CreditCardAgent
 except ImportError:
     CreditCardAgent = None
 
 from utils.llm_utils import LLMClient
-from utils.scheduler import (
-    AgentScheduler,
-    create_process_receipts_task,
-)
+from utils.scheduler import AgentScheduler
 
 logger = logging.getLogger(__name__)
 
 
-# ---------------------------------------------------------------------------
-# Master state
-# ---------------------------------------------------------------------------
-
 class AgentState(TypedDict):
-    command:   str
-    data:      Dict[str, Any]
-    result:    Optional[Dict[str, Any]]
-    error:     Optional[str]
+    command: str
+    data: Dict[str, Any]
+    result: Optional[Dict[str, Any]]
+    error: Optional[str]
     timestamp: str
 
-
-# ---------------------------------------------------------------------------
-# MasterOrchestrator
-# ---------------------------------------------------------------------------
 
 class MasterOrchestrator:
     def __init__(self, settings):
         self.settings = settings
         self.llm_client = LLMClient(settings)
 
-        # ── Other agents ──
         self.credit_card_agent: Optional[Any] = None
-
         self._initialize_credit_card_agent()
 
-        # ── Multi-account Gmail manager ──
-        self.gmail_manager: Optional[GmailAccountManager] = None
+        self.gmail_manager: Optional[
+            GmailAccountManager
+        ] = None
         self._initialize_gmail_manager()
 
         self.workflow = self._build_workflow()
         self.processing_history: list = []
 
-        # Get account count safely
         account_count = 0
-        if self.gmail_manager and hasattr(self.gmail_manager, 'list_accounts'):
+
+        if (
+            self.gmail_manager
+            and hasattr(
+                self.gmail_manager,
+                "list_accounts",
+            )
+        ):
             try:
-                account_count = len(self.gmail_manager.list_accounts())
-            except:
-                pass
-        
+                account_count = len(
+                    self.gmail_manager.list_accounts()
+                )
+            except Exception:
+                logger.warning(
+                    "Unable to list Gmail accounts "
+                    "during startup",
+                    exc_info=True,
+                )
+
         logger.info("Master Agent initialised")
-        logger.info(f"  gmail_manager  : {self.gmail_manager is not None} ({account_count} accounts)")
-        logger.info(f"  credit_card_agent: {self.credit_card_agent is not None}")
+        logger.info(
+            "gmail_manager: %s (%d accounts)",
+            self.gmail_manager is not None,
+            account_count,
+        )
+        logger.info(
+            "credit_card_agent: %s",
+            self.credit_card_agent is not None,
+        )
 
         self.scheduler = AgentScheduler(self)
         self._setup_scheduled_tasks()
 
-    # ------------------------------------------------------------------
-    # Initialisation
-    # ------------------------------------------------------------------
-
     def _initialize_gmail_manager(self):
-        """Create the GmailAccountManager that owns all per-account GmailAPIs."""
         try:
             self.gmail_manager = GmailAccountManager(
                 self.settings,
                 self.llm_client,
             )
+
             if self.gmail_manager:
                 account_count = 0
-                if hasattr(self.gmail_manager, 'list_accounts'):
+
+                if hasattr(
+                    self.gmail_manager,
+                    "list_accounts",
+                ):
                     try:
-                        account_count = len(self.gmail_manager.list_accounts())
-                    except:
-                        pass
-                logger.info(f"✅ GmailAccountManager initialised ({account_count} active account(s))")
+                        account_count = len(
+                            self.gmail_manager.clients
+                        )
+                    except (AttributeError, TypeError):
+                        logger.debug(
+                            "Gmail account count is unavailable"
+                        )
+
+                logger.info(
+                    "GmailAccountManager initialised "
+                    "(%d active accounts)",
+                    account_count,
+                )
             else:
-                logger.warning("GmailAccountManager returned None")
-        except Exception as e:
-            logger.error(f"GmailAccountManager init failed: {e}", exc_info=True)
+                logger.warning(
+                    "GmailAccountManager returned None"
+                )
+
+        except Exception as error:
+            logger.error(
+                "GmailAccountManager init failed: %s",
+                error,
+                exc_info=True,
+            )
             self.gmail_manager = None
 
     def _initialize_credit_card_agent(self):
         if CreditCardAgent is None:
-            logger.info("CreditCardAgent not available (module not found)")
+            logger.info(
+                "CreditCardAgent not available "
+                "(module not found)"
+            )
             return
-        try:
-            self.credit_card_agent = CreditCardAgent(self.settings, self.llm_client)
-            logger.info("✅ CreditCardAgent initialised")
-        except Exception as e:
-            logger.error(f"CreditCardAgent init failed: {e}", exc_info=True)
-            self.credit_card_agent = None
 
-    # ------------------------------------------------------------------
-    # Workflow
-    # ------------------------------------------------------------------
+        try:
+            self.credit_card_agent = CreditCardAgent(
+                self.settings,
+                self.llm_client,
+            )
+            logger.info("CreditCardAgent initialised")
+        except Exception as error:
+            logger.error(
+                "CreditCardAgent init failed: %s",
+                error,
+                exc_info=True,
+            )
+            self.credit_card_agent = None
 
     def _build_workflow(self):
         workflow = StateGraph(AgentState)
 
-        workflow.add_node("process_command",   self._process_command)
-        workflow.add_node("validate_inputs",   self._validate_inputs)
-        workflow.add_node("gmail_task",        self._handle_gmail)
-        workflow.add_node("expenses_task",     self._handle_expenses)
-        workflow.add_node("credit_cards_task", self._handle_credit_cards)
-        workflow.add_node("generate_report",   self._generate_report)
-        workflow.add_node("cleanup",           self._cleanup)
+        workflow.add_node(
+            "process_command",
+            self._process_command,
+        )
+        workflow.add_node(
+            "validate_inputs",
+            self._validate_inputs,
+        )
+        workflow.add_node(
+            "gmail_task",
+            self._handle_gmail,
+        )
+        workflow.add_node(
+            "expenses_task",
+            self._handle_expenses,
+        )
+        workflow.add_node(
+            "credit_cards_task",
+            self._handle_credit_cards,
+        )
+        workflow.add_node(
+            "generate_report",
+            self._generate_report,
+        )
+        workflow.add_node(
+            "cleanup",
+            self._cleanup,
+        )
 
         workflow.set_entry_point("process_command")
-        workflow.add_edge("process_command", "validate_inputs")
+        workflow.add_edge(
+            "process_command",
+            "validate_inputs",
+        )
 
         workflow.add_conditional_edges(
             "validate_inputs",
             self._route_command,
             {
-                "gmail":        "gmail_task",
-                "expenses":     "expenses_task",
+                "gmail": "gmail_task",
+                "expenses": "expenses_task",
                 "credit_cards": "credit_cards_task",
-                "end":          "generate_report",
+                "end": "generate_report",
             },
         )
 
-        workflow.add_edge("gmail_task",        "generate_report")
-        workflow.add_edge("expenses_task",     "generate_report")
-        workflow.add_edge("credit_cards_task", "generate_report")
-        workflow.add_edge("generate_report",   "cleanup")
-        workflow.add_edge("cleanup",           END)
+        workflow.add_edge(
+            "gmail_task",
+            "generate_report",
+        )
+        workflow.add_edge(
+            "expenses_task",
+            "generate_report",
+        )
+        workflow.add_edge(
+            "credit_cards_task",
+            "generate_report",
+        )
+        workflow.add_edge(
+            "generate_report",
+            "cleanup",
+        )
+        workflow.add_edge("cleanup", END)
 
         return workflow.compile()
 
-    # ------------------------------------------------------------------
-    # Nodes
-    # ------------------------------------------------------------------
+    def _process_command(
+        self,
+        state: AgentState,
+    ) -> Dict:
+        logger.info(
+            "Processing command: %s",
+            state["command"],
+        )
+        parsed = self._parse_command(
+            state["command"]
+        )
 
-    def _process_command(self, state: AgentState) -> Dict:
-        logger.info(f"Processing command: {state['command']}")
-        parsed = self._parse_command(state["command"])
-        self.processing_history.append({
-            "timestamp": state["timestamp"],
-            "command":   state["command"],
-            "status":    "processing",
-        })
-        return {"data": {**state.get("data", {}), "parsed_command": parsed}}
+        self.processing_history.append(
+            {
+                "timestamp": state["timestamp"],
+                "command": state["command"],
+                "status": "processing",
+            }
+        )
+
+        return {
+            "data": {
+                **state.get("data", {}),
+                "parsed_command": parsed,
+            }
+        }
 
     def _parse_command(self, command: str) -> Dict:
         cmd = command.lower().strip()
-        parsed = {"original": command, "action": None, "options": {}}
+        parsed = {
+            "original": command,
+            "action": None,
+            "options": {},
+        }
 
-        if cmd in ("process_receipts", "receipts", "expenses"):
+        if cmd in (
+            "process_receipts",
+            "receipts",
+            "expenses",
+        ):
             parsed["action"] = "expenses"
-        elif cmd in ("expense_summary", "summary"):
+
+        elif cmd in (
+            "expense_summary",
+            "summary",
+        ):
             parsed["action"] = "expense_summary"
-        elif cmd in ("process_emails", "emails", "gmail"):
+
+        elif cmd in (
+            "process_emails",
+            "emails",
+            "gmail",
+        ):
             parsed["action"] = "gmail"
-        elif cmd in ("process_credit_cards", "credit_cards", "cc"):
+
+        elif cmd in (
+            "process_credit_cards",
+            "credit_cards",
+            "cc",
+        ):
             parsed["action"] = "credit_cards"
 
         return parsed
 
-    def _validate_inputs(self, state: AgentState) -> Dict:
-        action = state.get("data", {}).get("parsed_command", {}).get("action", "")
-        logger.info(f"Validating inputs for action: {action}")
+    def _validate_inputs(
+        self,
+        state: AgentState,
+    ) -> Dict:
+        action = (
+            state.get("data", {})
+            .get("parsed_command", {})
+            .get("action", "")
+        )
+
+        logger.info(
+            "Validating inputs for action: %s",
+            action,
+        )
         return {}
 
-    def _route_command(self, state: AgentState) -> str:
-        action = state.get("data", {}).get("parsed_command", {}).get("action", "")
+    def _route_command(
+        self,
+        state: AgentState,
+    ) -> str:
+        action = (
+            state.get("data", {})
+            .get("parsed_command", {})
+            .get("action", "")
+        )
+
         routes = {
-            "gmail":        "gmail",
-            "expenses":     "expenses",
+            "gmail": "gmail",
+            "expenses": "expenses",
             "credit_cards": "credit_cards",
             "expense_summary": "expenses",
         }
+
         return routes.get(action, "end")
 
-    def _handle_gmail(self, state: AgentState) -> Dict:
-        """Run process_all() across every configured Gmail account."""
-        logger.info("Handling Gmail operation (multi-account)")
+    def _handle_gmail(
+        self,
+        state: AgentState,
+    ) -> Dict:
+        logger.info(
+            "Handling Gmail operation (multi-account)"
+        )
 
         if not self.gmail_manager:
-            return {"error": "GmailAccountManager not available", "result": None}
+            return {
+                "error": (
+                    "GmailAccountManager not available"
+                ),
+                "result": None,
+            }
 
         max_results = (
             state.get("data", {})
-                 .get("parsed_command", {})
-                 .get("options", {})
-                 .get("max_results", 50)
+            .get("parsed_command", {})
+            .get("options", {})
+            .get("max_results", 50)
         )
 
         try:
-            results = self.gmail_manager.process_all(max_results=max_results)
-            total_processed = sum(r.get("processed", 0) for r in results.values())
-            total_marked = sum(r.get("marked_read", 0) for r in results.values())
-            return {
-                "result": {
-                    "status": "success",
-                    "accounts": results,
-                    "processed": total_processed,
-                    "marked_read": total_marked,
-                    "scanned": total_processed,
-                    "message": (
-                        f"Processed {total_processed} emails across "
-                        f"{len(results)} account(s), "
-                        f"marked {total_marked} as read"
-                    ),
-                }
-            }
-        except Exception as e:
-            logger.error(f"GmailAccountManager.process_all error: {e}", exc_info=True)
-            return {"error": str(e), "result": None}
+            results = self.gmail_manager.process_all(
+                max_emails=max_results
+            )
 
-    def _handle_expenses(self, state: AgentState) -> Dict:
-        """Handle expense operations using expense_summary module."""
+            if not isinstance(results, dict):
+                raise TypeError(
+                    "GmailAccountManager.process_all "
+                    "returned a non-dictionary result"
+                )
+
+            accounts = results.get("accounts", {})
+            total_processed = results.get(
+                "scanned",
+                0,
+            )
+            total_marked = sum(
+                account_result.get("marked_read", 0)
+                for account_result in accounts.values()
+                if isinstance(account_result, dict)
+            )
+            status = results.get("status", "error")
+
+            result = {
+                "status": status,
+                "accounts": accounts,
+                "processed": total_processed,
+                "marked_read": total_marked,
+                "scanned": results.get("scanned", 0),
+                "receipts_saved": results.get(
+                    "receipts_saved",
+                    0,
+                ),
+                "expenses_total": results.get(
+                    "expenses_total",
+                    0.0,
+                ),
+                "processed_emails": results.get(
+                    "processed_emails",
+                    [],
+                ),
+                "message": (
+                    f"Processed {total_processed} "
+                    f"emails across {len(accounts)} accounts, "
+                    f"marked {total_marked} as read"
+                ),
+            }
+
+            if status != "success":
+                return {
+                    "error": (
+                        "Gmail processing finished "
+                        f"with status {status}"
+                    ),
+                    "result": result,
+                }
+
+            return {"result": result}
+
+        except Exception as error:
+            logger.error(
+                "GmailAccountManager.process_all error: %s",
+                error,
+                exc_info=True,
+            )
+            return {
+                "error": str(error),
+                "result": None,
+            }
+
+    def _handle_expenses(
+        self,
+        state: AgentState,
+    ) -> Dict:
         logger.info("Handling Expenses operation")
-        
+
         try:
-            # Get receipts directory from settings
-            receipts_dir = getattr(self.settings, 'receipts_dir', None)
+            receipts_dir = getattr(
+                self.settings,
+                "receipts_dir",
+                None,
+            )
+
             if not receipts_dir:
-                receipts_dir = Path.home() / ".gmail_agent" / "data" / "receipts"
-            
+                receipts_dir = (
+                    Path.home()
+                    / ".gmail_agent"
+                    / "data"
+                    / "receipts"
+                )
+
             receipts_dir = Path(receipts_dir)
-            
-            # Check if we're generating a summary
-            action = state.get("data", {}).get("parsed_command", {}).get("action", "")
-            
+
+            action = (
+                state.get("data", {})
+                .get("parsed_command", {})
+                .get("action", "")
+            )
+
             if action == "expense_summary":
-                # Generate and return summary
-                summary = build_summary(receipts_dir, months_back=6)
-                formatted = format_for_telegram(summary, months=3)
-                
+                summary = build_summary(
+                    receipts_dir,
+                    months_back=6,
+                )
+                formatted = format_for_telegram(
+                    summary,
+                    months=3,
+                )
+
                 return {
                     "result": {
                         "status": "success",
                         "summary": summary,
                         "formatted": formatted,
-                        "message": f"Expense summary generated from {summary['receipt_count']} receipts"
+                        "message": (
+                            "Expense summary generated from "
+                            f"{summary['receipt_count']} receipts"
+                        ),
                     }
                 }
-            else:
-                # Process receipts - scan and categorize
-                receipt_files = list(receipts_dir.glob("*.json"))
-                total_amount = 0.0
-                receipt_count = len(receipt_files)
-                
-                for rf in receipt_files:
-                    try:
-                        import json
-                        with open(rf) as f:
-                            data = json.load(f)
-                            amount = float(data.get('amount', 0) or 0)
-                            total_amount += amount
-                    except:
-                        pass
-                
-                return {
-                    "result": {
-                        "status": "success",
-                        "receipt_count": receipt_count,
-                        "total_amount": total_amount,
-                        "message": f"Found {receipt_count} receipts totaling ${total_amount:.2f}"
-                    }
-                }
-        except Exception as e:
-            logger.error(f"Expenses error: {e}", exc_info=True)
-            return {"error": str(e), "result": None}
 
-    def _handle_credit_cards(self, state: AgentState) -> Dict:
+            receipt_files = list(
+                receipts_dir.glob("*.json")
+            )
+            total_amount = 0.0
+            receipt_count = len(receipt_files)
+
+            for receipt_file in receipt_files:
+                try:
+                    with receipt_file.open() as file_obj:
+                        data = json.load(file_obj)
+
+                    amount = float(
+                        data.get("amount", 0) or 0
+                    )
+                    total_amount += amount
+
+                except (
+                    OSError,
+                    ValueError,
+                    TypeError,
+                ) as error:
+                    logger.warning(
+                        "Skipping invalid receipt file %s: %s",
+                        receipt_file,
+                        error,
+                    )
+
+            return {
+                "result": {
+                    "status": "success",
+                    "receipt_count": receipt_count,
+                    "total_amount": total_amount,
+                    "message": (
+                        f"Found {receipt_count} receipts "
+                        f"totaling ${total_amount:.2f}"
+                    ),
+                }
+            }
+
+        except Exception as error:
+            logger.error(
+                "Expenses error: %s",
+                error,
+                exc_info=True,
+            )
+            return {
+                "error": str(error),
+                "result": None,
+            }
+
+    def _handle_credit_cards(
+        self,
+        state: AgentState,
+    ) -> Dict:
         logger.info("Handling Credit Cards operation")
+
         if not self.credit_card_agent:
-            return {"error": "CreditCardAgent not initialised", "result": None}
+            return {
+                "error": (
+                    "CreditCardAgent not initialised"
+                ),
+                "result": None,
+            }
+
         try:
-            result = self.credit_card_agent.process_statements()
+            result = (
+                self.credit_card_agent.process_statements()
+            )
             return {"result": result}
-        except Exception as e:
-            logger.error(f"Credit cards error: {e}", exc_info=True)
-            return {"error": str(e)}
 
-    def _generate_report(self, state: AgentState) -> Dict:
+        except Exception as error:
+            logger.error(
+                "Credit cards error: %s",
+                error,
+                exc_info=True,
+            )
+            return {"error": str(error)}
+
+    def _generate_report(
+        self,
+        state: AgentState,
+    ) -> Dict:
         if state.get("error"):
-            report = {"status": "error", "error": state["error"]}
+            report = {
+                "status": "error",
+                "error": state["error"],
+            }
         else:
-            report = {"status": "success", "result": state.get("result")}
-        return {"data": {**state.get("data", {}), "report": report}}
+            report = {
+                "status": "success",
+                "result": state.get("result"),
+            }
 
-    def _cleanup(self, state: AgentState) -> Dict:
+        return {
+            "data": {
+                **state.get("data", {}),
+                "report": report,
+            }
+        }
+
+    def _cleanup(
+        self,
+        state: AgentState,
+    ) -> Dict:
         if self.processing_history:
-            self.processing_history[-1]["status"] = "completed"
-            self.processing_history[-1]["success"] = state.get("error") is None
+            self.processing_history[-1][
+                "status"
+            ] = "completed"
+            self.processing_history[-1][
+                "success"
+            ] = state.get("error") is None
+
         logger.info("Cleanup complete")
         return {}
 
-    # ------------------------------------------------------------------
-    # Public execute
-    # ------------------------------------------------------------------
+    def execute(
+        self,
+        command: str,
+    ) -> Dict[str, Any]:
+        logger.info(
+            "execute() called: %r",
+            command,
+        )
 
-    def execute(self, command: str) -> Dict[str, Any]:
-        logger.info(f"execute() called: '{command}'")
         try:
             initial_state: AgentState = {
                 "command": command,
                 "data": {},
                 "result": None,
                 "error": None,
-                "timestamp": datetime.now().isoformat(),
+                "timestamp": (
+                    datetime.now().isoformat()
+                ),
             }
-            final_state = self.workflow.invoke(initial_state)
+
+            final_state = self.workflow.invoke(
+                initial_state
+            )
+
             return {
-                "success": final_state.get("error") is None,
+                "success": (
+                    final_state.get("error") is None
+                ),
                 "result": final_state.get("result"),
                 "error": final_state.get("error"),
-                "timestamp": final_state.get("timestamp"),
+                "timestamp": final_state.get(
+                    "timestamp"
+                ),
             }
-        except Exception as e:
-            logger.error(f"Workflow error: {e}", exc_info=True)
-            return {"success": False, "result": None, "error": str(e)}
 
-    # ------------------------------------------------------------------
-    # Status / scheduler
-    # ------------------------------------------------------------------
+        except Exception as error:
+            logger.error(
+                "Workflow error: %s",
+                error,
+                exc_info=True,
+            )
+            return {
+                "success": False,
+                "result": None,
+                "error": str(error),
+            }
 
     def get_status(self) -> Dict[str, Any]:
         gmail_accounts = []
-        if self.gmail_manager and hasattr(self.gmail_manager, 'list_accounts'):
+
+        if self.gmail_manager:
             try:
-                gmail_accounts = self.gmail_manager.list_accounts()
-            except:
-                pass
-        
+                gmail_accounts = list(
+                    self.gmail_manager.clients
+                )
+            except Exception:
+                logger.warning(
+                    "Unable to list Gmail accounts for status",
+                    exc_info=True,
+                )
+
         return {
             "initialized": True,
             "agents": {
-                "gmail": self.gmail_manager is not None,
+                "gmail": (
+                    self.gmail_manager is not None
+                ),
                 "notes": False,
                 "expenses": True,
-                "credit_cards": self.credit_card_agent is not None,
+                "credit_cards": (
+                    self.credit_card_agent is not None
+                ),
             },
             "gmail_accounts": gmail_accounts,
-            "history_count": len(self.processing_history),
+            "history_count": len(
+                self.processing_history
+            ),
         }
 
     def _setup_scheduled_tasks(self):
-        """Register daily tasks."""
-        s = self.settings
-
-        # Gmail — all accounts via GmailAccountManager
         if self.gmail_manager:
             self.scheduler.add_task(
                 name="gmail_all_accounts",
                 interval_minutes=1440,
-                func=lambda: self.gmail_manager.process_all(max_results=50),
+                func=lambda: (
+                    self.gmail_manager.process_all(
+                        max_emails=50
+                    )
+                ),
                 enabled=True,
             )
-            logger.info(f"Scheduled gmail_all_accounts daily at {s.schedule_gmail_time}")
+            logger.info(
+                "Scheduled gmail_all_accounts daily at %s",
+                self.settings.schedule_gmail_time,
+            )
         else:
-            logger.warning("gmail_manager not available — gmail task not scheduled")
+            logger.warning(
+                "gmail_manager not available; "
+                "Gmail task not scheduled"
+            )
 
     def start_scheduler(self):
         self.scheduler.start()
-        logger.info(f"Scheduler started with {len(self.scheduler.tasks)} tasks")
+        logger.info(
+            "Scheduler started with %d tasks",
+            len(self.scheduler.tasks),
+        )
 
     def stop_scheduler(self):
         self.scheduler.stop()
 
-    def get_scheduler_status(self) -> Dict[str, Any]:
+    def get_scheduler_status(
+        self,
+    ) -> Dict[str, Any]:
         return self.scheduler.get_status()
 
     def list_commands(self):
@@ -388,20 +694,50 @@ class MasterOrchestrator:
         print("AVAILABLE COMMANDS")
         print("=" * 60)
         print("\n EMAIL COMMANDS:")
-        print("  gmail / process_emails  - Process all Gmail accounts")
+        print(
+            "  gmail / process_emails"
+            "  - Process all Gmail accounts"
+        )
         print("\n EXPENSE COMMANDS:")
-        print("  process_receipts        - Scan receipts directory")
-        print("  expense_summary         - Summary by month and category")
+        print(
+            "  process_receipts"
+            "        - Scan receipts directory"
+        )
+        print(
+            "  expense_summary"
+            "         - Summary by month and category"
+        )
         print("\n CREDIT CARD COMMANDS:")
-        print("  credit_cards            - Process credit card statements")
-        print("  credit_summary          - Full credit card summary")
+        print(
+            "  credit_cards"
+            "            - Process credit card statements"
+        )
+        print(
+            "  credit_summary"
+            "          - Full credit card summary"
+        )
         print("\n SCHEDULER COMMANDS:")
-        print("  scheduler_status        - Show scheduled task status")
+        print(
+            "  scheduler_status"
+            "        - Show scheduled task status"
+        )
         print("\n SYSTEM COMMANDS:")
-        print("  status                  - Check agent status")
-        print("  help                    - Show this message")
-        print("  quit / exit             - Exit")
+        print(
+            "  status"
+            "                  - Check agent status"
+        )
+        print(
+            "  help"
+            "                    - Show this message"
+        )
+        print(
+            "  quit / exit"
+            "             - Exit"
+        )
         print("=" * 60)
 
 
-__all__ = ["MasterOrchestrator", "AgentState"]
+__all__ = [
+    "MasterOrchestrator",
+    "AgentState",
+]

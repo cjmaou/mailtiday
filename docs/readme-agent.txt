@@ -312,3 +312,6 @@ GMAIL_AGENT_SKIP_TRACKED=false ,or not set it
 ########################################## 2026-1102
 python3 scripts/rotatekeyring.py --list-enc
 python3 scripts/rotatekeyring.py --dump bank 
+
+########################################## 2026-1103
+python -m unittest discover -s tests -p "test_download_mcp.py" -v
