@@ -16,6 +16,12 @@ load_dotenv()
 
 logger = logging.getLogger(__name__)
 
+DEFAULT_TEMPLATE_CATEGORIES = ["FINANCE_TRANSACTION"]
+
+
+class _TemplateNotApplicable(Exception):
+    pass
+
 # 🧪 DEBUG SWITCH: Regex pattern matching template IDs to skip loading (e.g., r'^[1-9]00$' matches 100 to 900)
 # Set to None to load all templates normally.
 # NOTE: this was left active in production and was silently disabling the
@@ -268,7 +274,7 @@ class PromptManager:
     
     def _load_all_bank_templates(self):
             """Load and decrypt all bank templates from config/*.enc (except special files)."""
-            special_files = {"categories.enc", "lookup.enc", "fallback.enc", "categories.yaml", "prompt_new.txt"}
+            special_files = {"categories.enc", "lookup.enc", "fallback.enc", "prompt_template.enc", "categories.yaml", "prompt_new.txt"}
             enc_files = list(self.config_dir.glob("*.enc"))
             
             # Compile debug exclusion switch if active
@@ -432,8 +438,30 @@ Body: {body}
 
     # ─── PUBLIC METHODS ──────────────────────────────────────────────────
 
-    def compose_prompt(self, sender_email: str, email_body: str, subject: str = "") -> dict:
-        """Compose prompt using bank template or fallback seamlessly."""
+    @staticmethod
+    def template_applies(template: dict, category: Optional[str]) -> bool:
+        """A bank template only covers the categories it lists (default FINANCE_TRANSACTION).
+
+        category=None means "not classified yet": the template is used for the first pass.
+        """
+        allowed = template.get("categories") or DEFAULT_TEMPLATE_CATEGORIES
+        if isinstance(allowed, str):
+            allowed = [allowed]
+        if category is None:
+            return True
+        return str(category).strip().upper() in {str(c).strip().upper() for c in allowed}
+
+    def template_for_sender(self, sender_email: str) -> Optional[dict]:
+        domain = self._extract_domain(sender_email.strip()) if isinstance(sender_email, str) else None
+        template_id = self._lookup_table.get(domain) if domain else None
+        return self._bank_prompt_cache.get(template_id) if template_id else None
+
+    def compose_prompt(self, sender_email: str, email_body: str, subject: str = "",
+                       category: Optional[str] = None) -> dict:
+        """Compose prompt using bank template or fallback seamlessly.
+
+        When `category` is known, bank templates are used only if it is in the template's `categories`.
+        """
         # Clean down any raw header data to insulate from extraction artifacts
         sender_email = sender_email.strip() if isinstance(sender_email, str) else ""
         
@@ -444,6 +472,8 @@ Body: {body}
                 if template_id:
                     try:
                         template = self._get_bank_template(template_id)
+                        if not self.template_applies(template, category):
+                            raise _TemplateNotApplicable(category)
                         system_prompt, user_prompt = self._build_bank_prompt(template, domain, email_body)
                         logger.info(f"🏦 Using bank template: {template.get('name', template_id)}")
                         return {
@@ -453,6 +483,8 @@ Body: {body}
                             "bank_name": template.get('name', template_id),
                             "template_id": template_id
                         }
+                    except _TemplateNotApplicable:
+                        logger.debug("Bank template %s skipped for category %s", template_id, category)
                     except Exception as e:
                         # This used to fail silently (`except Exception: pass`),
                         # which is how a missing/skipped bank template (e.g. TD

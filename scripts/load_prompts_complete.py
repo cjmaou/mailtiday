@@ -82,10 +82,11 @@ def main():
         prompt_content = load_prompt_from_file(prompt_file)
         logger.info(f"✅ Prompt loaded ({len(prompt_content)} characters)")
     else:
-        logger.warning("No prompt file found. Using default prompt from prompt_loader.py")
-        from ai_agent.gmail.prompt_loader import get_default_prompt
-        prompt_content = get_default_prompt()
-        logger.info(f"✅ Default prompt loaded ({len(prompt_content)} characters)")
+        logger.error(
+            "No prompt file found and there is no built-in default prompt. "
+            "Build config/fallback.enc with scripts/encrypt_category.py instead."
+        )
+        sys.exit(1)
     
     # Check for examples file
     examples_file = get_examples_file()

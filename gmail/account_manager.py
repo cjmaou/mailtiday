@@ -4,9 +4,11 @@ from __future__ import annotations
 import json
 import logging
 import os
+import tempfile
+import threading
 import time
 from pathlib import Path
-from typing import Dict, Any, Optional, List
+from typing import Dict, Any, Iterable, Optional, List, Set
 from typing import TYPE_CHECKING
 from .client_factory import get_gmail_clients, reset_gmail_clients   # in-process IMAP or MCP, see GMAIL_AGENT_TRANSPORT
 from .gmail_orchestrator import UnifiedGmailAPI
@@ -38,56 +40,139 @@ class UnifiedTracker:
         base_path.mkdir(parents=True, exist_ok=True)
         return base_path / "tracker_email.json"
 
-    @staticmethod
-    def skip_enabled() -> bool:
-        """Whether already-tracked emails are bypassed when fetching.
+    MARKED_READ = "marked_read"
+    KEPT_UNREAD = "kept_unread"
+    REVIEWED = "reviewed"
+    DONE = "done"
 
-        Default is OFF: every email that is still UNREAD in the inbox is processed,
-        even if its ID is in tracker_email.json (the tracker is still updated, so
-        the history is kept). This allows wrongly classified emails to be
-        re-processed by marking them unread again. Set GMAIL_AGENT_SKIP_TRACKED=true
-        to restore the old "never process the same email twice" behaviour."""
-        return os.getenv("GMAIL_AGENT_SKIP_TRACKED", "false").strip().lower() in ("1", "true", "yes", "on")
+    _lock = threading.RLock()
 
     @classmethod
-    def should_skip(cls, message_id: str) -> bool:
-        """True only when skipping is enabled AND the email is already tracked."""
-        return cls.skip_enabled() and cls.is_processed(message_id)
+    def _key(cls, scope: str, msg_id: Any) -> str:
+        return f"{scope}|{msg_id}" if scope else str(msg_id)
 
     @classmethod
-    def is_processed(cls, message_id: str) -> bool:
-        """Pure lookup: is this ID recorded in tracker_email.json? (Does not decide skipping.)"""
+    def _load(cls) -> Dict[str, Dict[str, Any]]:
+        """Return the entries map ({key: {state, ts, seen}}); {} on any problem."""
         path = cls.get_path()
-        if not path.exists() or path.stat().st_size == 0:
-            return False
         try:
+            if not path.exists() or path.stat().st_size == 0:
+                return {}
             with open(path, "r", encoding="utf-8") as f:
                 data = json.load(f)
-                return str(message_id) in data.get("emails", {})
         except Exception:
-            return False
+            return {}
+        if not isinstance(data, dict):
+            return {}
+        raw = data.get("emails", {})
+        if not isinstance(raw, dict):
+            return {}
+        entries: Dict[str, Dict[str, Any]] = {}
+        for k, v in raw.items():
+            if isinstance(v, dict):
+                entries[str(k)] = {
+                    "state": v.get("state", cls.DONE),
+                    "ts": v.get("ts", ""),
+                    "seen": bool(v.get("seen", False)),
+                }
+            else:  # legacy: {id: timestamp}
+                entries[str(k)] = {"state": cls.DONE, "ts": str(v), "seen": False}
+        return entries
 
     @classmethod
-    def mark_processed_batch(cls, message_ids: list):
+    def _save(cls, entries: Dict[str, Dict[str, Any]]) -> None:
         path = cls.get_path()
+        fd, tmp = tempfile.mkstemp(dir=str(path.parent), prefix=".tracker_", suffix=".tmp")
         try:
-            data = {"emails": {}}
-            if path.exists() and path.stat().st_size > 0:
-                with open(path, "r", encoding="utf-8") as f:
-                    data = json.load(f)
-            
-            if "emails" not in data:
-                data["emails"] = {}
+            with os.fdopen(fd, "w", encoding="utf-8") as f:
+                json.dump({"emails": entries}, f, indent=2)
+            os.replace(tmp, path)
+        except Exception:
+            try:
+                os.unlink(tmp)
+            except OSError:
+                pass
+            raise
 
-            timestamp = str(int(time.time()))
-            for msg_id in message_ids:
-                data["emails"][str(msg_id)] = timestamp
+    @classmethod
+    def reconcile(cls, scope: str, unread_ids: Iterable[Any], complete: bool = True) -> Set[str]:
+        """Return the ids to process now; when the list is complete, mark tracked
+        ids of this scope that are no longer unread as seen (so a later unread = redo)."""
+        unread = [str(i) for i in unread_ids]
+        unread_set = set(unread)
+        with cls._lock:
+            entries = cls._load()
+            todo: Set[str] = set()
+            for i in unread:
+                entry = entries.get(cls._key(scope, i)) or entries.get(i)
+                if entry is None or entry.get("seen"):
+                    todo.add(i)
+            if complete:
+                prefix = f"{scope}|"
+                changed = False
+                for key, entry in entries.items():
+                    if "|" in key:
+                        if not key.startswith(prefix):
+                            continue
+                        msg_id = key[len(prefix):]
+                    else:
+                        msg_id = key
+                    if msg_id not in unread_set and not entry.get("seen"):
+                        entry["seen"] = True
+                        changed = True
+                if changed:
+                    try:
+                        cls._save(entries)
+                    except Exception as e:
+                        logger.error(f"Failed to write to tracker file: {e}")
+            return todo
 
-            with open(path, "w", encoding="utf-8") as f:
-                json.dump(data, f, indent=2)
-            logger.info(f"📋 Successfully committed {len(message_ids)} message IDs to unified tracker.")
-        except Exception as e:
-            logger.error(f"Failed to write to tracker file: {e}")
+    @classmethod
+    def record_results(cls, scope: str, items: Iterable[Dict[str, Any]]) -> None:
+        now = str(int(time.time()))
+        with cls._lock:
+            entries = cls._load()
+            count = 0
+            for item in items or []:
+                msg_id = item.get("id")
+                if not msg_id:
+                    continue
+                msg_id = str(msg_id)
+                keep = str(item.get("action", "")).upper() == "KEEP"
+                entries[cls._key(scope, msg_id)] = {
+                    "state": cls.KEPT_UNREAD if keep else cls.MARKED_READ,
+                    "ts": now,
+                    "seen": not keep,
+                }
+                if scope:
+                    entries.pop(msg_id, None)
+                count += 1
+            if not count:
+                return
+            try:
+                cls._save(entries)
+                logger.info(f"📋 Recorded {count} email result(s) in unified tracker.")
+            except Exception as e:
+                logger.error(f"Failed to write to tracker file: {e}")
+
+    @classmethod
+    def mark_reviewed(cls, msg_id: Any, scope: str = "") -> None:
+        msg_id = str(msg_id)
+        with cls._lock:
+            entries = cls._load()
+            key = cls._key(scope, msg_id)
+            if key not in entries and msg_id in entries:
+                key = msg_id
+            entries[key] = {"state": cls.REVIEWED, "ts": str(int(time.time())), "seen": False}
+            try:
+                cls._save(entries)
+            except Exception as e:
+                logger.error(f"Failed to write to tracker file: {e}")
+
+    @classmethod
+    def mark_processed_batch(cls, message_ids: list, scope: str = "") -> None:
+        """Backward-compatible: record ids as read."""
+        cls.record_results(scope, [{"id": i, "action": "READ"} for i in message_ids])
 
 
 class _SingleAccountView:
@@ -101,19 +186,23 @@ class _SingleAccountView:
     def service(self):
         return self
 
-    def is_email_processed(self, msg_id: str) -> bool:
-        return UnifiedTracker.is_processed(str(msg_id))
-
     def mark_as_tracked(self, msg_id: str, timestamp: str):
-        UnifiedTracker.mark_processed_batch([str(msg_id)])
+        UnifiedTracker.record_results(self._client.email, [{"id": str(msg_id), "action": "READ"}])
 
     def fetch_all_unread(self) -> List[Dict]:
-        raw_unread = self._client.fetch_all_unread()
-        # Tracker-based skipping is optional (see UnifiedTracker.skip_enabled).
-        return [msg for msg in raw_unread if not UnifiedTracker.should_skip(str(msg.get("id")))]
+        raw = self._client.fetch_all_unread() or []
+        # A list capped by the MCP fetch limit cannot prove an email is no longer unread.
+        try:
+            limit = int(os.getenv("GMAIL_MCP_FETCH_LIMIT", "200"))
+        except ValueError:
+            limit = 200
+        complete = len(raw) < limit
+        ids = [str(m.get("id")) for m in raw if m.get("id")]
+        todo = UnifiedTracker.reconcile(self._client.email, ids, complete)
+        return [m for m in raw if str(m.get("id")) in todo]
 
     def mark_as_read(self, msg_id):
-        UnifiedTracker.mark_processed_batch([str(msg_id)])
+        UnifiedTracker.record_results(self._client.email, [{"id": str(msg_id), "action": "READ"}])
         return self._client.mark_as_read(msg_id)
 
     def mark_as_unread(self, msg_id):
@@ -221,6 +310,8 @@ class GmailAccountManager:
                 result = orchestrator.run(max_results=max_emails)
                 combined_summary["accounts"][email] = result
                 any_success = True
+                if isinstance(result, dict):
+                    UnifiedTracker.record_results(email, result.get("processed_emails") or [])
                 logger.debug(f"🏁 [{masked}] Orchestrator process complete: {result['status']}")
                 
 

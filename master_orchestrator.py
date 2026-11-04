@@ -4,9 +4,7 @@ import json
 import logging
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Dict, Optional, TypedDict
-
-from langgraph.graph import END, StateGraph
+from typing import Any, Callable, Dict, Optional, TypedDict
 
 from gmail.account_manager import GmailAccountManager
 from gmail.expense_summary import (
@@ -46,7 +44,7 @@ class MasterOrchestrator:
         ] = None
         self._initialize_gmail_manager()
 
-        self.workflow = self._build_workflow()
+        self.handlers = self._build_handlers()
         self.processing_history: list = []
 
         account_count = 0
@@ -146,102 +144,14 @@ class MasterOrchestrator:
             )
             self.credit_card_agent = None
 
-    def _build_workflow(self):
-        workflow = StateGraph(AgentState)
-
-        workflow.add_node(
-            "process_command",
-            self._process_command,
-        )
-        workflow.add_node(
-            "validate_inputs",
-            self._validate_inputs,
-        )
-        workflow.add_node(
-            "gmail_task",
-            self._handle_gmail,
-        )
-        workflow.add_node(
-            "expenses_task",
-            self._handle_expenses,
-        )
-        workflow.add_node(
-            "credit_cards_task",
-            self._handle_credit_cards,
-        )
-        workflow.add_node(
-            "generate_report",
-            self._generate_report,
-        )
-        workflow.add_node(
-            "cleanup",
-            self._cleanup,
-        )
-
-        workflow.set_entry_point("process_command")
-        workflow.add_edge(
-            "process_command",
-            "validate_inputs",
-        )
-
-        workflow.add_conditional_edges(
-            "validate_inputs",
-            self._route_command,
-            {
-                "gmail": "gmail_task",
-                "expenses": "expenses_task",
-                "credit_cards": "credit_cards_task",
-                "end": "generate_report",
-            },
-        )
-
-        workflow.add_edge(
-            "gmail_task",
-            "generate_report",
-        )
-        workflow.add_edge(
-            "expenses_task",
-            "generate_report",
-        )
-        workflow.add_edge(
-            "credit_cards_task",
-            "generate_report",
-        )
-        workflow.add_edge(
-            "generate_report",
-            "cleanup",
-        )
-        workflow.add_edge("cleanup", END)
-
-        return workflow.compile()
-
-    def _process_command(
-        self,
-        state: AgentState,
-    ) -> Dict:
-        logger.info(
-            "Processing command: %s",
-            state["command"],
-        )
-        parsed = self._parse_command(
-            state["command"]
-        )
-
-        self.processing_history.append(
-            {
-                "timestamp": state["timestamp"],
-                "command": state["command"],
-                "status": "processing",
-            }
-        )
-
+    def _build_handlers(self) -> Dict[str, Callable[[AgentState], Dict]]:
+        """Command registry: parsed action -> handler."""
         return {
-            "data": {
-                **state.get("data", {}),
-                "parsed_command": parsed,
-            }
+            "gmail": self._handle_gmail,
+            "expenses": self._handle_expenses,
+            "expense_summary": self._handle_expenses,
+            "credit_cards": self._handle_credit_cards,
         }
-
     def _parse_command(self, command: str) -> Dict:
         cmd = command.lower().strip()
         parsed = {
@@ -278,41 +188,6 @@ class MasterOrchestrator:
             parsed["action"] = "credit_cards"
 
         return parsed
-
-    def _validate_inputs(
-        self,
-        state: AgentState,
-    ) -> Dict:
-        action = (
-            state.get("data", {})
-            .get("parsed_command", {})
-            .get("action", "")
-        )
-
-        logger.info(
-            "Validating inputs for action: %s",
-            action,
-        )
-        return {}
-
-    def _route_command(
-        self,
-        state: AgentState,
-    ) -> str:
-        action = (
-            state.get("data", {})
-            .get("parsed_command", {})
-            .get("action", "")
-        )
-
-        routes = {
-            "gmail": "gmail",
-            "expenses": "expenses",
-            "credit_cards": "credit_cards",
-            "expense_summary": "expenses",
-        }
-
-        return routes.get(action, "end")
 
     def _handle_gmail(
         self,
@@ -536,43 +411,6 @@ class MasterOrchestrator:
             )
             return {"error": str(error)}
 
-    def _generate_report(
-        self,
-        state: AgentState,
-    ) -> Dict:
-        if state.get("error"):
-            report = {
-                "status": "error",
-                "error": state["error"],
-            }
-        else:
-            report = {
-                "status": "success",
-                "result": state.get("result"),
-            }
-
-        return {
-            "data": {
-                **state.get("data", {}),
-                "report": report,
-            }
-        }
-
-    def _cleanup(
-        self,
-        state: AgentState,
-    ) -> Dict:
-        if self.processing_history:
-            self.processing_history[-1][
-                "status"
-            ] = "completed"
-            self.processing_history[-1][
-                "success"
-            ] = state.get("error") is None
-
-        logger.info("Cleanup complete")
-        return {}
-
     def execute(
         self,
         command: str,
@@ -582,30 +420,38 @@ class MasterOrchestrator:
             command,
         )
 
+        timestamp = datetime.now().isoformat()
+        entry: Optional[Dict[str, Any]] = None
+
         try:
-            initial_state: AgentState = {
+            parsed = self._parse_command(command)
+            entry = {
+                "timestamp": timestamp,
                 "command": command,
-                "data": {},
+                "status": "processing",
+            }
+            self.processing_history.append(entry)
+
+            state: AgentState = {
+                "command": command,
+                "data": {"parsed_command": parsed},
                 "result": None,
                 "error": None,
-                "timestamp": (
-                    datetime.now().isoformat()
-                ),
+                "timestamp": timestamp,
             }
 
-            final_state = self.workflow.invoke(
-                initial_state
-            )
+            handler = self.handlers.get(parsed["action"])
+            if handler is not None:
+                state.update(handler(state))
+
+            entry["status"] = "completed"
+            entry["success"] = state.get("error") is None
 
             return {
-                "success": (
-                    final_state.get("error") is None
-                ),
-                "result": final_state.get("result"),
-                "error": final_state.get("error"),
-                "timestamp": final_state.get(
-                    "timestamp"
-                ),
+                "success": state.get("error") is None,
+                "result": state.get("result"),
+                "error": state.get("error"),
+                "timestamp": state.get("timestamp"),
             }
 
         except Exception as error:
@@ -614,12 +460,14 @@ class MasterOrchestrator:
                 error,
                 exc_info=True,
             )
+            if entry is not None:
+                entry["status"] = "completed"
+                entry["success"] = False
             return {
                 "success": False,
                 "result": None,
                 "error": str(error),
             }
-
     def get_status(self) -> Dict[str, Any]:
         gmail_accounts = []
 

@@ -1,8 +1,7 @@
 from __future__ import annotations
 
 import logging
-
-from langgraph.graph import END, StateGraph
+from typing import Any, Callable, Dict, List, Tuple
 
 from .state import GmailState
 from .fetch import create_fetch_node
@@ -16,58 +15,53 @@ from .collect import collect_results
 
 logger = logging.getLogger(__name__)
 
+Step = Callable[[Dict[str, Any]], Dict[str, Any]]
+
+
+class GmailPipeline:
+    """Runs steps in order, merging each returned dict into the state.
+
+    Every returned key is merged (undeclared keys included). An exception in a
+    step propagates to the caller, which owns error handling.
+    """
+
+    def __init__(self, steps: List[Tuple[str, Step]]):
+        self.steps = list(steps)
+
+    @property
+    def step_names(self) -> List[str]:
+        return [name for name, _ in self.steps]
+
+    def invoke(self, initial_state: GmailState) -> Dict[str, Any]:
+        state: Dict[str, Any] = dict(initial_state)
+        for name, step in self.steps:
+            update = step(state)
+            if update:
+                state.update(update)
+            logger.debug("pipeline step %s done", name)
+        return state
+
 
 def build_unified_gmail_graph(
     gmail_agent,
     expenses_agent,
     llm_client,
     settings,
-):
-    """Keep graph routing local; Gmail I/O uses the injected adapter."""
-    graph = StateGraph(GmailState)
-
-    graph.add_node(
-        "fetch",
-        create_fetch_node(gmail_agent),
+) -> GmailPipeline:
+    """Linear fetch -> classify -> download -> generate -> process ->
+    unimportant -> keep -> collect pipeline; Gmail I/O uses the injected adapter."""
+    return GmailPipeline(
+        [
+            ("fetch", create_fetch_node(gmail_agent)),
+            ("classify", create_classify_node(llm_client)),
+            ("download", create_download_node(gmail_agent, settings)),
+            (
+                "generate",
+                create_generate_node(settings, gmail_agent, llm_client),
+            ),
+            ("process", create_process_node(expenses_agent)),
+            ("unimportant", create_unimportant_node(gmail_agent)),
+            ("keep", create_keep_node()),
+            ("collect", collect_results),
+        ]
     )
-    graph.add_node(
-        "classify",
-        create_classify_node(llm_client),
-    )
-    graph.add_node(
-        "download",
-        create_download_node(gmail_agent, settings),
-    )
-    graph.add_node(
-        "generate",
-        create_generate_node(
-            settings,
-            gmail_agent,
-            llm_client,
-        ),
-    )
-    graph.add_node(
-        "process",
-        create_process_node(expenses_agent),
-    )
-    graph.add_node(
-        "unimportant",
-        create_unimportant_node(gmail_agent),
-    )
-    graph.add_node(
-        "keep",
-        create_keep_node(),
-    )
-    graph.add_node("collect", collect_results)
-
-    graph.set_entry_point("fetch")
-    graph.add_edge("fetch", "classify")
-    graph.add_edge("classify", "download")
-    graph.add_edge("download", "generate")
-    graph.add_edge("generate", "process")
-    graph.add_edge("process", "unimportant")
-    graph.add_edge("unimportant", "keep")
-    graph.add_edge("keep", "collect")
-    graph.add_edge("collect", END)
-
-    return graph.compile()

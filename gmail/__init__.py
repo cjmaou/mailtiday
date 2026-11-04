@@ -8,8 +8,8 @@ Layout
 gmail/
   gmail_agent.py          — thin OAuth wrapper (GmailAPI)
   account_manager.py      — multi-account orchestrator (GmailAccountManager)
-  agent.py                — LangGraph UnifiedGmailAPI entry point
-  graph.py                — LangGraph graph builder
+  agent.py                — UnifiedGmailAPI entry point
+  graph.py                — sequential pipeline builder
   state.py                — GmailState TypedDict
   fetch.py                — fetch node
   classify.py             — classify node

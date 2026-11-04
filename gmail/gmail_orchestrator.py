@@ -70,7 +70,7 @@ class UnifiedGmailAPI:
 
             # ⚠️ NOTE: collect_results() (the "collect" node) returns a flat dict
             # {"status", "scanned", "saved", "total", "errors", "processed_emails"}.
-            # LangGraph merges a node's return dict directly into state as top-level
+            # The pipeline merges a step's return dict directly into state as top-level
             # keys - it does NOT nest it under a "result" key (GmailState has no such
             # key either). So final_state.get("result", {}) was always {}, which meant
             # this code always fell into the "rebuild from scratch" fallback below and

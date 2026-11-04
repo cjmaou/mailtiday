@@ -10,9 +10,9 @@ import json
 import logging
 import yaml
 import argparse
+from dataclasses import dataclass, field
 from pathlib import Path
-# ✅ AFTER (replace with this single import):
-from utils.env_loader import load_project_env  # noqa: F401  (side-effect import)
+from typing import Any, Callable, Iterable, List, Optional, Tuple
 
 
 # ─── PROJECT ROOT ──────────────────────────────────────────────────────
@@ -356,22 +356,30 @@ def validate_extraction_guidance(prompt_text: str) -> tuple:
     return (len(problems) == 0, problems)
 
 
-def validate_prompt_source(config_dir: Path) -> bool:
-    """Verify and validate prompt_template.txt as the canonical source."""
-    prompt_template_path = config_dir / "prompt_template.txt"
+PROMPT_TEMPLATE_ENC = "prompt_template.enc"
 
-    if not prompt_template_path.exists():
-        print(f"\n   ❌ ERROR: prompt_template.txt not found at: {prompt_template_path}")
+
+def read_prompt_template(cipher, config_dir: Path) -> str:
+    """Decrypt config/prompt_template.enc (same Fernet key as categories.enc); no plaintext fallback."""
+    path = config_dir / PROMPT_TEMPLATE_ENC
+    if not path.exists():
+        raise FileNotFoundError(f"{PROMPT_TEMPLATE_ENC} not found at: {path}")
+    return cipher.decrypt(path.read_bytes()).decode("utf-8")
+
+
+def validate_prompt_source(cipher, config_dir: Path) -> bool:
+    """Verify and validate prompt_template.enc as the canonical source."""
+    try:
+        prompt_text = read_prompt_template(cipher, config_dir)
+    except Exception as e:
+        print(f"\n   ❌ ERROR: cannot read {PROMPT_TEMPLATE_ENC}: {e}")
         return False
 
-    with open(prompt_template_path, 'r', encoding='utf-8') as f:
-        prompt_text = f.read()
-
-    print(f"\n   ✅ Canonical template source found: {prompt_template_path.name} ({len(prompt_text)} bytes)")
+    print(f"\n   ✅ Canonical template source found: {PROMPT_TEMPLATE_ENC} ({len(prompt_text)} chars)")
 
     ok, problems = validate_extraction_guidance(prompt_text)
     if not ok:
-        print("\n   ❌ ERROR: prompt_template.txt is missing required extraction guidance:")
+        print(f"\n   ❌ ERROR: {PROMPT_TEMPLATE_ENC} is missing required extraction guidance:")
         for p in problems:
             print(f"      - {p}")
         return False
@@ -380,12 +388,11 @@ def validate_prompt_source(config_dir: Path) -> bool:
 
 
 def encrypt_fallback_prompt(cipher, config_dir: Path, categories_yaml_path: Path) -> bool:
-    """Compile structured categories from YAML into prompt_template.txt and encrypt to fallback.enc."""
-    prompt_template_path = config_dir / "prompt_template.txt"
+    """Compile structured categories from YAML into prompt_template.enc and encrypt to fallback.enc."""
     fallback_path = config_dir / "fallback.enc"
 
-    if not prompt_template_path.exists():
-        print(f"\n   ❌ ERROR: prompt_template.txt not found at: {prompt_template_path}")
+    if not (config_dir / PROMPT_TEMPLATE_ENC).exists():
+        print(f"\n   ❌ ERROR: {PROMPT_TEMPLATE_ENC} not found at: {config_dir / PROMPT_TEMPLATE_ENC}")
         return False
 
     if not categories_yaml_path.exists():
@@ -428,15 +435,14 @@ def encrypt_fallback_prompt(cipher, config_dir: Path, categories_yaml_path: Path
             counter += 1
 
         # 3. Read prompt template
-        with open(prompt_template_path, 'r', encoding='utf-8') as f:
-            prompt_text = f.read()
+        prompt_text = read_prompt_template(cipher, config_dir)
 
         # 4. Inject compiled category rules
         if "{{CATEGORIES}}" in prompt_text:
             prompt_text = prompt_text.replace("{{CATEGORIES}}", dynamic_categories_block.strip())
             print("   ✅ Dynamic category configurations compiled into prompt text context.")
         else:
-            print("   ⚠️  WARNING: {{CATEGORIES}} placeholder tag not found in prompt_template.txt.")
+            print("   ⚠️  WARNING: {{CATEGORIES}} placeholder tag not found in prompt_template.enc.")
 
         # 5. Encrypt
         encrypted = cipher.encrypt(prompt_text.encode('utf-8'))
@@ -455,21 +461,33 @@ def encrypt_fallback_prompt(cipher, config_dir: Path, categories_yaml_path: Path
         return False
 
 
+BANK_TEMPLATES = {
+    "100": {"name": "TD Bank", "targets": ["amount", "vendor", "date", "card_last4"], "categories": ["FINANCE_TRANSACTION"], "guardrail": "Verify amount is positive"},
+    "200": {"name": "Chase Bank", "targets": ["amount", "vendor", "date", "card_last4"], "categories": ["FINANCE_TRANSACTION"], "guardrail": "Validate transaction date"},
+    "300": {"name": "American Express", "targets": ["amount", "vendor", "date", "card_last4"], "categories": ["FINANCE_TRANSACTION"], "guardrail": "Check for fraud indicators"},
+    "400": {"name": "Wells Fargo", "targets": ["amount", "vendor", "date", "card_last4"], "categories": ["FINANCE_TRANSACTION"], "guardrail": "Verify transaction amount"},
+    "500": {"name": "Citi Bank", "targets": ["amount", "vendor", "date", "card_last4"], "categories": ["FINANCE_TRANSACTION"], "guardrail": "Check for unusual patterns"},
+    "600": {"name": "Bank of America", "targets": ["amount", "vendor", "date", "card_last4"], "categories": ["FINANCE_TRANSACTION"], "guardrail": "Validate merchant"},
+    "700": {"name": "Capital One", "targets": ["amount", "vendor", "date", "card_last4"], "categories": ["FINANCE_TRANSACTION"], "guardrail": "Check for duplicate charges"},
+}
+
+LOOKUP_MAPPINGS = {
+    "chase.com": "200",
+    "td.com": "100",
+    "americanexpress.com": "300",
+    "amex.com": "300",
+    "wellsfargo.com": "400",
+    "citi.com": "500",
+    "bankofamerica.com": "600",
+    "capitalone.com": "700",
+}
+
+
 def create_default_templates(cipher, config_dir: Path) -> bool:
     """Create default bank templates directly in config/."""
     print("\n   Creating default templates...")
-    templates = {
-        "100": {"name": "TD Bank", "targets": ["amount", "vendor", "date", "card_last4"], "guardrail": "Verify amount is positive"},
-        "200": {"name": "Chase Bank", "targets": ["amount", "vendor", "date", "card_last4"], "guardrail": "Validate transaction date"},
-        "300": {"name": "American Express", "targets": ["amount", "vendor", "date", "card_last4"], "guardrail": "Check for fraud indicators"},
-        "400": {"name": "Wells Fargo", "targets": ["amount", "vendor", "date", "card_last4"], "guardrail": "Verify transaction amount"},
-        "500": {"name": "Citi Bank", "targets": ["amount", "vendor", "date", "card_last4"], "guardrail": "Check for unusual patterns"},
-        "600": {"name": "Bank of America", "targets": ["amount", "vendor", "date", "card_last4"], "guardrail": "Validate merchant"},
-        "700": {"name": "Capital One", "targets": ["amount", "vendor", "date", "card_last4"], "guardrail": "Check for duplicate charges"},
-    }
-
     all_success = True
-    for template_id, template_data in templates.items():
+    for template_id, template_data in BANK_TEMPLATES.items():
         try:
             template_path = config_dir / f"{template_id}.enc"
             json_data = json.dumps(template_data, indent=2)
@@ -483,46 +501,140 @@ def create_default_templates(cipher, config_dir: Path) -> bool:
     return all_success
 
 
-def validate_all_encrypted_files(config_dir: Path, cipher: Fernet) -> bool:
-    """Validate all encrypted files exist and are valid."""
+def validate_all_encrypted_files(config_dir: Path, cipher: Fernet, targets: list) -> bool:
+    """Validate that every built target's output exists and decrypts."""
     print("\n🔍 Validating all encrypted files...")
     all_valid = True
 
-    required_files = [
-        ("categories.enc", "categories config"),
-        ("lookup.enc", "domain lookup"),
-        ("fallback.enc", "fallback prompt"),
-    ]
-
-    for filename, description in required_files:
-        file_path = config_dir / filename
-        if not file_path.exists():
-            print(f"   ❌ {filename} not found! Required for operation.")
-            all_valid = False
-        else:
-            size = file_path.stat().st_size
-            print(f"   ✅ {filename} exists ({size} bytes)")
+    for target in targets:
+        for filename in target.outputs:
+            file_path = config_dir / filename
+            if not file_path.exists():
+                print(f"   ❌ {filename} not found! Required for operation.")
+                all_valid = False
+                continue
+            print(f"   ✅ {filename} exists ({file_path.stat().st_size} bytes)")
             try:
-                with open(file_path, 'rb') as f:
-                    encrypted_data = f.read()
-                cipher.decrypt(encrypted_data)
+                cipher.decrypt(file_path.read_bytes())
                 print(f"      ✅ {filename} can be decrypted")
             except Exception as e:
                 print(f"      ❌ {filename} decryption failed: {e}")
                 all_valid = False
 
-    template_files = list(config_dir.glob("[0-9]*.enc"))
-    if template_files:
-        print(f"   ✅ {len(template_files)} template files found.")
-    else:
-        print("   ❌ No template files found!")
-        all_valid = False
-
     return all_valid
 
 
+PROMPT_TEMPLATE_SOURCES = ("secret/prompt_template.txt", "config/prompt_template.txt")
+
+
+# ─── TARGET REGISTRY ───────────────────────────────────────────────────
+# To encrypt another file, write a build(cipher, ctx) -> bool function and add one Target to
+# TARGETS (order matters: later targets may read earlier outputs). For a plain text/YAML/JSON
+# source, make_text_target() needs no new function at all.
+@dataclass
+class BuildContext:
+    config_dir: Path
+    categories_yaml_path: Path
+
+
+@dataclass
+class Target:
+    key: str
+    outputs: List[str]
+    description: str
+    build: Callable[[Any, BuildContext], bool]
+    cleanup_globs: List[str] = field(default_factory=list)
+
+
+def make_text_target(
+    key: str,
+    output: str,
+    sources: Iterable[str],
+    description: str,
+    validator: Optional[Callable[[str], Tuple[bool, List[str]]]] = None,
+    keep_existing: bool = False,
+) -> Target:
+    """Encrypt the first existing plaintext source to config/<output>.
+
+    keep_existing: when no source is present, accept an already-encrypted output instead of failing.
+    """
+    def build(cipher, ctx: BuildContext) -> bool:
+        sources_t = tuple(sources)
+        source = next((project_root / s for s in sources_t if (project_root / s).exists()), None)
+        out_path = ctx.config_dir / output
+        if source is None:
+            if keep_existing and out_path.exists():
+                print(f"   ℹ️  No plaintext source; keeping existing {output}")
+                return True
+            print(f"   ❌ No source found for {output}; looked in: {', '.join(sources_t)}")
+            return False
+        text = source.read_text(encoding="utf-8")
+        if validator:
+            ok, problems = validator(text)
+            if not ok:
+                print(f"   ❌ {source.name} failed validation:")
+                for p in problems:
+                    print(f"      - {p}")
+                return False
+        encrypted = cipher.encrypt(text.encode("utf-8"))
+        out_path.write_bytes(encrypted)
+        print(f"   ✅ Created {output} from {source.relative_to(project_root)} ({len(encrypted)} bytes)")
+        return True
+
+    return Target(key=key, outputs=[output], description=description, build=build)
+
+
+_PROMPT_TEXT_TARGET = make_text_target(
+    "prompt_template", PROMPT_TEMPLATE_ENC, PROMPT_TEMPLATE_SOURCES, "",
+    validator=validate_extraction_guidance, keep_existing=True,
+)
+
+
+def _build_prompt_template(cipher, ctx: BuildContext) -> bool:
+    if not _PROMPT_TEXT_TARGET.build(cipher, ctx):
+        return False
+    return validate_prompt_source(cipher, ctx.config_dir)
+
+
+def _build_categories(cipher, ctx: BuildContext) -> bool:
+    return encrypt_categories_yaml(cipher, ctx.config_dir, ctx.categories_yaml_path)
+
+
+def _build_fallback(cipher, ctx: BuildContext) -> bool:
+    return encrypt_fallback_prompt(cipher, ctx.config_dir, ctx.categories_yaml_path)
+
+
+def _build_bank_templates(cipher, ctx: BuildContext) -> bool:
+    return create_default_templates(cipher, ctx.config_dir)
+
+
+def _build_lookup(cipher, ctx: BuildContext) -> bool:
+    encrypted = cipher.encrypt(json.dumps(LOOKUP_MAPPINGS, indent=2).encode("utf-8"))
+    (ctx.config_dir / "lookup.enc").write_bytes(encrypted)
+    print(f"   ✅ Created lookup.enc ({len(encrypted)} bytes)")
+    return True
+
+
+TARGETS: List[Target] = [
+    Target("prompt_template", [PROMPT_TEMPLATE_ENC],
+           "LLM prompt template (from plaintext source, or kept if already encrypted)", _build_prompt_template),
+    Target("categories", ["categories.enc"], "categories config from YAML", _build_categories),
+    Target("fallback", ["fallback.enc"], "prompt template + categories compiled", _build_fallback),
+    Target("bank_templates", [f"{tid}.enc" for tid in BANK_TEMPLATES], "default bank templates",
+           _build_bank_templates, cleanup_globs=["[0-9]*.enc"]),
+    Target("lookup", ["lookup.enc"], "domain -> template lookup", _build_lookup),
+]
+
+
+def select_targets(only: Optional[List[str]]) -> List[Target]:
+    """Targets to build, in registry order (so dependencies stay ordered)."""
+    if not only:
+        return list(TARGETS)
+    return [t for t in TARGETS if t.key in only]
+
+
 # ─── MAIN SETUP ────────────────────────────────────────────────────────
-def setup(config_path_str: str, cli_key: str | None = None):
+def setup(config_path_str: str, cli_key: str | None = None, only: list | None = None):
     """Initialize encrypted configuration using ENCRYPTION_KEY from CLI/env/vault."""
     print("\n🔐 Initializing encrypted configuration...")
 
@@ -545,61 +657,31 @@ def setup(config_path_str: str, cli_key: str | None = None):
         sys.exit(1)
     print("   ✅ Vault Encryption key verified cleanly")
 
-    config_dir = project_root / "config"
+    ctx = BuildContext(config_dir=project_root / "config", categories_yaml_path=categories_yaml_path)
     cipher = Fernet(key)
 
-    # Step 1: Check source requirements
+    selected = select_targets(only)
+    ctx.config_dir.mkdir(parents=True, exist_ok=True)
+
     print("\n🔍 Checking for required source files...")
     if not categories_yaml_path.exists():
         print(f"\n❌ ERROR: categories config not found at: {categories_yaml_path}")
         sys.exit(1)
     print(f"   ✅ categories config found: {categories_yaml_path}")
 
-    print("\n🔄 Validating canonical prompt source...")
-    if not validate_prompt_source(config_dir):
-        print("\n❌ Prompt validation checks failed. Exiting.")
-        sys.exit(1)
+    # Flush only what the selected targets regenerate; other .enc files are left alone.
+    for target in selected:
+        for pattern in target.cleanup_globs:
+            for stale in ctx.config_dir.glob(pattern):
+                stale.unlink()
 
-    # Step 2: Ensure config dir exists, then flush stale .enc files
-    config_dir.mkdir(parents=True, exist_ok=True)
-    print("\n🗑  Removing old encrypted files...")
-    for enc_file in config_dir.glob("*.enc"):
-        enc_file.unlink()
-    print("   ✅ Stale encrypted artifacts cleared")
+    for target in selected:
+        print(f"\n📝 Building {', '.join(target.outputs)} ({target.description})...")
+        if not target.build(cipher, ctx):
+            print(f"\n❌ Target '{target.key}' failed. Exiting.")
+            sys.exit(1)
 
-    # Step 3: Compile modifications
-    print("\n📝 Encrypting categories...")
-    if not encrypt_categories_yaml(cipher, config_dir, categories_yaml_path):
-        sys.exit(1)
-
-    print("\n📝 Encrypting fallback prompt...")
-    if not encrypt_fallback_prompt(cipher, config_dir, categories_yaml_path):
-        sys.exit(1)
-
-    print("\n📝 Creating default templates...")
-    if not create_default_templates(cipher, config_dir):
-        sys.exit(1)
-
-    print("\n📝 Creating lookup.enc with mappings...")
-    mappings = {
-        "chase.com": "200",
-        "td.com": "100",
-        "americanexpress.com": "300",
-        "amex.com": "300",
-        "wellsfargo.com": "400",
-        "citi.com": "500",
-        "bankofamerica.com": "600",
-        "capitalone.com": "700",
-    }
-
-    lookup_path = config_dir / "lookup.enc"
-    json_data = json.dumps(mappings, indent=2)
-    encrypted = cipher.encrypt(json_data.encode('utf-8'))
-    with open(lookup_path, 'wb') as f:
-        f.write(encrypted)
-
-    # Step 4: Final loop verification
-    if not validate_all_encrypted_files(config_dir, cipher):
+    if not validate_all_encrypted_files(ctx.config_dir, cipher, selected):
         print("\n❌ VALIDATION FAILED! Discrepancies found in compiled structure.")
         sys.exit(1)
 
@@ -640,6 +722,13 @@ if __name__ == "__main__":
         default=None,
         help="ENCRYPTION_KEY Fernet key (overrides env/vault lookup).",
     )
+    parser.add_argument(
+        "--only",
+        action="append",
+        default=None,
+        choices=[t.key for t in TARGETS],
+        help="Rebuild only this target (repeatable). Default: all targets.",
+    )
     args = parser.parse_args()
 
     # ── Mirror main.py: unlock the OS vault BEFORE prompting for paths ──
@@ -653,7 +742,7 @@ if __name__ == "__main__":
     config_path = args.config or prompt_for_config_path(DEFAULT_CONFIG_REL)
 
     try:
-        setup(config_path, cli_key=args.key)
+        setup(config_path, cli_key=args.key, only=args.only)
     except Exception as e:
         print(f"\n❌ Error: {e}")
         import traceback

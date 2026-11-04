@@ -22,7 +22,6 @@ sys.path.insert(0, str(project_root))
 
 # ✅ Import from gmail.prompt_secure and the local secrets_vault helper
 from gmail.prompt_secure import get_prompt_cache
-from gmail.prompt_loader import get_default_prompt
 
 # Dynamically resolve import names from utils/secrets_vault.py
 try:
@@ -113,13 +112,11 @@ def main():
     print(f"📄 Prompt file: {prompt_file}")
     
     if not prompt_file.exists():
-        logger.warning(f"⚠️  Prompt file not found: {prompt_file}")
-        logger.info("📝 Using default prompt from prompt_loader.py")
-        prompt_data = {
-            "system_prompt": get_default_prompt(),
-            "version": "3.0",
-            "last_updated": datetime.now().isoformat()
-        }
+        logger.error(
+            f"❌ Prompt file not found: {prompt_file}. There is no built-in default prompt; "
+            "build config/fallback.enc with scripts/encrypt_category.py instead."
+        )
+        sys.exit(1)
     else:
         logger.info(f"📝 Loading prompts from: {prompt_file}")
         prompt_data = load_prompts_from_file(prompt_file)

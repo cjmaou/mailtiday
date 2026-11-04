@@ -2,7 +2,7 @@
 
 ## Verdict on the proposed diagram
 
-Adopt MCP at the **side-effect boundaries**, not at every LangGraph node.
+Adopt MCP at the **side-effect boundaries**, not at every pipeline step.
 
 | Proposed | Recommendation | Why |
 |---|---|---|
@@ -29,7 +29,7 @@ network surface. Use stdio locally; use Streamable HTTP + auth only if a server 
 ┌──────────────────────────────────────────────────────────────────────────────┐
 │  AGENT PROCESS  (no mail credentials, no IMAP library)                       │
 │                                                                              │
-│  Telegram bot ──► MASTER ORCHESTRATOR (LangGraph) ── routes gmail/expenses/..│
+│  Telegram bot ──► MASTER ORCHESTRATOR (command registry) ── routes gmail/expenses/..│
 │                                                                              │
 │  GMAIL SUB-GRAPH  (nodes are plain functions; I/O goes through ports)        │
 │   fetch ─► classify ─► route ─┬► generate ─► process                         │
@@ -78,10 +78,37 @@ network surface. Use stdio locally; use Streamable HTTP + auth only if a server 
 ### Known limits / open items
 - **Vault password.** The server unlocks the vault at startup; the prompt appears on the terminal (getpass uses the
   tty). Headless runs (systemd) need a non-interactive unlock; needs `utils/secrets_vault.py` to design.
-- **Server start time.** The project's `gmail/__init__.py` imports the whole agent, so the server loads LangGraph
+- **Server start time.** The project's `gmail/__init__.py` imports the whole agent, so the server loads the whole agent stack
   too. Making that package lazy (or moving `imap_client` out) would slim it.
 - **IDLE vs fetch share one IMAP connection** (imaplib is not thread-safe), so a fetch can wait up to one idle window
   (default 10 s). A dedicated IDLE connection would remove that.
 - **Attachments travel as base64 JSON** (15 MB cap). Fine for receipts; use a shared temp dir for larger files.
 - `fetch_unread` returns the newest 200 by default (`GMAIL_MCP_FETCH_LIMIT`); mailboxes with thousands of unread
   mails no longer ship all of them across the boundary.
+
+## Python versions
+
+MCP mode (`mcp>=2,<3`) needs **Python 3.10+**. The in-process transport does not import `mcp` and works on Python 3.9.
+All code keeps 3.9-compatible syntax (`from __future__ import annotations`, `Optional[...]`).
+
+## Why the LangGraph StateGraph was removed
+
+Both graphs were purely linear or a flat command dispatch:
+
+- `gmail/graph.py`: fetch -> classify -> download -> generate -> process -> unimportant -> keep -> collect, no
+  branches, loops or conditional edges. It is now `GmailPipeline`, which runs the steps in order and merges each
+  returned dict into the state. Unlike LangGraph it does not drop keys missing from `GmailState`, and exceptions
+  propagate to the caller (`UnifiedGmailAPI.run`, which already catches them).
+- `master_orchestrator.py`: one conditional edge picking a handler, plus no-op validate/cleanup nodes. It is now
+  a command registry (`handlers`: action -> handler) with the same `execute()` result shape.
+
+StateGraph added a heavy dependency (`langgraph`, `langchain*`), a schema that silently dropped undeclared keys, and
+no capability the code used. MCP is untouched: it is the boundary for credentials and side effects, which a graph
+library does not provide.
+
+### When StateGraph WOULD make sense
+
+A **human-in-the-loop review flow** (`review_queue`, user-rule learning): classify -> low confidence -> *pause* for a
+human decision -> resume (possibly days later) -> apply/learn. That needs durable checkpointing and
+`interrupt`/resume, plus real branching or retry loops (re-classify after a corrected rule). Reintroduce LangGraph
+only for that flow, not for the linear pipeline.

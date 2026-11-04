@@ -38,15 +38,12 @@ $ python scripts/license_tool.py issue --email nych.mao@gmail.com --months 24
    Ledger: /home/john/.gmail_agent_license/issued.csv
 
 
-
-summary: prompts are composed at runtime from config/categories.yaml and config/prompt_template.txt. prompt_new.txt has been updated and  renamed as prompt_template.txt
+python3 scripts/encrypt_category.py --only prompt_template
+summary: prompts are composed at build time from secret/categories.yaml and the prompt template. scripts/encrypt_category.py now rebuilds every encrypted file in one run (prompt_template.enc from secret/prompt_template.txt or config/prompt_template.txt, categories.enc, fallback.enc, bank templates, lookup.enc); if no plaintext template exists it keeps the existing prompt_template.enc. Use --only <target> (repeatable) to rebuild a subset; add new files by appending a Target to TARGETS (or make_text_target() for plain files).
 step 1: update config/categories.yaml
 ## scripts/, not script/
 step 2: python scripts/init_config.py 
 step 3. python main.py
-(opt)
-step 3: python run_ui.py 
-step 4: in UI, create new RULE
 
 
 
@@ -174,11 +171,8 @@ $ cpwin readme-agent.txt
 /home/john/myrepo/ai_agent/.credentials/cjm_secret.json
 
 
-###warning ignore
-PYTHONWARNINGS="ignore::langchain.utils.interactive_py.LangChainPendingDeprecationWarning" python3 -m unittest discover tests
 terminal.integrated.stickyScroll.enabled
 pip install pytest
-pip install langgraph
 pip install apscheduler
 
 ###############gmail api key
@@ -306,9 +300,11 @@ cleanup email tracker to run rule again
 vi  ~/.gmail_agent/cache/tracker_email.json 
 
 ######################################### 2026-1101
-GMAIL_AGENT_SKIP_TRACKED=false ,or not set it
-=false or unset means tracked emails are not skipped. Anything still unread (NEW) in the inbox gets processed, even if its ID is in tracker_email.json. This is what you want for re-processing.
-=true means tracked emails are skipped. Your re-marked email would be ignored, as it was before the change.
+Tracker redo rule (GMAIL_AGENT_SKIP_TRACKED is a deprecated no-op, no longer read):
+- An email the agent has handled is skipped while it stays unread and unchanged (e.g. KEEP / pending-review mails).
+- Once it leaves the inbox's UNSEEN set (you or the agent read it), it is flagged "seen". Marking it UNREAD again is a REDO: it is re-processed.
+- Reviewing it in Telegram marks it "reviewed": not re-processed until a read -> unread redo.
+- tracker_email.json keys are "<account_email>|<uid>" with {state, ts, seen}; the legacy {id: timestamp} format still loads.
 ########################################## 2026-1102
 python3 scripts/rotatekeyring.py --list-enc
 python3 scripts/rotatekeyring.py --dump bank 

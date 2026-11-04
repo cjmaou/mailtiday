@@ -269,6 +269,11 @@ class ReviewQueue:
         except Exception:
             pass
 
+        existing = data["items"].get(msg_id)
+        if (existing and existing.get("status") == "pending"
+                and existing.get("account_email") == account_email):
+            return  # idempotent per (account, message_id)
+
         data["items"][msg_id] = {
             "account_email":    account_email,
             "sender":           item.get("sender", ""),

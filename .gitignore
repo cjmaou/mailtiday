@@ -64,3 +64,7 @@ __init__/
 **/*.tar.gz
 **/*backup*
 **/.backup
+# Decrypted dumps (never commit)
+secret/secret-dump.txt
+config.bak_*
+**/config.bak_*

@@ -14,11 +14,7 @@ class GmailState(TypedDict):
     marked_read_count: int
     kept_unread_count: int
     errors: List[str]
-    # ⚠️ The "collect" node (collect_results in collect.py) returns these keys.
-    # LangGraph only merges keys that are declared here in the schema - any
-    # key returned by a node but missing from this TypedDict is silently
-    # dropped when merged into the graph's final state. These must stay in
-    # sync with whatever collect_results() returns.
+    # Keys returned by the "collect" step (collect_results in collect.py).
     status: str
     scanned: int
     saved: int

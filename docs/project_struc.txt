@@ -363,10 +363,8 @@ All 21 files are in the same directory with clear, descriptive names!
 │  ┌─────────────────────────────────────────────────────────────────────┐   │
 │  │  PROMPT LOADER (gmail/prompt_loader.py)                             │   │
 │  │  ────────────────────────────────────────────────────────────────── │   │
-│  │  Purpose: Default prompts and utilities                            │   │
+│  │  Purpose: File helpers only (no built-in prompt text)              │   │
 │  │  Methods:                                                          │   │
-│  │    - get_default_prompt() → default system prompt                  │   │
-│  │    - get_default_examples() → default few-shot examples            │   │
 │  │    - load_prompt_from_file(file_path)                              │   │
 │  │    - load_examples_from_file(file_path)                            │   │
 │  └─────────────────────────────────────────────────────────────────────┘   │

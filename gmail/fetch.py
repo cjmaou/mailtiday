@@ -103,40 +103,16 @@ def create_fetch_node(gmail_agent):
             logger.info("No unread emails found")
             return {"raw_messages": [], "total_emails": 0}
         
-        # Tracker-based skipping is optional: by default every UNREAD email is
-        # processed, even if tracker_email.json already lists it (the tracker keeps
-        # being updated in collect_results). Enable skipping with
-        # GMAIL_AGENT_SKIP_TRACKED=true.
-        from gmail.account_manager import UnifiedTracker
-        skip_tracked = UnifiedTracker.skip_enabled()
-        new_messages = []
-        skipped_count = 0
-        reprocess_count = 0
-        
-        for msg in raw_messages:
-            msg_id = msg.get("id", "")
-            if not msg_id:
-                continue
-            
-            already_tracked = UnifiedTracker.is_processed(str(msg_id))
-            if skip_tracked and already_tracked:
-                skipped_count += 1
-                continue
-            if already_tracked:
-                reprocess_count += 1
-            new_messages.append(msg)
-                
+        # Tracker skipping already happened in _SingleAccountView.fetch_all_unread.
+        new_messages = [m for m in raw_messages if m.get("id")]
+
         # Newest first, and BEFORE the max_results cap so the cap keeps the most
         # recent emails instead of whatever order the IMAP search happened to return.
         new_messages = sort_newest_first(new_messages)
         if len(new_messages) > max_results:
             new_messages = new_messages[:max_results]
         
-        logger.info(
-            f"📬 Fetched {len(raw_messages)} unread emails: {len(new_messages)} to process "
-            f"({reprocess_count} previously tracked, being re-processed), "
-            f"{skipped_count} skipped (tracker skip {'ON' if skip_tracked else 'OFF'})"
-        )
+        logger.info(f"📬 {len(raw_messages)} email(s) to process after tracker skipping; using {len(new_messages)}")
         
         return {
             "raw_messages": new_messages,

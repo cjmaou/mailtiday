@@ -7,7 +7,7 @@ Two adapters implement it:
     gmail.imap_client.GmailIMAPClient      - in-process IMAP (today's behaviour)
     gmail.mcp_gmail_client.McpGmailClient  - the same calls routed through the Gmail MCP server
 
-GmailAccountManager, _SingleAccountView and the LangGraph nodes only use this surface, so switching
+GmailAccountManager, _SingleAccountView and the pipeline nodes only use this surface, so switching
 transport is a configuration change (GMAIL_AGENT_TRANSPORT=mcp), not a rewrite.
 """
 

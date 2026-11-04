@@ -81,7 +81,7 @@ def _derive_sender_from_domain(sender: str, raw_sender: str) -> str:
 
 # ─── PROMPT BUILDING ──────────────────────────────────────────────────────
 
-def _build_classification_prompt(sender: str, subject: str, body: str) -> str:
+def _build_classification_prompt(sender: str, subject: str, body: str, category: str = None) -> str:
     """
     Build the classification prompt for LLM using PromptManager.
     """
@@ -92,7 +92,8 @@ def _build_classification_prompt(sender: str, subject: str, body: str) -> str:
     prompt_data = prompt_manager.compose_prompt(
         sender_email=sender,
         email_body=body,
-        subject=subject
+        subject=subject,
+        category=category,
     )
     
     source = prompt_data.get('source', 'unknown')
@@ -394,6 +395,27 @@ def create_classify_node(llm_client):
                 if primary_category != _llm_category:
                     logger.warning(f"↪️ LLM category {_llm_category!r} is not in the category list → "
                                    f"{primary_category} ({_how})")
+                # Bank templates only cover the categories they list (default FINANCE_TRANSACTION). If the
+                # first pass used one and the email turned out to be something else (statement, security
+                # alert, ...), redo it with the generic prompt so template extraction rules don't leak.
+                try:
+                    _pm = get_prompt_manager()
+                    _tpl = _pm.template_for_sender(sender)
+                    _tpl_skips = _tpl is not None and not _pm.template_applies(_tpl, primary_category)
+                except Exception as _e:
+                    logger.debug(f"Bank template scope check skipped: {_e}")
+                    _tpl_skips = False
+                if _tpl_skips:
+                    logger.info(f"🏦 Bank template not applicable to {primary_category}; re-classifying with generic prompt")
+                    response = llm_client.generate(_build_classification_prompt(sender, subject, body, primary_category))
+                    if isinstance(response, str):
+                        if response.strip().startswith("`json"):
+                            response = response.split("`json")[-1].split("`")[0].strip()
+                        elif response.strip().startswith("`"):
+                            response = response.split("`")[1].split("`")[0].strip()
+                    data = response if isinstance(response, dict) else parse_json_response(response)
+                    primary_category, _how = normalize_category(
+                        str(data.get("category") or data.get("primary_category") or "OTHER").strip().upper(), config)
                 _conf = coerce_confidence(data.get("confidence"))
                 confidence = _conf if _conf is not None else 0.5
                 llm_reason = data.get("reason", "")

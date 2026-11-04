@@ -11,6 +11,7 @@ from telegram.ext import Application, CommandHandler, MessageHandler, CallbackQu
 
 from gmail.expense_summary import build_summary, format_for_telegram
 from gmail.review_queue import ReviewQueue, _resolve_action_for_category
+from gmail.account_manager import UnifiedTracker
 from learning.user_rule_store import get_user_rule_store
 
 logger = logging.getLogger(__name__)
@@ -348,53 +349,116 @@ class TelegramAgent:
                     pass
 
     # ─── REVIEW / CORRECTION WORKFLOW ───────────────────────────────────────
-    # Curated subset for one-tap correction - the full category enum lives in
-    # config/categories.yaml (27 categories). Keeping this list short is
-    # deliberate: a wall of buttons is worse UX than a quick common-case set
-    # plus a dashboard link for anything else. See the architecture writeup
-    # for why Telegram only handles single-field corrections.
+    # Fallback only: the real list is loaded at runtime from config/categories.yaml via
+    # gmail.category_config (see _category_names). Used if that loader fails or returns nothing.
     _QUICK_CATEGORIES = [
         "FINANCE_TRANSACTION", "FINANCE_STATEMENT", "FINANCE_INVESTMENT_ALERT",
         "MARKETING", "SHIPPING_UPDATE", "OTHER",
     ]
+    _CALLBACK_LIMIT = 64  # Telegram's callback_data limit, in bytes
 
     def _review_item_keyboard(self, message_id: str, suggested: str = None) -> InlineKeyboardMarkup:
         buttons = []
         if suggested:
             data = f"rv|cat|{message_id}|{suggested}"
-            if len(data.encode("utf-8")) <= 64:  # Telegram's callback_data limit
+            if len(data.encode("utf-8")) <= self._CALLBACK_LIMIT:
                 buttons.append([InlineKeyboardButton(f"🔄 Update to {suggested}", callback_data=data)])
         buttons.append([
             InlineKeyboardButton("✅ Correct", callback_data=f"rv|confirm|{message_id}"),
             InlineKeyboardButton("✏️ Wrong category", callback_data=f"rv|wrong|{message_id}"),
         ])
-        ui_base_url = getattr(self.settings, "ui_base_url", None)
-        if ui_base_url:
-            buttons.append([InlineKeyboardButton(
-                "🔗 Edit vendor/amount/date in dashboard",
-                url=f"{ui_base_url.rstrip('/')}/rules?review_id={message_id}",
-            )])
         return InlineKeyboardMarkup(buttons)
 
-    def _category_choice_keyboard(self, message_id: str) -> InlineKeyboardMarkup:
+    def _category_names(self) -> list:
+        """All category names, sorted, from the project's category loader (config/categories.yaml).
+        Falls back to the short built-in list if loading fails or yields nothing."""
+        try:
+            from gmail.category_config import get_category_config
+            names = sorted(str(n) for n in get_category_config().get_categories())
+            if names:
+                return names
+        except Exception as e:
+            logger.warning(f"Could not load categories for review picker, using quick list: {e}")
+        return sorted(self._QUICK_CATEGORIES)
+
+    @staticmethod
+    def _group_categories(names: list) -> list:
+        """Group sorted names by prefix (text before the first '_'). A prefix shared by 2+ names
+        becomes a group; the rest are singletons shown directly. Returns entries in display order:
+        ("grp", key, [name indexes]) or ("cat", name, [name index])."""
+        by_prefix = {}
+        for j, name in enumerate(names):
+            by_prefix.setdefault(name.split("_", 1)[0] if "_" in name else name, []).append(j)
+        entries = []
+        for key in sorted(by_prefix):
+            idxs = by_prefix[key]
+            if len(idxs) >= 2:
+                entries.append(("grp", key, idxs))
+            else:
+                entries.append(("cat", names[idxs[0]], idxs))
+        return entries
+
+    def _category_choice_keyboard(self, message_id: str, current: str = None,
+                                  group: int = None) -> InlineKeyboardMarkup:
+        """Two-level picker. Level 1 (group=None): groups + singleton categories, Back -> review card.
+        Level 2 (group=<i>): that group's categories, Back -> level 1. callback_data uses compact
+        indexes into the sorted category list ('rv|grp|<id>|<i>', 'rv|cat|<id>|<j>') to stay <= 64 bytes."""
+        names = self._category_names()
+        entries = self._group_categories(names)
+        current = (current or "").strip().upper()
+        mark = lambda name: f"● {name}" if name == current else name  # noqa: E731
+
         rows = []
-        row = []
-        for cat in self._QUICK_CATEGORIES:
-            row.append(InlineKeyboardButton(cat, callback_data=f"rv|cat|{message_id}|{cat}"))
-            if len(row) == 2:
+        if group is None:
+            row = []
+            groups_seen = 0
+            for kind, label, idxs in entries:
+                if kind == "grp":
+                    text = f"📂 {label} ({len(idxs)})"
+                    if current and current in (names[j] for j in idxs):
+                        text = "● " + text
+                    data = f"rv|grp|{message_id}|{groups_seen}"
+                    groups_seen += 1
+                else:
+                    text, data = mark(label), f"rv|cat|{message_id}|{idxs[0]}"
+                row.append(InlineKeyboardButton(text, callback_data=data))
+                if len(row) == 2:
+                    rows.append(row)
+                    row = []
+            if row:
                 rows.append(row)
-                row = []
-        if row:
-            rows.append(row)
-        rows.append([InlineKeyboardButton("⬅ Back", callback_data=f"rv|back|{message_id}")])
-        ui_base_url = getattr(self.settings, "ui_base_url", None)
-        if ui_base_url:
-            rows.append([InlineKeyboardButton(
-                "More categories → dashboard",
-                url=f"{ui_base_url.rstrip('/')}/rules?review_id={message_id}",
-            )])
+            rows.append([InlineKeyboardButton("⬅ Back", callback_data=f"rv|back|{message_id}")])
+        else:
+            groups = [e for e in entries if e[0] == "grp"]
+            idxs = groups[group][2] if 0 <= group < len(groups) else []
+            ordered = sorted(idxs, key=lambda j: names[j] != current)  # current first, stable
+            for j in ordered:
+                rows.append([InlineKeyboardButton(mark(names[j]), callback_data=f"rv|cat|{message_id}|{j}")])
+            rows.append([InlineKeyboardButton("⬅ Back to groups", callback_data=f"rv|wrong|{message_id}")])
         return InlineKeyboardMarkup(rows)
 
+    def _resolve_picker_group(self, token: str):
+        """'<i>' -> group index if valid else None."""
+        if not token.isdigit():
+            return None
+        groups = [e for e in self._group_categories(self._category_names()) if e[0] == "grp"]
+        return int(token) if int(token) < len(groups) else None
+
+    def _resolve_picker_category(self, token: str):
+        """Callback token -> category name. Digits = index into the sorted list (None if out of range);
+        anything else is a literal name (the 'Update to X' suggestion button)."""
+        if token.isdigit():
+            names = self._category_names()
+            return names[int(token)] if int(token) < len(names) else None
+        return token or None
+
+    async def _current_review_category(self, message_id: str):
+        try:
+            entry = await asyncio.to_thread(ReviewQueue.get, message_id)
+            return ((entry or {}).get("primary_category") or "").strip().upper() or None
+        except Exception as e:
+            logger.debug(f"Could not look up current category for {message_id}: {e}")
+            return None
     _UNCATEGORIZED = {"", "UNKNOWN", "UNCLASSIFIED", "UNCATEGORIZED"}
     _VERDICT_ORDER = {"update": 0, "unverified": 1, "ok": 2}
 
@@ -504,7 +568,7 @@ class TelegramAgent:
 
     async def handle_review_callback(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
         """Handles taps on the /review inline buttons. callback_data shape:
-        'rv|confirm|<id>', 'rv|wrong|<id>', or 'rv|cat|<id>|<CATEGORY>'."""
+        'rv|confirm|<id>', 'rv|wrong|<id>', 'rv|grp|<id>|<group idx>', 'rv|cat|<id>|<idx>' or\n        legacy 'rv|cat|<id>|<CATEGORY>'."""
         query = update.callback_query
         if not query or not query.data:
             return
@@ -525,6 +589,7 @@ class TelegramAgent:
         if action == "confirm":
             try:
                 await asyncio.to_thread(ReviewQueue.resolve, message_id, resolved_by="telegram")
+                await self._mark_tracker_reviewed(message_id)
             except Exception as e:
                 logger.error(f"Review confirm failed for {message_id}: {e}", exc_info=True)
                 await self._close_review_message(
@@ -532,11 +597,19 @@ class TelegramAgent:
                 return
             await self._close_review_message(query, "✅ *Confirmed correct.*")
 
-        elif action == "wrong":
+        elif action in ("wrong", "grp"):
+            group = None
+            if action == "grp":
+                group = self._resolve_picker_group(parts[3] if len(parts) > 3 else "")
+                if group is None:
+                    await query.answer("That group is no longer available - pick again.", show_alert=True)
+                    return
+            current = await self._current_review_category(message_id)
             try:
-                await query.edit_message_reply_markup(reply_markup=self._category_choice_keyboard(message_id))
+                await query.edit_message_reply_markup(
+                    reply_markup=self._category_choice_keyboard(message_id, current=current, group=group))
             except BadRequest as e:
-                logger.debug(f"wrong-category keyboard not changed: {e}")
+                logger.debug(f"category keyboard not changed: {e}")
 
         elif action == "back":
             try:
@@ -545,7 +618,10 @@ class TelegramAgent:
                 logger.debug(f"back keyboard not changed: {e}")
 
         elif action == "cat":
-            corrected_category = parts[3] if len(parts) > 3 else ""
+            corrected_category = self._resolve_picker_category(parts[3] if len(parts) > 3 else "")
+            if not corrected_category:
+                await query.answer("Unknown category - pick again.", show_alert=True)
+                return
             try:
                 result = await asyncio.to_thread(
                     ReviewQueue.resolve_with_result, message_id,
@@ -557,6 +633,9 @@ class TelegramAgent:
                     query, f"❌ *Could not save correction:* `{self._code_safe(str(e), 120)}` - tap a category to retry.",
                     keep_buttons=True)
                 return
+
+            if result.get("ok"):
+                await self._mark_tracker_reviewed(message_id)
 
             cat = self._escape_markdown(corrected_category)
             if not result.get("ok"):
@@ -573,6 +652,15 @@ class TelegramAgent:
                 reason = self._escape_markdown(result.get("reason") or "no rule needed")
                 await self._close_review_message(
                     query, f"✏️ *Corrected to {cat}.*\n⚠️ *No rule saved:* {reason}")
+
+    async def _mark_tracker_reviewed(self, message_id: str) -> None:
+        """Reviewed emails stop being re-processed until they are read and marked unread again."""
+        try:
+            entry = await asyncio.to_thread(ReviewQueue.get, message_id)
+            scope = (entry or {}).get("account_email") or ""
+            await asyncio.to_thread(UnifiedTracker.mark_reviewed, message_id, scope=scope)
+        except Exception as e:
+            logger.warning(f"Could not mark {message_id} reviewed in tracker: {e}")
 
     async def _close_review_message(self, query, note: str, keep_buttons: bool = False):
         """Replace a /review card with its final state and remove its buttons.
