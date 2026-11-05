@@ -106,7 +106,10 @@ class UnifiedTracker:
             todo: Set[str] = set()
             for i in unread:
                 entry = entries.get(cls._key(scope, i)) or entries.get(i)
-                if entry is None or entry.get("seen"):
+                # The inbox wins: an email the agent marked read that is unread again was changed
+                # by the user, so reprocess it. Only emails the agent deliberately left unread
+                # (or the user reviewed) are skipped while they stay unread.
+                if entry is None or entry.get("seen") or entry.get("state") == cls.MARKED_READ:
                     todo.add(i)
             if complete:
                 prefix = f"{scope}|"
@@ -164,7 +167,12 @@ class UnifiedTracker:
             key = cls._key(scope, msg_id)
             if key not in entries and msg_id in entries:
                 key = msg_id
-            entries[key] = {"state": cls.REVIEWED, "ts": str(int(time.time())), "seen": False}
+            prev = entries.get(key) or {}
+            # An email the agent already marked read is absent from UNSEEN, so a later "mark as
+            # new" must still count as a redo even if no run happened in between.
+            already_read = (prev.get("state") == cls.MARKED_READ) or (
+                prev.get("state") == cls.REVIEWED and bool(prev.get("seen")))
+            entries[key] = {"state": cls.REVIEWED, "ts": str(int(time.time())), "seen": already_read}
             try:
                 cls._save(entries)
             except Exception as e:

@@ -63,6 +63,24 @@ def test_reviewed_not_reprocessed_until_redo():
     assert run(["1"]) == {"1"}
 
 
+def test_review_of_agent_read_email_then_mark_new_is_redo():
+    run(["1"], read("1"))
+    assert run([]) == set()              # agent marked it read, and it left UNSEEN
+    UnifiedTracker.mark_reviewed("1", scope="a@x.com")
+    assert run(["1"]) == {"1"}           # user sets it back to NEW with no run in between
+
+
+def test_review_right_after_agent_read_without_intervening_run():
+    run(["1"], read("1"))
+    UnifiedTracker.mark_reviewed("1", scope="a@x.com")
+    assert run(["1"]) == {"1"}
+
+
+def test_agent_read_email_unread_again_is_redo_even_without_a_gap_run():
+    run(["1"], read("1"))
+    assert run(["1"], read("1")) == {"1"}   # inbox says unread: it wins over the tracker
+
+
 def test_truncated_list_causes_no_false_redo():
     run(["1", "2"], keep("1", "2"))
     assert run(["2"], complete=False) == set()   # "1" absent only because list was capped
