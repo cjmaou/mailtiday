@@ -61,6 +61,7 @@ class TelegramAgent:
         self.application.add_handler(CommandHandler("monthly_expenses", self.monthly_expenses_command))
         self.application.add_handler(CommandHandler("yearly_expenses", self.yearly_expenses_command))
         self.application.add_handler(CommandHandler("review", self.review_command))
+        self.application.add_handler(CommandHandler("recent", self.recent_command))
         self.application.add_handler(CallbackQueryHandler(self.handle_review_callback, pattern=r"^rv\|"))
         
         # Text Command Bindings (handles natural text queries backward-compatibility)
@@ -215,7 +216,8 @@ class TelegramAgent:
             "🔹 /check\\_email — Sweep mailbox & process items\n"
             "🔹 /monthly\\_expenses — View 3-month expense reports\n"
             "🔹 /yearly\\_expenses — View current year summary\n"
-            "🔹 /review — Verify category & fix flagged emails\n\n"
+            "🔹 /review — Verify category & fix flagged emails\n"
+            "🔹 /recent [n] — Browse the last processed emails (any action) and fix a category\n\n"
             "💡 _You can also still type 'check email' naturally if preferred._"
         )
         await self._safe_send_message(update, welcome)
@@ -565,6 +567,40 @@ class TelegramAgent:
         remaining = len(verified) - 10
         if remaining > 0:
             await self._safe_send_message(update, f"…and {remaining} more. Run /review again to see the rest.")
+
+    async def recent_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
+        """Decision log: the most recent processed emails (READ, KEEP, GENERATE ...), each with
+        the same confirm / change-category buttons as /review. Usage: /recent [count]"""
+        if not self._is_authorized(update):
+            return
+        try:
+            limit = max(1, min(int(context.args[0]), 20)) if context.args else 10
+        except (ValueError, TypeError):
+            limit = 10
+
+        rows = await asyncio.to_thread(ReviewQueue.list_recent, limit)
+        if not rows:
+            await self._safe_send_message(update, "📭 *No processed emails logged yet.*")
+            return
+        await self._safe_send_message(update, f"🕘 *Last {len(rows)} processed email(s)* — tap to confirm or fix:")
+        for entry in rows:
+            sender = self._escape_markdown(self._truncate(entry.get("sender", "Unknown"), 40))
+            subject = self._escape_markdown(self._truncate(entry.get("subject", "No subject"), 60))
+            category = self._escape_markdown(entry.get("primary_category", "UNKNOWN"))
+            action = self._escape_markdown(entry.get("action") or "—")
+            status = {"pending": "⏳ needs review", "resolved": "✅ reviewed"}.get(entry.get("status"), "🗂 logged")
+            text = (
+                f"👤 {sender}\n✉️ {subject}\n"
+                f"🏷 {category} → {action} | {status}\n"
+                f"💬 {self._escape_markdown(self._truncate(entry.get('reason', ''), 80))}"
+            )
+            try:
+                await update.message.reply_text(
+                    text, parse_mode="Markdown",
+                    reply_markup=self._review_item_keyboard(entry["message_id"]),
+                )
+            except Exception as e:
+                logger.error(f"Failed to send recent item {entry.get('message_id')}: {e}")
 
     async def handle_review_callback(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
         """Handles taps on the /review inline buttons. callback_data shape:

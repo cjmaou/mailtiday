@@ -11,6 +11,22 @@ from .fetch import received_timestamp
 logger = logging.getLogger(__name__)
 
 
+def _raw_from(msg) -> str:
+    try:
+        from .safety import _header
+        return (_header(msg, "From") or "")[:300] if msg is not None else ""
+    except Exception:
+        return ""
+
+
+def _body_for_log(msg) -> str:
+    try:
+        from .helpers import get_email_body
+        return get_email_body(msg, 2000) if msg is not None else ""
+    except Exception:
+        return ""
+
+
 def collect_results(state: GmailState) -> Dict:
     """Collect and aggregate results from all nodes."""
     logger.info("gmail.collect › collecting results")
@@ -59,6 +75,14 @@ def collect_results(state: GmailState) -> Dict:
             "amount": amount,
             "vendor": vendor,
             "timestamp": datetime.now().isoformat(timespec="seconds"),
+            # Used by the decision log so a later correction can become a rule.
+            "primary_category": item.get("primary_category") or category.upper(),
+            "confidence": item.get("confidence"),
+            "date": item.get("date", ""),
+            "needs_review": bool(item.get("needs_review")),
+            "review_reason": item.get("review_reason", ""),
+            "raw_from": _raw_from(msg_obj),
+            "body": _body_for_log(msg_obj),
         })
 
     # Newest first. Stable sort: ties keep the order fetch.py produced (date, then UID).

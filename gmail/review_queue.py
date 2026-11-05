@@ -240,8 +240,13 @@ class ReviewQueue:
     def _prune(data: Dict[str, Any], max_age_days: int = 45) -> int:
         """Drop resolved items older than max_age_days (they only bloat the file)."""
         cutoff = int(time.time()) - max_age_days * 86400
+        def _age_ts(v: Dict[str, Any]) -> int:
+            if v.get("status") == "resolved":
+                return int(v.get("resolved_at", 0) or 0)
+            return int(v.get("flagged_at", 0) or 0)
+
         stale = [k for k, v in data["items"].items()
-                 if v.get("status") == "resolved" and int(v.get("resolved_at", 0) or 0) < cutoff]
+                 if v.get("status") in ("resolved", "logged") and _age_ts(v) < cutoff]
         for k in stale:
             del data["items"][k]
         return len(stale)
@@ -292,6 +297,55 @@ class ReviewQueue:
         cls._prune(data)
         cls._save(data)
         logger.info(f"📋 Flagged for review: {msg_id[:10]}… ({reason})")
+
+    @classmethod
+    def record_decisions(cls, account_email: str, items: List[Dict[str, Any]]) -> int:
+        """Log every processed email (READ / KEEP / GENERATE ...) so the user can review and
+        correct any decision later. Items flagged needs_review go straight to the pending queue;
+        the rest are stored as status "logged" (browsable via /recent, not pushed).
+        Entries already pending for the same account are left untouched. Returns rows written."""
+        data = cls._load()
+        now = int(time.time())
+        written = 0
+        for item in items or []:
+            msg_id = str(item.get("id") or "")
+            if not msg_id:
+                continue
+            existing = data["items"].get(msg_id)
+            if (existing and existing.get("status") == "pending"
+                    and existing.get("account_email") == account_email):
+                continue
+            category = str(item.get("primary_category") or item.get("category") or "").upper()
+            review_reason = item.get("review_reason") or ""
+            data["items"][msg_id] = {
+                "account_email":    account_email,
+                "sender":           item.get("sender", ""),
+                "raw_from":         str(item.get("raw_from") or "")[:300],
+                "subject":          item.get("subject", ""),
+                "body":             str(item.get("body") or "")[:2000],
+                "primary_category": category,
+                "action":           str(item.get("action") or "").upper(),
+                "vendor":           item.get("vendor", ""),
+                "amount":           item.get("amount", 0.0),
+                "date":             item.get("date", ""),
+                "confidence":       item.get("confidence"),
+                "reason":           review_reason or item.get("reason", ""),
+                "status":           "pending" if item.get("needs_review") else "logged",
+                "flagged_at":       now,
+            }
+            written += 1
+        if written:
+            cls._prune(data)
+            cls._save(data)
+        return written
+
+    @classmethod
+    def list_recent(cls, limit: int = 10) -> List[Dict[str, Any]]:
+        """Newest-first decision log (logged + pending + resolved)."""
+        data = cls._load()
+        rows = [{"message_id": k, **v} for k, v in data["items"].items()]
+        rows.sort(key=lambda e: int(e.get("flagged_at", 0) or 0), reverse=True)
+        return rows[:limit]
 
     @classmethod
     def list_pending(cls) -> List[Dict[str, Any]]:

@@ -38,7 +38,7 @@ $ python scripts/license_tool.py issue --email nych.mao@gmail.com --months 24
    Ledger: /home/john/.gmail_agent_license/issued.csv
 
 
-python3 scripts/encrypt_category.py --only prompt_template
+
 summary: prompts are composed at build time from secret/categories.yaml and the prompt template. scripts/encrypt_category.py now rebuilds every encrypted file in one run (prompt_template.enc from secret/prompt_template.txt or config/prompt_template.txt, categories.enc, fallback.enc, bank templates, lookup.enc); if no plaintext template exists it keeps the existing prompt_template.enc. Use --only <target> (repeatable) to rebuild a subset; add new files by appending a Target to TARGETS (or make_text_target() for plain files).
 step 1: update config/categories.yaml
 ## scripts/, not script/

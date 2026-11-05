@@ -27,7 +27,9 @@ def workspace(enc_mod, tmp_path, monkeypatch):
     (tmp_path / "secret").mkdir()
     (tmp_path / "config").mkdir()
     shutil.copy(ROOT / "secret" / "categories.yaml", tmp_path / "secret" / "categories.yaml")
-    shutil.copy(ROOT / "config" / "prompt_template.txt", tmp_path / "secret" / "prompt_template.txt")
+    (tmp_path / "secret" / "prompt_template.txt").write_text(
+        "Classify the email.\n{{CATEGORIES}}\ntransaction date: YYYY-MM-DD. card ending in 4821. amount, vendor.\n",
+    )
     monkeypatch.setattr(enc_mod, "project_root", tmp_path)
     ctx = enc_mod.BuildContext(config_dir=tmp_path / "config", categories_yaml_path=tmp_path / "secret" / "categories.yaml")
     return tmp_path, ctx, Fernet(Fernet.generate_key())

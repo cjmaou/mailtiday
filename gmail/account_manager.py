@@ -12,6 +12,7 @@ from typing import Dict, Any, Iterable, Optional, List, Set
 from typing import TYPE_CHECKING
 from .client_factory import get_gmail_clients, reset_gmail_clients   # in-process IMAP or MCP, see GMAIL_AGENT_TRANSPORT
 from .gmail_orchestrator import UnifiedGmailAPI
+from .review_queue import ReviewQueue
 
 if TYPE_CHECKING:                       # only for annotations: keeps imap_client/keyring out of the agent process in MCP mode
     from .imap_client import GmailIMAPClient
@@ -312,6 +313,10 @@ class GmailAccountManager:
                 any_success = True
                 if isinstance(result, dict):
                     UnifiedTracker.record_results(email, result.get("processed_emails") or [])
+                    try:
+                        ReviewQueue.record_decisions(email, result.get("processed_emails") or [])
+                    except Exception as exc:
+                        logger.warning(f"Could not write decision log: {exc}")
                 logger.debug(f"🏁 [{masked}] Orchestrator process complete: {result['status']}")
                 
 

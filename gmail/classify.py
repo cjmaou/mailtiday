@@ -28,6 +28,7 @@ from gmail.category_config import get_category_config
 from .prompt_learner import get_prompt_learner
 from learning.graph_integration import check_user_rules
 from .safety import coerce_confidence, enforce_read_policy, evaluate_read, government_sender_reason
+from .promo_guard import promo_reason
 from .category_normalizer import normalize_category
 
 logger = logging.getLogger(__name__)
@@ -354,6 +355,9 @@ def create_classify_node(llm_client):
 
                 # Pattern Cache Lookups (Ignore if cached vendor is flagged as an invalid phrase)
                 pattern, extraction = _structured_cache.get(sender, subject, body)
+                if pattern and extraction.success and extraction.amount > 0 and promo_reason(msg, subject, body):
+                    logger.info(f"🛡️ Ignoring cached pattern for {sender}: looks promotional")
+                    pattern = None
                 if pattern and extraction.success and extraction.amount > 0 and extraction.vendor.lower().strip() not in _INVALID_VENDOR_PHRASES:
                     classified.append({
                         "id": msg["id"], "msg": msg, "has_attachment": has_att, "is_forwarded": is_fwd,
@@ -426,6 +430,7 @@ def create_classify_node(llm_client):
                 date = ""
                 card_last4 = "0000"
                 description = ""
+                policy_note = ""
 
                 if primary_category == "FINANCE_TRANSACTION":
                     try:
@@ -463,10 +468,19 @@ def create_classify_node(llm_client):
                 if action == "DELETE":
                     action = "READ"
 
+                # Promotional mail the LLM mislabelled as a purchase: never GENERATE/auto-read it, keep it
+                # unread so the user can review and correct the category.
+                if primary_category == "FINANCE_TRANSACTION" and action == "GENERATE":
+                    _promo = promo_reason(msg, subject, body)
+                    if _promo:
+                        policy_note = f"promo_guard: {_promo}; kept unread for review"
+                        action = "KEEP"
+                        requires_action = True
+
                 # 🛡️ READ-POLICY GATE (gmail/safety.py). Runs before the learners
                 # below so they learn the corrected KEEP, not the raw LLM verdict
                 # (otherwise a domain like transunion.com would be taught "READ").
-                policy_note = ""
+                # (policy_note is initialised before the promo guard above)
                 if action == "READ":
                     _decision = evaluate_read({
                         "msg": msg, "sender": sender, "subject": subject,
