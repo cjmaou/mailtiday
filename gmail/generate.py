@@ -454,14 +454,6 @@ class CategoryValidationHandler:
                             existing_file.name,
                         )
                         context.mark_read()
-
-                        from .processed_tracker import (
-                            get_processed_tracker,
-                        )
-
-                        get_processed_tracker().mark_processed(
-                            context.email_id
-                        )
                         return False
                 except Exception as error:
                     logger.debug(
@@ -576,11 +568,6 @@ class CategoryValidationHandler:
             )
 
         context.receipt_path = str(filepath)
-
-        from .processed_tracker import get_processed_tracker
-
-        tracker = get_processed_tracker()
-        tracker.mark_processed(context.email_id)
 
         logger.info(
             "Generated receipt: %s (%.2f) - #: %s",

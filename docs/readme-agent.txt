@@ -300,11 +300,10 @@ cleanup email tracker to run rule again
 vi  ~/.gmail_agent/cache/tracker_email.json 
 
 ######################################### 2026-1101
-Tracker redo rule (GMAIL_AGENT_SKIP_TRACKED is a deprecated no-op, no longer read):
-- An email the agent has handled is skipped while it stays unread and unchanged (e.g. KEEP / pending-review mails).
-- Once it leaves the inbox's UNSEEN set (you or the agent read it), it is flagged "seen". Marking it UNREAD again is a REDO: it is re-processed.
-- Reviewing it in Telegram marks it "reviewed": not re-processed until a read -> unread redo.
-- tracker_email.json keys are "<account_email>|<uid>" with {state, ts, seen}; the legacy {id: timestamp} format still loads.
+Inbox-only rule (no local tracker; GMAIL_AGENT_SKIP_TRACKED is a deprecated no-op):
+- Every run processes all UNSEEN mail in INBOX. Marking an email NEW again makes the agent redo it.
+- The agent never keeps its own record of handled emails; ~/.gmail_agent/cache/tracker_email.json is unused and can be deleted.
+- Past decisions are only logged in review_queue.json for /review and /recent.
 ########################################## 2026-1102
 python3 scripts/rotatekeyring.py --list-enc
 python3 scripts/rotatekeyring.py --dump bank 

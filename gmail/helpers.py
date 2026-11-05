@@ -370,9 +370,9 @@ def mark_email_read(imap_client, msg_id: int, msg=None, item=None) -> bool:
         msg_id: Message ID (int)
         msg: Optional - the actual email.message.Message being marked
             read. When the underlying client is a _SingleAccountView, this
-            lets UnifiedTracker also record the email's real received date
+            lets the client record the email's real received date
             (from its Date header) alongside the processed timestamp - see
-            _SingleAccountView.mark_as_read()/UnifiedTracker.
+            _SingleAccountView.mark_as_read().
             Safe to omit; safe to pass even when the underlying client is
             a raw GmailIMAPClient that doesn't accept it (falls back to
             the plain call below rather than raising).

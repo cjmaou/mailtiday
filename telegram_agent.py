@@ -11,7 +11,6 @@ from telegram.ext import Application, CommandHandler, MessageHandler, CallbackQu
 
 from gmail.expense_summary import build_summary, format_for_telegram
 from gmail.review_queue import ReviewQueue, _resolve_action_for_category
-from gmail.account_manager import UnifiedTracker
 from learning.user_rule_store import get_user_rule_store
 
 logger = logging.getLogger(__name__)
@@ -625,7 +624,6 @@ class TelegramAgent:
         if action == "confirm":
             try:
                 await asyncio.to_thread(ReviewQueue.resolve, message_id, resolved_by="telegram")
-                await self._mark_tracker_reviewed(message_id)
             except Exception as e:
                 logger.error(f"Review confirm failed for {message_id}: {e}", exc_info=True)
                 await self._close_review_message(
@@ -670,9 +668,6 @@ class TelegramAgent:
                     keep_buttons=True)
                 return
 
-            if result.get("ok"):
-                await self._mark_tracker_reviewed(message_id)
-
             cat = self._escape_markdown(corrected_category)
             if not result.get("ok"):
                 reason = self._escape_markdown(result.get("reason") or "item no longer pending")
@@ -688,15 +683,6 @@ class TelegramAgent:
                 reason = self._escape_markdown(result.get("reason") or "no rule needed")
                 await self._close_review_message(
                     query, f"✏️ *Corrected to {cat}.*\n⚠️ *No rule saved:* {reason}")
-
-    async def _mark_tracker_reviewed(self, message_id: str) -> None:
-        """Reviewed emails stop being re-processed until they are read and marked unread again."""
-        try:
-            entry = await asyncio.to_thread(ReviewQueue.get, message_id)
-            scope = (entry or {}).get("account_email") or ""
-            await asyncio.to_thread(UnifiedTracker.mark_reviewed, message_id, scope=scope)
-        except Exception as e:
-            logger.warning(f"Could not mark {message_id} reviewed in tracker: {e}")
 
     async def _close_review_message(self, query, note: str, keep_buttons: bool = False):
         """Replace a /review card with its final state and remove its buttons.

@@ -99,24 +99,6 @@ class CacheManager:
         except Exception as e:
             logger.warning(f"Error registering user rules cache: {e}")
         
-        # Processed tracker
-        try:
-            from gmail.processed_tracker import get_processed_tracker
-            tracker = get_processed_tracker()
-            self.register(
-                name="processed",
-                description="Processed email tracker",
-                cache_obj=tracker,
-                stats_fn=lambda: {"total": tracker.get_processed_count() if hasattr(tracker, 'get_processed_count') else 0},
-                clear_fn=lambda: tracker.clear() if hasattr(tracker, 'clear') else None,
-                export_fn=lambda: {},  # No export method
-                import_fn=lambda data: None
-            )
-        except ImportError as e:
-            logger.warning(f"Could not register processed tracker: {e}")
-        except Exception as e:
-            logger.warning(f"Error registering processed tracker: {e}")
-    
     def register(
         self,
         name: str,
