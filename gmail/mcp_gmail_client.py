@@ -41,6 +41,15 @@ def default_server_params(extra_env: Optional[Dict[str, str]] = None) -> StdioSe
     """Launch the server with the same interpreter, from the project root so `gmail` / `utils` import.
     Only GMAIL_*/keyring-related variables are forwarded (plus the SDK's safe defaults like HOME, PATH)."""
     env = {k: v for k, v in os.environ.items() if k.startswith(_PASS_THROUGH_PREFIXES)}
+    # The child has no terminal, so hand it the keyring password the parent already unlocked.
+    # Only if the vault is already loaded: importing it here would pull keyring into the agent process.
+    try:
+        vault = sys.modules.get("utils.secrets_vault")
+        pw = vault._vault_password if vault else None
+        if pw:
+            env[vault.KEYRING_PASSWORD_ENV] = pw
+    except Exception as exc:
+        logger.debug(f"Keyring password not forwarded to MCP server: {exc}")
     env.update(extra_env or {})
     return StdioServerParameters(
         command=sys.executable,

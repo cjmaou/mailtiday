@@ -13,6 +13,38 @@ SERVICE_NAME = "gmail_agent"
 VAULT_ENTRY = "credentials"
 
 _vault_password_provided: bool = False
+_vault_password: Optional[str] = None
+KEYRING_PASSWORD_ENV = "GMAIL_AGENT_KEYRING_PASSWORD"
+
+
+def _obtain_password() -> Optional[str]:
+    """Keyring password from the parent process (env), else an interactive prompt.
+    A process with no terminal (e.g. the MCP server child, whose stdin is the protocol pipe)
+    returns None instead of prompting, so it can't hang or echo the password."""
+    global _vault_password
+    pw = os.environ.get(KEYRING_PASSWORD_ENV)
+    if not pw:
+        if not sys.stdin or not sys.stdin.isatty():
+            logger.error(
+                "Encrypted keyring password needed but no terminal is available; "
+                "the parent process must pass it via %s", KEYRING_PASSWORD_ENV)
+            return None
+        import getpass
+        pw = getpass.getpass("Please enter password for encrypted keyring: ")
+    _vault_password = pw
+    return pw
+
+
+def _keyring_key_set(kr) -> bool:
+    """True if the keyring already holds its password. Reading `kr.keyring_key` directly would
+    make keyrings.alt prompt (getpass) itself, so inspect the stored values instead."""
+    return bool(kr.__dict__.get("keyring_key") or kr.__dict__.get("_keyring_key"))
+
+
+def get_unlocked_password() -> Optional[str]:
+    """The keyring password already entered in this process (unlocks the backend first if needed)."""
+    _ensure_usable_backend()
+    return _vault_password
 
 try:
     import keyring
@@ -95,20 +127,17 @@ def _ensure_usable_backend() -> bool:
                 current_kr.file_path = wsl_windows_path
 
             if (
-                not getattr(current_kr, "keyring_key", None)
+                not _keyring_key_set(current_kr)
                 and not _vault_password_provided
             ):
-                import getpass
-
                 # stdout is reserved for MCP protocol messages.
                 logger.info(
                     "Initializing encrypted keyring context"
                 )
-                password = getpass.getpass(
-                    "Please enter password for encrypted keyring: "
-                )
-                current_kr.keyring_key = password
-                _vault_password_provided = True
+                password = _obtain_password()
+                if password is not None:
+                    current_kr.keyring_key = password
+                    _vault_password_provided = True
 
             _backend_ready = True
             return True
@@ -141,20 +170,13 @@ def _ensure_usable_backend() -> bool:
                 encrypted_kr.file_path = wsl_windows_path
 
             if (
-                not getattr(
-                    encrypted_kr,
-                    "keyring_key",
-                    None,
-                )
+                not _keyring_key_set(encrypted_kr)
                 and not _vault_password_provided
             ):
-                import getpass
-
-                password = getpass.getpass(
-                    "Please enter password for encrypted keyring: "
-                )
-                encrypted_kr.keyring_key = password
-                _vault_password_provided = True
+                password = _obtain_password()
+                if password is not None:
+                    encrypted_kr.keyring_key = password
+                    _vault_password_provided = True
 
             keyring.set_keyring(encrypted_kr)
             _backend_ready = True
