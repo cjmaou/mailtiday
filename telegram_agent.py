@@ -674,10 +674,12 @@ class TelegramAgent:
                 await self._close_review_message(query, f"⚠️ *Could not apply correction:* {reason}")
             elif result.get("rule_created"):
                 summary = self._escape_markdown(result.get("summary") or "")
+                safety_note = result.get("reason")
                 await self._close_review_message(
                     query,
                     f"✏️ *Corrected to {cat}.*\n🧠 *Rule saved:* {summary}\n"
-                    f"Similar emails from this sender will be classified this way automatically.",
+                    f"Similar emails from this sender will be classified this way automatically."
+                    + (f"\n⚠️ {self._escape_markdown(safety_note)}" if safety_note else ""),
                 )
             else:
                 reason = self._escape_markdown(result.get("reason") or "no rule needed")

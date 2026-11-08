@@ -415,14 +415,16 @@ def test_category_defaults_cover_protected_categories():
     assert cfg.get_default_action("TOTALLY_UNKNOWN") == "KEEP"       # unknown stays fail-safe
 
 
-def test_review_queue_refuses_read_rule_for_protected_sender(monkeypatch):
+def test_review_queue_learns_protected_category_with_keep_action(monkeypatch):
     import sys, types
     import gmail.review_queue as rq
     built = []
     fake = types.ModuleType("learning.rule_builder"); fake.build_rule = lambda **k: built.append(k) or "rid"
     monkeypatch.setitem(sys.modules, "learning.rule_builder", fake)
-    monkeypatch.setattr(rq, "_resolve_action_for_category", lambda c: "READ")
-    rq.apply_correction_to_rule_store(TU, "Offer", "body", "MARKETING")
-    assert built == []                                               # refused
+    monkeypatch.setattr(rq, "_category_default_action", lambda c: "READ")
+    result = rq.apply_correction_to_rule_store(TU, "Offer", "body", "MARKETING")
+    assert result["ok"] and result["reason"]
+    assert len(built) == 1 and built[0]["category"] == "MARKETING"
+    assert built[0]["action"] == "KEEP"
     rq.apply_correction_to_rule_store(ORDINARY, "Offer", "body", "MARKETING")
-    assert len(built) == 1                                           # ordinary sender still learnable
+    assert len(built) == 2 and built[1]["action"] == "READ"

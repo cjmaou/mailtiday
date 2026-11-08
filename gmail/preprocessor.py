@@ -70,6 +70,14 @@ def preprocess_message(msg, subject: str = "", *args, **kwargs) -> dict:
         # 2. Handle standard string pipeline fallback
         cleaned_body = str(msg)
 
+    # classify.py has already decoded headers and extracted/normalized the body.
+    if kwargs.get("raw_sender") is not None:
+        sender = kwargs["raw_sender"]
+    if kwargs.get("raw_subject") is not None:
+        subject = kwargs["raw_subject"]
+    if kwargs.get("raw_body") is not None:
+        cleaned_body = kwargs["raw_body"]
+
     # Layer A: Check explicit forward markers in Subject line
     if any(prefix in subject.upper() for prefix in ["FWD:", "FW:", "FORWARD:", "TR:", "RV:"]):
         is_forwarded = True

@@ -89,6 +89,18 @@ def test_all_categories_reachable_and_callbacks_within_limit(monkeypatch):
     assert all(len(d.encode()) <= 64 for d in all_data)
 
 
+def test_saved_protected_correction_explains_keep_action(monkeypatch):
+    agent = make_agent(monkeypatch)
+    monkeypatch.setattr(ta.ReviewQueue, "resolve_with_result", staticmethod(lambda *a, **kw: {
+        "ok": True, "rule_created": True, "summary": "MARKETING (KEEP)",
+        "reason": "sensitive subject - correction learned, email kept unread",
+    }))
+    query = FakeQuery("rv|cat|1|MARKETING")
+    asyncio.run(agent.handle_review_callback(SimpleNamespace(callback_query=query), None))
+    assert "Rule saved" in query.text and "KEEP" in query.text
+    assert "correction learned, email kept unread" in query.text
+
+
 def test_singletons_shown_directly_and_groups_collapsed(monkeypatch):
     agent = make_agent(monkeypatch)
     labels = [b.text for row in agent._category_choice_keyboard("1").inline_keyboard for b in row]

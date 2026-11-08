@@ -131,20 +131,18 @@ def apply_correction_to_rule_store(
 
         action = _category_default_action(corrected_category)
 
-        # 🛡️ Never create an auto-READ rule for a protected sender / category / subject.
-        # Check the real From header AND the classifier's display-name sender.
+        # Protection restricts the action, not the user's category correction.
         from .safety import is_protected
         if action == "READ" and (
             is_protected(corrected_category, raw_sender or sender, subject)
             or is_protected(corrected_category, sender, subject)
         ):
-            result["reason"] = ("this sender/category is protected (government, health, identity, tax, "
-                                "security...) and must never be auto-marked read, so no auto-read rule was created")
+            action = "KEEP"
+            result["reason"] = "sensitive sender/category/subject - correction learned, email kept unread"
             logger.warning(
-                f"🛡️ Refused to create a READ rule for protected sender {raw_sender or sender!r} "
-                f"(category {corrected_category}); correction recorded in the review queue only."
+                f"🛡️ Learning {corrected_category}/KEEP for protected sender {raw_sender or sender!r}; "
+                "the category correction is saved without allowing auto-read."
             )
-            return result
 
         rule_id = build_rule(
             sender=sender,

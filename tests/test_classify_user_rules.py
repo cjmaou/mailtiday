@@ -21,7 +21,11 @@ Fixes vs the first version, based on the real test run against your repo:
 
 import shutil
 import tempfile
+from email.header import Header
+from email.message import Message
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
 
 import pytest
 
@@ -55,6 +59,21 @@ def isolated_cache_dir(monkeypatch):
     except Exception:
         pass
 
+    import gmail.classify as classify
+    from gmail.category_config import CategoryConfig
+    config = CategoryConfig(config_dir=str(Path(tmp) / "config"))
+    prompt_manager = SimpleNamespace(
+        compose_prompt=lambda **kw: {"source": "fallback", "system": "s", "user": "u"},
+        get_default_action=config.get_default_action,
+        get_requires_action=config.get_requires_action,
+        get_stats=lambda: {"lookup_size": 0, "template_cache_size": 0},
+    )
+    monkeypatch.setattr(classify, "get_prompt_manager", lambda: prompt_manager)
+    monkeypatch.setattr(classify, "get_category_config", lambda: config)
+    monkeypatch.setattr(classify, "get_prompt_learner", lambda: SimpleNamespace(
+        learn_from_email=lambda **kw: None, get_stats=lambda: {},
+    ))
+
     yield Path(tmp)
 
     urs._user_rule_store = None
@@ -78,22 +97,11 @@ class CountingLLMClient:
 
 
 def build_fake_msg(sender: str, subject: str, body: str, msg_id: str = "test-msg-1"):
-    """
-    Mirrors the shape gmail_api.py's fetch_unread() produces. Adjust if
-    your real get_header()/get_email_body() read different fields.
-    """
-    return {
-        "id": msg_id,
-        "payload": {
-            "headers": [
-                {"name": "From", "value": sender},
-                {"name": "Subject", "value": subject},
-            ]
-        },
-        "snippet": body[:100],
-        "raw": body.encode("utf-8"),
-        "body": body,
-    }
+    """Use the native Message shape returned by the IMAP/MCP transport."""
+    msg = Message()
+    msg["id"], msg["From"], msg["Subject"] = msg_id, sender, subject
+    msg.set_payload(body)
+    return msg
 
 
 def test_no_rule_falls_through_to_llm():
@@ -166,3 +174,67 @@ def test_clearing_rules_restores_llm_path():
 
     assert llm.call_count == 1, f"Expected the LLM path to resume after clear(), got {llm.call_count} calls"
     print(f"\n✅ After clear(), LLM called {llm.call_count}x again, as expected")
+
+
+@pytest.mark.parametrize("encoded_subject", [False, True])
+def test_coop_correction_survives_repeated_check_email(isolated_cache_dir, encoded_subject):
+    import asyncio
+    from gmail.account_manager import GmailAccountManager
+    from gmail.review_queue import ReviewQueue
+    from learning.user_rule_store import invalidate_user_rule_store
+    from telegram_agent import TelegramAgent
+
+    sender = "Calgary Co-op <no-reply@links.mycalgarycoop.com>"
+    subject = "Earn 3% on your prescriptions"
+    body = ("Did you know with your Calgary Co-op Membership you earn 3% patronage on the full "
+            "cost of prescriptions, even the portion covered by your insurance plan? "
+            "*Some restrictions apply. Visit calgarycoop.com/patronage for more details.")
+    msg = build_fake_msg(sender, subject, body, "TEST_coop")
+    if encoded_subject:
+        msg.replace_header("Subject", Header(subject, "utf-8").encode())
+    ReviewQueue.enqueue(
+        {"id": msg["id"], "msg": msg, "sender": sender, "subject": subject,
+         "primary_category": "HEALTHCARE", "confidence": 0.5},
+        account_email="me@example.test", reason="wrong category", body=body,
+    )
+    correction = ReviewQueue.resolve_with_result(msg["id"], corrected_category="MARKETING")
+    assert correction["ok"] and correction["rule_created"], correction
+
+    marked_read = []
+    manager = GmailAccountManager.__new__(GmailAccountManager)
+    manager.clients = {"me@example.test": SimpleNamespace(
+        ensure_connected=lambda: True,
+        fetch_all_unread=lambda: [msg],
+        mark_as_read=lambda mid: marked_read.append(mid),
+    )}
+    manager.settings = SimpleNamespace(receipts_dir=isolated_cache_dir / "receipts")
+    manager.expenses_agent = None
+    manager.llm_client = CountingLLMClient()
+
+    bot = TelegramAgent.__new__(TelegramAgent)
+    bot.settings = SimpleNamespace(telegram_user_id="")
+    bot.gmail_manager = manager
+    bot._sweep_running = False
+    bot._background_tasks = set()
+    bot._safe_send_message = AsyncMock()
+    bot._send_audio_summary = AsyncMock()
+
+    async def check_twice():
+        for _ in range(2):
+            invalidate_user_rule_store()
+            await bot.check_email_command(
+                SimpleNamespace(message=SimpleNamespace(text="/check_email")),
+                SimpleNamespace(args=[]),
+            )
+            await asyncio.gather(*list(bot._background_tasks))
+            entry = ReviewQueue.get(msg["id"])
+            assert entry["primary_category"] == "MARKETING", entry
+            assert entry["action"] == "KEEP" and entry["status"] == "logged", entry
+            assert "user_rule_hit" in entry["reason"], entry
+            assert not bot._sweep_running
+
+    asyncio.run(check_twice())
+    assert manager.llm_client.call_count == 0
+    assert marked_read == []
+    assert any("marketing" in call.args[1] and "KEEP" in call.args[1]
+               for call in bot._safe_send_message.call_args_list)

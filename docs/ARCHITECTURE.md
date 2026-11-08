@@ -82,8 +82,14 @@ sequenceDiagram
 
 1. The user opens `/recent` (any processed email) or `/review` (uncertain ones) in Telegram.
 2. Picking a category calls `ReviewQueue.resolve_with_result`, which creates a rule when the category changed.
+   A protected sender, category or sensitive subject (such as prescriptions) still learns the chosen category,
+   but the rule uses KEEP instead of READ. Telegram explains that the correction was learned and the email
+   stays unread; safety protection must not discard a human category correction.
 3. The user marks the email NEW in the mailbox. The next run sees it as unread, classifies it with the new rule,
    and applies the new action.
+
+The classifier passes decoded headers and the extracted, normalized body to the preprocessor. Those inputs
+take precedence over the original MIME message so saved rules and later scans use the same subject/body text.
 
 An email the agent left unread (KEEP) stays unread, so it is reprocessed on every run until the user reads it.
 

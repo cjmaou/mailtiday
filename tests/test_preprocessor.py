@@ -5,9 +5,35 @@ import os
 import sys
 import unittest
 from email.message import Message
+from email.header import Header
 from gmail.preprocessor import preprocess_email
 
 class TestFutureProofPreprocessor(unittest.TestCase):
+
+    def test_classifier_inputs_preserve_decoded_subject_and_clean_body(self):
+        msg = Message()
+        msg["From"] = "Calgary Co-op <no-reply@links.mycalgarycoop.com>"
+        msg["Subject"] = Header("Earn 3% on your prescriptions", "utf-8").encode()
+        msg["Content-Type"] = "text/html; charset=utf-8"
+        msg.set_payload("<p>Membership &amp; patronage</p>")
+        result = preprocess_email(
+            msg=msg, raw_sender=msg["From"],
+            raw_subject="Earn 3% on your prescriptions",
+            raw_body="Membership &amp; patronage",
+        )
+        self.assertEqual(result["subject"], "Earn 3% on your prescriptions")
+        self.assertEqual(result["body"], "Membership & patronage")
+        self.assertEqual(result["sender"], msg["From"])
+
+    def test_explicit_empty_classifier_inputs_are_not_replaced(self):
+        msg = Message()
+        msg["From"] = "Original <sender@example.com>"
+        msg["Subject"] = "Original subject"
+        msg.set_payload("Original body")
+        result = preprocess_email(msg=msg, raw_sender="", raw_subject="", raw_body="")
+        self.assertEqual(result["sender"], "")
+        self.assertEqual(result["subject"], "")
+        self.assertEqual(result["body"], "")
     
     def test_interface_contract_with_string_input(self):
         """Verifies that all 6 required keys are returned when input is a raw string."""
