@@ -1,5 +1,19 @@
 # Prompt Evolution Documentation
 
+## Library loan notices and time-sensitive policy correspondence
+
+Successful automatic library renewals with new due dates use the YAML-defined
+LIBRARY_ACCOUNT / KEEP category. Failed renewals, overdue items and recalls requiring
+prompt action use URGENT_ACTION_REQUIRED / KEEP. Borrowing notices are not promotions.
+Time-sensitive requests to contact an insurer about an existing policy also use
+URGENT_ACTION_REQUIRED, even without payment details or a cancellation threat.
+No sender-specific Python rule was added. Rebuild prompt_template, categories and
+fallback, restart, and open a fresh Telegram picker to see LIBRARY_ACCOUNT.
+Verified sanitized versions of both supplied emails through the real classifier
+with local Qwen 2.5 1.5B at the configured 16384-token context, without user rules.
+Both produced the expected category, KEEP action and empty transaction fields.
+Failed-renewal, Co-op promotion and insurance cancellation controls also passed.
+
 ## Local completion boundaries
 
 The local llama.cpp client no longer stops on Markdown fences: some model

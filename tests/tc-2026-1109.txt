@@ -1,0 +1,57 @@
+update AI prompt
+
+$ python scripts/encrypt_category.py --config secret/categories.yaml --only prompt_template --only categories --only fallback
+📁 Project root: /home/john/myrepo/gmail_agent
+📂 Working directory: /home/john/myrepo/gmail_agent
+✅ cryptography imported
+✅ Loaded config.env from /home/john/myrepo/gmail_agent/config.env
+✅ utils.secrets_vault imported successfully
+
+🔐 Initializing secure vault context (same as main.py startup)...
+2026-11-08 17:25:40 | INFO     | utils.secrets_vault | Initializing encrypted keyring context
+Please enter password for encrypted keyring: 
+✅ Vault backend is unlocked and ready.
+
+🔐 Initializing encrypted configuration...
+📄 Input configuration file: /home/john/myrepo/gmail_agent/secret/categories.yaml
+2026-11-08 17:25:44 | INFO     | utils.secrets_vault | Loaded 5 credentials from OS vault (file EncryptedKeyring)
+🔑 Fetched ENCRYPTION_KEY from OS vault: IIUNeH...************
+
+🔍 Validating encryption key structural capability...
+   ✅ Vault Encryption key verified cleanly
+
+🔍 Checking for required source files...
+   ✅ categories config found: /home/john/myrepo/gmail_agent/secret/categories.yaml
+
+📝 Building prompt_template.enc (LLM prompt template (from plaintext source, or kept if already encrypted))...
+   ✅ Created prompt_template.enc from secret/prompt_template.txt (6948 bytes)
+
+   ✅ Canonical template source found: prompt_template.enc (5139 chars)
+
+📝 Building categories.enc (categories config from YAML)...
+
+   📝 Found categories.yaml: 26879 chars
+2026-11-08 17:25:44 | INFO     | gmail.cache_pattern | No pattern cache found, starting fresh
+2026-11-08 17:25:44 | INFO     | gmail.cache_sender | 📘 SenderCache loaded: 0 senders from /home/john/.gmail_agent/cache/sender_cache.json
+   ✅ Valid YAML with 32 categories
+   ✅ Created categories.enc (38520 bytes)
+
+📝 Building fallback.enc (prompt template + categories compiled)...
+   ✅ Dynamic category configurations compiled into prompt text context.
+
+   📊 Compiled Content stats:
+      Total Categories Discovered: 32
+      Numbered rule markers: 0
+      Lines: 186
+   ✅ Created fallback.enc (24952 bytes)
+
+🔍 Validating all encrypted files...
+   ✅ prompt_template.enc exists (6948 bytes)
+      ✅ prompt_template.enc can be decrypted
+   ✅ categories.enc exists (38520 bytes)
+      ✅ categories.enc can be decrypted
+   ✅ fallback.enc exists (24952 bytes)
+      ✅ fallback.enc can be decrypted
+
+============================================================
+✅ INITIALIZATION SECURED AND COMPILED SUCCESSFULLY

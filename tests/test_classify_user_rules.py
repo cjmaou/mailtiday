@@ -141,6 +141,13 @@ def test_no_rule_falls_through_to_llm():
         ("Save on a new insurance quote",
          "Request a free quote and save on a new policy.",
          "MARKETING", "read"),
+        ("Insurance policy contact request",
+         "We could not reach you by phone. This is a time sensitive issue. "
+         "Contact us as soon as possible regarding your policy.",
+         "URGENT_ACTION_REQUIRED", "keep"),
+        ("Library renewals notice - do not reply",
+         "The following items have been successfully renewed. Note their new due dates.",
+         "LIBRARY_ACCOUNT", "keep"),
     ],
 )
 def test_insurance_llm_result_uses_yaml_action_and_discards_transaction_fields(

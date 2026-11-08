@@ -168,7 +168,7 @@ def test_insurance_cancellation_guidance_is_in_compiled_category_prompt(enc_mod,
     shutil.copy(ROOT / "secret" / "prompt_template.txt", tmp / "secret" / "prompt_template.txt")
     _build_all(enc_mod, cipher, ctx, only=["prompt_template", "categories", "fallback"])
     policy = yaml.safe_load(ctx.categories_yaml_path.read_text())
-    for name in ("FINANCE_BILL_DUE", "URGENT_ACTION_REQUIRED"):
+    for name in ("FINANCE_BILL_DUE", "URGENT_ACTION_REQUIRED", "LIBRARY_ACCOUNT"):
         assert policy["categories"][name]["default_action"] == "KEEP"
         assert name in policy["overrides"]["force_keep"]
     prompt = cipher.decrypt((ctx.config_dir / "fallback.enc").read_bytes()).decode()
@@ -179,3 +179,6 @@ def test_insurance_cancellation_guidance_is_in_compiled_category_prompt(enc_mod,
     assert "Automated/Please Do Not Reply" in prompt
     assert "Default Action:" not in prompt
     assert "--------------------------------------------------" not in prompt
+    assert "Successful automatic library loan renewals" in prompt
+    assert "contact us as soon as possible" in prompt
+    assert "Absence of payment details" in prompt

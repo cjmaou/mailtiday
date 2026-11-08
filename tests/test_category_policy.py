@@ -28,6 +28,7 @@ def test_encrypted_policy_preserves_yaml_actions(tmp_path, monkeypatch):
     assert policy.get_generate_categories() == ["FINANCE_TRANSACTION"]
     assert policy.get_default_action("RETURNS_REFUNDS") == "KEEP"
     assert policy.get_default_action("ORDER_CONFIRMATION") == "KEEP"
+    assert policy.get_forced_action("LIBRARY_ACCOUNT") == "KEEP"
 
 
 def test_bootstrap_uses_yaml_not_python_defaults(tmp_path):
