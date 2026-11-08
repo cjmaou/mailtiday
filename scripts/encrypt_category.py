@@ -286,7 +286,9 @@ def count_rules(text: str) -> dict:
         "json_fields": len(re.findall(r'"\w+":', text)),
         "category_mentions": len(re.findall(r'[A-Z_]+:', text)),
     }
-    categories = re.findall(r'-\s*([A-Z_]+):', text)
+    categories = re.findall(r'^#\s+\d+\.\s+([A-Z_]+)\s*$', text, re.MULTILINE)
+    if not categories:
+        categories = re.findall(r'-\s*([A-Z_]+):', text)
     rules["categories"] = len(categories)
     rules["numbered_rules"] = len(re.findall(r'\d+\.\s+[A-Z_]+:', text))
     return rules
@@ -318,9 +320,13 @@ def encrypt_categories_yaml(cipher, config_dir: Path, categories_yaml_path: Path
 
         try:
             data = yaml.safe_load(yaml_content)
+            from gmail.category_config import CategoryConfig
+            policy = CategoryConfig.__new__(CategoryConfig)
+            policy.config = data
+            policy.validate()
             num_categories = len(data.get('categories', {})) if isinstance(data, dict) else 0
             print(f"   ✅ Valid YAML with {num_categories} categories")
-        except yaml.YAMLError as e:
+        except (yaml.YAMLError, ValueError) as e:
             print(f"   ❌ Invalid YAML: {e}")
             return False
 
@@ -418,20 +424,8 @@ def encrypt_fallback_prompt(cipher, config_dir: Path, categories_yaml_path: Path
                 continue
 
             desc = cat_meta.get('description', 'No explicit description provided.')
-            examples = cat_meta.get('examples', [])
-            default_act = cat_meta.get('default_action', 'KEEP')
-
             dynamic_categories_block += f"# {counter}. {cat_name}\n"
-            dynamic_categories_block += f"Purpose:\n{desc}\n\n"
-
-            if examples:
-                dynamic_categories_block += "Examples:\n"
-                for ex in examples:
-                    dynamic_categories_block += f"- {ex}\n"
-                dynamic_categories_block += "\n"
-
-            dynamic_categories_block += f"Default Action:\n{default_act}\n"
-            dynamic_categories_block += "--------------------------------------------------\n\n"
+            dynamic_categories_block += f"{desc.strip()}\n\n"
             counter += 1
 
         # 3. Read prompt template

@@ -9,6 +9,23 @@ The agent keeps no record of which emails it handled. Every run processes all `U
 Marking an email NEW (unread) again makes the agent treat it as new and redo it. The review queue is only a log
 of past decisions for the user to browse and correct; it never decides what to process.
 
+## Category policy source
+
+`secret/categories.yaml` is the sole category/action catalog. Production reads its
+compiled `config/categories.enc`; plaintext YAML is only a logged bootstrap fallback.
+`CategoryConfig` validates policy at load/build time. `force_read` bypasses read
+heuristics and learned KEEP actions; `force_keep` and `never_read` enforce KEEP.
+Overlapping or unknown override entries are rejected. No category name is a special
+action exception in Python. The current YAML forces MARKETING to READ; removing that
+entry restores the normal read guards.
+
+Paid merchant confirmations belong to FINANCE_TRANSACTION, the only receipt-generating
+category. Unpaid/unproven order confirmations and returns/refunds stay KEEP, preventing
+empty receipts and refunds being counted as new spending. Government health and
+identity-credit categories are explicitly defined and protected in the YAML.
+Routine statements, shipments and subscription updates are separated from bills,
+delivery exceptions and expiration/deactivation notices requiring action.
+
 ## Components
 
 ```mermaid
@@ -82,7 +99,9 @@ sequenceDiagram
 
 1. The user opens `/recent` (any processed email) or `/review` (uncertain ones) in Telegram.
 2. Picking a category calls `ReviewQueue.resolve_with_result`, which creates a rule when the category changed.
-   A protected sender, category or sensitive subject (such as prescriptions) still learns the chosen category,
+   MARKETING always uses READ, regardless of sender, subject or confidence, including older
+   MARKETING/KEEP rules. This explicit policy also reads important mail if misclassified as MARKETING.
+   Other protected senders, categories or sensitive subjects still learn the chosen category,
    but the rule uses KEEP instead of READ. Telegram explains that the correction was learned and the email
    stays unread; safety protection must not discard a human category correction.
 3. The user marks the email NEW in the mailbox. The next run sees it as unread, classifies it with the new rule,

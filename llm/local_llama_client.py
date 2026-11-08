@@ -21,7 +21,7 @@ class LocalLLamaClient:
         
         # Configuration from settings/.env
         self.model_path = os.getenv("LLAMA_MODEL_PATH", "")
-        self.context_length = self._safe_int_env("LLAMA_CONTEXT_LENGTH", 4096, minimum=512)
+        self.context_length = self._safe_int_env("LLAMA_CONTEXT_LENGTH", 8192, minimum=512)
         self.threads = self._safe_int_env("LLAMA_THREADS", os.cpu_count() or 4, minimum=1)
         self.temperature = float(os.getenv("LLAMA_TEMPERATURE", "0.1"))
         self.repeat_penalty = float(os.getenv("LLAMA_REPEAT_PENALTY", "1.1"))
@@ -161,19 +161,18 @@ class LocalLLamaClient:
                 return self._fallback_response(prompt)
         
         try:
-            # ✅ Clean prompt boundaries to eliminate trailing spaces/newlines
             cleaned_prompt = prompt.strip()
 
             # Format raw strings to ChatML format if Qwen tokens aren't present
             if "<|im_start|>" not in cleaned_prompt:
                 formatted_prompt = f"<|im_start|>user\n{cleaned_prompt}<|im_end|>\n<|im_start|>assistant\n"
             else:
-                formatted_prompt = cleaned_prompt
+                formatted_prompt = prompt.lstrip()
 
             # Prepare parameters with anti-repetition and explicit Qwen stop boundaries
             temperature = kwargs.get("temperature", self.temperature)
             max_tokens = kwargs.get("max_tokens", 512)
-            stop = kwargs.get("stop", ["<|im_end|>", "<|endoftext|>", "Human:", "User:", "```"])
+            stop = kwargs.get("stop", ["<|im_end|>", "<|endoftext|>", "Human:", "User:"])
 
             # Attempt 1: normal params
             text = self._run_completion(
@@ -197,7 +196,7 @@ class LocalLLamaClient:
             if not text and ('"category"' in cleaned_prompt or '"action"' in cleaned_prompt or "json" in cleaned_prompt.lower()):
                 logger.info("🔁 Retrying generation with JSON prefill priming")
                 # Strip trailing spaces/brackets before structural bracing
-                primed_prompt = formatted_prompt.rstrip() + "{"
+                primed_prompt = formatted_prompt + "{"
                 primed_text = self._run_completion(
                     primed_prompt,
                     max_tokens=max_tokens,

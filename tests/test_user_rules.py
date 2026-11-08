@@ -127,17 +127,17 @@ def test_unknown_item_is_reported_not_faked():
 
 
 @isolated
-def test_protected_sender_learns_category_without_auto_read():
+def test_protected_sender_marketing_correction_uses_read():
     if _category_default_action("MARKETING") != "READ":
         skip("MARKETING default action is not READ in this config")
     r = correct(S["lab_results"], "OTHER", "MARKETING")         # would auto-read lab results
     assert r["ok"] and r["rule_created"], r
     (rule,) = rules()
-    assert rule["category"] == "MARKETING" and rule["action"] == "KEEP", rule
+    assert rule["category"] == "MARKETING" and rule["action"] == "READ", rule
 
 
 @isolated
-def test_prescription_promotion_correction_is_learned_without_auto_read():
+def test_prescription_promotion_correction_is_learned_with_read():
     sample = {
         "id": "TEST_coop_prescriptions",
         "display": "Calgary Co-op",
@@ -150,7 +150,7 @@ def test_prescription_promotion_correction_is_learned_without_auto_read():
     assert result["ok"] and result["rule_created"], result
     invalidate_user_rule_store()
     hit = apply_to(sample)
-    assert hit and hit["category"] == "MARKETING" and hit["action"] == "KEEP", hit
+    assert hit and hit["category"] == "MARKETING" and hit["action"] == "READ", hit
 
 
 @isolated

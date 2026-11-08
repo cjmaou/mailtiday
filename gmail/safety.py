@@ -4,6 +4,10 @@ from __future__ import annotations
 Hard safety policy: some mail must NEVER be auto-marked read, no matter what
 the LLM, a pattern cache, a sender cache or a user rule decided.
 
+Explicit YAML force_read overrides sender, subject, confidence and older learned
+actions. force_keep/never_read overrides actions in the other direction.
+Important mail misclassified into a force_read category can therefore be marked read.
+
 Why: auto-marking read is silent and hides the message from the inbox's unread
 count. For government / identity / health / tax / legal / security mail the cost
 of a wrong guess is a missed deadline, test result or fraud alert. The system is
@@ -12,7 +16,7 @@ newsletter costs one click; a wrongly read health notice can cost much more.
 
 What is protected ("never READ")
 --------------------------------
-1. Categories  - PROTECTED_CATEGORIES (+ `overrides.never_read` from category config).
+1. Categories  - `overrides.force_keep` / `overrides.never_read` from category config.
 2. Government  - .gov / gc.ca / canada.ca / alberta.ca ... domains, and display names
                  such as "Government of Alberta".
 3. Health      - health authorities, patient portals (MyChart / AHS Connect Care),
@@ -53,18 +57,6 @@ logger = logging.getLogger(__name__)
 
 # ─── 1. CATEGORIES ─────────────────────────────────────────────────────────
 # Names match config/categories.yaml / categories.enc. Unknown names are harmless.
-PROTECTED_CATEGORIES = {
-    "GOVERNMENT",              # general government mail (never auto-read)
-    "GOVERNMENT_LEGAL",
-    "GOVERNMENT_HEALTH",
-    "HEALTHCARE",
-    "IDENTITY_CREDIT",
-    "FINANCE_TAX",
-    "FINANCE_BILL_DUE",
-    "ACCOUNT_SECURITY",
-    "URGENT_ACTION_REQUIRED",
-}
-
 # ─── 2. GOVERNMENT SENDER DOMAINS (regex on the domain) ────────────────────
 _GOV_DOMAIN_PATTERNS = [
     r"(^|\.)gov$",            # irs.gov, idfpr.illinois.gov
@@ -237,15 +229,9 @@ def _extra_keywords():
 
 
 def _never_read_categories() -> Set[str]:
-    """Hardcoded set UNION whatever `overrides.never_read` the category config
-    (categories.enc / defaults) declares, so categories can be added without code."""
-    cats = set(PROTECTED_CATEGORIES)
-    try:
-        from .category_config import get_category_config
-        cats |= {str(c).upper() for c in get_category_config().get_never_read_categories()}
-    except Exception as e:  # config unavailable must never weaken the hardcoded set
-        logger.debug(f"never_read categories from config unavailable: {e}")
-    return cats
+    """Protected categories come exclusively from the compiled YAML policy."""
+    from .category_config import get_category_config
+    return set(get_category_config().get_never_read_categories())
 
 
 def coerce_confidence(value: Any) -> Optional[float]:
@@ -331,6 +317,9 @@ def subject_protection_reason(subject: str) -> Optional[str]:
 
 def protection_reason(category: Optional[str] = None, sender: str = "", subject: str = "") -> Optional[str]:
     """First reason this mail must never be auto-read, or None."""
+    from .category_config import get_category_config
+    if get_category_config().get_forced_action(category or "") == "READ":
+        return None
     if category and str(category).upper() in _never_read_categories():
         return f"category:{str(category).upper()}"
     return sender_protection_reason(sender) or subject_protection_reason(subject)
@@ -374,7 +363,14 @@ class ReadDecision:
 
 def evaluate_read(item: dict) -> ReadDecision:
     """May this classified item be auto-marked read? Fails closed."""
+    category = item.get("primary_category") or item.get("category")
     try:
+        from .category_config import get_category_config
+        forced = get_category_config().get_forced_action(category or "")
+        if forced == "READ":
+            return ReadDecision(True, "ok", "configured force_read")
+        if forced == "KEEP":
+            return ReadDecision(False, "protected", "configured force_keep/never_read")
         reason = item_protection_reason(item)
         if reason:
             return ReadDecision(False, "protected", reason)
@@ -394,7 +390,22 @@ def evaluate_read(item: dict) -> ReadDecision:
 
 def enforce_read_policy(item: dict) -> bool:
     """If `item` is action=read but must not be, flip it to KEEP and flag it for
-    user review. Returns True when the item was changed."""
+    user review. Apply configured forced actions first. Returns True only when blocked."""
+    category = item.get("primary_category") or item.get("category")
+    from .category_config import get_category_config
+    forced = get_category_config().get_forced_action(category or "")
+    if forced == "READ":
+        item["action"] = "read"
+        item["requires_action"] = False
+        item["importance"] = False
+        item["needs_review"] = False
+        item["review_reason"] = ""
+        return False
+    if forced == "KEEP" and str(item.get("action", "")).lower() != "read":
+        item["action"] = "keep"
+        item["requires_action"] = True
+        item["importance"] = "important"
+        return False
     if str(item.get("action", "")).lower() != "read":
         return False
     decision = evaluate_read(item)

@@ -6,9 +6,11 @@ import sys
 from pathlib import Path
 
 import pytest
+import yaml
 from cryptography.fernet import Fernet
 
 import gmail.prompt_loader as prompt_loader
+from gmail.prompt_manager import PromptManager
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -96,3 +98,84 @@ def test_new_text_target_is_one_line(enc_mod, workspace):
 def test_bank_template_scan_skips_prompt_template_enc():
     src = (ROOT / "gmail" / "prompt_manager.py").read_text(encoding="utf-8")
     assert '"prompt_template.enc"' in src
+
+
+def test_compiled_prompt_prioritizes_promotional_intent(enc_mod, workspace):
+    tmp, ctx, cipher = workspace
+    shutil.copy(ROOT / "secret" / "prompt_template.txt", tmp / "secret" / "prompt_template.txt")
+    _build_all(enc_mod, cipher, ctx, only=["prompt_template", "categories", "fallback"])
+    manager = PromptManager.__new__(PromptManager)
+    manager._fallback_prompt = cipher.decrypt((ctx.config_dir / "fallback.enc").read_bytes()).decode()
+    manager._lookup_table = {}
+    manager._bank_prompt_cache = {}
+    prompt = manager.compose_prompt(
+        "Calgary Co-op <no-reply@links.mycalgarycoop.com>",
+        "Earn 3% patronage on prescriptions, even the portion covered by insurance.",
+        "Earn 3% on your prescriptions",
+    )
+    assert prompt["source"] == "fallback"
+    assert "Classify by the email's purpose, not by isolated topic words" in prompt["system"]
+    assert "patronage" in prompt["system"] and "not a completed payment" in prompt["system"]
+    assert "Purchase confirmation with merchant, date, and masked card number all present" not in prompt["system"]
+    assert "Examples:\n" not in prompt["system"]
+    assert "SOME MERCHANT NAME" not in prompt["system"]
+    assert enc_mod.count_rules(prompt["system"])["categories"] == len(
+        yaml.safe_load(ctx.categories_yaml_path.read_text())["categories"]
+    )
+
+
+@pytest.mark.parametrize("fallback", [None, "Old template: extract all transaction fields.\n{body}"])
+def test_runtime_fallback_enforces_evidence_even_for_older_encrypted_prompts(fallback):
+    manager = PromptManager.__new__(PromptManager)
+    manager._fallback_prompt = fallback
+    system, _ = manager._build_fallback_prompt(
+        "Calgary Co-op <no-reply@links.mycalgarycoop.com>",
+        "Earn 3% on your prescriptions",
+        "Earn 3% patronage on prescriptions.",
+    )
+    assert "Classify by the email's purpose, not by isolated topic words" in system
+    assert 'amount=0.0, vendor="", date="", card_last4="0000"' in system
+    assert "Never copy example values or example explanations" in system
+
+
+def test_older_fallback_examples_are_removed_without_removing_category_rules():
+    manager = PromptManager.__new__(PromptManager)
+    manager._fallback_prompt = (
+        "Classify intent.\n# 1. FINANCE_TRANSACTION\nPurpose:\nCompleted payments only.\n"
+        'Examples:\n- Sample purchase with amount=44.10.\nDefault Action:\nGENERATE\n'
+        "Worked example with invented values.\n"
+        "--------------------------------------------------\nACTION DEFINITIONS\nKEEP\n"
+    )
+    system, _ = manager._build_fallback_prompt("sender", "subject", "body")
+    assert "Completed payments only." in system and "GENERATE" in system
+    assert "Sample purchase" not in system and "invented values" not in system
+    assert "ACTION DEFINITIONS" in system
+
+
+def test_invalid_category_policy_is_rejected_before_encryption(enc_mod, workspace):
+    _, ctx, cipher = workspace
+    data = yaml.safe_load(ctx.categories_yaml_path.read_text())
+    data["overrides"]["force_keep"].append("MARKETING")
+    ctx.categories_yaml_path.write_text(yaml.safe_dump(data))
+    output = ctx.config_dir / "categories.enc"
+    output.write_bytes(b"existing-policy")
+    assert not enc_mod.encrypt_categories_yaml(cipher, ctx.config_dir, ctx.categories_yaml_path)
+    assert output.read_bytes() == b"existing-policy"
+
+
+def test_insurance_cancellation_guidance_is_in_compiled_category_prompt(enc_mod, workspace):
+    tmp, ctx, cipher = workspace
+    shutil.copy(ROOT / "secret" / "prompt_template.txt", tmp / "secret" / "prompt_template.txt")
+    _build_all(enc_mod, cipher, ctx, only=["prompt_template", "categories", "fallback"])
+    policy = yaml.safe_load(ctx.categories_yaml_path.read_text())
+    for name in ("FINANCE_BILL_DUE", "URGENT_ACTION_REQUIRED"):
+        assert policy["categories"][name]["default_action"] == "KEEP"
+        assert name in policy["overrides"]["force_keep"]
+    prompt = cipher.decrypt((ctx.config_dir / "fallback.enc").read_bytes()).decode()
+    assert "Cancellation letters" in prompt
+    assert "taking priority over FINANCE_BILL_DUE" in prompt
+    assert "A demand for money already owed is NOT a discount" in prompt
+    assert "Exclude existing-policy renewal" in prompt
+    assert "Automated/Please Do Not Reply" in prompt
+    assert "Default Action:" not in prompt
+    assert "--------------------------------------------------" not in prompt

@@ -49,7 +49,7 @@ class FakeAgent:
         self.service = FakeClient()
 
 
-def read_item(frm, subject="Hello", category="MARKETING", confidence=0.95, action="read"):
+def read_item(frm, subject="Hello", category="NEWS_DIGESTS", confidence=0.95, action="read"):
     return {"id": "101", "msg": make_msg(frm, subject), "sender": frm, "subject": subject,
             "primary_category": category, "category": category.lower(),
             "action": action, "confidence": confidence, "reason": "llm: test"}
@@ -196,7 +196,7 @@ def test_unimportant_node_never_reads_protected():
     from gmail.unimportant import create_unimportant_node
     agent = FakeAgent()
     items = [read_item(s, category=c, confidence=0.99)
-             for s, c in zip(PROTECTED_SENDERS, ["MARKETING", "MARKETING", "WORK_NOTIFICATION"])]
+             for s, c in zip(PROTECTED_SENDERS, ["NEWS_DIGESTS", "NEWS_DIGESTS", "WORK_NOTIFICATION"])]
     result = create_unimportant_node(agent)({"classified": items})
     assert agent.service.read == [] and result["marked_read_count"] == 0
     assert all(i["action"] == "keep" and i["needs_review"] for i in items)
@@ -209,7 +209,7 @@ def test_unimportant_node_still_reads_confident_ordinary_marketing():
     assert agent.service.read == ["101"] and result["marked_read_count"] == 1
 
 
-def test_unimportant_node_keeps_low_confidence_marketing():
+def test_unimportant_node_keeps_low_confidence_non_marketing():
     from gmail.unimportant import create_unimportant_node
     agent = FakeAgent()
     item = read_item(ORDINARY, "Big sale", confidence=0.55)
@@ -304,24 +304,25 @@ def test_classify_keeps_protected_even_when_llm_says_marketing_with_high_confide
     classify, learner = classify_env
     out = classify.create_classify_node(_FakeLLM("MARKETING", 0.99))({"raw_messages": [make_msg(sender, "Hi")]})
     item = out["classified"][0]
-    assert item["action"] == "keep" and item["needs_review"] is True
-    assert "safety_override" in item["reason"]
-    # The prompt learner must learn the corrected KEEP, never the raw READ.
-    assert learner.seen and all(a == "KEEP" for _s, _c, a in learner.seen)
+    if sender == GOV:
+        assert item["primary_category"] == "GOVERNMENT" and item["action"] == "keep"
+    else:
+        assert item["action"] == "read" and not item["needs_review"]
+        assert learner.seen and all(a == "READ" for _s, _c, a in learner.seen)
 
 
-def test_classify_user_rule_cannot_force_read_on_protected(classify_env, monkeypatch):
+def test_classify_marketing_user_rule_reads_protected_sender(classify_env, monkeypatch):
     classify, _ = classify_env
     monkeypatch.setattr(classify, "check_user_rules",
                         lambda *a, **k: {"category": "MARKETING", "action": "READ", "confidence": "exact_sender"})
     out = classify.create_classify_node(_FakeLLM("MARKETING", 0.99))({"raw_messages": [make_msg(TU)]})
-    assert out["classified"][0]["action"] == "keep"
+    assert out["classified"][0]["action"] == "read"
 
 
-def test_classify_low_confidence_marketing_is_kept(classify_env):
+def test_classify_low_confidence_marketing_is_read(classify_env):
     classify, _ = classify_env
     out = classify.create_classify_node(_FakeLLM("MARKETING", 0.5))({"raw_messages": [make_msg(ORDINARY, "Big sale")]})
-    assert out["classified"][0]["action"] == "keep" and out["classified"][0]["needs_review"]
+    assert out["classified"][0]["action"] == "read" and not out["classified"][0]["needs_review"]
 
 
 def test_classify_string_confidence_no_longer_crashes_item(classify_env):
@@ -355,7 +356,7 @@ def test_gmail_agent_apply_classification_respects_policy(tmp_path):
     for s in PROTECTED_SENDERS:
         assert agent._sender_cache.get(s) in (True, None)
 
-    agent.apply_classification([read_item(ORDINARY, "Big sale", confidence=0.95)])
+    agent.apply_classification([read_item(ORDINARY, "Big sale", category="MARKETING", confidence=0.95)])
     assert client.modified == [("101", ["UNREAD"])]
 
 
@@ -364,7 +365,7 @@ def test_gmail_agent_explicit_keep_and_other_category_are_not_read(tmp_path):
     assert "other" not in ga.NON_IMPORTANT_CATEGORIES
     client = FakeClient()
     agent = _agent(tmp_path, client)
-    agent.apply_classification([read_item(ORDINARY, category="MARKETING", action="keep")])
+    agent.apply_classification([read_item(ORDINARY, category="OTHER", action="keep")])
     assert client.modified == []
 
 
@@ -422,9 +423,9 @@ def test_review_queue_learns_protected_category_with_keep_action(monkeypatch):
     fake = types.ModuleType("learning.rule_builder"); fake.build_rule = lambda **k: built.append(k) or "rid"
     monkeypatch.setitem(sys.modules, "learning.rule_builder", fake)
     monkeypatch.setattr(rq, "_category_default_action", lambda c: "READ")
-    result = rq.apply_correction_to_rule_store(TU, "Offer", "body", "MARKETING")
+    result = rq.apply_correction_to_rule_store(TU, "Offer", "body", "NEWS_DIGESTS")
     assert result["ok"] and result["reason"]
-    assert len(built) == 1 and built[0]["category"] == "MARKETING"
+    assert len(built) == 1 and built[0]["category"] == "NEWS_DIGESTS"
     assert built[0]["action"] == "KEEP"
     rq.apply_correction_to_rule_store(ORDINARY, "Offer", "body", "MARKETING")
     assert len(built) == 2 and built[1]["action"] == "READ"

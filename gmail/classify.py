@@ -288,7 +288,7 @@ def create_classify_node(llm_client):
                 user_hit = check_user_rules(sender, subject, body, raw_sender=raw_sender)
                 if user_hit:
                     primary_category = user_hit["category"]
-                    action = user_hit["action"].lower()
+                    action = (config.get_forced_action(primary_category) or user_hit["action"]).lower()
                     try:
                         requires_action = prompt_manager.get_requires_action(primary_category)
                     except Exception:
@@ -458,12 +458,8 @@ def create_classify_node(llm_client):
                         date = extract_date_from_text(body)
                     description = f"{vendor} — {subject}" if vendor else subject
 
-                action = prompt_manager.get_default_action(primary_category).upper()
+                action = config.get_default_action(primary_category).upper()
                 requires_action = prompt_manager.get_requires_action(primary_category)
-                
-                if action == 'KEEP' and primary_category == 'FINANCE_TRANSACTION':
-                    action = 'GENERATE'
-                    requires_action = False
                 
                 if action == "DELETE":
                     action = "READ"

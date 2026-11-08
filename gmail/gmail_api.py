@@ -58,14 +58,14 @@ class GmailAPI:
         marked_read = 0
         
         for item in classified:
+            if enforce_read_policy(item):
+                continue
             action = item.get("action", "")
             msg_id = item.get("id", "")
             
             if action == "read" and self.imap_client and msg_id:
                 # 🛡️ Never auto-read protected / sensitive / low-confidence mail
                 # (gmail/safety.py). Flips the item to KEEP.
-                if enforce_read_policy(item):
-                    continue
                 try:
                     self.imap_client.mark_as_read(int(msg_id))
                     marked_read += 1

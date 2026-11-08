@@ -9,7 +9,7 @@ from pathlib import Path
 from datetime import datetime
 
 
-from .safety import evaluate_read, protection_reason
+from .safety import evaluate_read, protection_reason, enforce_read_policy
 
 logger = logging.getLogger(__name__)
 
@@ -192,6 +192,7 @@ class GmailAPI:
         errors = []
 
         for item in classified:
+            enforce_read_policy(item)
             msg_id = item.get("id", "")
             sender = self._extract_sender(item.get("msg", {}))
             category = item.get("category", "other")

@@ -123,6 +123,53 @@ def test_no_rule_falls_through_to_llm():
     print(f"\n✅ No rule matched -> LLM called {llm.call_count}x, as expected")
 
 
+@pytest.mark.parametrize(
+    "subject,body,category,action",
+    [
+        (
+            "Past Due: Resolve Your Payment Today on your Allstate Policy | Automated Notice | Please Do Not Reply",
+            "A registered letter of cancellation has been sent because payment has "
+            "not been received. Contact our team immediately to avoid a lapse in coverage.",
+            "URGENT_ACTION_REQUIRED", "keep",
+        ),
+        ("Your insurance premium payment is due",
+         "Please pay the outstanding premium on your existing policy.",
+         "FINANCE_BILL_DUE", "keep"),
+        ("Action required: renew your insurance policy",
+         "Contact us before expiration to maintain your existing coverage.",
+         "URGENT_ACTION_REQUIRED", "keep"),
+        ("Save on a new insurance quote",
+         "Request a free quote and save on a new policy.",
+         "MARKETING", "read"),
+    ],
+)
+def test_insurance_llm_result_uses_yaml_action_and_discards_transaction_fields(
+    subject, body, category, action,
+):
+    import json
+    from gmail.classify import create_classify_node
+
+    calls = []
+
+    def generate(prompt):
+        calls.append(prompt)
+        return json.dumps({
+            "category": category, "confidence": 1.0, "reason": "Current policy intent",
+            "amount": "0.0", "vendor": "", "date": "2023-10-05", "card_last4": "0000",
+        })
+
+    result = create_classify_node(SimpleNamespace(generate=generate))({
+        "raw_messages": [build_fake_msg("notifications@allstate.ca", subject, body)],
+    })
+    assert len(calls) == 1
+    item, = result["classified"]
+    assert item["primary_category"] == category
+    assert item["action"] == action
+    assert item["amount"] == 0.0
+    assert item["vendor"] == item["date"] == ""
+    assert item["card_last4"] == "0000"
+
+
 def test_user_rule_short_circuits_before_llm():
     """A taught rule should classify the email WITHOUT ever calling the LLM."""
     from learning import build_rule
@@ -229,12 +276,27 @@ def test_coop_correction_survives_repeated_check_email(isolated_cache_dir, encod
             await asyncio.gather(*list(bot._background_tasks))
             entry = ReviewQueue.get(msg["id"])
             assert entry["primary_category"] == "MARKETING", entry
-            assert entry["action"] == "KEEP" and entry["status"] == "logged", entry
+            assert entry["action"] == "READ" and entry["status"] == "logged", entry
             assert "user_rule_hit" in entry["reason"], entry
             assert not bot._sweep_running
 
     asyncio.run(check_twice())
     assert manager.llm_client.call_count == 0
-    assert marked_read == []
-    assert any("marketing" in call.args[1] and "KEEP" in call.args[1]
+    assert marked_read == ["TEST_coop", "TEST_coop"]
+    assert any("marketing" in call.args[1] and "READ" in call.args[1]
                for call in bot._safe_send_message.call_args_list)
+
+
+def test_legacy_marketing_keep_rule_is_read():
+    from learning import build_rule
+    from gmail.classify import create_classify_node
+    sender = "Calgary Co-op <no-reply@links.mycalgarycoop.com>"
+    subject = "Earn 3% on your prescriptions"
+    build_rule(sender, subject, "Membership patronage.", "MARKETING", "KEEP")
+    llm = CountingLLMClient()
+    result = create_classify_node(llm)({"raw_messages": [
+        build_fake_msg(sender, subject, "Membership patronage.")
+    ]})
+    assert llm.call_count == 0
+    item = result["classified"][0]
+    assert item["action"] == "read" and not item["needs_review"]

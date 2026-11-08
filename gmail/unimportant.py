@@ -20,14 +20,14 @@ def create_unimportant_node(gmail_agent):
         count = 0
         
         for item in state.get("classified", []):
+            if enforce_read_policy(item):
+                continue
             # Handle 'read' action (marketing emails)
             if item.get("action") == "read":
                 # 🛡️ Defence in depth (primary enforcement is in classify.py):
                 # never auto-mark government / health / identity / sensitive mail,
                 # or low-confidence guesses, as read. Flips the item to KEEP so
                 # the keep node and the digest report it correctly.
-                if enforce_read_policy(item):
-                    continue
                 email_id = item.get("id", "")
                 if email_id and email_id != "unknown":
                     if mark_email_read(gmail_agent.service, email_id, msg=item.get("msg"), item=item):

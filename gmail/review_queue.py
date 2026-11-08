@@ -9,10 +9,8 @@ Flow:
     Telegram/dashboard → ReviewQueue.resolve() → apply_correction_to_rule_store()
     → learning/user_rule_store.py (same sender auto-handled next time, no LLM)
 
-Rule resolution priority (runtime — categories.yaml is BUILD-TIME ONLY):
-    1. User rules (learning/user_rule_store)   — highest, human-confirmed
-    2. categories.enc  (via CategoryConfig)    — standard release
-    3. Hardcoded _CATEGORY_ACTION_FALLBACK     — last resort, logs warning
+Category actions come from CategoryConfig, compiled from the authoring YAML.
+User rules teach category matches, but cannot override an explicit configuration action.
 """
 
 import json
@@ -27,88 +25,20 @@ logger = logging.getLogger(__name__)
 DEFAULT_CONFIDENCE_THRESHOLD = 0.75
 
 
-# ── Fallback table ────────────────────────────────────────────────────────────
-# Used ONLY when both user rules and categories.enc are unavailable.
-# config/categories.yaml is NEVER read at runtime — it is a build-time artifact.
-_CATEGORY_ACTION_FALLBACK: Dict[str, str] = {
-    "FINANCE_TRANSACTION":      "GENERATE",
-    "FINANCE_STATEMENT":        "READ",
-    "FINANCE_INVESTMENT_ALERT": "READ",
-    "MARKETING":                "READ",
-    "SHIPPING_UPDATE":          "READ",
-    "SOCIAL_MEDIA":             "READ",
-    "NEWS_DIGESTS":             "READ",
-    "SPAM_LOW_VALUE":           "READ",
-    "OTHER":                    "KEEP",
-}
-
-
 # ── Action resolver ───────────────────────────────────────────────────────────
 
 def _resolve_action_for_category(category: str) -> str:
-    """
-    Resolve the default_action for a category.
-
-    Priority (highest → lowest):
-      1. User rules  — learning/user_rule_store  (human-confirmed, runtime)
-      2. categories.enc — gmail/category_config  (standard release, encrypted)
-      3. Hardcoded fallback                      (warns if reached)
-
-    config/categories.yaml is NEVER read here — it is a build-time artifact
-    used only by scripts/encrypt_category.py.
-    """
-    category_upper = category.strip().upper()
-
-    # ── 1. User rules ─────────────────────────────────────────────────────
-    try:
-        from learning.user_rule_store import get_user_rule_store
-        store  = get_user_rule_store()
-        action = store.get_default_action_for_category(category_upper)
-        if action:
-            logger.debug(
-                f"✅ default_action for '{category_upper}' "
-                f"from user rules: {action}"
-            )
-            return action
-    except Exception as exc:
-        logger.debug(f"user_rule_store lookup skipped: {exc}")
-
-    # ── 2. categories.enc via CategoryConfig ──────────────────────────────
-    try:
-        from gmail.category_config import get_category_config
-        action = get_category_config().get_default_action(category_upper)
-        # get_default_action returns 'KEEP' as its own fallback — only
-        # trust it if the category was actually found in the config.
-        if get_category_config().get_category(category_upper) is not None:
-            logger.debug(
-                f"✅ default_action for '{category_upper}' "
-                f"from categories.enc: {action}"
-            )
-            return action
-    except Exception as exc:
-        logger.debug(f"category_config lookup skipped: {exc}")
-
-    # ── 3. Hardcoded fallback ─────────────────────────────────────────────
-    fallback = _CATEGORY_ACTION_FALLBACK.get(category_upper, "KEEP")
-    logger.warning(
-        f"⚠️ Could not resolve default_action for '{category_upper}' "
-        f"from user rules or categories.enc — using hardcoded fallback '{fallback}'."
-    )
-    return fallback
+    """Resolve category action from the compiled YAML policy."""
+    from gmail.category_config import get_category_config
+    return get_category_config().get_default_action(category)
 
 
 def _category_default_action(category: str) -> str:
     """Default action for a category taken from the category config itself (NOT from some other
     sender's rule - one READ rule must not turn every later correction to that category into READ)."""
     category_upper = category.strip().upper()
-    try:
-        from gmail.category_config import get_category_config
-        cfg = get_category_config()
-        if cfg.get_category(category_upper) is not None:
-            return str(cfg.get_default_action(category_upper)).upper()
-    except Exception as exc:
-        logger.debug(f"category_config default-action lookup skipped: {exc}")
-    return _CATEGORY_ACTION_FALLBACK.get(category_upper, "KEEP")
+    from gmail.category_config import get_category_config
+    return get_category_config().get_default_action(category_upper)
 
 
 def apply_correction_to_rule_store(
