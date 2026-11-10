@@ -10,13 +10,17 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from datetime import date
 
 
 ROOT = Path(__file__).resolve().parents[1]
-RESOURCE_NAMES = (
-    "100.enc", "200.enc", "300.enc", "400.enc", "500.enc", "600.enc", "700.enc",
-    "categories.enc", "fallback.enc", "lookup.enc", "prompt_template.enc",
-)
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from utils.resource_bundle import RESOURCE_NAMES, build_resource_bundle
+from scripts.license_tool import DEFAULT_KEY_DIR, load_private_key
+
+
 DOCUMENT_NAMES = (
     "README.md", "docs/LICENSING.md", "docs/RELEASES.md",
     "docs/ARCHITECTURE.md", "docs/ARCHITECTURE_MCP.md",
@@ -34,15 +38,11 @@ def build_command(output_dir: Path, jobs: int) -> list[str]:
         "--output-filename=mailtiday.exe" if sys.platform == "win32" else "--output-filename=mailtiday",
         f"--output-dir={output_dir}", f"--jobs={jobs}",
         f"--report={output_dir / 'compilation-report.xml'}",
-        f"--user-package-configuration-file={ROOT / 'release' / 'llama.nuitka-package.config.yml'}",
         "--nofollow-import-to=tests,pytest,scripts,secret",
+        "--lto=yes", "--python-flag=no_docstrings",
         "--include-module=main", "--include-module=master_orchestrator", "--include-module=telegram_agent",
     ]
     command.extend(f"--include-package={package}" for package in PACKAGES)
-    command.extend(
-        f"--include-data-files={ROOT / 'config' / name}=resources/config/{name}"
-        for name in RESOURCE_NAMES
-    )
     command.extend(f"--include-data-files={ROOT / name}={name}" for name in DOCUMENT_NAMES)
     command.append(str(ROOT / "release_main.py"))
     return command
@@ -64,6 +64,9 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--output-dir", type=Path, default=ROOT / "build" / "nuitka")
     parser.add_argument("--artifact-dir", type=Path, default=ROOT / "dist")
     parser.add_argument("--jobs", type=int, default=min(os.cpu_count() or 2, 4))
+    parser.add_argument("--resource-version", default=date.today().isoformat())
+    parser.add_argument("--key-dir", type=Path, default=DEFAULT_KEY_DIR,
+                        help="Directory holding the release Ed25519 signing key")
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args(argv)
     if args.jobs < 1:
@@ -77,6 +80,7 @@ def main(argv: list[str] | None = None) -> None:
     if args.dry_run:
         print(json.dumps(command, indent=2))
         return
+    signing_key = load_private_key(args.key_dir)
     if (output_dir / "release_main.dist").exists():
         parser.error("Output already exists; choose a fresh --output-dir to avoid stale release files")
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -85,6 +89,9 @@ def main(argv: list[str] | None = None) -> None:
     executable = distribution / ("mailtiday.exe" if sys.platform == "win32" else "mailtiday")
     if not executable.is_file():
         raise RuntimeError(f"Nuitka did not produce the expected executable: {executable}")
+    build_resource_bundle(
+        ROOT / "config", distribution / "resources.bundle", args.resource_version, signing_key,
+    )
     audit_distribution(distribution)
     with tempfile.TemporaryDirectory(prefix="mailtiday-release-smoke-") as temporary:
         env = dict(os.environ)

@@ -14,6 +14,14 @@ with local Qwen 2.5 1.5B at the configured 16384-token context, without user rul
 Both produced the expected category, KEEP action and empty transaction fields.
 Failed-renewal, Co-op promotion and insurance cancellation controls also passed.
 
+## Job-board matches versus direct employment correspondence
+
+JOB_SEARCH / READ covers automated platform alerts and personalized recommended
+matches, including suggestions that say "strong match" or include salary, benefits
+and apply links. JOB / KEEP remains for direct offers, interviews and correspondence
+from people/recruiters/employers. Classification is based on the email's stated
+nature, not a hardcoded sender/domain.
+
 ## Local completion boundaries
 
 The local llama.cpp client no longer stops on Markdown fences: some model

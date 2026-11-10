@@ -3,15 +3,19 @@
 ## Scope
 
 MailTiday's release launcher is `release_main.py`. Nuitka standalone mode packages the
-Python runtime, compiled application modules, dependencies, native llama.cpp
-libraries, and explicitly named encrypted prompt resources. A customer does not
-need Python or Ollama. Keep the entire extracted distribution together, not just
-the executable. The public README, licensing overview, release guide, and
+Python runtime, compiled application modules, dependencies, and native llama.cpp
+libraries. Encrypted prompt resources are a separate `resources.bundle` beside the
+executable, so resource-only updates do not require recompiling the app. A customer
+does not need Python or Ollama. Keep the entire extracted distribution together,
+not just the executable. The public README, licensing overview, release guide, and
 architecture documents are included; historical/private developer notes are not.
 
 Nuitka increases reverse-engineering effort; it is not DRM or a guarantee of
 confidentiality. Locally decrypted prompts and locally enforced licensing remain
 recoverable or patchable by a determined user.
+Release builds enable link-time optimization and omit Python docstrings. These
+reduce unused metadata and may improve optimization, but are not encryption or
+strong obfuscation.
 
 ## Build
 
@@ -62,6 +66,48 @@ module names, environment variables, vault identifiers, and installed service ID
 are also unchanged. See [the project introduction](../README.md) and
 [licensing overview](LICENSING.md).
 
+## Prompt Resource Updates
+
+Native releases keep prompt resources in a separate `resources.bundle` beside the
+executable, rather than compiling them into the application. The bundle contains
+the existing Fernet-encrypted `.enc` resources plus a versioned Ed25519-signed
+manifest. Filenames, version, signature, and checksums are visible, but
+prompt/category contents remain encrypted. The app verifies the signature against
+its embedded release public key before installing any resource.
+The app stages bundled resources only when a user's config is missing them. It
+never silently overwrites existing customer resources.
+
+For a category or prompt-only patch, first regenerate the affected encrypted files
+using the customer's matching resource key. Then build a partial bundle:
+
+```sh
+.venv/bin/python scripts/build_resource_bundle.py \
+  --version 2026.11.09.1 \
+  --include categories.enc \
+  --include fallback.enc \
+  --include prompt_template.enc \
+  --output dist/mailtiday-resources-2026.11.09.1.bundle
+```
+
+The builder loads the Ed25519 private key from `~/.gmail_agent_license/` by
+default and prompts for its passphrase if protected. Keep that private key off
+customer machines and out of all archives. The same key currently signs licenses
+and resource manifests, so it must be handled as a release-critical secret.
+
+Ship that bundle separately. The customer applies it with the updated app:
+
+```sh
+./mailtiday --install-resource-bundle mailtiday-resources-2026.11.09.1.bundle
+```
+
+Use `mailtiday.exe` on Windows. The installer validates the format, allowlisted
+filenames, Ed25519 signature, Fernet-token structure, and checksums before
+replacing resources, and restores originals if a write fails. This CLI requires
+an app release that supports `--install-resource-bundle`.
+The customer must still have the matching Fernet key; this bundle format does not
+solve customer-specific key provisioning. Do not build a patch until the encrypted
+resources have been regenerated successfully from their plaintext sources.
+
 ```text
 ~/.gmail_agent/
   license.lic
@@ -89,8 +135,9 @@ After extraction:
 
 Use `mailtiday.exe` on Windows. Archives are named
 `mailtiday-<os>-<architecture>`. The smoke test imports native/runtime
-dependencies and checks the verification key and packaged resource presence;
-it does not load a model, unlock the vault, contact Gmail, or prove decryption.
+dependencies, checks the verification key, and validates the packaged resource
+bundle's signature and ciphertext structure. It does not load a model, unlock the
+vault, contact Gmail, decrypt prompt resources, or prove inference works.
 The compiled launcher also supports the MCP transport through a child instance
 of itself, so no external Python interpreter is needed.
 

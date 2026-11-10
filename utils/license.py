@@ -36,7 +36,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 logger = logging.getLogger(__name__)
 
 # Bump on every release you ship. A license is valid for builds up to its updates_until.
-BUILD_DATE = date(2026, 11, 8)
+BUILD_DATE = date(2026, 11, 9)
 
 LICENSE_FILENAME = "license.lic"
 PROJECT_ROOT = Path(__file__).resolve().parent.parent

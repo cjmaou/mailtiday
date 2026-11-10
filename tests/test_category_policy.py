@@ -6,6 +6,7 @@ import yaml
 from cryptography.fernet import Fernet
 
 from gmail.category_config import CategoryConfig
+from gmail.category_normalizer import normalize_category
 from gmail.safety import evaluate_read, enforce_read_policy, mark_read_block_reason
 
 SOURCE = Path(__file__).resolve().parents[1] / "secret" / "categories.yaml"
@@ -29,6 +30,9 @@ def test_encrypted_policy_preserves_yaml_actions(tmp_path, monkeypatch):
     assert policy.get_default_action("RETURNS_REFUNDS") == "KEEP"
     assert policy.get_default_action("ORDER_CONFIRMATION") == "KEEP"
     assert policy.get_forced_action("LIBRARY_ACCOUNT") == "KEEP"
+    assert policy.get_default_action("JOB_SEARCH") == "READ"
+    assert policy.get_default_action("JOB") == "KEEP"
+    assert normalize_category("JOB_SEARCH", policy) == ("JOB_SEARCH", "exact")
 
 
 def test_bootstrap_uses_yaml_not_python_defaults(tmp_path):

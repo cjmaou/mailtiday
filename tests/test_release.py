@@ -111,6 +111,48 @@ def test_prompt_staging_does_not_replace_customer_files(monkeypatch, tmp_path):
     assert target.read_bytes() == b"customer"
 
 
+def test_external_bundle_staging_and_explicit_update(monkeypatch, tmp_path, capsys):
+    import sys
+    from cryptography.fernet import Fernet
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+    import utils.resource_bundle as resource_bundle
+
+    signing_key = Ed25519PrivateKey.generate()
+    public_key_hex = signing_key.public_key().public_bytes(
+        serialization.Encoding.Raw, serialization.PublicFormat.Raw,
+    ).hex()
+    monkeypatch.setattr(resource_bundle, "_public_key_hex", lambda: public_key_hex)
+
+    release_dir = tmp_path / "release"
+    release_dir.mkdir()
+    monkeypatch.setattr(release_main, "__file__", str(release_dir / "mailtiday"))
+    source = tmp_path / "source"
+    source.mkdir()
+    packaged = Fernet(Fernet.generate_key()).encrypt(b"categories")
+    (source / "categories.enc").write_bytes(packaged)
+    bundle = release_dir / "resources.bundle"
+    resource_bundle.build_resource_bundle(source, bundle, "2026.11.09.1", signing_key, ["categories.enc"])
+
+    data_dir = tmp_path / "user"
+    config_dir = data_dir / "config"
+    config_dir.mkdir(parents=True)
+    (config_dir / "categories.enc").write_bytes(b"customer-version")
+    release_main.stage_prompts(data_dir)
+    assert (config_dir / "categories.enc").read_bytes() == b"customer-version"
+
+    update_bundle = tmp_path / "update.bundle"
+    updated = Fernet(Fernet.generate_key()).encrypt(b"updated categories")
+    (source / "categories.enc").write_bytes(updated)
+    resource_bundle.build_resource_bundle(source, update_bundle, "2026.11.09.2", signing_key, ["categories.enc"])
+    monkeypatch.setenv("GMAIL_AGENT_DATA_DIR", str(data_dir))
+    monkeypatch.setattr(sys, "argv", ["mailtiday", "--install-resource-bundle", str(update_bundle)])
+    release_main.main()
+
+    assert (config_dir / "categories.enc").read_bytes() == updated
+    assert "Installed resource bundle 2026.11.09.2" in capsys.readouterr().out
+
+
 def test_windows_single_instance_lock(monkeypatch, tmp_path):
     import sys
     import main as agent
@@ -133,10 +175,14 @@ def test_build_command_only_includes_allowlisted_resources(tmp_path):
 
     command = build_command(tmp_path, 2)
     data_options = [option for option in command if option.startswith("--include-data-files=")]
-    assert len(data_options) == len(RESOURCE_NAMES) + len(DOCUMENT_NAMES)
+    assert len(data_options) == len(DOCUMENT_NAMES)
     assert not any("config.env" in option or "license.lic" in option or "/secret/" in option for option in command)
+    assert not any("/config/" in option for option in data_options)
     assert "--include-package=llama_cpp" in command
     assert "--include-package=mcp_servers" in command
+    assert not any("llama.nuitka-package.config.yml" in option for option in command)
+    assert "--lto=yes" in command
+    assert "--python-flag=no_docstrings" in command
     assert any(option in command for option in ("--output-filename=mailtiday", "--output-filename=mailtiday.exe"))
     assert any(option.endswith("=README.md") for option in data_options)
     assert any(option.endswith("=docs/LICENSING.md") for option in data_options)

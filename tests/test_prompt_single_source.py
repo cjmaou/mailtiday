@@ -203,6 +203,22 @@ def test_requested_insurance_quote_guidance_is_in_compiled_prompt(enc_mod, works
     assert "Let's get you insured" in intact_prompt["system"]
 
 
+def test_job_board_matches_are_distinct_from_direct_job_correspondence(enc_mod, workspace):
+    tmp, ctx, cipher = workspace
+    shutil.copy(ROOT / "secret" / "prompt_template.txt", tmp / "secret" / "prompt_template.txt")
+    _build_all(enc_mod, cipher, ctx, only=["prompt_template", "categories", "fallback"])
+    policy = yaml.safe_load(ctx.categories_yaml_path.read_text())["categories"]
+    assert policy["JOB_SEARCH"]["default_action"] == "READ"
+    assert policy["JOB"]["default_action"] == "KEEP"
+    prompt = cipher.decrypt((ctx.config_dir / "fallback.enc").read_bytes()).decode()
+    assert "JOB_SEARCH" in prompt
+    assert "strong match" in prompt
+    assert "not direct offers or scheduled interviews" in prompt
+    assert "JOB / KEEP" in prompt
+    assert "not WORK_NOTIFICATION" in prompt
+    assert '"Please reply with your availability"' in prompt
+
+
 def test_insurance_cancellation_guidance_is_in_compiled_category_prompt(enc_mod, workspace):
     tmp, ctx, cipher = workspace
     shutil.copy(ROOT / "secret" / "prompt_template.txt", tmp / "secret" / "prompt_template.txt")
