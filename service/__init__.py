@@ -1,7 +1,7 @@
 from __future__ import annotations
 # service/__init__.py
 """
-Service module for running the Gmail agent as a background service.
+Service module for running MailTiday with backward-compatible service IDs.
 """
 
 import platform

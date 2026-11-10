@@ -1,0 +1,8 @@
+-r requirements.txt
+Nuitka>=2.7,<3
+ordered-set>=4.1,<5
+zstandard>=0.23,<1
+llama-cpp-python>=0.3.8,<0.4
+keyring>=25,<26
+keyrings.alt>=5,<6
+patchelf>=0.17; sys_platform == 'linux'

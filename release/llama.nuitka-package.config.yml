@@ -1,0 +1,10 @@
+- module-name: 'llama_cpp'
+  dlls:
+    - from_filenames:
+        relative_path: 'lib'
+        prefixes:
+          - 'llama'
+          - 'libllama'
+          - 'ggml'
+          - 'libggml'
+      dest_path: 'llama_cpp/lib'

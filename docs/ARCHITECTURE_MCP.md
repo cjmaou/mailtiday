@@ -1,4 +1,4 @@
-# Gmail Agent: where MCP belongs
+# MailTiday: Where MCP Belongs
 
 ## Verdict on the proposed diagram
 

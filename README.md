@@ -1,0 +1,87 @@
+# MailTiday
+
+**Local AI email assistant for inbox organization and estimated spending.**
+
+MailTiday works alongside your existing Gmail inbox. It classifies incoming
+messages, applies configurable read/keep rules, collects original receipt and
+document attachments, and extracts transaction details into estimated expense
+records. Optional Telegram commands provide processing summaries and review tools.
+
+Gmail is the currently supported provider. Outlook and Yahoo support are not
+included in this release.
+
+## Expense Estimates, Not Receipts
+
+Downloaded merchant-issued receipts remain original documents. Records generated
+from transaction emails are **AI-generated estimates**, not replacement receipts,
+proof of purchase, verified accounting entries, or tax documents. Amounts,
+merchants, dates, duplicates, and totals may be incorrect. Review estimates against
+original receipts and bank statements before relying on them.
+
+## Privacy
+
+With the local LLM backend, AI inference runs on your computer using a GGUF model.
+Email access still connects to Gmail over IMAP. Optional Telegram and gTTS audio
+features use external services, so MailTiday is not a fully offline application.
+Credentials are configured through the existing credential vault.
+
+## Run a Packaged Release
+
+Keep the entire extracted distribution together. On macOS and Linux:
+
+```sh
+./mailtiday --smoke-test
+./mailtiday --setup
+./mailtiday
+```
+
+On Windows, use `mailtiday.exe`. Native release archives are named
+`mailtiday-<os>-<architecture>`. Signed installers are not yet provided.
+
+The default model location is
+`~/.gmail_agent/llm/qwen2.5-1.5b-instruct-q4_k_m.gguf`. A different model can be
+selected with `LLAMA_MODEL_PATH`. Encrypted prompt resources also need their
+matching key provisioned in the vault; a newly generated key cannot decrypt an
+existing resource bundle. See [release setup and prerequisites](docs/RELEASES.md).
+
+## Run From Source
+
+Use Python 3.12 and install `requirements-release.txt` in a virtual environment
+for the local LLM and packaging dependencies. Copy `config_env_template.txt` to
+`config.env` when configuration overrides are needed; never include private
+configuration or vault data in release archives.
+
+```sh
+python -m utils.secrets_vault setup
+python main.py
+```
+
+## Licenses
+
+Without a valid signed license, MailTiday runs in trial mode with one Gmail
+account and no generated expense estimates. MailTiday Pro licenses are perpetual
+for eligible builds, with an update-eligibility date rather than a runtime expiry.
+Existing signed licenses continue to work after this rename.
+
+Put the signed license in `~/.gmail_agent/license.lic`, or use
+`GMAIL_LICENSE_FILE`. See the [licensing overview](docs/LICENSING.md) for issuance,
+current limitations, and the distinction between product licensing and a legal EULA.
+
+## Compatibility and Development
+
+MailTiday is the product name. Internal `gmail` modules, `GMAIL_*` environment
+variables, `~/.gmail_agent`, the `gmail_agent` vault service, signing-key locations,
+and existing operating-system service IDs are retained for compatibility.
+The repository directory does not need to be renamed. Do not move vault entries
+or generate a new signing key just to change the product name.
+
+- [Builds and release gates](docs/RELEASES.md)
+- [Architecture](docs/ARCHITECTURE.md)
+- [MCP transport](docs/ARCHITECTURE_MCP.md)
+
+Build a native Nuitka distribution on each target platform:
+
+```sh
+python scripts/build_release.py --dry-run
+python scripts/build_release.py
+```

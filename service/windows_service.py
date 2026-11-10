@@ -1,7 +1,7 @@
 from __future__ import annotations
 # service/windows_service.py
 """
-Windows Service implementation using pywin32.
+MailTiday Windows Service implementation using pywin32.
 """
 
 import logging
@@ -26,8 +26,8 @@ from .core import get_service, configure_logging
 logger = logging.getLogger(__name__)
 
 SERVICE_NAME = "GmailAgent"
-SERVICE_DISPLAY_NAME = "Gmail Agent Service"
-SERVICE_DESCRIPTION = "AI-powered Gmail agent for email classification and receipt generation"
+SERVICE_DISPLAY_NAME = "MailTiday Service"
+SERVICE_DESCRIPTION = "MailTiday local AI email assistant for inbox organization and estimated expense records"
 
 
 class GmailAgentService:

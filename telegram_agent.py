@@ -210,7 +210,7 @@ class TelegramAgent:
             return
 
         welcome = (
-            "🤖 *Gmail Agent Dashboard Started*\n\n"
+            "🤖 *MailTiday Dashboard Started*\n\n"
             "Tap any quick action command below directly:\n"
             "🔹 /check\\_email — Sweep mailbox & process items\n"
             "🔹 /monthly\\_expenses — View 3-month expense reports\n"

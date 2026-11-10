@@ -51,7 +51,7 @@ class UnifiedGmailAPI:
                 return {"status": "error", "message": "Gmail agent not available"}
 
             logger.info("=" * 40)
-            logger.info("UNIFIED GMAIL AGENT STARTED")
+            logger.info("MAILTIDAY GMAIL PROCESSING STARTED")
             logger.info("=" * 40)
 
             initial_state = create_initial_state(max_results)

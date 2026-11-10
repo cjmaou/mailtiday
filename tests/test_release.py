@@ -1,0 +1,256 @@
+from types import SimpleNamespace
+from unittest.mock import Mock
+
+from gmail import generate
+from utils.license import License
+from utils import license as licensing
+import release_main
+
+
+def test_trial_receipt_processing_has_no_side_effects(monkeypatch, tmp_path):
+    monkeypatch.setattr(generate, "get_license", lambda: License(False, "trial", "test"))
+    mark_read = Mock()
+    monkeypatch.setattr(generate, "mark_email_read", mark_read)
+    processor = generate.TransactionProcessor(
+        SimpleNamespace(service=Mock()),
+        SimpleNamespace(receipts_dir=tmp_path / "receipts"),
+        Mock(),
+    )
+    result = processor.process_item({
+        "primary_category": "FINANCE_TRANSACTION", "action": "generate", "amount": 10,
+    })
+    assert result is None
+    assert not (tmp_path / "receipts").exists()
+    mark_read.assert_not_called()
+
+
+def test_trial_cannot_call_receipt_writer_directly(monkeypatch, tmp_path):
+    monkeypatch.setattr(generate, "get_license", lambda: License(False, "trial", "test"))
+    context = generate.TransactionContext(
+        {}, SimpleNamespace(service=Mock()),
+        SimpleNamespace(receipts_dir=tmp_path / "receipts"), Mock(),
+    )
+    context.amount = 10
+    handler = generate.CategoryValidationHandler()
+    assert handler._generate_receipt(context) is False
+    assert context.should_skip
+    assert not (tmp_path / "receipts").exists()
+
+
+def test_paid_receipt_writer(monkeypatch, tmp_path):
+    monkeypatch.setattr(generate, "get_license", lambda: License(
+        True, "pro", "", features=frozenset({"receipts"}),
+    ))
+    context = generate.TransactionContext(
+        {}, SimpleNamespace(service=Mock()),
+        SimpleNamespace(receipts_dir=tmp_path / "receipts"), Mock(),
+    )
+    context.amount = 10
+    context.vendor = "Example"
+    context.date = "2026-01-01"
+    context.card = "1234"
+    handler = generate.CategoryValidationHandler()
+    assert handler._generate_receipt(context) is True
+    assert len(list((tmp_path / "receipts").glob("*.json"))) == 1
+
+
+def test_compiled_license_does_not_use_developer_license(monkeypatch, tmp_path):
+    monkeypatch.delenv("GMAIL_LICENSE_FILE", raising=False)
+    monkeypatch.setenv("GMAIL_AGENT_COMPILED", "1")
+    monkeypatch.setenv("GMAIL_AGENT_DATA_DIR", str(tmp_path / "user"))
+    monkeypatch.setattr(licensing, "PROJECT_ROOT", tmp_path)
+    (tmp_path / "license.lic").write_text("developer-token", encoding="utf-8")
+    result = licensing.load_license()
+    assert not result.licensed
+    assert str(tmp_path / "user" / "license.lic") in result.reason
+
+
+def test_user_license_path(monkeypatch, tmp_path):
+    monkeypatch.delenv("GMAIL_LICENSE_FILE", raising=False)
+    monkeypatch.setenv("GMAIL_AGENT_DATA_DIR", str(tmp_path))
+    (tmp_path / "license.lic").write_text("customer-token", encoding="utf-8")
+    evaluate = Mock(return_value=License(True, "pro", ""))
+    monkeypatch.setattr(licensing, "evaluate_token", evaluate)
+    assert licensing.load_license().licensed
+    evaluate.assert_called_once_with("customer-token")
+
+
+def test_trial_account_cap_ignores_environment_tier(monkeypatch):
+    from gmail import imap_client
+
+    monkeypatch.setenv("LICENSE_TIER", "enterprise")
+    monkeypatch.setattr(imap_client, "get_license", lambda: License(False, "trial", "test"))
+    monkeypatch.setattr(imap_client, "get_secret", lambda name, default="": {
+        "GMAIL_EMAIL": "first@example.com,second@example.com",
+        "GMAIL_APP_PASSWORD": "first-password,second-password",
+    }.get(name, default))
+    assert [item["email"] for item in imap_client.get_all_imap_credentials()] == ["first@example.com"]
+
+
+def test_release_runtime_uses_writable_user_directory(monkeypatch, tmp_path):
+    monkeypatch.setenv("GMAIL_AGENT_DATA_DIR", str(tmp_path / "user"))
+    monkeypatch.delenv("GMAIL_AGENT_CONFIG_FILE", raising=False)
+    monkeypatch.delenv("LLM_BACKEND", raising=False)
+    assert release_main.configure_runtime() == tmp_path / "user"
+    import os
+    assert os.environ["GMAIL_AGENT_CONFIG_FILE"] == str(tmp_path / "user" / "config.env")
+    assert os.environ["LLM_BACKEND"] == "local"
+
+
+def test_prompt_staging_does_not_replace_customer_files(monkeypatch, tmp_path):
+    monkeypatch.setattr(release_main, "__file__", str(tmp_path / "release_main.py"))
+    resources = tmp_path / "resources" / "config"
+    resources.mkdir(parents=True)
+    (resources / "categories.enc").write_bytes(b"packaged")
+    data_dir = tmp_path / "user"
+    release_main.stage_prompts(data_dir)
+    target = data_dir / "config" / "categories.enc"
+    assert target.read_bytes() == b"packaged"
+    target.write_bytes(b"customer")
+    release_main.stage_prompts(data_dir)
+    assert target.read_bytes() == b"customer"
+
+
+def test_windows_single_instance_lock(monkeypatch, tmp_path):
+    import sys
+    import main as agent
+
+    locking = Mock()
+    monkeypatch.setitem(sys.modules, "msvcrt", SimpleNamespace(locking=locking, LK_NBLCK=1))
+    monkeypatch.setattr(sys, "platform", "win32")
+    monkeypatch.setattr(agent, "_lock_file_handle", None)
+    try:
+        agent._acquire_single_instance_lock(SimpleNamespace(cache_dir=tmp_path))
+        locking.assert_called_once()
+        assert locking.call_args.args[1:] == (1, 1)
+    finally:
+        if agent._lock_file_handle is not None:
+            agent._lock_file_handle.close()
+
+
+def test_build_command_only_includes_allowlisted_resources(tmp_path):
+    from scripts.build_release import build_command, RESOURCE_NAMES, DOCUMENT_NAMES
+
+    command = build_command(tmp_path, 2)
+    data_options = [option for option in command if option.startswith("--include-data-files=")]
+    assert len(data_options) == len(RESOURCE_NAMES) + len(DOCUMENT_NAMES)
+    assert not any("config.env" in option or "license.lic" in option or "/secret/" in option for option in command)
+    assert "--include-package=llama_cpp" in command
+    assert "--include-package=mcp_servers" in command
+    assert any(option in command for option in ("--output-filename=mailtiday", "--output-filename=mailtiday.exe"))
+    assert any(option.endswith("=README.md") for option in data_options)
+    assert any(option.endswith("=docs/LICENSING.md") for option in data_options)
+    assert not any("readme-agent.txt" in option for option in data_options)
+
+
+def test_release_audit_rejects_sensitive_files(tmp_path):
+    import pytest
+    from scripts.build_release import audit_distribution
+
+    (tmp_path / "config.env").write_text("private", encoding="utf-8")
+    with pytest.raises(RuntimeError, match="config.env"):
+        audit_distribution(tmp_path)
+
+
+def test_release_audit_allows_encrypted_resources_and_binary(tmp_path):
+    from scripts.build_release import audit_distribution
+
+    (tmp_path / "mailtiday").write_bytes(b"executable")
+    (tmp_path / "categories.enc").write_bytes(b"encrypted")
+    audit_distribution(tmp_path)
+
+
+def test_release_audit_allows_only_certifi_public_bundle(monkeypatch, tmp_path):
+    import pytest
+    from scripts.build_release import audit_distribution
+
+    certificates = tmp_path / "certifi"
+    certificates.mkdir()
+    (certificates / "cacert.pem").write_text("public CA certificates", encoding="utf-8")
+    audit_distribution(tmp_path)
+    (tmp_path / "private.pem").write_text("private key", encoding="utf-8")
+    with pytest.raises(RuntimeError, match="private.pem"):
+        audit_distribution(tmp_path)
+
+
+def test_source_mcp_keeps_project_working_directory(monkeypatch, tmp_path):
+    from gmail import mcp_gmail_client
+
+    monkeypatch.delenv("GMAIL_AGENT_COMPILED", raising=False)
+    monkeypatch.setenv("GMAIL_AGENT_DATA_DIR", str(tmp_path))
+    params = mcp_gmail_client.default_server_params()
+    assert params.args == ["-m", "mcp_servers.gmail_server"]
+    assert params.cwd == str(mcp_gmail_client.PROJECT_ROOT)
+
+
+def test_compiled_mcp_launches_own_executable(monkeypatch, tmp_path):
+    from gmail import mcp_gmail_client
+
+    monkeypatch.setenv("GMAIL_AGENT_COMPILED", "1")
+    monkeypatch.setenv("GMAIL_AGENT_DATA_DIR", str(tmp_path))
+    params = mcp_gmail_client.default_server_params()
+    assert params.args == ["--mcp-server"]
+    assert params.cwd == str(tmp_path)
+    assert params.env["GMAIL_AGENT_COMPILED"] == "1"
+
+
+def test_mailtiday_cli_help(monkeypatch, capsys):
+    import sys
+    import pytest
+
+    monkeypatch.setattr(sys, "argv", ["mailtiday", "--help"])
+    with pytest.raises(SystemExit) as result:
+        release_main.main()
+    assert result.value.code == 0
+    assert "MailTiday - local AI email assistant" in capsys.readouterr().out
+
+
+def test_mailtiday_license_keeps_existing_signed_tokens():
+    import json
+    from datetime import date
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+
+    private_key = Ed25519PrivateKey.generate()
+    public_key = private_key.public_key().public_bytes(
+        serialization.Encoding.Raw, serialization.PublicFormat.Raw,
+    ).hex()
+    payload = json.dumps({
+        "v": 1, "lic": "existing-license", "email": "customer@example.com",
+        "updates_until": "2026-12-31", "edition": "pro",
+    }).encode()
+    token = licensing.b64e(payload) + "." + licensing.b64e(private_key.sign(payload))
+    result = licensing.evaluate_token(token, public_key_hex=public_key, build_date=date(2026, 11, 8))
+    assert result.licensed
+    assert result.allows("receipts")
+    assert result.license_id == "existing-license"
+    assert "MailTiday Pro" in licensing.upgrade_text("receipts")
+    assert "Estimated expense records" in licensing.upgrade_text("receipts")
+
+
+def test_seller_issues_mailtiday_license_with_compatible_payload(monkeypatch, tmp_path):
+    from datetime import date
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+    from scripts import license_tool
+
+    private_key = Ed25519PrivateKey.generate()
+    monkeypatch.setattr(license_tool, "load_private_key", lambda directory: private_key)
+    destination = tmp_path / "license.lic"
+    license_tool.cmd_issue(SimpleNamespace(
+        email="customer@example.com", updates_until="2027-12-31", months=12,
+        key_dir=tmp_path, out=destination,
+    ))
+    content = destination.read_text(encoding="utf-8")
+    assert content.startswith("# MailTiday Pro license")
+    assert "Perpetual use of eligible builds" in content
+    assert "GMAIL_AGENT_DATA_DIR" in content
+    assert "estimates, not merchant-issued receipts" in content
+    public_key = private_key.public_key().public_bytes(
+        serialization.Encoding.Raw, serialization.PublicFormat.Raw,
+    ).hex()
+    token = licensing._read_token(destination)
+    result = licensing.evaluate_token(token, public_key_hex=public_key, build_date=date(2026, 11, 8))
+    assert result.licensed
+    assert result.email == "customer@example.com"
+    assert (tmp_path / "issued.csv").is_file()

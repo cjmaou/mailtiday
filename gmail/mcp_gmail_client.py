@@ -53,8 +53,8 @@ def default_server_params(extra_env: Optional[Dict[str, str]] = None) -> StdioSe
     env.update(extra_env or {})
     return StdioServerParameters(
         command=sys.executable,
-        args=["-m", "mcp_servers.gmail_server"],
-        cwd=str(PROJECT_ROOT),
+        args=["--mcp-server"] if os.getenv("GMAIL_AGENT_COMPILED") == "1" else ["-m", "mcp_servers.gmail_server"],
+        cwd=os.getenv("GMAIL_AGENT_DATA_DIR", str(PROJECT_ROOT)) if os.getenv("GMAIL_AGENT_COMPILED") == "1" else str(PROJECT_ROOT),
         env=env or None,
     )
 

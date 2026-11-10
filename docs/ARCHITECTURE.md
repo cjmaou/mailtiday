@@ -1,6 +1,8 @@
-# Architecture
+# MailTiday Architecture
 
-Overview of the Gmail agent and the main flows through it. For the MCP transport details see
+Overview of MailTiday and its currently supported Gmail flows. Internal `gmail`
+modules and legacy data/vault identifiers are retained for compatibility.
+For the MCP transport details see
 [ARCHITECTURE_MCP.md](ARCHITECTURE_MCP.md).
 
 ## Principle: the mailbox is the single source of truth
@@ -19,9 +21,11 @@ Overlapping or unknown override entries are rejected. No category name is a spec
 action exception in Python. The current YAML forces MARKETING to READ; removing that
 entry restores the normal read guards.
 
-Paid merchant confirmations belong to FINANCE_TRANSACTION, the only receipt-generating
-category. Unpaid/unproven order confirmations and returns/refunds stay KEEP, preventing
-empty receipts and refunds being counted as new spending. Government health and
+Paid merchant confirmations belong to FINANCE_TRANSACTION, the only category that
+generates estimated expense records (internally called receipts). These are not
+merchant-issued receipts; extracted details and totals require customer review.
+Unpaid/unproven order confirmations and returns/refunds stay KEEP, preventing
+empty records and refunds being counted as new spending. Government health and
 identity-credit categories are explicitly defined and protected in the YAML.
 Routine statements, shipments and subscription updates are separated from bills,
 delivery exceptions and expiration/deactivation notices requiring action.

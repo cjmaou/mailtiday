@@ -11,6 +11,7 @@ from typing import Any, Callable, Dict, List, Optional
 
 from imapclient import IMAPClient
 from utils.env_loader import load_project_env  # noqa: F401
+from utils.license import get_license
 
 logger = logging.getLogger(__name__)
 
@@ -56,35 +57,11 @@ except ImportError:
 _PEEK_FETCH_ITEM = "BODY.PEEK[]"
 _PEEK_RESPONSE_KEY = b"BODY[]"
 
-LICENSE_TIER_MAX_ACCOUNTS = {
-    "free": 1,
-    "standard": 3,
-    "pro": 3,
-    "enterprise": 10,
-}
-DEFAULT_LICENSE_TIER = "standard"
 MAX_STALE_SECONDS = 180
 
 
-def _get_license_max_accounts() -> int:
-    tier = os.getenv(
-        "LICENSE_TIER",
-        DEFAULT_LICENSE_TIER,
-    ).strip().lower()
-
-    max_accounts = LICENSE_TIER_MAX_ACCOUNTS.get(tier)
-
-    if max_accounts is None:
-        logger.warning(
-            "Unknown LICENSE_TIER=%r; using %r",
-            tier,
-            DEFAULT_LICENSE_TIER,
-        )
-        max_accounts = LICENSE_TIER_MAX_ACCOUNTS[
-            DEFAULT_LICENSE_TIER
-        ]
-
-    return max_accounts
+def _get_license_max_accounts() -> Optional[int]:
+    return get_license().max_accounts
 
 
 class GmailIMAPClient:
@@ -865,7 +842,7 @@ def get_all_imap_credentials() -> List[Dict[str, str]]:
 
     max_accounts = _get_license_max_accounts()
 
-    if len(emails) > max_accounts:
+    if max_accounts is not None and len(emails) > max_accounts:
         dropped = [
             mask_email(value)
             for value in emails[max_accounts:]

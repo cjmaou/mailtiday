@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-scripts/license_tool.py — seller-side tool: create the signing key, issue licenses.
+MailTiday seller-side license tool: create the signing key and issue licenses.
 
     python scripts/license_tool.py init                                   # once
     python scripts/license_tool.py issue --email buyer@example.com        # per sale
@@ -107,8 +107,10 @@ def cmd_issue(args: argparse.Namespace) -> None:
 
     out = args.out or Path.cwd() / f"license_{license_id}.lic"
     out.write_text(
-        f"# Gmail Agent license for {args.email} ({license_id})\n"
-        f"# Save this file as license.lic in the project root. Do not share it.\n{token}\n",
+        f"# MailTiday Pro license for {args.email} ({license_id})\n"
+        f"# Perpetual use of eligible builds; updates included through {updates_until}.\n"
+        f"# Save as license.lic in ~/.gmail_agent (or GMAIL_AGENT_DATA_DIR). Do not share it.\n"
+        f"# Generated expense records are estimates, not merchant-issued receipts.\n{token}\n",
         encoding="utf-8")
 
     ledger = args.key_dir / LEDGER_NAME
@@ -135,7 +137,7 @@ def cmd_verify(args: argparse.Namespace) -> None:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Issue and verify Gmail Agent licenses.")
+    parser = argparse.ArgumentParser(description="Issue and verify MailTiday Pro licenses.")
     parser.add_argument("--key-dir", type=Path, default=DEFAULT_KEY_DIR)
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("init", help="create the signing key pair (once)").set_defaults(func=cmd_init)

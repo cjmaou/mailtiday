@@ -163,6 +163,46 @@ def test_invalid_category_policy_is_rejected_before_encryption(enc_mod, workspac
     assert output.read_bytes() == b"existing-policy"
 
 
+def test_requested_insurance_quote_guidance_is_in_compiled_prompt(enc_mod, workspace):
+    tmp, ctx, cipher = workspace
+    shutil.copy(ROOT / "secret" / "prompt_template.txt", tmp / "secret" / "prompt_template.txt")
+    _build_all(enc_mod, cipher, ctx, only=["prompt_template", "categories", "fallback"])
+    policy = yaml.safe_load(ctx.categories_yaml_path.read_text())["categories"]
+    assert policy["HOME_SERVICES"]["default_action"] == "KEEP"
+    assert policy["HOME_SERVICES"]["is_purchase"] is False
+    assert "requested home insurance quotes belong to HOME_SERVICES" in policy["MARKETING"]["description"]
+    assert "requested home insurance quotes" in policy["HOME_SERVICES"]["description"]
+    manager = PromptManager.__new__(PromptManager)
+    manager._fallback_prompt = cipher.decrypt((ctx.config_dir / "fallback.enc").read_bytes()).decode()
+    manager._lookup_table = {}
+    manager._bank_prompt_cache = {}
+    prompt = manager.compose_prompt(
+        "The Personal",
+        "Thank you for getting a home insurance quote from The Personal!\n"
+        "Your premium: $294.58/month or $3,535.00/year.\n"
+        "Retrieve your quote. Your premium is guaranteed for 55 days.\n"
+        "Quote number: UCKX60D6. Quote date: 2026-11-09.",
+        "Your property insurance quote UCKX60D6",
+    )
+    assert prompt["source"] == "fallback"
+    assert "Requested home insurance quotes => HOME_SERVICES" in prompt["system"]
+    assert "Only unsolicited offers to buy new coverage" in prompt["system"]
+    assert "a quote validity period alone is not an urgent" in prompt["system"]
+    assert 'amount=0.0, vendor="", date="", card_last4="0000"' in prompt["system"]
+    intact_prompt = manager.compose_prompt(
+        "Intact Insurance",
+        "Your insurance is just a call away. Home quote # BH15009785.\n"
+        "Your residence on West Grove. Total $202.33/month.\n"
+        "This quote is valid until December 09, 2026. Pick up right where you left off.\n"
+        "Retrieve quote. Let's get you insured! Lock in one of the most competitive rates.",
+        "Your home insurance quote BH15009785",
+    )
+    assert intact_prompt["source"] == "fallback"
+    assert "home quote number" in intact_prompt["system"]
+    assert "retrieve/resume-quote step" in intact_prompt["system"]
+    assert "Let's get you insured" in intact_prompt["system"]
+
+
 def test_insurance_cancellation_guidance_is_in_compiled_category_prompt(enc_mod, workspace):
     tmp, ctx, cipher = workspace
     shutil.copy(ROOT / "secret" / "prompt_template.txt", tmp / "secret" / "prompt_template.txt")

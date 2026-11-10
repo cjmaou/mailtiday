@@ -285,7 +285,7 @@ def setup_vault():
     if not _ensure_usable_backend():
         return
 
-    print("Gmail Agent - Secure Credential Setup")
+    print("MailTiday - Secure Credential Setup")
     print(f"Backend in use: {_backend_name()}")
     print(
         "Values are stored in your vault, "

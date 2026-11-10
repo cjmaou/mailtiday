@@ -68,3 +68,5 @@ __init__/
 secret/secret-dump.txt
 config.bak_*
 **/config.bak_*
+build/
+dist/

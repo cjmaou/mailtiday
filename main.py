@@ -50,7 +50,6 @@ _lock_file_handle = None
 def _acquire_single_instance_lock(settings):
     """Takes an exclusive, non-blocking OS file lock at startup to prevent dual polling."""
     global _lock_file_handle
-    import fcntl
 
     lock_dir = getattr(settings, "cache_dir", None) or settings.log_file.parent
     lock_dir.mkdir(parents=True, exist_ok=True)
@@ -58,8 +57,17 @@ def _acquire_single_instance_lock(settings):
 
     fh = open(lock_path, "w")
     try:
-        fcntl.flock(fh, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        if sys.platform == "win32":
+            import msvcrt
+            fh.write(" ")
+            fh.flush()
+            fh.seek(0)
+            msvcrt.locking(fh.fileno(), msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(fh, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except OSError:
+        fh.close()
         print(
             f"❌ Another instance of this agent already appears to be running "
             f"(lock held on {lock_path}). Refusing to start a second copy, since "
@@ -68,6 +76,7 @@ def _acquire_single_instance_lock(settings):
         )
         sys.exit(1)
 
+    fh.seek(0)
     fh.write(str(os.getpid()))
     fh.flush()
     _lock_file_handle = fh
@@ -132,7 +141,7 @@ def main():
     _configure_logging(settings)
     _acquire_single_instance_lock(settings)
     logger = logging.getLogger("main")
-    logger.info("Initializing Workspace Orchestration Platforms...")
+    logger.info("Starting MailTiday - local AI email assistant...")
 
     from utils.license import get_license
     lic = get_license()
@@ -140,8 +149,8 @@ def main():
         logger.info(f"🔑 Licensed to {mask_email(lic.email or '')} ({lic.license_id}), "
                     f"updates until {lic.updates_until}")
     else:
-        logger.warning(f"🧪 Trial mode: {lic.reason}. One mailbox only; receipt generation "
-                       f"and monthly/yearly reports are disabled.")
+        logger.warning(f"🧪 MailTiday trial mode: {lic.reason}. One mailbox only; "
+                   f"estimated expense records require a Pro license.")
 
     from utils.secrets_vault import get_secret
     from master_orchestrator import MasterOrchestrator

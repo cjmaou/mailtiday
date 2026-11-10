@@ -1,3 +1,12 @@
+MailTiday - Developer Notes
+==========================
+Product introduction: ../README.md
+Current licensing overview: LICENSING.md
+Native builds and customer setup: RELEASES.md
+
+The notes below include historical commands and paths. Internal gmail_agent
+names are retained for compatibility. Generated expense records are estimates,
+not merchant-issued receipts or verified accounting records.
 
 ---------------------------------------------------------------------------------------
 1 STEP: credential setup as a first-class part of the product
@@ -195,7 +204,7 @@ EXTRACTION_RETRY_PROMPT length: 386
 ✅ Updated /home/john/myrepo/ai_agent/agents/gmail/prompts.enc (3064 bytes)
 rm -f /home/john/myrepo/ai_agent/agents/gmail/structured_patterns.enc
 ###
-# AI Agent Documentation
+# MailTiday Documentation
 
 ## Contents
 

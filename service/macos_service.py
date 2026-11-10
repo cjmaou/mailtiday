@@ -1,7 +1,7 @@
 from __future__ import annotations
 # service/macos_service.py
 """
-macOS launchd service installation.
+MailTiday macOS launchd service installation; existing service IDs are retained.
 """
 
 import os

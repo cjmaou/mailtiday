@@ -1,3 +1,7 @@
+# MailTiday configuration template
+# Legacy GMAIL_* names and ~/.gmail_agent are retained for compatibility.
+# Store credentials and the prompt encryption key in the vault, not this file.
+
 # LLM Configuration
 LLM_MODEL=qwen2.5:1.5b
 
@@ -13,7 +17,8 @@ LLM_BACKEND=local
 # ─── Local LLM (llama.cpp) Settings ──────────────────────────────────────
 # Used when LLM_BACKEND=local or llama or llamacpp
 # Path to the GGUF model file (required for local backend)
-LLAMA_MODEL_PATH=/home/john/.gmail_agent/llm/qwen2.5-1.5b-instruct-q4_k_m.gguf
+# Default: ~/.gmail_agent/llm/qwen2.5-1.5b-instruct-q4_k_m.gguf
+#LLAMA_MODEL_PATH=/absolute/path/to/model.gguf
 
 # Context length (default: 4096)
 LLAMA_CONTEXT_LENGTH=16384
@@ -58,13 +63,12 @@ GMAIL_SELF_LEARN=true
 GMAIL_MAX_LEARN_PATTERNS=1000
 
 # ─── License ──────────────────────────────────────────────────────────────
-GMAIL_LICENSE=~/.gmail_agent/license.json
-LICENSE_SERVER_URL=http://172.16.0.29:5000
-LICENSE_KEY=PRO-202606-250B6B14DAEF5000
-AI_AGENT_LICENSE_KEY=PRO-202606-250B6B14DAEF5000
+# MailTiday Pro uses a signed license.lic file, not license.json or a server key.
+GMAIL_LICENSE_FILE=~/.gmail_agent/license.lic
 
 # ─── Paths & File Configuration ───────────────────────────────────────────
-AI_AGENT_DATA_DIR=/home/john/myproj/ai_data
+# Default: ~/.gmail_agent
+#GMAIL_AGENT_DATA_DIR=/absolute/path/to/mailtiday-data
 GMAIL_AGENT_API_URL=http://localhost:11434/api/tags
 GMAIL_GENERATED_RECEIPT_PATH=gmail/receipts
 GMAIL_TEXT_PLAIN=text/plain
@@ -73,7 +77,7 @@ GMAIL_PROJ_CONFIG_CATEGORIES=categories.enc
 GMAIL_PROJ_CONFIG_LOOKUP=lookup.enc
 GMAIL_LEARN_JSON=learning_data.json
 
-# ─── Gmail Agent Settings ─────────────────────────────────────────────────
+# ─── MailTiday Settings ────────────────────────────────────────────────────
 GMAIL_AGENT_5=5
 GMAIL_MAX_FETCH=max_results
 
@@ -82,7 +86,8 @@ SERVICE_DEBUG=false
 
 
 # ─── Privacy ──────────────────────────────────────────────────────────────
-CUSTOM_MASK_NAME=David Ma
+CUSTOM_MASK_NAME=
 
 # ─── Encryption ───────────────────────────────────────────────────────────
-ENCRYPTION_KEY=VxQTiaKQLaLp7GpEJY36J0eg5_0_g55Cuesv2ZGayas=
+# Run: python -m utils.secrets_vault setup
+# Existing encrypted prompt resources require their matching vault key.

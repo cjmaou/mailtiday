@@ -1,14 +1,17 @@
-"""utils/license.py — offline license verification and trial gating.
+"""MailTiday offline license verification and trial gating.
 
 A license is a single line ``<payload>.<signature>`` (base64url) in ``license.lic`` in
-the project root. The payload is JSON signed with Ed25519 by the seller's private key;
+the user data directory (with a project-root fallback for source runs).
+The payload is JSON signed with Ed25519 by the seller's private key;
 the app ships only the public key (utils/license_pubkey.py, written by
 ``scripts/license_tool.py init``), so it can verify licenses but never create them.
 
 Without a valid license the app runs in trial mode:
     * one mailbox only (``max_accounts == 1``)
-    * no receipt generation        (feature "receipts")
-    * no monthly/yearly reports    (feature "reports")
+    * no generated expense estimates (feature "receipts")
+
+Monthly/yearly reports declare a paid "reports" entitlement; command enforcement
+is still outstanding. See docs/LICENSING.md for the current technical limits.
 
 Licenses never expire. ``updates_until`` limits which *builds* a key unlocks: a build
 dated after that day falls back to trial until the customer gets a renewed key, while
@@ -21,6 +24,7 @@ import binascii
 import importlib
 import json
 import logging
+import os
 from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
@@ -32,15 +36,15 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 logger = logging.getLogger(__name__)
 
 # Bump on every release you ship. A license is valid for builds up to its updates_until.
-BUILD_DATE = date(2026, 10, 26)
+BUILD_DATE = date(2026, 11, 8)
 
 LICENSE_FILENAME = "license.lic"
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 TRIAL_MAX_ACCOUNTS = 1
 PAID_FEATURES = frozenset({"receipts", "reports"})
-PURCHASE_INFO = "Contact the seller to buy a license, then save license.lic in the project root."
+PURCHASE_INFO = "Contact the seller to buy a MailTiday Pro license, then save license.lic in ~/.gmail_agent (or GMAIL_AGENT_DATA_DIR)."
 
-_FEATURE_LABELS = {"receipts": "Receipt generation", "reports": "Monthly and yearly reports"}
+_FEATURE_LABELS = {"receipts": "Estimated expense records", "reports": "Monthly and yearly reports"}
 
 T = TypeVar("T")
 
@@ -143,9 +147,17 @@ def _read_token(path: Path) -> Optional[str]:
 
 
 def load_license(path: Optional[Path] = None) -> License:
-    path = path or (PROJECT_ROOT / LICENSE_FILENAME)
+    if path is None:
+        explicit = os.getenv("GMAIL_LICENSE_FILE")
+        data_dir = Path(os.getenv("GMAIL_AGENT_DATA_DIR", "~/.gmail_agent")).expanduser()
+        user_license = data_dir / LICENSE_FILENAME
+        path = (
+            Path(explicit).expanduser() if explicit else
+            user_license if user_license.exists() or os.getenv("GMAIL_AGENT_COMPILED") == "1" else
+            PROJECT_ROOT / LICENSE_FILENAME
+        )
     if not path.exists():
-        return _trial(f"no {LICENSE_FILENAME} found in the project root")
+        return _trial(f"no {LICENSE_FILENAME} found at {path}")
     try:
         token = _read_token(path)
     except OSError as exc:

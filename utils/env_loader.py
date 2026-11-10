@@ -18,7 +18,7 @@ _loaded = False
 # ── Resolve project root (this file lives at <root>/utils/env_loader.py) ──
 _PROJECT_ROOT: Path = Path(__file__).resolve().parent.parent
 ENV_FILE_NAME: str = "config.env"
-ENV_FILE_PATH: Path = _PROJECT_ROOT / ENV_FILE_NAME
+ENV_FILE_PATH: Path = Path(os.environ["GMAIL_AGENT_CONFIG_FILE"]).expanduser() if os.getenv("GMAIL_AGENT_CONFIG_FILE") else _PROJECT_ROOT / ENV_FILE_NAME
 
 
 def load_project_env(*, force: bool = False) -> Path | None:

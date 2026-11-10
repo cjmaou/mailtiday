@@ -1,7 +1,7 @@
 from __future__ import annotations
 # service/linux_service.py
 """
-Linux systemd service installation.
+MailTiday Linux systemd service installation.
 """
 
 import os
@@ -20,7 +20,7 @@ def get_service_template() -> str:
     user = os.getenv("USER", "root")
     
     return f"""[Unit]
-Description=Gmail Agent Service
+Description=MailTiday Service
 Documentation=https://github.com/your-repo/gmail-agent
 After=network.target
 

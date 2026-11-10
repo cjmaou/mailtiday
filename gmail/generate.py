@@ -11,6 +11,7 @@ from .state import GmailState
 from .helpers import get_header, get_email_body, mark_email_read
 from gmail.category_config import get_category_config
 from .review_queue import ReviewQueue, should_flag_for_review
+from utils.license import get_license
 
 logger = logging.getLogger(__name__)
 
@@ -475,6 +476,10 @@ class CategoryValidationHandler:
         self,
         context: TransactionContext,
     ) -> bool:
+        if not get_license().allows("receipts"):
+            context.mark_skip("Estimated expense records require a MailTiday Pro license")
+            return False
+
         if context.amount <= 0:
             context.mark_skip(
                 f"No amount found (amount={context.amount})"
@@ -613,6 +618,10 @@ class TransactionProcessor:
         self.llm_client = llm_client
 
     def process_item(self, item: Dict) -> Optional[Dict]:
+        if item.get("action") == "generate" and not get_license().allows("receipts"):
+            logger.info("Estimated expense records require a MailTiday Pro license")
+            return None
+
         context = TransactionContext(
             item,
             self.gmail_agent,
