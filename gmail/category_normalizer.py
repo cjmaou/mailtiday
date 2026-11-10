@@ -4,14 +4,13 @@ from __future__ import annotations
 Map whatever category string the LLM returns onto a category that actually exists.
 
 Why: bank-specific prompts (templates 100-700) only list fields to extract, not categories, so the
-LLM invents names ("Transaction Alert"). An unknown category silently becomes action=keep, skips the
-FINANCE_TRANSACTION extraction, and gets LEARNED by prompt_learner (td.com: TRANSACTION ALERT x75).
+LLM invents names ("Transaction Alert"). An unknown category silently becomes action=keep and gets
+learned. Legacy category names and finance aliases are loaded from the YAML category policy.
 
 normalize_category() runs right after the LLM answer, so every later step - action lookup, receipt
 generation, learning, review - only ever sees real category names.
 
-Order: exact match (after cleaning case/spaces/hyphens) -> alias -> keyword rules -> close spelling
--> OTHER.
+Order: YAML legacy mapping/alias -> exact match -> non-finance alias/keyword -> close spelling -> OTHER.
 """
 
 import difflib
@@ -21,11 +20,8 @@ from typing import Iterable, Optional, Set, Tuple
 
 logger = logging.getLogger(__name__)
 
-# Mirrors config/categories.yaml. Used when the runtime config cannot list its own categories, and so
-# that a category added to the YAML is recognised even before categories.enc is rebuilt.
+# Non-finance fallback names. Finance names and aliases are owned by category policy.
 BUILTIN_CATEGORIES = (
-    "FINANCE_TRANSACTION", "FINANCE_STATEMENT", "FINANCE_BILL_DUE", "FINANCE_TAX",
-    "FINANCE_INVESTMENT_ALERT",
     "ACCOUNT_SECURITY", "URGENT_ACTION_REQUIRED", "ORDER_CONFIRMATION", "SHIPPING_UPDATE", "RETURNS_REFUNDS",
     "TRAVEL_BOOKING", "TRAVEL_STATUS", "PERSONAL", "WORK_IMPORTANT", "WORK_NOTIFICATION", "JOB",
     "MARKETING", "SOCIAL_MEDIA", "NEWS_DIGESTS", "REFERENCE_ARCHIVE", "HOME_SERVICES",
@@ -35,10 +31,7 @@ BUILTIN_CATEGORIES = (
 
 # Whole-name aliases (cleaned form -> category)
 _ALIASES = {
-    "TRANSACTION": "FINANCE_TRANSACTION", "BANK_TRANSACTION": "FINANCE_TRANSACTION",
-    "PURCHASE": "FINANCE_TRANSACTION", "PAYMENT": "FINANCE_TRANSACTION",
-    "STATEMENT": "FINANCE_STATEMENT", "BILL": "FINANCE_BILL_DUE", "TAX": "FINANCE_TAX",
-    "INVESTMENT": "FINANCE_INVESTMENT_ALERT", "SECURITY": "ACCOUNT_SECURITY", "SECURITY_ALERT": "ACCOUNT_SECURITY",
+    "SECURITY": "ACCOUNT_SECURITY", "SECURITY_ALERT": "ACCOUNT_SECURITY",
     "SHIPPING": "SHIPPING_UPDATE", "DELIVERY": "SHIPPING_UPDATE", "ORDER": "ORDER_CONFIRMATION",
     "REFUND": "RETURNS_REFUNDS", "PROMOTION": "MARKETING", "PROMOTIONAL": "MARKETING", "NEWSLETTER": "NEWS_DIGESTS",
     "NEWS": "NEWS_DIGESTS", "SOCIAL": "SOCIAL_MEDIA", "SPAM": "SPAM_LOW_VALUE", "HEALTH": "HEALTHCARE",
@@ -52,15 +45,9 @@ _KEYWORD_RULES: Tuple[Tuple[Tuple[str, ...], str], ...] = (
     (("LEGAL", "COURT", "REGULATORY", "LICENSE", "LICENCE"), "GOVERNMENT_LEGAL"),
     (("GOVERNMENT", "GOVT", "GOV", "MINISTRY", "FEDERAL", "PROVINCIAL", "MUNICIPAL"), "GOVERNMENT"),
     (("SECURITY", "PASSWORD", "VERIFICATION", "2FA", "LOGIN", "FRAUD", "AUTHENTICATION"), "ACCOUNT_SECURITY"),
-    (("INVESTMENT", "BROKERAGE", "TRADE", "DIVIDEND", "IPO", "SECURITIES"), "FINANCE_INVESTMENT_ALERT"),
-    (("STATEMENT", "STATEMENTS"), "FINANCE_STATEMENT"),
-    (("BILL", "BILLING", "DUE", "INVOICE"), "FINANCE_BILL_DUE"),
-    (("TAX", "TAXES"), "FINANCE_TAX"),
     (("SHIPPING", "SHIPMENT", "SHIPPED", "DELIVERY", "DELIVERED", "TRACKING", "PACKAGE", "PARCEL"), "SHIPPING_UPDATE"),
     (("REFUND", "REFUNDS", "RETURN", "RETURNS"), "RETURNS_REFUNDS"),
     (("ORDER", "ORDERS"), "ORDER_CONFIRMATION"),
-    (("TRANSACTION", "TRANSACTIONS", "PURCHASE", "CHARGE", "DEBIT", "CREDIT", "PAYMENT", "ACH",
-      "WITHDRAWAL", "DEPOSIT"), "FINANCE_TRANSACTION"),
     (("PROMOTION", "PROMOTIONAL", "PROMO", "ADVERTISING", "ADS", "OFFER", "OFFERS", "SALE", "DEAL", "DEALS",
       "MARKETING"), "MARKETING"),
     (("NEWSLETTER", "NEWS", "DIGEST"), "NEWS_DIGESTS"),
@@ -107,6 +94,19 @@ def normalize_category(raw: str, config=None) -> Tuple[str, str]:
     cleaned = _clean(raw)
     if not cleaned:
         return "OTHER", "fallback"
+
+    if config is not None:
+        for getter_name, how in (
+            ("get_legacy_category_mappings", "legacy"),
+            ("get_category_aliases", "alias"),
+        ):
+            try:
+                mappings = getattr(config, getter_name)()
+            except (AttributeError, TypeError):
+                mappings = {}
+            target = mappings.get(cleaned) if isinstance(mappings, dict) else None
+            if target:
+                return _clean(target), how
 
     known = _known_names(config)
     if cleaned in known or _config_knows(cleaned, config):

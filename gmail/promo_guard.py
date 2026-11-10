@@ -3,7 +3,7 @@ from __future__ import annotations
 """
 Guard against promotional mail being auto-processed as a purchase (GENERATE).
 
-A FINANCE_TRANSACTION verdict normally ends in a receipt and mark-as-read with no human review. Marketing
+A receipt-generating category verdict normally ends in a receipt and mark-as-read with no human review. Marketing
 mail that merely mentions a price ("$5 holiday drinks") must not take that path. This is sender-agnostic.
 """
 

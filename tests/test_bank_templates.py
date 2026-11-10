@@ -50,7 +50,7 @@ def test_structural_helper_rejects_garbage():
     assert fernet_token_problems(base64.urlsafe_b64encode(b"\x80" + b"\x00" * 10))
 
 
-def test_default_template_source_scopes_to_finance_transaction_and_never_extracts_category():
+def test_default_template_categories_come_from_receipt_policy_and_never_extract_category():
     """scripts/encrypt_category.py (re)creates the templates; it must scope them, not add a category target."""
     tree = ast.parse((ROOT / "scripts" / "encrypt_category.py").read_text(encoding="utf-8"))
     templates = [
@@ -62,7 +62,7 @@ def test_default_template_source_scopes_to_finance_transaction_and_never_extract
     ]
     assert len(templates) == 7
     for tpl in templates:
-        assert tpl["categories"] == ["FINANCE_TRANSACTION"]
+        assert "categories" not in tpl
         assert tpl["targets"] == ["amount", "vendor", "date", "card_last4"]
 
 
@@ -74,7 +74,7 @@ def test_decrypted_template_is_scoped_and_has_no_category_target(number):
     cipher = Fernet(os.environ["ENCRYPTION_KEY"].strip().encode())
     tpl = json.loads(cipher.decrypt((CONFIG / f"{number}.enc").read_bytes()))
     assert tpl["targets"] == ["amount", "vendor", "date", "card_last4"]
-    assert tpl["categories"] == ["FINANCE_TRANSACTION"]
+    assert tpl["categories"] == ["FINANCE_EXPENSE"]
 
 
 # ── scoping: templates apply only to the categories they list ──
@@ -92,38 +92,38 @@ def make_manager(template):
     return pm
 
 
-def test_template_applies_for_finance_transaction():
-    assert PromptManager.template_applies({**TEMPLATE, "categories": ["FINANCE_TRANSACTION"]}, "FINANCE_TRANSACTION")
+def test_template_applies_for_finance_expense_and_legacy_transaction():
+    assert PromptManager.template_applies({**TEMPLATE, "categories": ["FINANCE_TRANSACTION"]}, "FINANCE_EXPENSE")
     assert PromptManager.template_applies({**TEMPLATE, "categories": ["FINANCE_TRANSACTION"]}, "finance_transaction")
 
 
-@pytest.mark.parametrize("category", ["FINANCE_STATEMENT", "FINANCE_INVESTMENT_ALERT", "ACCOUNT_SECURITY",
+@pytest.mark.parametrize("category", ["FINANCE_STATEMENT", "FINANCE_INVESTMENT", "ACCOUNT_SECURITY",
                                       "SHIPPING_UPDATE"])
 def test_template_skipped_for_other_categories(category):
     tpl = {**TEMPLATE, "categories": ["FINANCE_TRANSACTION"]}
     assert not PromptManager.template_applies(tpl, category)
     pm = make_manager(tpl)
     assert pm.compose_prompt("alerts@td.com", "body", "s", category=category)["source"] == "fallback"
-    assert pm.compose_prompt("alerts@td.com", "body", "s", category="FINANCE_TRANSACTION")["source"] == "bank"
+    assert pm.compose_prompt("alerts@td.com", "body", "s", category="FINANCE_EXPENSE")["source"] == "bank"
 
 
-def test_missing_categories_defaults_to_finance_transaction():
-    assert PromptManager.template_applies(TEMPLATE, "FINANCE_TRANSACTION")
+def test_missing_categories_defaults_to_yaml_receipt_categories():
+    assert PromptManager.template_applies(TEMPLATE, "FINANCE_EXPENSE")
     assert not PromptManager.template_applies(TEMPLATE, "FINANCE_STATEMENT")
     assert not PromptManager.template_applies({**TEMPLATE, "categories": []}, "SHIPPING_UPDATE")
     pm = make_manager(TEMPLATE)
-    assert pm.compose_prompt("alerts@td.com", "b", category="FINANCE_TRANSACTION")["source"] == "bank"
+    assert pm.compose_prompt("alerts@td.com", "b", category="FINANCE_EXPENSE")["source"] == "bank"
     assert pm.compose_prompt("alerts@td.com", "b", category="SHIPPING_UPDATE")["source"] == "fallback"
 
 
 def test_categories_list_can_be_extended():
-    tpl = {**TEMPLATE, "categories": ["FINANCE_TRANSACTION", "FINANCE_STATEMENT"]}
+    tpl = {**TEMPLATE, "categories": ["FINANCE_EXPENSE", "FINANCE_STATEMENT"]}
     assert PromptManager.template_applies(tpl, "FINANCE_STATEMENT")
     assert not PromptManager.template_applies(tpl, "ACCOUNT_SECURITY")
 
 
-def test_unclassified_first_pass_uses_the_template():
-    assert make_manager(TEMPLATE).compose_prompt("alerts@td.com", "b")["source"] == "bank"
+def test_unclassified_first_pass_never_uses_extraction_template():
+    assert make_manager(TEMPLATE).compose_prompt("alerts@td.com", "b")["source"] == "fallback"
 
 
 def test_template_for_sender():

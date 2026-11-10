@@ -22,7 +22,13 @@ def generate_audio_summary(classified_emails: List[Dict], output_dir: Path) -> O
 
     # Count categories for a clean narrative summary
     total = len(classified_emails)
-    finance_count = sum(1 for e in classified_emails if e.get("primary_category") == "FINANCE_TRANSACTION")
+    from gmail.category_config import get_category_config
+    receipt_categories = set(get_category_config().get_generate_categories())
+    finance_emails = [
+        email for email in classified_emails
+        if email.get("primary_category") in receipt_categories
+    ]
+    finance_count = len(finance_emails)
     other_count = total - finance_count
     
     # Build text narrative
@@ -33,9 +39,8 @@ def generate_audio_summary(classified_emails: List[Dict], output_dir: Path) -> O
         text += f"Categorized {other_count} other general updates. "
         
     # Summarize specific transactions if available
-    finance_emails = [e for e in classified_emails if e.get("primary_category") == "FINANCE_TRANSACTION"]
     if finance_emails:
-        text += "Here are the transaction highlights: "
+        text += "Here are the receipt highlights: "
         for idx, email in enumerate(finance_emails[:3]):
             vendor = email.get("vendor", "Unknown Merchant")
             amount = email.get("amount", 0.0)

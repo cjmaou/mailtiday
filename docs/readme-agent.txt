@@ -19,10 +19,18 @@ $ python mani.py
 the gmail_agent will not call gmail cloud directly, in stead, it use smtp the standard protocol to download your emails.the enduser owns all the data in your laptop.
 
 ---------------------------------------------------------------------------------------
-TASK: update categories.enc , rotate encryption key
+TASK: update categories.enc , rotate encryption key, and dump ai prompt
 ---------------------------------------------------------------------------------------
 python scripts/rotatekeyring.py  --apply
 ENCRYPTION_KEY is saved in keyring vault for each user
+
+$ .venv/bin/python scripts/rotatekeyring.py --dump prompt_template.enc
+---------------------------------------------------------------------------------------
+TASK: update category then rebuild resource bundle 
+---------------------------------------------------------------------------------------
+$ .venv/bin/python scripts/encrypt_category.py --config secret/categories.yaml --only prompt_template --only categories --only fallback
+
+
 ---------------------------------------------------------------------------------------
 $ python -m utils.secrets_vault show
 Please enter password for encrypted keyring: 
@@ -53,11 +61,6 @@ step 1: update config/categories.yaml
 ## scripts/, not script/
 step 2: python scripts/init_config.py 
 step 3. python main.py
-
-
-
-
-
 
 
 

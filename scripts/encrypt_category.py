@@ -343,6 +343,9 @@ def encrypt_categories_yaml(cipher, config_dir: Path, categories_yaml_path: Path
 
 def validate_extraction_guidance(prompt_text: str) -> tuple:
     """Guardrail against layout extraction bugs."""
+    if all(f'"{key}"' in prompt_text for key in ("category", "confidence", "reason")) \
+            and '"amount"' not in prompt_text:
+        return (True, [])
     problems = []
     lower = prompt_text.lower()
 
@@ -456,13 +459,13 @@ def encrypt_fallback_prompt(cipher, config_dir: Path, categories_yaml_path: Path
 
 
 BANK_TEMPLATES = {
-    "100": {"name": "TD Bank", "targets": ["amount", "vendor", "date", "card_last4"], "categories": ["FINANCE_TRANSACTION"], "guardrail": "Verify amount is positive"},
-    "200": {"name": "Chase Bank", "targets": ["amount", "vendor", "date", "card_last4"], "categories": ["FINANCE_TRANSACTION"], "guardrail": "Validate transaction date"},
-    "300": {"name": "American Express", "targets": ["amount", "vendor", "date", "card_last4"], "categories": ["FINANCE_TRANSACTION"], "guardrail": "Check for fraud indicators"},
-    "400": {"name": "Wells Fargo", "targets": ["amount", "vendor", "date", "card_last4"], "categories": ["FINANCE_TRANSACTION"], "guardrail": "Verify transaction amount"},
-    "500": {"name": "Citi Bank", "targets": ["amount", "vendor", "date", "card_last4"], "categories": ["FINANCE_TRANSACTION"], "guardrail": "Check for unusual patterns"},
-    "600": {"name": "Bank of America", "targets": ["amount", "vendor", "date", "card_last4"], "categories": ["FINANCE_TRANSACTION"], "guardrail": "Validate merchant"},
-    "700": {"name": "Capital One", "targets": ["amount", "vendor", "date", "card_last4"], "categories": ["FINANCE_TRANSACTION"], "guardrail": "Check for duplicate charges"},
+    "100": {"name": "TD Bank", "targets": ["amount", "vendor", "date", "card_last4"], "guardrail": "Verify amount is positive"},
+    "200": {"name": "Chase Bank", "targets": ["amount", "vendor", "date", "card_last4"], "guardrail": "Validate transaction date"},
+    "300": {"name": "American Express", "targets": ["amount", "vendor", "date", "card_last4"], "guardrail": "Check for fraud indicators"},
+    "400": {"name": "Wells Fargo", "targets": ["amount", "vendor", "date", "card_last4"], "guardrail": "Verify transaction amount"},
+    "500": {"name": "Citi Bank", "targets": ["amount", "vendor", "date", "card_last4"], "guardrail": "Check for unusual patterns"},
+    "600": {"name": "Bank of America", "targets": ["amount", "vendor", "date", "card_last4"], "guardrail": "Validate merchant"},
+    "700": {"name": "Capital One", "targets": ["amount", "vendor", "date", "card_last4"], "guardrail": "Check for duplicate charges"},
 }
 
 LOOKUP_MAPPINGS = {
@@ -477,14 +480,24 @@ LOOKUP_MAPPINGS = {
 }
 
 
-def create_default_templates(cipher, config_dir: Path) -> bool:
+def create_default_templates(cipher, config_dir: Path, categories_yaml_path: Path) -> bool:
     """Create default bank templates directly in config/."""
     print("\n   Creating default templates...")
+    try:
+        policy = yaml.safe_load(categories_yaml_path.read_text(encoding="utf-8"))
+        receipt_categories = policy["overrides"]["generate_categories"]
+        if not isinstance(receipt_categories, list) or not receipt_categories:
+            raise ValueError("overrides.generate_categories must be a non-empty list")
+    except (OSError, KeyError, TypeError, ValueError, yaml.YAMLError) as exc:
+        print(f"   ❌ Cannot load receipt categories from {categories_yaml_path}: {exc}")
+        return False
+
     all_success = True
     for template_id, template_data in BANK_TEMPLATES.items():
         try:
             template_path = config_dir / f"{template_id}.enc"
-            json_data = json.dumps(template_data, indent=2)
+            template = {**template_data, "categories": receipt_categories}
+            json_data = json.dumps(template, indent=2)
             encrypted = cipher.encrypt(json_data.encode('utf-8'))
             with open(template_path, 'wb') as f:
                 f.write(encrypted)
@@ -599,7 +612,7 @@ def _build_fallback(cipher, ctx: BuildContext) -> bool:
 
 
 def _build_bank_templates(cipher, ctx: BuildContext) -> bool:
-    return create_default_templates(cipher, ctx.config_dir)
+    return create_default_templates(cipher, ctx.config_dir, ctx.categories_yaml_path)
 
 
 def _build_lookup(cipher, ctx: BuildContext) -> bool:

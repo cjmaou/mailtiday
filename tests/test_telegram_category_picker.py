@@ -12,7 +12,8 @@ import telegram_agent as ta  # noqa: E402
 from telegram_agent import TelegramAgent  # noqa: E402
 
 FAKE_CATS = [
-    "FINANCE_TRANSACTION", "FINANCE_STATEMENT", "FINANCE_TAX", "TRAVEL_FLIGHT", "TRAVEL_HOTEL",
+    "FINANCE_EXPENSE", "FINANCE_BILL", "FINANCE_ALERT", "FINANCE_INCOME",
+    "FINANCE_INVESTMENT", "FINANCE_STATEMENT", "FINANCE_TAX", "TRAVEL_FLIGHT", "TRAVEL_HOTEL",
     "MARKETING", "JOB_SEARCH", "OTHER", "ACCOUNT_SECURITY", "WORK_PROJECT", "WORK_MEETING",
 ]
 LONG_ID = "19a" + "f" * 40
@@ -104,7 +105,7 @@ def test_saved_protected_correction_explains_keep_action(monkeypatch):
 def test_singletons_shown_directly_and_groups_collapsed(monkeypatch):
     agent = make_agent(monkeypatch)
     labels = [b.text for row in agent._category_choice_keyboard("1").inline_keyboard for b in row]
-    assert any("FINANCE" in t and "(3)" in t for t in labels)
+    assert any("FINANCE" in t and "(7)" in t for t in labels)
     assert "MARKETING" in labels and "OTHER" in labels
     assert "FINANCE_TAX" not in labels
 

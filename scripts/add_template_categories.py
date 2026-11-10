@@ -2,7 +2,7 @@
 """Add the "categories" scope to config/100.enc .. 700.enc bank templates.
 
 Bank templates only apply to emails classified into one of their "categories"
-(default ["FINANCE_TRANSACTION"]). This decrypts each template with the project's
+(defaulted from overrides.generate_categories in secret/categories.yaml). This decrypts each template with the project's
 ENCRYPTION_KEY (env / config.env / OS vault), adds the field if missing, re-encrypts
 with the same Fernet key and verifies the round trip. Only "categories" is added;
 "targets" and every other field are left untouched. Dry run unless --apply is given.
@@ -19,15 +19,14 @@ import sys
 from pathlib import Path
 from typing import Optional
 
+import yaml
+
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 from cryptography.fernet import Fernet  # noqa: E402
 
 from utils.env_loader import load_project_env  # noqa: E402
-
-DEFAULT_CATEGORIES = ["FINANCE_TRANSACTION"]
-
 
 def resolve_key() -> Optional[str]:
     load_project_env()
@@ -40,6 +39,14 @@ def resolve_key() -> Optional[str]:
 
 
 def main() -> int:
+    try:
+        policy = yaml.safe_load((ROOT / "secret" / "categories.yaml").read_text(encoding="utf-8"))
+        default_categories = policy["overrides"]["generate_categories"]
+        if not isinstance(default_categories, list) or not default_categories:
+            raise ValueError("overrides.generate_categories must be a non-empty list")
+    except (OSError, KeyError, TypeError, ValueError, yaml.YAMLError) as exc:
+        print(f"Cannot load receipt categories from secret/categories.yaml: {exc}")
+        return 1
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--apply", action="store_true")
     args = parser.parse_args()
@@ -54,7 +61,7 @@ def main() -> int:
         path = ROOT / "config" / f"{number}.enc"
         original = json.loads(cipher.decrypt(path.read_bytes()).decode("utf-8"))
         updated = dict(original)
-        updated.setdefault("categories", list(DEFAULT_CATEGORIES))
+        updated.setdefault("categories", list(default_categories))
         print(f"{number}: {original['name']}: categories {original.get('categories')} -> {updated['categories']}")
         if not args.apply:
             continue

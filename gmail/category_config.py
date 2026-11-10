@@ -72,7 +72,7 @@ class CategoryConfig:
         overrides = self.get_overrides()
         if not isinstance(overrides, dict):
             raise ValueError("Category overrides must be a mapping")
-        for field in ("force_read", "force_keep", "never_read", "purchase_categories", "generate_categories"):
+        for field in ("force_read", "force_keep", "never_read", "generate_categories"):
             values = overrides.get(field, [])
             if not isinstance(values, list) or any(not isinstance(name, str) for name in values):
                 raise ValueError(f"overrides.{field} must be a list of category names")
@@ -92,13 +92,24 @@ class CategoryConfig:
                 raise ValueError(f"Invalid default_action for {name}: {action}")
             if not isinstance(category.get("requires_action"), bool) or not isinstance(category.get("is_purchase"), bool):
                 raise ValueError(f"Category {name} requires boolean requires_action/is_purchase")
-            if action == "GENERATE" and not category["is_purchase"]:
-                raise ValueError(f"GENERATE category {name} must be marked is_purchase")
+            receipt_type = category.get("receipt_type")
+            if action == "GENERATE" and receipt_type not in ("PURCHASE", "BILL"):
+                raise ValueError(f"GENERATE category {name} must define a valid receipt_type")
+            if action != "GENERATE" and receipt_type is not None:
+                raise ValueError(f"Non-GENERATE category {name} cannot define receipt_type")
             if (name in read and action != "READ") or (name in keep and action != "KEEP"):
                 raise ValueError(f"Default action contradicts override for {name}")
-        for name in set(self.get_purchase_categories()) | set(self.get_generate_categories()):
-            if not categories[name]["is_purchase"] or categories[name]["default_action"] != "GENERATE":
+        for name in self.get_generate_categories():
+            if categories[name]["default_action"] != "GENERATE":
                 raise ValueError(f"Receipt override contradicts category {name}")
+        for field in ("legacy_category_mappings", "category_aliases"):
+            mappings = self.config.get(field, {})
+            if not isinstance(mappings, dict):
+                raise ValueError(f"{field} must be a mapping")
+            for source, target in mappings.items():
+                if (not isinstance(source, str) or source != source.strip().upper()
+                        or not isinstance(target, str) or target not in categories):
+                    raise ValueError(f"{field} contains an invalid mapping: {source!r} -> {target!r}")
 
     def get_loaded_from(self) -> str:
         return self._loaded_from or "unknown"
@@ -146,11 +157,25 @@ class CategoryConfig:
     def get_never_read_categories(self) -> List[str]:
         return self.get_overrides().get("never_read", [])
 
-    def get_purchase_categories(self) -> List[str]:
-        return self.get_overrides().get("purchase_categories", [])
-
     def get_generate_categories(self) -> List[str]:
         return self.get_overrides().get("generate_categories", [])
+
+    def get_receipt_type(self, category_name: str) -> Optional[str]:
+        category = self.get_category(category_name)
+        return category.get("receipt_type") if category else None
+
+    def get_categories_for_receipt_type(self, receipt_type: str) -> List[str]:
+        normalized_type = str(receipt_type or "").strip().upper()
+        return [
+            name for name in self.get_generate_categories()
+            if self.get_receipt_type(name) == normalized_type
+        ]
+
+    def get_legacy_category_mappings(self) -> Dict[str, str]:
+        return self.config.get("legacy_category_mappings", {})
+
+    def get_category_aliases(self) -> Dict[str, str]:
+        return self.config.get("category_aliases", {})
 
     def get_categories_with_action(self, action: str) -> List[str]:
         return [name for name in self.get_categories() if self.get_default_action(name) == action]

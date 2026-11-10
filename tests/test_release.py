@@ -17,7 +17,7 @@ def test_trial_receipt_processing_has_no_side_effects(monkeypatch, tmp_path):
         Mock(),
     )
     result = processor.process_item({
-        "primary_category": "FINANCE_TRANSACTION", "action": "generate", "amount": 10,
+        "primary_category": "FINANCE_EXPENSE", "action": "generate", "amount": 10,
     })
     assert result is None
     assert not (tmp_path / "receipts").exists()

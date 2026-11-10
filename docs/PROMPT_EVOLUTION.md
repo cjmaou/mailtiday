@@ -1,5 +1,69 @@
 # Prompt Evolution Documentation
 
+## Two-stage classification and receipt extraction
+
+The first LLM call always uses the general category prompt and returns only
+`category`, `confidence`, and `reason`. Bank extraction templates are never used
+to decide a category. If the normalized category is in YAML
+`overrides.generate_categories`, a second call extracts only `amount`, `vendor`,
+`date`, and `card_last4`, using applicable bank guidance or generic receipt
+guidance. The second call cannot change the category, confidence, or action.
+Non-receipt categories make no extraction call and retain empty receipt fields.
+Existing deterministic user rules and pattern-cache shortcuts remain unchanged.
+Extraction failures are logged and keep the message unread for review; they do
+not produce a receipt. Receipt schema and monthly cost calculations are unchanged.
+
+Rebuild `prompt_template`, `categories`, and `fallback` with the existing key,
+then restart the agent. Regression tests:
+
+```bash
+.venv/bin/python -m pytest tests/test_two_stage_classification.py tests/test_prompt_single_source.py tests/test_bank_templates.py tests/test_classify_user_rules.py -q
+```
+
+To regenerate the two readable RBC prompt examples from source, without changing
+production encrypted files:
+
+```bash
+.venv/bin/python testcase/generate_prompt_examples.py
+```
+
+For an opt-in live check using the agent's `LocalLLamaClient` directly through
+`llama-cpp-python` (no HTTP server, mailbox access or learning-cache writes):
+
+```bash
+.venv/bin/python -m testcase.check_two_stage_local
+```
+
+The check loads the configured GGUF model and `LLAMA_*` settings from `config.env`.
+It compiles authoring sources into temporary encrypted files, not production
+configuration, and fails explicitly if the library model cannot be loaded.
+
+The RBC regression was reproduced with the real library client: the model described
+a completed payment but chose FINANCE_BILL. The prompt now uses one set of YAML
+definitions instead of repeating competing rules and worked examples, and asks for
+the evidence before the category. FINANCE_EXPENSE covers completed payments
+regardless of merchant industry; FINANCE_BILL requires an outstanding payment.
+Cancellation/coverage-loss notices take priority over ordinary bills.
+
+Verified with the configured Qwen 2.5 1.5B Q4_K_M GGUF at 16384 context:
+RBC produces FINANCE_EXPENSE / GENERATE, amount 1200.0, merchant
+ALLSTATE INS OF CANADA, date 2026-11-09 and card suffix 0332 rather than account
+suffix 0698. Library renewal, ordinary unpaid premium, Co-op prescription
+promotion and insurance cancellation controls also return the expected categories
+and actions, with no extraction calls. This checks these fixtures, not all mail.
+
+## Finance category taxonomy
+
+The finance categories now separate variable expenses, contractual bills, account
+alerts, income, and investments. FINANCE_EXPENSE includes explicit card-purchase
+alerts from issuers when the email identifies a completed purchase, amount and
+merchant; generic alerts remain FINANCE_ALERT. Only FINANCE_EXPENSE is in the YAML
+receipt-generation list. Existing receipt generation and monthly summaries are
+unchanged; FINANCE_BILL is retained for review and does not generate a receipt.
+FINANCE_STATEMENT and FINANCE_TAX remain dedicated categories. Legacy category names
+are mapped via YAML so existing learned rules continue to classify into the new
+taxonomy. Telegram's review picker reads the category config dynamically.
+
 ## Library loan notices and time-sensitive policy correspondence
 
 Successful automatic library renewals with new due dates use the YAML-defined

@@ -63,7 +63,7 @@ def test_build_all_creates_every_output(enc_mod, workspace):
     assert "{{CATEGORIES}}" in tpl
     fallback = cipher.decrypt((ctx.config_dir / "fallback.enc").read_bytes()).decode()
     assert "{{CATEGORIES}}" not in fallback
-    assert "FINANCE_TRANSACTION_ALERT" in fallback
+    assert "FINANCE_ALERT" in fallback
 
 
 def test_existing_enc_is_kept_without_plaintext_source(enc_mod, workspace):
@@ -115,13 +115,25 @@ def test_compiled_prompt_prioritizes_promotional_intent(enc_mod, workspace):
     )
     assert prompt["source"] == "fallback"
     assert "Classify by the email's purpose, not by isolated topic words" in prompt["system"]
-    assert "patronage" in prompt["system"] and "not a completed payment" in prompt["system"]
+    assert "patronage" in prompt["system"] and "not completed payments" in prompt["system"]
     assert "Purchase confirmation with merchant, date, and masked card number all present" not in prompt["system"]
     assert "Examples:\n" not in prompt["system"]
     assert "SOME MERCHANT NAME" not in prompt["system"]
     assert enc_mod.count_rules(prompt["system"])["categories"] == len(
         yaml.safe_load(ctx.categories_yaml_path.read_text())["categories"]
     )
+
+
+def test_compiled_classification_schema_has_no_receipt_fields(enc_mod, workspace):
+    tmp, ctx, cipher = workspace
+    shutil.copy(ROOT / "secret" / "prompt_template.txt", tmp / "secret" / "prompt_template.txt")
+    _build_all(enc_mod, cipher, ctx, only=["prompt_template", "categories", "fallback"])
+    prompt = cipher.decrypt((ctx.config_dir / "fallback.enc").read_bytes()).decode()
+    assert '"category": "CATEGORY_NAME"' in prompt
+    assert '"confidence": 0.0' in prompt
+    assert '"reason":' in prompt
+    for field in ("amount", "vendor", "date", "card_last4"):
+        assert f'"{field}":' not in prompt
 
 
 @pytest.mark.parametrize("fallback", [None, "Old template: extract all transaction fields.\n{body}"])
@@ -134,7 +146,7 @@ def test_runtime_fallback_enforces_evidence_even_for_older_encrypted_prompts(fal
         "Earn 3% patronage on prescriptions.",
     )
     assert "Classify by the email's purpose, not by isolated topic words" in system
-    assert 'amount=0.0, vendor="", date="", card_last4="0000"' in system
+    assert "Output exactly category, confidence, reason as JSON" in system
     assert "Never copy example values or example explanations" in system
 
 
@@ -185,10 +197,10 @@ def test_requested_insurance_quote_guidance_is_in_compiled_prompt(enc_mod, works
         "Your property insurance quote UCKX60D6",
     )
     assert prompt["source"] == "fallback"
-    assert "Requested home insurance quotes => HOME_SERVICES" in prompt["system"]
-    assert "Only unsolicited offers to buy new coverage" in prompt["system"]
+    assert "Home services and requested home insurance quotes" in prompt["system"]
+    assert "Unsolicited insurance sales offers remain MARKETING" in prompt["system"]
     assert "a quote validity period alone is not an urgent" in prompt["system"]
-    assert 'amount=0.0, vendor="", date="", card_last4="0000"' in prompt["system"]
+    assert "Output exactly category, confidence, reason as JSON" in prompt["system"]
     intact_prompt = manager.compose_prompt(
         "Intact Insurance",
         "Your insurance is just a call away. Home quote # BH15009785.\n"
@@ -213,10 +225,10 @@ def test_job_board_matches_are_distinct_from_direct_job_correspondence(enc_mod, 
     prompt = cipher.decrypt((ctx.config_dir / "fallback.enc").read_bytes()).decode()
     assert "JOB_SEARCH" in prompt
     assert "strong match" in prompt
-    assert "not direct offers or scheduled interviews" in prompt
-    assert "JOB / KEEP" in prompt
+    assert "not direct job offers or scheduled interviews" in prompt
+    assert "Direct job offers, interview schedules" in prompt
     assert "not WORK_NOTIFICATION" in prompt
-    assert '"Please reply with your availability"' in prompt
+    assert "Any interview invitation or request to provide interview availability" in prompt
 
 
 def test_insurance_cancellation_guidance_is_in_compiled_category_prompt(enc_mod, workspace):
@@ -224,17 +236,26 @@ def test_insurance_cancellation_guidance_is_in_compiled_category_prompt(enc_mod,
     shutil.copy(ROOT / "secret" / "prompt_template.txt", tmp / "secret" / "prompt_template.txt")
     _build_all(enc_mod, cipher, ctx, only=["prompt_template", "categories", "fallback"])
     policy = yaml.safe_load(ctx.categories_yaml_path.read_text())
-    for name in ("FINANCE_BILL_DUE", "URGENT_ACTION_REQUIRED", "LIBRARY_ACCOUNT"):
+    for name in ("FINANCE_BILL", "URGENT_ACTION_REQUIRED", "LIBRARY_ACCOUNT"):
         assert policy["categories"][name]["default_action"] == "KEEP"
         assert name in policy["overrides"]["force_keep"]
     prompt = cipher.decrypt((ctx.config_dir / "fallback.enc").read_bytes()).decode()
-    assert "Cancellation letters" in prompt
-    assert "taking priority over FINANCE_BILL_DUE" in prompt
+    assert "Insurance policy cancellation letters" in prompt
+    assert "takes priority over FINANCE_BILL" in prompt
     assert "A demand for money already owed is NOT a discount" in prompt
     assert "Exclude existing-policy renewal" in prompt
     assert "Automated/Please Do Not Reply" in prompt
     assert "Default Action:" not in prompt
     assert "--------------------------------------------------" not in prompt
-    assert "Successful automatic library loan renewals" in prompt
+    assert "successful automatic renewals" in prompt
     assert "contact us as soon as possible" in prompt
-    assert "Absence of payment details" in prompt
+    assert "No payment details" in prompt
+
+
+def test_compiled_prompt_preserves_every_yaml_description_once(enc_mod, workspace):
+    tmp, ctx, cipher = workspace
+    shutil.copy(ROOT / "secret" / "prompt_template.txt", tmp / "secret" / "prompt_template.txt")
+    _build_all(enc_mod, cipher, ctx, only=["prompt_template", "categories", "fallback"])
+    prompt = cipher.decrypt((ctx.config_dir / "fallback.enc").read_bytes()).decode()
+    for metadata in yaml.safe_load(ctx.categories_yaml_path.read_text())["categories"].values():
+        assert prompt.count(metadata["description"].strip()) == 1

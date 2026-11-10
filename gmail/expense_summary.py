@@ -13,7 +13,7 @@ Receipt shape (from generate.py's _generate_receipt):
         "description": "...", "metadata": {...}
     }
 
-Category isn't in that schema (only FINANCE_TRANSACTION generates
+Category isn't in that schema (only configured receipt categories generate
 receipts today, so every receipt would nominally be the same category) —
 grouping "by category" here means by a vendor -> category mapping
 instead, since vendor is the one piece of real signal every receipt has.

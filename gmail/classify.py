@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import logging
+import math
 import re
 import os
 from typing import Dict, Optional
@@ -23,7 +24,7 @@ from .preprocessor import preprocess_email
 from .prompt_secure import get_prompt_cache
 from .cache_pattern import get_pattern_cache
 from .cache_sender import SenderCache
-from gmail.prompt_manager import get_prompt_manager
+from gmail.prompt_manager import get_prompt_manager, RECEIPT_EXTRACTION_POLICY
 from gmail.category_config import get_category_config
 from .prompt_learner import get_prompt_learner
 from learning.graph_integration import check_user_rules
@@ -84,7 +85,7 @@ def _derive_sender_from_domain(sender: str, raw_sender: str) -> str:
 
 def _build_classification_prompt(sender: str, subject: str, body: str, category: str = None) -> str:
     """
-    Build the classification prompt for LLM using PromptManager.
+    Build classification, or receipt extraction when a known category is supplied.
     """
     prompt_manager = get_prompt_manager()
     masked_sender = mask_sender(sender)
@@ -105,8 +106,15 @@ def _build_classification_prompt(sender: str, subject: str, body: str, category:
     else:
         logger.info(f"📝 Using fallback prompt for {masked_sender}")
     
-    system_prompt = prompt_data.get('system', '')
-    user_prompt = prompt_data.get('user', '')
+    if category is None:
+        system_prompt = prompt_data.get('system', '')
+        user_prompt = prompt_data.get('user', '')
+    else:
+        system_prompt = (
+            prompt_data.get('system', '') + "\n\n"
+            if source == "bank" else ""
+        ) + RECEIPT_EXTRACTION_POLICY
+        user_prompt = "Extract receipt fields from the current email only."
     context_data = f"{user_prompt}\n\nFrom: {sender}\nSubject: {subject}\nBody: {body[:1500]}"
     
     return (
@@ -264,6 +272,8 @@ def create_classify_node(llm_client):
         learner = get_prompt_learner()
 
         for msg in state.get("raw_messages", []):
+            primary_category = "OTHER"
+            confidence = 0.0
             try:
                 raw_sender = get_header(msg, "From")
                 raw_subject = get_header(msg, "Subject")
@@ -287,7 +297,7 @@ def create_classify_node(llm_client):
                 # User Rules (Instant hit)
                 user_hit = check_user_rules(sender, subject, body, raw_sender=raw_sender)
                 if user_hit:
-                    primary_category = user_hit["category"]
+                    primary_category, _how = normalize_category(user_hit["category"], config)
                     action = (config.get_forced_action(primary_category) or user_hit["action"]).lower()
                     try:
                         requires_action = prompt_manager.get_requires_action(primary_category)
@@ -295,7 +305,7 @@ def create_classify_node(llm_client):
                         requires_action = True  # category unknown to the config: assume it needs attention
 
                     amount, vendor, date, card_last4, description = 0.0, "", "", "0000", ""
-                    if primary_category == "FINANCE_TRANSACTION" and action == "generate":
+                    if primary_category in config.get_generate_categories() and action == "generate":
                         amount = extract_amount_from_text(body)
                         vendor = extract_vendor_from_description(body) or extract_vendor_from_text(body)
                         date = extract_date_from_text(body)
@@ -359,20 +369,25 @@ def create_classify_node(llm_client):
                     logger.info(f"🛡️ Ignoring cached pattern for {sender}: looks promotional")
                     pattern = None
                 if pattern and extraction.success and extraction.amount > 0 and extraction.vendor.lower().strip() not in _INVALID_VENDOR_PHRASES:
-                    classified.append({
-                        "id": msg["id"], "msg": msg, "has_attachment": has_att, "is_forwarded": is_fwd,
-                        "sender": sender, "subject": subject,
-                        "importance": "important", "category": "bank_transaction", "primary_category": "FINANCE_TRANSACTION",
-                        "subcategory": "banking", "action": "generate", "vendor": extraction.vendor, "amount": extraction.amount,
-                        "date": extraction.date, "card_last4": extraction.card_last4,
-                        "description": f"{extraction.vendor} ${extraction.amount:.2f}" if extraction.vendor else f"${extraction.amount:.2f}",
-                        "requires_action": True, "priority": "medium", "reason": "structured_pattern_hit",
-                        # No LLM guess involved - this matched a pattern the user (or a
-                        # prior confirmed extraction) already established, so it's
-                        # treated as fully trusted rather than needing review.
-                        "confidence": 1.0,
-                    })
-                    continue
+                    expense_categories = config.get_categories_for_receipt_type("PURCHASE")
+                    if not expense_categories:
+                        pattern = None
+                    else:
+                        primary_category = expense_categories[0]
+                        action = config.get_default_action(primary_category).lower()
+                        classified.append({
+                            "id": msg["id"], "msg": msg, "has_attachment": has_att, "is_forwarded": is_fwd,
+                            "sender": sender, "subject": subject,
+                            "importance": "important", "category": primary_category.lower(),
+                            "primary_category": primary_category, "subcategory": "banking",
+                            "action": action, "vendor": extraction.vendor, "amount": extraction.amount,
+                            "date": extraction.date, "card_last4": extraction.card_last4,
+                            "description": f"{extraction.vendor} ${extraction.amount:.2f}" if extraction.vendor else f"${extraction.amount:.2f}",
+                            "requires_action": prompt_manager.get_requires_action(primary_category),
+                            "priority": "medium", "reason": "structured_pattern_hit",
+                            "confidence": 1.0,
+                        })
+                        continue
 
                 # LLM execution fallback
                 prompt = _build_classification_prompt(sender, subject, body)
@@ -399,27 +414,6 @@ def create_classify_node(llm_client):
                 if primary_category != _llm_category:
                     logger.warning(f"↪️ LLM category {_llm_category!r} is not in the category list → "
                                    f"{primary_category} ({_how})")
-                # Bank templates only cover the categories they list (default FINANCE_TRANSACTION). If the
-                # first pass used one and the email turned out to be something else (statement, security
-                # alert, ...), redo it with the generic prompt so template extraction rules don't leak.
-                try:
-                    _pm = get_prompt_manager()
-                    _tpl = _pm.template_for_sender(sender)
-                    _tpl_skips = _tpl is not None and not _pm.template_applies(_tpl, primary_category)
-                except Exception as _e:
-                    logger.debug(f"Bank template scope check skipped: {_e}")
-                    _tpl_skips = False
-                if _tpl_skips:
-                    logger.info(f"🏦 Bank template not applicable to {primary_category}; re-classifying with generic prompt")
-                    response = llm_client.generate(_build_classification_prompt(sender, subject, body, primary_category))
-                    if isinstance(response, str):
-                        if response.strip().startswith("`json"):
-                            response = response.split("`json")[-1].split("`")[0].strip()
-                        elif response.strip().startswith("`"):
-                            response = response.split("`")[1].split("`")[0].strip()
-                    data = response if isinstance(response, dict) else parse_json_response(response)
-                    primary_category, _how = normalize_category(
-                        str(data.get("category") or data.get("primary_category") or "OTHER").strip().upper(), config)
                 _conf = coerce_confidence(data.get("confidence"))
                 confidence = _conf if _conf is not None else 0.5
                 llm_reason = data.get("reason", "")
@@ -432,15 +426,25 @@ def create_classify_node(llm_client):
                 description = ""
                 policy_note = ""
 
-                if primary_category == "FINANCE_TRANSACTION":
+                if primary_category in config.get_generate_categories():
+                    response = llm_client.generate(
+                        _build_classification_prompt(sender, subject, body, primary_category)
+                    )
+                    receipt_data = response if isinstance(response, dict) else parse_json_response(response)
+                    if not isinstance(receipt_data, dict) or not {
+                        "amount", "vendor", "date", "card_last4"
+                    } <= receipt_data.keys():
+                        raise ValueError("Receipt extraction did not return the required receipt fields")
                     try:
-                        amount = float(data.get("amount", 0) or 0)
+                        amount = float(receipt_data.get("amount", 0) or 0)
                     except (ValueError, TypeError):
-                        amount = 0.0
+                        raise ValueError("Receipt extraction returned an invalid amount")
+                    if not math.isfinite(amount) or amount < 0:
+                        raise ValueError("Receipt extraction amount must be finite and nonnegative")
                         
-                    vendor = str(data.get("vendor", "") or "").strip()
-                    date = str(data.get("date", "") or "").strip()
-                    card_last4 = str(data.get("card_last4", "") or "0000").strip()
+                    vendor = str(receipt_data.get("vendor", "") or "").strip()
+                    date = str(receipt_data.get("date", "") or "").strip()
+                    card_last4 = str(receipt_data.get("card_last4", "") or "0000").strip()
 
                     # Intercept and correct masked card sequence placeholders or zeroes
                     if not card_last4 or card_last4 == "0000" or "*" in card_last4 or "x" in card_last4.lower():
@@ -466,7 +470,7 @@ def create_classify_node(llm_client):
 
                 # Promotional mail the LLM mislabelled as a purchase: never GENERATE/auto-read it, keep it
                 # unread so the user can review and correct the category.
-                if primary_category == "FINANCE_TRANSACTION" and action == "GENERATE":
+                if primary_category in config.get_generate_categories() and action == "GENERATE":
                     _promo = promo_reason(msg, subject, body)
                     if _promo:
                         policy_note = f"promo_guard: {_promo}; kept unread for review"
@@ -492,7 +496,7 @@ def create_classify_node(llm_client):
 
                 # Structured pattern-learning triggers (Strict filtering against boilerplate vendors)
                 if _is_learning_enabled() and amount > 0 and vendor and vendor.lower().strip() not in _INVALID_VENDOR_PHRASES:
-                    if primary_category == "FINANCE_TRANSACTION" or action == "GENERATE":
+                    if primary_category in config.get_generate_categories() or action == "GENERATE":
                         logger.info(f"🔮 Bypassing pattern.json creation for {sender} (Forcing pure LLM pipeline).")
                     else:
                         stats = _structured_cache.get_stats()
@@ -547,10 +551,13 @@ def create_classify_node(llm_client):
                 classified.append({
                     "id": msg.get("id", ""), "msg": msg, "has_attachment": False, "is_forwarded": False,
                     "sender": fallback_sender, "subject": fallback_subject,
-                    "importance": "important", "category": "other", "primary_category": "OTHER",
+                    "importance": "important", "category": primary_category.lower(),
+                    "primary_category": primary_category,
                     "subcategory": "", "action": "keep", "vendor": "", "amount": 0, "date": "",
                     "card_last4": "0000", "description": "", "requires_action": True, "priority": "low",
                     "reason": f"error: {e}",
+                    "confidence": confidence, "needs_review": True,
+                    "review_reason": str(e),
                 })
 
         # 🛡️ SAFETY OVERRIDE (see gmail/safety.py): runs after EVERY classification

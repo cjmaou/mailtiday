@@ -26,13 +26,20 @@ def test_encrypted_policy_preserves_yaml_actions(tmp_path, monkeypatch):
     policy = CategoryConfig(str(tmp_path))
     assert policy.get_loaded_from() == str(tmp_path / "categories.enc")
     assert policy.get_default_action("marketing") == "READ"
-    assert policy.get_generate_categories() == ["FINANCE_TRANSACTION"]
+    assert policy.get_generate_categories() == ["FINANCE_EXPENSE"]
     assert policy.get_default_action("RETURNS_REFUNDS") == "KEEP"
     assert policy.get_default_action("ORDER_CONFIRMATION") == "KEEP"
     assert policy.get_forced_action("LIBRARY_ACCOUNT") == "KEEP"
     assert policy.get_default_action("JOB_SEARCH") == "READ"
     assert policy.get_default_action("JOB") == "KEEP"
     assert normalize_category("JOB_SEARCH", policy) == ("JOB_SEARCH", "exact")
+    assert normalize_category("FINANCE_TRANSACTION", policy) == ("FINANCE_EXPENSE", "legacy")
+    assert normalize_category("FINANCE_TRANSACTION_ALERT", policy) == ("FINANCE_ALERT", "legacy")
+    assert normalize_category("FINANCE_BILL_DUE", policy) == ("FINANCE_BILL", "legacy")
+    assert normalize_category("FINANCE_INVESTMENT_ALERT", policy) == ("FINANCE_INVESTMENT", "legacy")
+    assert policy.get_generate_categories() == ["FINANCE_EXPENSE"]
+    assert policy.get_default_action("FINANCE_BILL") == "KEEP"
+    assert policy.get_default_action("FINANCE_ALERT") == "KEEP"
 
 
 def test_bootstrap_uses_yaml_not_python_defaults(tmp_path):
@@ -79,7 +86,7 @@ def test_arbitrary_category_override_controls_all_read_policy(monkeypatch):
     assert policy.get_default_action("MARKETING") == "KEEP"
 
 
-@pytest.mark.parametrize("problem", ["conflict", "unknown", "wrong-action", "wrong-purchase"])
+@pytest.mark.parametrize("problem", ["conflict", "unknown", "wrong-action", "wrong-receipt"])
 def test_invalid_overrides_are_rejected(problem):
     data = deepcopy(yaml.safe_load(SOURCE.read_text()))
     if problem == "conflict":
@@ -89,6 +96,6 @@ def test_invalid_overrides_are_rejected(problem):
     elif problem == "wrong-action":
         data["categories"]["MARKETING"]["default_action"] = "KEEP"
     else:
-        data["overrides"]["purchase_categories"].append("RETURNS_REFUNDS")
+        data["overrides"]["generate_categories"].append("RETURNS_REFUNDS")
     with pytest.raises(ValueError):
         policy_from(data)

@@ -134,7 +134,7 @@ def test_no_rule_falls_through_to_llm():
         ),
         ("Your insurance premium payment is due",
          "Please pay the outstanding premium on your existing policy.",
-         "FINANCE_BILL_DUE", "keep"),
+         "FINANCE_BILL", "keep"),
         ("Action required: renew your insurance policy",
          "Contact us before expiration to maintain your existing coverage.",
          "URGENT_ACTION_REQUIRED", "keep"),

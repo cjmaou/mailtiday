@@ -286,7 +286,7 @@ class TransactionContext:
 
 
 class CategoryValidationHandler:
-    """Only FINANCE_TRANSACTION with generate and amount > 0 qualifies."""
+    """Only YAML-configured receipt categories with generate and amount > 0 qualify."""
 
     def handle(self, context: TransactionContext) -> bool:
         config = get_category_config()
@@ -295,19 +295,16 @@ class CategoryValidationHandler:
         amount = context.item.get("amount", 0)
 
         if (
-            category == "FINANCE_TRANSACTION"
+            category in config.get_generate_categories()
             and action == "generate"
             and amount > 0
         ):
-            purchase_categories = config.get_purchase_categories()
-
-            if category in purchase_categories:
-                logger.info(
-                    "Valid purchase: %s amount=%s",
-                    category,
-                    amount,
-                )
-                return self._process_purchase(context)
+            logger.info(
+                "Valid receipt category: %s amount=%s",
+                category,
+                amount,
+            )
+            return self._process_purchase(context)
 
         context.mark_skip(
             f"Category: {category}, action: {action} "
@@ -635,8 +632,9 @@ class TransactionProcessor:
             context.action,
         )
 
+        config = get_category_config()
         if (
-            context.category == "FINANCE_TRANSACTION"
+            context.category in config.get_generate_categories()
             and context.action == "generate"
         ):
             amount = item.get("amount", 0)

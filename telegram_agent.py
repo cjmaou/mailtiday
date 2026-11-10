@@ -353,7 +353,8 @@ class TelegramAgent:
     # Fallback only: the real list is loaded at runtime from config/categories.yaml via
     # gmail.category_config (see _category_names). Used if that loader fails or returns nothing.
     _QUICK_CATEGORIES = [
-        "FINANCE_TRANSACTION", "FINANCE_STATEMENT", "FINANCE_INVESTMENT_ALERT",
+        "FINANCE_EXPENSE", "FINANCE_BILL", "FINANCE_ALERT", "FINANCE_INCOME",
+        "FINANCE_INVESTMENT", "FINANCE_STATEMENT", "FINANCE_TAX",
         "MARKETING", "SHIPPING_UPDATE", "OTHER",
     ]
     _CALLBACK_LIMIT = 64  # Telegram's callback_data limit, in bytes
@@ -691,7 +692,7 @@ class TelegramAgent:
 
         query.message.text is PLAIN text (formatting and escapes already stripped), so it
         must be re-escaped before being sent back with parse_mode="Markdown" - otherwise any
-        '_' or '*' in a sender/category (e.g. FINANCE_TRANSACTION) makes Telegram reject the
+        '_' or '*' in a sender/category (e.g. FINANCE_EXPENSE) makes Telegram reject the
         edit and the buttons stay on screen. Falls back to plain text, and as a last resort
         just removes the keyboard, so the card always closes."""
         base = (query.message.text or "") if query.message else ""

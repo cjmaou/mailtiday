@@ -117,7 +117,7 @@ class PromptLearner:
         category_key = str(category).strip().upper()
 
         # 🛡️ DEFENSIVE CACHE GUARDRAIL: Do not generate patterns or .enc templates for Generate actions
-        if action_key == "GENERATE" or category_key == "FINANCE_TRANSACTION":
+        if action_key == "GENERATE":
             logger.info(f"🔮 Bypassing pattern/template compilation for {domain} (Forcing pure LLM pipeline for GENERATE actions).")
             return
 
@@ -283,8 +283,8 @@ class PromptLearner:
             return False
         
         # Determine primary category
-        primary_category = max(data["categories"].items(), key=lambda x: x[1])[0] if data["categories"] else "FINANCE_TRANSACTION"
-        primary_action = max(data["actions"].items(), key=lambda x: x[1])[0] if data["actions"] else "GENERATE"
+        primary_category = max(data["categories"].items(), key=lambda x: x[1])[0] if data["categories"] else "OTHER"
+        primary_action = max(data["actions"].items(), key=lambda x: x[1])[0] if data["actions"] else "KEEP"
         
         # Build template
         template = {

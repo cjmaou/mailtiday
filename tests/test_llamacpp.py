@@ -32,7 +32,7 @@ Subject: Your Amazon order #12345
 Body: Thank you for your purchase of $47.99 at Amazon. Your order has been shipped.
 """
     
-    prompt = f"""Classify this email and return ONLY JSON with these fields: category (FINANCE_TRANSACTION/MARKETING/OTHER), action (GENERATE/READ/KEEP), amount (number), vendor (string)
+    prompt = f"""Classify this email and return ONLY JSON with these fields: category (FINANCE_EXPENSE/FINANCE_ALERT/MARKETING/OTHER), action (GENERATE/READ/KEEP), amount (number), vendor (string)
 
 Email:
 {test_email}
