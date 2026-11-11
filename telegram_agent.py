@@ -85,7 +85,7 @@ class TelegramAgent:
             BotCommand("yearly_expenses", "View current year summary"),
             BotCommand("review", "Verify category & fix flagged emails"),
             BotCommand("recent", "Browse last processed emails [n]"),
-            BotCommand("clear_chat", "Delete all messages in this chat"),
+            BotCommand("clear_chat", "Clear bot messages from this chat"),
         ]
         await application.bot.set_my_commands(commands)
 
@@ -239,6 +239,7 @@ class TelegramAgent:
             "🔹 /yearly\\_expenses — View current year summary\n"
             "🔹 /review — Verify category & fix flagged emails\n"
             "🔹 /recent [n] — Browse the last processed emails (any action) and fix a category\n\n"
+            "🔹 /clear\\_chat — Clear bot messages from this chat\n\n"
             "💡 _You can also still type 'check email' naturally if preferred._"
         )
         await self._safe_send_message(update, welcome)
@@ -864,6 +865,7 @@ class TelegramAgent:
             logger.info("🚀 Starting Telegram bot internal lifecycle frameworks...")
             try:
                 await self.application.initialize()
+                await self._setup_telegram_commands(self.application)
                 await self.application.start()
 
                 # Start looking for updates via polling
