@@ -511,7 +511,9 @@ class TelegramAgent:
             return
 
         verified = [(entry, self._verify_category(entry)) for entry in pending]
-        verified.sort(key=lambda pair: self._VERDICT_ORDER[pair[1]["status"]])  # stable
+        # Sort by verdict status priority, then by newest first (timestamp)
+        verified.sort(key=lambda pair: (self._VERDICT_ORDER[pair[1]["status"]], 
+                                       -int(pair[0].get("flagged_at", 0) or 0)))
 
         n_update = sum(1 for _, v in verified if v["status"] == "update")
         n_unverified = sum(1 for _, v in verified if v["status"] == "unverified")

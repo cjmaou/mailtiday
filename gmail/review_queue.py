@@ -269,10 +269,14 @@ class ReviewQueue:
 
     @classmethod
     def list_recent(cls, limit: int = 10) -> List[Dict[str, Any]]:
-        """Newest-first decision log (logged + pending + resolved)."""
+        """Newest-first decision log (logged + pending + resolved), consistently sorted by timestamp,
+        with message_id as secondary key for stable ordering."""
         data = cls._load()
         rows = [{"message_id": k, **v} for k, v in data["items"].items()]
-        rows.sort(key=lambda e: int(e.get("flagged_at", 0) or 0), reverse=True)
+        # Primary: newest first by flagged_at timestamp; Secondary: stable sort by message_id
+        rows.sort(
+            key=lambda e: (-int(e.get("flagged_at", 0) or 0), e.get("message_id", "")),
+        )
         return rows[:limit]
 
     @classmethod
