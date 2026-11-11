@@ -71,6 +71,23 @@ class TelegramAgent:
             filters.TEXT & (~filters.COMMAND), 
             self.handle_natural_text_commands
         ))
+        
+        # Register commands with Telegram so they appear in the UI
+        self.application.post_init = self._setup_telegram_commands
+
+    async def _setup_telegram_commands(self, application):
+        """Register bot commands with Telegram for UI display."""
+        from telegram import BotCommand
+        commands = [
+            BotCommand("start", "Start the bot and show help"),
+            BotCommand("check_email", "Sweep mailbox & process items"),
+            BotCommand("monthly_expenses", "View 3-month expense reports"),
+            BotCommand("yearly_expenses", "View current year summary"),
+            BotCommand("review", "Verify category & fix flagged emails"),
+            BotCommand("recent", "Browse last processed emails [n]"),
+            BotCommand("clear_chat", "Delete all messages in this chat"),
+        ]
+        await application.bot.set_my_commands(commands)
 
     def _is_authorized(self, update: Update) -> bool:
         """Enforce strict user matching using TELEGRAM_USER_ID configuration."""
