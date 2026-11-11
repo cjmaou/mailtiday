@@ -29,6 +29,8 @@ class TelegramAgent:
         self._background_tasks = set()
         # Guards against overlapping /check_email sweeps (concurrent_updates is on)
         self._sweep_running = False
+        # Track message IDs for cleanup
+        self._message_ids = set()
         logger.info("TelegramAgent initialized successfully")
 
     def _setup_application(self):
@@ -61,6 +63,7 @@ class TelegramAgent:
         self.application.add_handler(CommandHandler("yearly_expenses", self.yearly_expenses_command))
         self.application.add_handler(CommandHandler("review", self.review_command))
         self.application.add_handler(CommandHandler("recent", self.recent_command))
+        self.application.add_handler(CommandHandler("clear_chat", self.clear_chat_command))
         self.application.add_handler(CallbackQueryHandler(self.handle_review_callback, pattern=r"^rv\|"))
         
         # Text Command Bindings (handles natural text queries backward-compatibility)
@@ -192,14 +195,16 @@ class TelegramAgent:
     async def _safe_send_message(self, update: Update, text: str, parse_mode: str = "Markdown") -> bool:
         try:
             if update.message:
-                await update.message.reply_text(text, parse_mode=parse_mode)
+                msg = await update.message.reply_text(text, parse_mode=parse_mode)
+                self._message_ids.add(msg.message_id)
                 return True
         except Exception as e:
             logger.error(f"Failed to transmit Telegram message packet: {e}")
             # Fallback execution: Try transmitting as unformatted plain text to preserve system operations
             try:
                 clean_text = self._to_plain_text(text)
-                await update.message.reply_text(clean_text, parse_mode=None)
+                msg = await update.message.reply_text(clean_text, parse_mode=None)
+                self._message_ids.add(msg.message_id)
                 return True
             except Exception as fallback_err:
                 logger.error(f"Telegram critical transport failure: {fallback_err}")
@@ -552,10 +557,11 @@ class TelegramAgent:
                 f"{verdict_line}"
             )
             try:
-                await update.message.reply_text(
+                msg = await update.message.reply_text(
                     text, parse_mode="Markdown",
                     reply_markup=self._review_item_keyboard(message_id, verdict["suggested"]),
                 )
+                self._message_ids.add(msg.message_id)
             except Exception as e:
                 logger.error(f"Failed to send review item {message_id}: {e}")
 
@@ -590,12 +596,46 @@ class TelegramAgent:
                 f"💬 {self._escape_markdown(self._truncate(entry.get('reason', ''), 80))}"
             )
             try:
-                await update.message.reply_text(
+                msg = await update.message.reply_text(
                     text, parse_mode="Markdown",
                     reply_markup=self._review_item_keyboard(entry["message_id"]),
                 )
+                self._message_ids.add(msg.message_id)
             except Exception as e:
                 logger.error(f"Failed to send recent item {entry.get('message_id')}: {e}")
+
+    async def clear_chat_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
+        """Delete all messages sent by the bot in this chat."""
+        if not self._is_authorized(update):
+            return
+
+        if not self._message_ids:
+            await self._safe_send_message(update, "📭 *No messages to clear.* Chat is already clean.")
+            return
+
+        chat_id = update.message.chat_id
+        deleted_count = 0
+        failed_count = 0
+
+        for msg_id in list(self._message_ids):
+            try:
+                await self.application.bot.delete_message(chat_id, msg_id)
+                deleted_count += 1
+            except Exception as e:
+                logger.debug(f"Could not delete message {msg_id}: {e}")
+                failed_count += 1
+
+        self._message_ids.clear()
+
+        if deleted_count > 0:
+            await self._safe_send_message(
+                update,
+                f"🧹 *Cleared {deleted_count} message(s).*" + 
+                (f" ({failed_count} already deleted)" if failed_count > 0 else "")
+            )
+            logger.info(f"📭 Chat cleared: {deleted_count} messages deleted")
+        elif failed_count > 0:
+            await self._safe_send_message(update, "⚠️ *Messages already deleted.* Chat is clean.")
 
     async def handle_review_callback(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
         """Handles taps on the /review inline buttons. callback_data shape:
