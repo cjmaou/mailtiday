@@ -31,7 +31,8 @@ Transaction Description: ALLSTATE INS OF CANADA
 Thank you!"""
 
 
-def main() -> None:
+def build_source_fallback() -> str:
+    """Compile exactly the source fallback, before runtime policy is appended."""
     compiler = runpy.run_path(str(ROOT / "scripts" / "encrypt_category.py"))
     cipher = Fernet(Fernet.generate_key())
     with tempfile.TemporaryDirectory() as temporary:
@@ -43,22 +44,26 @@ def main() -> None:
             cipher, config_dir, ROOT / "secret" / "categories.yaml",
         ):
             raise RuntimeError("Failed to compile category prompt")
-        manager = PromptManager.__new__(PromptManager)
-        manager._fallback_prompt = cipher.decrypt(
+        return cipher.decrypt(
             (config_dir / "fallback.enc").read_bytes()
         ).decode("utf-8")
-        manager._lookup_table = {}
-        with patch("gmail.classify.get_prompt_manager", return_value=manager):
-            for name, category in (
-                ("rbc_purchase_llm_prompt.txt", None),
-                ("rbc_purchase_extraction_prompt.txt", "FINANCE_EXPENSE"),
-            ):
-                prompt = _build_classification_prompt(SENDER, SUBJECT, BODY, category)
-                assert "{{CATEGORIES}}" not in prompt
-                assert prompt.endswith("<|im_start|>assistant\n")
-                output = ROOT / "testcase" / name
-                output.write_text(prompt, encoding="utf-8")
-                print(f"Saved {output}")
+
+
+def main() -> None:
+    manager = PromptManager.__new__(PromptManager)
+    manager._fallback_prompt = build_source_fallback()
+    manager._lookup_table = {}
+    with patch("gmail.classify.get_prompt_manager", return_value=manager):
+        for name, category in (
+            ("rbc_purchase_llm_prompt.txt", None),
+            ("rbc_purchase_extraction_prompt.txt", "FINANCE_EXPENSE"),
+        ):
+            prompt = _build_classification_prompt(SENDER, SUBJECT, BODY, category)
+            assert "{{CATEGORIES}}" not in prompt
+            assert prompt.endswith("<|im_start|>assistant\n")
+            output = ROOT / "testcase" / name
+            output.write_text(prompt, encoding="utf-8")
+            print(f"Saved {output}")
 
 
 if __name__ == "__main__":

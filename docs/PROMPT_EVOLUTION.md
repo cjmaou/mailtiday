@@ -1,5 +1,29 @@
 # Prompt Evolution Documentation
 
+## Configuration-only category maintenance
+
+Normal category updates change `secret/categories.yaml` and its rebuilt encrypted
+outputs, not Python. This includes category names/descriptions, existing actions,
+receipt eligibility/types already supported by the generator, aliases, ordered
+`category_keyword_rules`, and optional `classification_guidance`.
+All normalization catalogs and aliases are YAML-backed; removing a name from YAML
+does not leave it active in a Python fallback. Telegram reports configuration
+failures instead of inventing a stale picker catalog.
+
+The additions to CategoryConfig and the encryption script introduced generic YAML
+field support once. No further code changes are needed to edit those fields.
+New execution actions or receipt formats remain separate implementation features.
+Category overrides, aliases and legacy mappings must reference existing categories.
+
+Regression tests add arbitrary READ, KEEP and GENERATE categories solely through
+temporary YAML, rebuild with an ephemeral key, load categories.enc, and verify
+normalization, composed prompts, classifier action/call counts and Telegram buttons.
+They also verify removed categories stay removed and malformed policy is rejected:
+
+```bash
+.venv/bin/python -m pytest tests/test_prompt_single_source.py tests/test_category_policy.py tests/test_telegram_category_picker.py -q
+```
+
 ## Two-stage classification and receipt extraction
 
 The first LLM call always uses the general category prompt and returns only
@@ -40,8 +64,9 @@ configuration, and fails explicitly if the library model cannot be loaded.
 
 The RBC regression was reproduced with the real library client: the model described
 a completed payment but chose FINANCE_BILL. The prompt now uses one set of YAML
-definitions instead of repeating competing rules and worked examples, and asks for
-the evidence before the category. FINANCE_EXPENSE covers completed payments
+definitions instead of repeating competing rules throughout the template.
+Classification now selects the category before generating its explanation.
+FINANCE_EXPENSE covers completed payments
 regardless of merchant industry; FINANCE_BILL requires an outstanding payment.
 Cancellation/coverage-loss notices take priority over ordinary bills.
 
@@ -85,6 +110,33 @@ matches, including suggestions that say "strong match" or include salary, benefi
 and apply links. JOB / KEEP remains for direct offers, interviews and correspondence
 from people/recruiters/employers. Classification is based on the email's stated
 nature, not a hardcoded sender/domain.
+
+The supplied Indeed match was reproduced as JOB with the configured llama.cpp
+library client: it called the suggested vacancy a "job offer". YAML now makes
+the evidence explicit: a platform advertising another company's vacancy with
+apply/view links is job discovery; actual employer/recruiter contact, application
+responses and interview invitations are hiring correspondence. A real interview
+relayed by Indeed remains JOB. WORK_NOTIFICATION requires an existing workplace.
+
+Optional top-level `classification_guidance` text in the YAML is compiled once
+after the category catalog. It provides classification-only contrast examples,
+without receipt values or Python sender overrides. Output selects `category`
+before explaining it in `reason`, avoiding the observed tendency to explain a
+generic opportunity as an offer before selecting its category. Requests for a
+reply or interview availability alone do not establish urgency.
+
+Test cases are in [job_classification_cases.json](../testcase/job_classification_cases.json).
+Run the four job-only live checks with:
+
+```bash
+.venv/bin/python -m testcase.check_two_stage_local --jobs-only
+```
+
+The full command also checks RBC receipt fields and the previous non-job controls.
+All nine fixtures passed through the configured Qwen 2.5 1.5B Q4_K_M library
+client at 16384 context. Rebuild prompt_template, categories and fallback, then
+restart to load this policy. Learned user rules still take precedence over the
+LLM; an older JOB rule must be corrected separately if logs show a user-rule hit.
 
 ## Local completion boundaries
 

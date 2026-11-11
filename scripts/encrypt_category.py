@@ -431,6 +431,12 @@ def encrypt_fallback_prompt(cipher, config_dir: Path, categories_yaml_path: Path
             dynamic_categories_block += f"{desc.strip()}\n\n"
             counter += 1
 
+        guidance = raw_data.get("classification_guidance", "")
+        if not isinstance(guidance, str):
+            raise ValueError("classification_guidance must be text")
+        if guidance.strip():
+            dynamic_categories_block += "\n## CLASSIFICATION GUIDANCE\n\n" + guidance.strip() + "\n"
+
         # 3. Read prompt template
         prompt_text = read_prompt_template(cipher, config_dir)
 

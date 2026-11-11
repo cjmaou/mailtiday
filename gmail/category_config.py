@@ -66,6 +66,8 @@ class CategoryConfig:
         """Reject contradictory or dangling policy instead of silently picking an action."""
         if not isinstance(self.config, dict):
             raise ValueError("Category policy must be a mapping")
+        if not isinstance(self.config.get("classification_guidance", ""), str):
+            raise ValueError("classification_guidance must be text")
         categories = self.get_categories()
         if not isinstance(categories, dict) or not categories:
             raise ValueError("Category configuration must contain a non-empty categories mapping")
@@ -110,6 +112,19 @@ class CategoryConfig:
                 if (not isinstance(source, str) or source != source.strip().upper()
                         or not isinstance(target, str) or target not in categories):
                     raise ValueError(f"{field} contains an invalid mapping: {source!r} -> {target!r}")
+        rules = self.get_category_keyword_rules()
+        if not isinstance(rules, list):
+            raise ValueError("category_keyword_rules must be a list")
+        for rule in rules:
+            if not isinstance(rule, dict) or not isinstance(rule.get("category"), str) \
+                    or rule["category"] not in categories:
+                raise ValueError("category_keyword_rules must target configured categories")
+            keywords = rule.get("keywords")
+            if not isinstance(keywords, list) or not keywords or any(
+                not isinstance(word, str) or not word or word != word.strip().upper()
+                for word in keywords
+            ):
+                raise ValueError("category_keyword_rules requires nonempty uppercase keywords")
 
     def get_loaded_from(self) -> str:
         return self._loaded_from or "unknown"
@@ -176,6 +191,9 @@ class CategoryConfig:
 
     def get_category_aliases(self) -> Dict[str, str]:
         return self.config.get("category_aliases", {})
+
+    def get_category_keyword_rules(self) -> List[dict]:
+        return self.config.get("category_keyword_rules", [])
 
     def get_categories_with_action(self, action: str) -> List[str]:
         return [name for name in self.get_categories() if self.get_default_action(name) == action]

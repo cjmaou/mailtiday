@@ -1,0 +1,37 @@
+[
+  {
+    "sender": "Indeed <donotreply@match.indeed.com>",
+    "subject": "Integrations Consultant at Origami Risk LLC",
+    "body": "Your extensive experience in API management and integration could be a strong match for this Integrations Consultant role at Origami Risk LLC. If you're interested in leveraging your skills in a new environment, you can apply now or view the job description for more details.\n\n## [Integrations Consultant]\nOrigami Risk LLC · Remote\n$92,000 - $115,000 a year\n\n[View job]\n[This is a bad match]",
+    "category": "JOB_SEARCH",
+    "action": "read"
+  },
+  {
+    "sender": "LinkedIn Jobs <jobs-noreply@linkedin.com>",
+    "subject": "New jobs match your experience",
+    "body": "Your profile is a strong match for API Integration Consultant at Example Consulting. Salary: $95,000 - $120,000. View job or apply now. Manage your job alerts.",
+    "category": "JOB_SEARCH",
+    "action": "read"
+  },
+  {
+    "sender": "Alex Recruiter <alex@hiring.example>",
+    "subject": "Interview invitation: Integrations Consultant",
+    "body": "Thank you for applying for the Integrations Consultant position. Our hiring manager would like to interview you. Please reply with your availability for a 30-minute interview this week.",
+    "category": "JOB",
+    "action": "keep"
+  },
+  {
+    "sender": "Indeed <donotreply@indeed.com>",
+    "subject": "Interview invitation from Example Consulting",
+    "body": "Example Consulting has reviewed your application and invited you to an interview for Integrations Consultant. Please confirm your availability for the interview on November 16. This invitation was sent by the hiring team through Indeed.",
+    "category": "JOB",
+    "action": "keep"
+  },
+  {
+    "sender": "\"Indeed\" <donotreply@match.indeed.com>",
+    "subject": "Integrations Consultant at Origami Risk LLC",
+    "body": "Hi David,\n\nYour extensive experience in API management and integration could be a strong match for this Integrations Consultant role at Origami Risk LLC. If you're interested in leveraging your skills in a new environment, you can apply now or view the job description for more details.\n\n## [Integrations Consultant]\nOrigami Risk LLC · Remote$92,000 - $115,000 a year\n\n[View job]\n[This is a bad match]\n### Job details\n![Matches your profile]\n### Benefits\nHealth insuranceDental insurancePaid time offVision insurance401(k) matching+ 10 more\n\n### Job description preview\nOverview: An Integrations Consultant is a Technical Consultant specializing in data integrations. The person in this role is responsible for working with the client and Origami implementation team to design, build, configure, and test data exchanges between the Origami platform, clients, and third-party systems that best fit the client's needs. Starting base pay for this role is between $92...\n\n[Learn more]",
+    "category": "JOB_SEARCH",
+    "action": "read"
+  }
+]

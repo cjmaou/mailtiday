@@ -28,8 +28,27 @@ $ .venv/bin/python scripts/rotatekeyring.py --dump prompt_template.enc
 ---------------------------------------------------------------------------------------
 TASK: update category then rebuild resource bundle 
 ---------------------------------------------------------------------------------------
-$ .venv/bin/python scripts/encrypt_category.py --config secret/categories.yaml --only prompt_template --only categories --only fallback
+Category-maintenance contract: edit secret/categories.yaml, not Python code.
+Category names, descriptions, default actions, requires_action, receipt eligibility,
+aliases, normalization keyword rules and classification_guidance belong to YAML.
+The loader/compiler are generic infrastructure, not places for category exceptions.
+Telegram loads the same policy; loading errors are reported instead of using a
+hardcoded category list. Removing/renaming a category also requires updating its
+YAML aliases, mappings and overrides; invalid references are rejected.
 
+For normal additions, removals, renames or prompt/rule tuning, do not modify
+gmail/category_config.py, gmail/category_normalizer.py, scripts/encrypt_category.py,
+gmail/classify.py or telegram_agent.py. A genuinely new execution capability
+(new action or receipt format) is a separate software feature, not category tuning.
+
+$ .venv/bin/python scripts/encrypt_category.py --config secret/categories.yaml --only prompt_template --only categories --only fallback
+Restart the agent after rebuilding. Existing learned user rules still take
+precedence; use YAML force_read/force_keep overrides or correct those rules when
+an action change must override previously learned behavior.
+
+Configuration-only contract tests (new READ, KEEP and GENERATE categories pass
+through encryption, prompt composition, classification and the Telegram picker):
+$ .venv/bin/python -m pytest tests/test_prompt_single_source.py tests/test_category_policy.py tests/test_telegram_category_picker.py -q
 
 ---------------------------------------------------------------------------------------
 $ python -m utils.secrets_vault show
@@ -57,7 +76,7 @@ $ python scripts/license_tool.py issue --email nych.mao@gmail.com --months 24
 
 
 summary: prompts are composed at build time from secret/categories.yaml and the prompt template. scripts/encrypt_category.py now rebuilds every encrypted file in one run (prompt_template.enc from secret/prompt_template.txt or config/prompt_template.txt, categories.enc, fallback.enc, bank templates, lookup.enc); if no plaintext template exists it keeps the existing prompt_template.enc. Use --only <target> (repeatable) to rebuild a subset; add new files by appending a Target to TARGETS (or make_text_target() for plain files).
-step 1: update config/categories.yaml
+step 1: update secret/categories.yaml
 ## scripts/, not script/
 step 2: python scripts/init_config.py 
 step 3. python main.py

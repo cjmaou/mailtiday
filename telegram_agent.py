@@ -350,13 +350,6 @@ class TelegramAgent:
                     pass
 
     # ─── REVIEW / CORRECTION WORKFLOW ───────────────────────────────────────
-    # Fallback only: the real list is loaded at runtime from config/categories.yaml via
-    # gmail.category_config (see _category_names). Used if that loader fails or returns nothing.
-    _QUICK_CATEGORIES = [
-        "FINANCE_EXPENSE", "FINANCE_BILL", "FINANCE_ALERT", "FINANCE_INCOME",
-        "FINANCE_INVESTMENT", "FINANCE_STATEMENT", "FINANCE_TAX",
-        "MARKETING", "SHIPPING_UPDATE", "OTHER",
-    ]
     _CALLBACK_LIMIT = 64  # Telegram's callback_data limit, in bytes
 
     def _review_item_keyboard(self, message_id: str, suggested: str = None) -> InlineKeyboardMarkup:
@@ -372,16 +365,16 @@ class TelegramAgent:
         return InlineKeyboardMarkup(buttons)
 
     def _category_names(self) -> list:
-        """All category names, sorted, from the project's category loader (config/categories.yaml).
-        Falls back to the short built-in list if loading fails or yields nothing."""
+        """All names from the loaded policy; never offer a stale Python catalog."""
         try:
             from gmail.category_config import get_category_config
             names = sorted(str(n) for n in get_category_config().get_categories())
-            if names:
-                return names
-        except Exception as e:
-            logger.warning(f"Could not load categories for review picker, using quick list: {e}")
-        return sorted(self._QUICK_CATEGORIES)
+            if not names:
+                raise ValueError("Category policy contains no categories")
+            return names
+        except Exception:
+            logger.exception("Could not load category policy for review picker")
+            raise
 
     @staticmethod
     def _group_categories(names: list) -> list:
@@ -621,6 +614,16 @@ class TelegramAgent:
         parts = query.data.split("|")
         action = parts[1] if len(parts) > 1 else ""
         message_id = parts[2] if len(parts) > 2 else ""
+
+        if action in ("wrong", "grp", "cat"):
+            try:
+                self._category_names()
+            except Exception:
+                await query.answer(
+                    "Category policy could not be loaded. Check the configuration and try again.",
+                    show_alert=True,
+                )
+                return
 
         if action == "confirm":
             try:

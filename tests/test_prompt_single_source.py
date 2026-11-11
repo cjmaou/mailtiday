@@ -3,7 +3,9 @@ from __future__ import annotations
 import importlib.util
 import shutil
 import sys
+from email.message import Message
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 import yaml
@@ -225,10 +227,116 @@ def test_job_board_matches_are_distinct_from_direct_job_correspondence(enc_mod, 
     prompt = cipher.decrypt((ctx.config_dir / "fallback.enc").read_bytes()).decode()
     assert "JOB_SEARCH" in prompt
     assert "strong match" in prompt
-    assert "not direct job offers or scheduled interviews" in prompt
-    assert "Direct job offers, interview schedules" in prompt
-    assert "not WORK_NOTIFICATION" in prompt
-    assert "Any interview invitation or request to provide interview availability" in prompt
+    assert "a platform recommends an advertised opening at ANOTHER" in prompt
+    assert "Interview invitations, interview scheduling" in prompt
+    assert "existing workplace relationship" in prompt
+    assert "Interview invitations relayed by Indeed" in prompt or "interview invitations relayed by Indeed" in prompt
+    guidance = yaml.safe_load(ctx.categories_yaml_path.read_text())["classification_guidance"]
+    assert prompt.count(guidance.strip()) == 1
+
+
+def test_optional_classification_guidance_is_yaml_driven(enc_mod, workspace):
+    _, ctx, cipher = workspace
+    data = yaml.safe_load(ctx.categories_yaml_path.read_text())
+    data["classification_guidance"] = "Custom guidance from the author's YAML policy."
+    ctx.categories_yaml_path.write_text(yaml.safe_dump(data))
+    _build_all(enc_mod, cipher, ctx, only=["prompt_template", "categories", "fallback"])
+    prompt = cipher.decrypt((ctx.config_dir / "fallback.enc").read_bytes()).decode()
+    assert prompt.count(data["classification_guidance"]) == 1
+    del data["classification_guidance"]
+    ctx.categories_yaml_path.write_text(yaml.safe_dump(data))
+    _build_all(enc_mod, cipher, ctx, only=["categories", "fallback"])
+    prompt = cipher.decrypt((ctx.config_dir / "fallback.enc").read_bytes()).decode()
+    assert "Custom guidance" not in prompt
+
+
+@pytest.mark.parametrize("action", ["READ", "KEEP", "GENERATE"])
+def test_yaml_only_category_update_reaches_prompt_classifier_and_picker(
+    enc_mod, workspace, monkeypatch, action,
+):
+    import gmail.classify as classify
+    from gmail.category_config import CategoryConfig
+    from gmail.category_normalizer import normalize_category
+    from telegram_agent import TelegramAgent
+
+    tmp, ctx, _ = workspace
+    key = Fernet.generate_key()
+    cipher = Fernet(key)
+    category = {
+        "description": "A newly configured event notification.",
+        "default_action": action, "requires_action": action == "KEEP",
+        "is_purchase": action == "GENERATE",
+    }
+    if action == "GENERATE":
+        category["receipt_type"] = "PURCHASE"
+    data = {
+        "categories": {
+            "OTHER": {"description": "Unrecognized.", "default_action": "KEEP",
+                      "requires_action": True, "is_purchase": False},
+            "NEW_CATEGORY": category,
+        },
+        "classification_guidance": "Use NEW_CATEGORY for this newly configured event.",
+        "category_aliases": {"EVENT_NOTICE": "NEW_CATEGORY"},
+        "overrides": {
+            "generate_categories": ["NEW_CATEGORY"] if action == "GENERATE" else [],
+            "force_read": ["NEW_CATEGORY"] if action == "READ" else [],
+        },
+    }
+    ctx.categories_yaml_path.write_text(yaml.safe_dump(data))
+    shutil.copy(ROOT / "secret" / "prompt_template.txt", tmp / "secret" / "prompt_template.txt")
+    _build_all(enc_mod, cipher, ctx, only=["prompt_template", "categories", "fallback"])
+    monkeypatch.setattr("utils.secrets_vault.get_secret", lambda _: key.decode())
+    config = CategoryConfig(str(ctx.config_dir))
+    assert config.get_loaded_from() == str(ctx.config_dir / "categories.enc")
+    assert normalize_category("EVENT_NOTICE", config) == ("NEW_CATEGORY", "alias")
+    manager = PromptManager.__new__(PromptManager)
+    manager.config_dir = ctx.config_dir
+    manager._categories = config.config
+    manager._lookup_table = {}
+    manager._bank_prompt_cache = {}
+    manager._fallback_prompt = cipher.decrypt((ctx.config_dir / "fallback.enc").read_bytes()).decode()
+    assert data["classification_guidance"] in manager._fallback_prompt
+    assert category["description"] in manager._fallback_prompt
+    monkeypatch.setattr(classify, "get_category_config", lambda: config)
+    monkeypatch.setattr("gmail.category_config.get_category_config", lambda: config)
+    monkeypatch.setattr(classify, "get_prompt_manager", lambda: manager)
+    monkeypatch.setattr(classify, "check_user_rules", lambda *a, **kw: None)
+    monkeypatch.setattr(classify, "_structured_cache", SimpleNamespace(
+        get=lambda *a: (None, None), get_stats=lambda: {},
+    ))
+    monkeypatch.setattr(classify, "get_prompt_learner", lambda: SimpleNamespace(
+        learn_from_email=lambda **kw: None, get_stats=lambda: {},
+    ))
+    monkeypatch.setenv("GMAIL_SELF_LEARN", "false")
+    calls = []
+
+    def generate(prompt):
+        calls.append(prompt)
+        if len(calls) == 1:
+            return {"category": "EVENT_NOTICE", "confidence": 1.0, "reason": "Configured event"}
+        return {"amount": 25.0, "vendor": "Example Store", "date": "2026-11-10", "card_last4": "1234"}
+
+    msg = Message()
+    msg["id"], msg["From"], msg["Subject"] = "config-only", "sender@example.com", "Event notice"
+    msg.set_payload("A purchase of $25.00 at Example Store on November 10, 2026. Card ending in 1234.")
+    item, = classify.create_classify_node(SimpleNamespace(generate=generate))({
+        "raw_messages": [msg],
+    })["classified"]
+    assert item["primary_category"] == "NEW_CATEGORY"
+    assert item["action"] == action.lower()
+    assert len(calls) == (2 if action == "GENERATE" else 1)
+    agent = TelegramAgent.__new__(TelegramAgent)
+    assert agent._category_names() == ["NEW_CATEGORY", "OTHER"]
+    keyboard = agent._category_choice_keyboard("config-only")
+    assert any(button.text == "NEW_CATEGORY" for row in keyboard.inline_keyboard for button in row)
+
+
+def test_invalid_classification_guidance_is_rejected(enc_mod, workspace):
+    _, ctx, cipher = workspace
+    data = yaml.safe_load(ctx.categories_yaml_path.read_text())
+    data["classification_guidance"] = ["Not text"]
+    ctx.categories_yaml_path.write_text(yaml.safe_dump(data))
+    assert not enc_mod.encrypt_categories_yaml(cipher, ctx.config_dir, ctx.categories_yaml_path)
 
 
 def test_insurance_cancellation_guidance_is_in_compiled_category_prompt(enc_mod, workspace):

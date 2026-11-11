@@ -145,11 +145,25 @@ def test_legacy_name_callback_still_works(monkeypatch):
     assert calls == [("m1", "FINANCE_STATEMENT")]
 
 
-def test_loader_failure_falls_back_to_quick_list(monkeypatch):
+def test_loader_failure_never_offers_a_stale_python_catalog(monkeypatch):
     agent = make_agent(monkeypatch, cats=None)
-    assert agent._category_names() == sorted(TelegramAgent._QUICK_CATEGORIES)
-    kb = agent._category_choice_keyboard("m1")
-    assert datas(kb)
+    with pytest.raises(RuntimeError, match="loader down"):
+        agent._category_choice_keyboard("m1")
+
+
+def test_empty_policy_never_offers_a_stale_python_catalog(monkeypatch):
+    agent = make_agent(monkeypatch, cats=[])
+    with pytest.raises(ValueError, match="no categories"):
+        agent._category_choice_keyboard("m1")
+
+
+@pytest.mark.parametrize("action", ["wrong", "grp", "cat"])
+def test_policy_failure_is_reported_to_user_without_saving(monkeypatch, action):
+    agent = make_agent(monkeypatch, cats=None)
+    query, calls = run(agent, f"rv|{action}|m1|0", monkeypatch)
+    assert not calls
+    assert query.markup is None
+    assert any("policy could not be loaded" in answer for answer in query.answers if answer)
 
 
 def test_no_dashboard_links(monkeypatch):

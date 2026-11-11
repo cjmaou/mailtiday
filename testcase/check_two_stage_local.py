@@ -1,35 +1,88 @@
 """Verify RBC purchase and non-purchase controls with the agent's llama.cpp client."""
 from __future__ import annotations
 
+import argparse
+import hashlib
+import json
 import tempfile
+from datetime import datetime
 from email.message import Message
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from testcase.generate_prompt_examples import BODY, ROOT, SENDER, SUBJECT, main as generate_examples
+import yaml
+
+from testcase.generate_prompt_examples import BODY, ROOT, SENDER, SUBJECT, build_source_fallback
 import gmail.classify as classify
 from gmail.category_config import CategoryConfig
 from gmail.prompt_manager import PromptManager
 from gmail.settings import Settings
 from llm.local_llama_client import LocalLLamaClient
 from utils.env_loader import load_project_env
+from utils.secrets_vault import get_secret
+
+
+def validate_deployed_sources(decrypted: dict[str, str], source_fallback: str) -> None:
+    """Reject stale deployment artifacts rather than passing source-only tests."""
+    expected = {
+        "categories.enc": (ROOT / "secret" / "categories.yaml").read_text(),
+        "prompt_template.enc": (ROOT / "secret" / "prompt_template.txt").read_text(),
+        "fallback.enc": source_fallback,
+    }
+    stale = [
+        name for name, source in expected.items()
+        if (yaml.safe_load(decrypted[name]) != yaml.safe_load(source)
+            if name == "categories.enc" else decrypted[name] != source)
+    ]
+    if stale:
+        raise RuntimeError(
+            f"Stale deployed files: {', '.join(stale)}. Rebuild prompt_template, categories "
+            "and fallback with scripts/encrypt_category.py, then restart the agent."
+        )
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--jobs-only", action="store_true", help="Run job matching/interview controls only")
+    parser.add_argument(
+        "--deployed", action="store_true",
+        help="Test actual config/*.enc with the vault key instead of freshly compiled authoring sources",
+    )
+    args = parser.parse_args()
     load_project_env()
-    generate_examples()
+    source_fallback = build_source_fallback()
+    if args.deployed:
+        config_dir = ROOT / "config"
+        key = get_secret("ENCRYPTION_KEY")
+        if not key:
+            raise RuntimeError("The vault encryption key is required to verify deployed prompts")
+        from cryptography.fernet import Fernet
+
+        cipher = Fernet(key.encode())
+        decrypted = {}
+        for name in ("categories.enc", "fallback.enc", "prompt_template.enc"):
+            path = config_dir / name
+            decrypted[name] = cipher.decrypt(path.read_bytes()).decode()
+            print(f"Deployed file: {path} (modified "
+                  f"{datetime.fromtimestamp(path.stat().st_mtime).isoformat()})", flush=True)
+        validate_deployed_sources(decrypted, source_fallback)
+        manager = PromptManager(str(config_dir), encryption_key=key.encode())
+        deployed_policy = yaml.safe_load(decrypted["categories.enc"])
+    else:
+        manager = PromptManager.__new__(PromptManager)
+        manager._lookup_table = {}
+        manager._bank_prompt_cache = {}
+        manager._fallback_prompt = source_fallback
+    fallback = manager.get_fallback_prompt()
+    if not fallback:
+        raise RuntimeError("No fallback prompt was loaded")
+    print(f"Prompt mode: {'DEPLOYED ENCRYPTED FILES' if args.deployed else 'AUTHORING SOURCES'}; "
+          f"loaded fallback SHA256: {hashlib.sha256(fallback.encode()).hexdigest()}", flush=True)
     client = LocalLLamaClient(Settings())
     if not client.is_available():
         raise RuntimeError("The configured llama.cpp model could not be loaded")
     print(f"Library client: {client.get_stats()}", flush=True)
-    manager = PromptManager.__new__(PromptManager)
-    manager._lookup_table = {}
-    manager._bank_prompt_cache = {}
-    prompt = (ROOT / "testcase" / "rbc_purchase_llm_prompt.txt").read_text()
-    manager._fallback_prompt = prompt.split("<|im_start|>system\n", 1)[1].split(
-        "\nYou must respond with a single, valid JSON object", 1,
-    )[0]
     calls = []
 
     def generate(prompt: str) -> str:
@@ -53,11 +106,20 @@ def main() -> None:
          "A registered letter of cancellation has been sent because payment has not "
          "been received. Contact our team immediately to avoid a lapse in coverage."),
     )
-    for sender, subject, body in (
+    job_cases = json.loads((ROOT / "testcase" / "job_classification_cases.json").read_text())
+    job_controls = tuple(
+        (case["category"], case["action"], case["sender"], case["subject"], case["body"])
+        for case in job_cases
+    )
+    controls = job_controls if args.jobs_only else controls + job_controls
+    initial_emails = () if args.jobs_only else (
         (SENDER, SUBJECT, BODY),
         ("notifications@calgarylibrary.ca", "Library renewals notice - do not reply",
          "The following items have been successfully renewed. Please note their new "
          "due dates: November 30, 2026."),
+    )
+    for sender, subject, body in (
+        *initial_emails,
         *((sender, subject, body) for _, _, sender, subject, body in controls),
     ):
         msg = Message()
@@ -66,9 +128,16 @@ def main() -> None:
         messages.append(msg)
 
     with tempfile.TemporaryDirectory() as temporary:
-        config = CategoryConfig(temporary)
-        manager._categories = config.config
-        manager.config_dir = Path(temporary)
+        if args.deployed:
+            config = CategoryConfig.__new__(CategoryConfig)
+            config.config_dir = ROOT / "config"
+            config.config = deployed_policy
+            config._loaded_from = str(config.config_dir / "categories.enc")
+            config.validate()
+        else:
+            config = CategoryConfig(temporary)
+            manager._categories = config.config
+            manager.config_dir = Path(temporary)
         with patch.object(classify, "get_prompt_manager", return_value=manager), \
              patch.object(classify, "get_category_config", return_value=config), \
              patch("gmail.category_config.get_category_config", return_value=config), \
@@ -84,6 +153,13 @@ def main() -> None:
                 SimpleNamespace(generate=generate),
             )({"raw_messages": messages})["classified"]
         assert len(results) == len(messages), results
+        if args.jobs_only:
+            for result, (category, action, *_email) in zip(results, controls):
+                assert (result["primary_category"], result["action"]) == (category, action), result
+                assert result["amount"] == 0 and result["vendor"] == result["date"] == "", result
+            assert len(calls) == len(messages), len(calls)
+            print("PASS: platform matches use JOB_SEARCH / READ; direct and platform interviews use JOB / KEEP.")
+            return
         expense, library, *other_results = results
         actual = tuple(expense[k] for k in (
             "primary_category", "action", "amount", "vendor", "date", "card_last4",
@@ -100,7 +176,7 @@ def main() -> None:
             assert result["amount"] == 0 and result["vendor"] == result["date"] == "", result
         assert len(calls) == len(messages) + 1, len(calls)
         print("PASS: RBC uses two calls with exact receipt data; library, unpaid bill, "
-              "Co-op promotion and insurance cancellation each use one call with correct actions.")
+              "Co-op promotion, insurance cancellation and job controls use correct actions.")
 
 
 if __name__ == "__main__":

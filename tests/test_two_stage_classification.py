@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 from email.message import Message
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -42,7 +43,7 @@ def environment(tmp_path, monkeypatch):
     return config
 
 
-def run_email(responses):
+def run_email(responses, *, email_case=None):
     calls = []
     iterator = iter(responses)
 
@@ -59,10 +60,30 @@ def run_email(responses):
         "on November 09, 2026 towards ALLSTATE INS OF CANADA.\n"
         "Account: ************0698"
     )
+    if email_case is not None:
+        message.replace_header("From", email_case["sender"])
+        message.replace_header("Subject", email_case["subject"])
+        message.set_payload(email_case["body"])
     result = classify.create_classify_node(SimpleNamespace(generate=generate))({
         "raw_messages": [message],
     })
     return result["classified"][0], calls
+
+
+@pytest.mark.parametrize("case", json.loads(
+    (Path(__file__).resolve().parents[1] / "testcase" / "job_classification_cases.json").read_text()
+), ids=["indeed-match", "linkedin-match", "recruiter-interview", "platform-interview", "quoted-indeed-full-body"])
+def test_job_category_action_uses_yaml_without_receipt_extraction(environment, case):
+    result, calls = run_email([
+        {"category": case["category"], "confidence": 0.95, "reason": "Current hiring stage"},
+    ], email_case=case)
+    assert len(calls) == 1
+    assert case["sender"] in calls[0]
+    assert result["primary_category"] == case["category"]
+    assert result["action"] == case["action"]
+    assert result["amount"] == 0
+    assert result["vendor"] == result["date"] == ""
+    assert result["card_last4"] == "0000"
 
 
 def test_expense_classifies_then_extracts_without_changing_classification(environment):

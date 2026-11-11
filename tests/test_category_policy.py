@@ -47,6 +47,49 @@ def test_bootstrap_uses_yaml_not_python_defaults(tmp_path):
     assert policy.config == yaml.safe_load(SOURCE.read_text())
 
 
+def test_normalizer_uses_only_current_yaml_catalog():
+    policy = policy_from({
+        "categories": {
+            "OTHER": {"default_action": "KEEP", "requires_action": True, "is_purchase": False},
+            "CUSTOM_EVENT": {"default_action": "READ", "requires_action": False, "is_purchase": False},
+        },
+        "category_aliases": {"EVENT_NOTICE": "CUSTOM_EVENT"},
+        "category_keyword_rules": [{"category": "CUSTOM_EVENT", "keywords": ["CALENDAR"]}],
+    })
+    assert normalize_category("Custom Event", policy) == ("CUSTOM_EVENT", "exact")
+    assert normalize_category("Event Notice", policy) == ("CUSTOM_EVENT", "alias")
+    assert normalize_category("Calendar Reminder", policy) == ("CUSTOM_EVENT", "keyword")
+    for removed_name in ("JOB", "MARKETING", "SHIPPING_UPDATE", "DELIVERY"):
+        assert normalize_category(removed_name, policy) == ("OTHER", "fallback")
+    policy.config["category_aliases"]["EVENT_NOTICE"] = "OTHER"
+    assert normalize_category("Event Notice", policy) == ("OTHER", "alias")
+
+
+@pytest.mark.parametrize("raw,expected,how", [
+    ("Security", "ACCOUNT_SECURITY", "alias"),
+    ("Delivery", "SHIPPING_UPDATE", "alias"),
+    ("Medical Notice", "HEALTHCARE", "keyword"),
+    ("Career Reminder", "JOB", "keyword"),
+    ("PERSNAL", "PERSONAL", "fuzzy"),
+])
+def test_migrated_yaml_normalization_preserves_existing_behavior(raw, expected, how):
+    policy = policy_from(yaml.safe_load(SOURCE.read_text()))
+    assert normalize_category(raw, policy) == (expected, how)
+
+
+@pytest.mark.parametrize("rules", [
+    {}, [{"category": "MISSING", "keywords": ["EVENT"]}],
+    [{"category": ["OTHER"], "keywords": ["EVENT"]}],
+    [{"category": "OTHER", "keywords": []}],
+    [{"category": "OTHER", "keywords": ["lowercase"]}],
+])
+def test_invalid_yaml_normalization_rules_are_rejected(rules):
+    data = yaml.safe_load(SOURCE.read_text())
+    data["category_keyword_rules"] = rules
+    with pytest.raises(ValueError, match="category_keyword_rules"):
+        policy_from(data)
+
+
 def test_invalid_encrypted_policy_is_not_replaced_by_defaults(tmp_path, monkeypatch):
     key = Fernet.generate_key()
     monkeypatch.setenv("ENCRYPTION_KEY", key.decode())
