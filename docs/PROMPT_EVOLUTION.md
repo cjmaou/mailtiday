@@ -126,17 +126,50 @@ generic opportunity as an offer before selecting its category. Requests for a
 reply or interview availability alone do not establish urgency.
 
 Test cases are in [job_classification_cases.json](../testcase/job_classification_cases.json).
-Run the four job-only live checks with:
+Run the five job-only live checks, including the quoted Indeed sender and supplied
+longer body, with:
 
 ```bash
 .venv/bin/python -m testcase.check_two_stage_local --jobs-only
 ```
 
+The source checker now uses the raw compiled fallback, so runtime evidence guidance
+is appended exactly once, as in production. Previously it reconstructed an already
+composed prompt and appended that guidance twice; those earlier live results were
+not runtime-equivalent. All five job fixtures pass with the corrected checker.
 The full command also checks RBC receipt fields and the previous non-job controls.
-All nine fixtures passed through the configured Qwen 2.5 1.5B Q4_K_M library
-client at 16384 context. Rebuild prompt_template, categories and fallback, then
-restart to load this policy. Learned user rules still take precedence over the
-LLM; an older JOB rule must be corrected separately if logs show a user-rule hit.
+All ten fixtures passed with the corrected checker through the configured Qwen
+2.5 1.5B Q4_K_M library client at 16384 context, including exact RBC receipt fields.
+
+### Verify the deployed policy, not just authoring sources
+
+The default checker tests authoring sources, not the running agent's encrypted
+configuration. On November 10, the encrypted files on this machine had modification
+times of 15:32, before the job-policy source updates at 16:32-16:53. This suggests
+stale deployment, but timestamps do not prove decrypted contents or what an already
+running process has cached. Vault access was unavailable in the non-interactive
+verification session, so deployed contents could not be verified there.
+
+From a local terminal with access to the existing vault, rebuild and verify:
+
+```bash
+.venv/bin/python scripts/encrypt_category.py --config secret/categories.yaml --only prompt_template --only categories --only fallback
+.venv/bin/python -m testcase.check_two_stage_local --jobs-only --deployed
+```
+
+The deployed check decrypts all three production files with the existing key,
+compares category YAML semantically and template/fallback text exactly with current
+sources, and fails before inference if any are stale. It then tests the encrypted
+configuration through the library client and reports a fallback SHA256 fingerprint.
+It does not replace production files, access mailboxes or write learned rules.
+Unlock the vault locally; do not share its password or encryption key.
+
+Restart the agent after rebuilding, then run `/check_email` again: its in-memory
+prompt/category caches do not reload automatically. A successful deployed check
+tests a fresh process, not the already-running agent. Learned user rules still
+take precedence over the LLM; an older JOB rule must be corrected separately if
+logs show a user-rule hit. A log saying "Using fallback prompt" identifies the LLM
+path instead; a subsequent "Learned" entry records the result, not its cause.
 
 ## Local completion boundaries
 

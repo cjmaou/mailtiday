@@ -1,5 +1,3 @@
-from pathlib import Path
-
 import pytest
 
 from testcase import check_two_stage_local as checker

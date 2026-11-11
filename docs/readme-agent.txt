@@ -46,6 +46,14 @@ Restart the agent after rebuilding. Existing learned user rules still take
 precedence; use YAML force_read/force_keep overrides or correct those rules when
 an action change must override previously learned behavior.
 
+Verify actual encrypted deployment through the configured llama.cpp library:
+$ .venv/bin/python -m testcase.check_two_stage_local --jobs-only --deployed
+Run from a terminal where you can unlock the existing vault locally. This rejects
+stale categories/template/fallback before inference and reports a prompt fingerprint.
+Without --deployed, the checker tests authoring sources only. Neither mode accesses
+mailboxes or saves learned rules. Restart the agent to clear its cached prompts,
+then run /check_email; the checker does not restart the running agent.
+
 Configuration-only contract tests (new READ, KEEP and GENERATE categories pass
 through encryption, prompt composition, classification and the Telegram picker):
 $ .venv/bin/python -m pytest tests/test_prompt_single_source.py tests/test_category_policy.py tests/test_telegram_category_picker.py -q
