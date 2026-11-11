@@ -363,33 +363,7 @@ def create_classify_node(llm_client):
                     })
                     continue
 
-                # Pattern Cache Lookups (Ignore if cached vendor is flagged as an invalid phrase)
-                pattern, extraction = _structured_cache.get(sender, subject, body)
-                if pattern and extraction.success and extraction.amount > 0 and promo_reason(msg, subject, body):
-                    logger.info(f"🛡️ Ignoring cached pattern for {sender}: looks promotional")
-                    pattern = None
-                if pattern and extraction.success and extraction.amount > 0 and extraction.vendor.lower().strip() not in _INVALID_VENDOR_PHRASES:
-                    expense_categories = config.get_categories_for_receipt_type("PURCHASE")
-                    if not expense_categories:
-                        pattern = None
-                    else:
-                        primary_category = expense_categories[0]
-                        action = config.get_default_action(primary_category).lower()
-                        classified.append({
-                            "id": msg["id"], "msg": msg, "has_attachment": has_att, "is_forwarded": is_fwd,
-                            "sender": sender, "subject": subject,
-                            "importance": "important", "category": primary_category.lower(),
-                            "primary_category": primary_category, "subcategory": "banking",
-                            "action": action, "vendor": extraction.vendor, "amount": extraction.amount,
-                            "date": extraction.date, "card_last4": extraction.card_last4,
-                            "description": f"{extraction.vendor} ${extraction.amount:.2f}" if extraction.vendor else f"${extraction.amount:.2f}",
-                            "requires_action": prompt_manager.get_requires_action(primary_category),
-                            "priority": "medium", "reason": "structured_pattern_hit",
-                            "confidence": 1.0,
-                        })
-                        continue
-
-                # LLM execution fallback
+                # Automatic patterns are not user confirmations; only explicit rules bypass inference.
                 prompt = _build_classification_prompt(sender, subject, body)
                 response = llm_client.generate(prompt)
                 
@@ -561,7 +535,7 @@ def create_classify_node(llm_client):
                 })
 
         # 🛡️ SAFETY OVERRIDE (see gmail/safety.py): runs after EVERY classification
-        # path (user rule, pattern cache, LLM) so no rule, cache or model output can
+        # path (user rule, LLM) so no rule or model output can
         # cause government / identity / health / tax / legal / security mail - or any
         # low-confidence guess - to be auto-marked read. Flips action=read -> keep
         # and flags the item for user review.

@@ -88,8 +88,18 @@ network surface. Use stdio locally; use Streamable HTTP + auth only if a server 
 
 ## Python versions
 
-MCP mode (`mcp>=2,<3`) needs **Python 3.10+**. The in-process transport does not import `mcp` and works on Python 3.9.
-All code keeps 3.9-compatible syntax (`from __future__ import annotations`, `Optional[...]`).
+MCP mode (`mcp>=2,<3`) needs **Python 3.10+**. The in-process transport does not
+import `mcp`, but that does not certify the whole application on Python 3.9.
+The current resolved environment has pandas 3.1.1 and pydantic-settings 2.16.2
+requiring Python 3.11+, and python-telegram-bot 22.8 requiring 3.10+.
+The requirements allow selecting older releases, but a separate pinned,
+Python-3.9-tested dependency stack would be needed to claim support. No Python 3.9
+interpreter was available for runtime verification.
+
+Keep MCP under the maintenance decision: removing it alone does not make the
+current stack 3.9-compatible. Native release builds use Python 3.12 and bundle
+the runtime; customers need no separately installed Python. The build script
+also uses `hashlib.file_digest`, an API added in Python 3.11.
 
 ## Why the LangGraph StateGraph was removed
 

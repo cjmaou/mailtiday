@@ -46,7 +46,7 @@ jobs:
       - name: Record resolved dependencies
         run: python -m pip freeze --all
       - name: Run release regression tests
-        run: python -m pytest tests/test_release.py -q
+        run: python -m pytest tests/test_release.py tests/test_resource_bundle.py -q
       - name: Compile, audit, smoke-test, and archive
         run: python scripts/build_release.py --jobs 2
       - name: Upload unsigned native artifacts

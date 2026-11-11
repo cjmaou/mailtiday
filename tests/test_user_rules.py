@@ -154,12 +154,38 @@ def test_prescription_promotion_correction_is_learned_with_read():
 
 
 @isolated
-def test_promotion_after_three_consistent_corrections():
+def test_automatic_promotion_is_only_an_inactive_suggestion():
     for key in ("stream_1", "stream_2", "stream_3"):
         correct(S[key], "OTHER", "MARKETING")
     hit = apply_to(S["stream_other"])                           # wording shares nothing with the 3 taught
-    assert hit and hit["category"] == "MARKETING" and hit["confidence"] == "exact_sender", hit
+    assert hit is None, hit
     assert any(r.get("auto_promoted") for r in rules())
+    suggestion = next(r for r in rules() if r.get("auto_promoted"))
+    assert "Unconfirmed suggestion" in UserRuleStore.describe_rule(suggestion)
+    for key in ("stream_1", "stream_2", "stream_3"):
+        assert apply_to(S[key])["category"] == "MARKETING"
+
+
+@isolated
+def test_explicit_sender_wide_confirmation_activates_rule():
+    for key in ("stream_1", "stream_2", "stream_3"):
+        correct(S[key], "OTHER", "MARKETING")
+    store = get_user_rule_store()
+    sender = next(r["sender_pattern"] for r in rules() if r.get("auto_promoted"))
+    store.add_rule(sender, "MARKETING", "READ", notes="User confirmed all messages from this sender")
+    hit = apply_to(S["stream_other"])
+    assert hit and hit["category"] == "MARKETING"
+    assert not store.get_rule(hit["rule_id"]).get("auto_promoted")
+
+
+@isolated
+def test_legacy_unconfirmed_promotion_cannot_set_category_default():
+    store = get_user_rule_store()
+    store.rules.append({
+        "rule_id": "old-suggestion", "sender_pattern": "newsletter@example.com",
+        "category": "MARKETING", "action": "DELETE", "auto_promoted": True,
+    })
+    assert store.get_default_action_for_category("MARKETING") is None
 
 
 @isolated

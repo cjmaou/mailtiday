@@ -5,13 +5,14 @@ ENCRYPTION_KEY is available in the environment.
 """
 from __future__ import annotations
 
-import ast
 import base64
 import json
 import os
 from pathlib import Path
+import runpy
 
 import pytest
+import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 CONFIG = ROOT / "config"
@@ -50,20 +51,76 @@ def test_structural_helper_rejects_garbage():
     assert fernet_token_problems(base64.urlsafe_b64encode(b"\x80" + b"\x00" * 10))
 
 
-def test_default_template_categories_come_from_receipt_policy_and_never_extract_category():
-    """scripts/encrypt_category.py (re)creates the templates; it must scope them, not add a category target."""
-    tree = ast.parse((ROOT / "scripts" / "encrypt_category.py").read_text(encoding="utf-8"))
-    templates = [
-        {ast.literal_eval(k): ast.literal_eval(v) for k, v in zip(n.keys, n.values)}
-        for n in ast.walk(tree)
-        if isinstance(n, ast.Dict) and n.keys
-        and all(isinstance(k, ast.Constant) for k in n.keys)
-        and {"name", "targets", "guardrail"} <= {k.value for k in n.keys}
-    ]
+@pytest.fixture
+def compiler():
+    return runpy.run_path(str(ROOT / "scripts" / "encrypt_category.py"))
+
+
+def test_templates_and_sender_routing_are_yaml_owned(compiler, tmp_path):
+    from cryptography.fernet import Fernet
+
+    templates, lookup = compiler["load_bank_template_policy"](ROOT / "secret" / "categories.yaml")
     assert len(templates) == 7
-    for tpl in templates:
+    assert lookup == {"td.com": "100"}
+    cipher = Fernet(Fernet.generate_key())
+    assert compiler["create_default_templates"](cipher, tmp_path, ROOT / "secret" / "categories.yaml")
+    for template_id, tpl in templates.items():
         assert "categories" not in tpl
         assert tpl["targets"] == ["amount", "vendor", "date", "card_last4"]
+        encrypted = json.loads(cipher.decrypt((tmp_path / f"{template_id}.enc").read_bytes()))
+        assert encrypted == {**tpl, "categories": ["FINANCE_EXPENSE"]}
+
+
+def test_sender_profile_can_be_updated_in_yaml_only(compiler, tmp_path):
+    from cryptography.fernet import Fernet
+
+    policy = yaml.safe_load((ROOT / "secret" / "categories.yaml").read_text())
+    policy["bank_templates"]["200"]["enabled"] = True
+    policy["bank_templates"]["200"]["guardrail"] = "Use the merchant label in this reviewed format."
+    policy["bank_template_lookup"]["alerts.chase.com"] = "200"
+    source = tmp_path / "categories.yaml"
+    source.write_text(yaml.safe_dump(policy))
+    cipher = Fernet(Fernet.generate_key())
+    assert compiler["create_default_templates"](cipher, tmp_path, source)
+    assert compiler["_build_lookup"](cipher, compiler["BuildContext"](tmp_path, source))
+    lookup = json.loads(cipher.decrypt((tmp_path / "lookup.enc").read_bytes()))
+    assert lookup["alerts.chase.com"] == "200"
+    template = json.loads(cipher.decrypt((tmp_path / "200.enc").read_bytes()))
+    assert template["guardrail"] == policy["bank_templates"]["200"]["guardrail"]
+
+
+@pytest.mark.parametrize("mutation", [
+    lambda policy: policy["bank_templates"]["100"].update(targets=["category", "amount"]),
+    lambda policy: policy["bank_templates"]["100"].update(enabled="true"),
+    lambda policy: policy["bank_template_lookup"].update({"chase.com": "200"}),
+    lambda policy: policy["bank_template_lookup"].update({"td.com.attacker.example ": "100"}),
+])
+def test_invalid_bank_policy_is_rejected(compiler, tmp_path, mutation):
+    policy = yaml.safe_load((ROOT / "secret" / "categories.yaml").read_text())
+    mutation(policy)
+    source = tmp_path / "categories.yaml"
+    source.write_text(yaml.safe_dump(policy))
+    with pytest.raises(ValueError):
+        compiler["load_bank_template_policy"](source)
+
+
+def test_invalid_bank_policy_does_not_delete_existing_resources(compiler, tmp_path, monkeypatch):
+    from cryptography.fernet import Fernet
+
+    policy = yaml.safe_load((ROOT / "secret" / "categories.yaml").read_text())
+    policy["bank_templates"]["100"]["enabled"] = "true"
+    source = tmp_path / "categories.yaml"
+    source.write_text(yaml.safe_dump(policy))
+    config_dir = tmp_path / "config"
+    config_dir.mkdir()
+    existing = config_dir / "100.enc"
+    existing.write_bytes(b"existing encrypted resource")
+    setup = compiler["setup"]
+    monkeypatch.setitem(setup.__globals__, "project_root", tmp_path)
+    with pytest.raises(SystemExit) as result:
+        setup(str(source), cli_key=Fernet.generate_key().decode(), only=["bank_templates"])
+    assert result.value.code == 1
+    assert existing.read_bytes() == b"existing encrypted resource"
 
 
 @pytest.mark.skipif(not os.environ.get("ENCRYPTION_KEY"), reason="ENCRYPTION_KEY not available")
@@ -130,3 +187,18 @@ def test_template_for_sender():
     pm = make_manager(TEMPLATE)
     assert pm.template_for_sender("TD <alerts@td.com>") == TEMPLATE
     assert pm.template_for_sender("x@other.com") is None
+
+
+def test_disabled_template_uses_generic_extraction():
+    pm = make_manager({**TEMPLATE, "enabled": False})
+    assert pm.compose_prompt("notice@td.com", "body", category="FINANCE_EXPENSE")["source"] == "fallback"
+
+
+def test_bank_prompt_has_no_invented_receipt_examples():
+    pm = make_manager(TEMPLATE)
+    system, user = pm._build_bank_prompt(TEMPLATE, "td.com", "Current email body")
+    assert "85.64" not in system and "9021" not in system
+    assert "Example:" not in system
+    assert "no date appears anywhere" not in system
+    assert "receipt extraction policy" in system
+    assert "Current email body" in user

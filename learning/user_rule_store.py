@@ -387,8 +387,7 @@ class UserRuleStore:
         return None
 
     def _maybe_promote(self, sender: str):
-        """After PROMOTE_AFTER consistent distinct corrections for one dedicated sender, add a
-        sender-wide rule so even unrelated subjects from that sender are handled."""
+        """Suggest a sender-wide rule after consistent corrections; it remains inactive."""
         if _base_domain(_domain_of(sender)) in _GENERIC_DOMAINS or "@" not in sender:
             return
         specific = [r for r in self.rules
@@ -414,7 +413,7 @@ class UserRuleStore:
             "notes": f"Auto-promoted after {len(specific)} consistent corrections",
             "auto_promoted": True, "created": now, "last_updated": now, "confirmations": len(specific), "uses": 0,
         })
-        logger.info(f"⭐ Promoted {sender} to a sender-wide rule → {category}/{action}")
+        logger.info(f"⭐ Suggested unconfirmed sender-wide rule for {sender} → {category}/{action}")
 
     def _demote_conflicting_promotions(self, sender: str, category: str):
         """A correction that disagrees with a sender-wide promoted rule cancels that promotion."""
@@ -516,6 +515,8 @@ class UserRuleStore:
 
     def _score_rule(self, rule: Dict, ctx: _Ctx):
         """Returns (score, label) or None if the rule doesn't apply."""
+        if rule.get("auto_promoted"):
+            return None
         rule_sender = (rule.get("sender_pattern") or "").lower()
         if not rule_sender:
             return None
@@ -577,7 +578,8 @@ class UserRuleStore:
             parts.append("body ~ [" + ", ".join(rule["body_keywords"][:5]) + "]")
         if not tokens and not rule.get("body_keywords"):
             parts.append("any email from this sender")
-        return f"{' · '.join(parts)} → {rule.get('category')} ({rule.get('action')})"
+        prefix = "Unconfirmed suggestion: " if rule.get("auto_promoted") else ""
+        return f"{prefix}{' · '.join(parts)} → {rule.get('category')} ({rule.get('action')})"
 
     def get_stats(self) -> Dict[str, Any]:
         total = self._stats.get("hits", 0) + self._stats.get("misses", 0)
@@ -604,7 +606,8 @@ class UserRuleStore:
     def get_default_action_for_category(self, category: str) -> Optional[str]:
         """Most recent user-confirmed action for a category, or None."""
         category_upper = category.strip().upper()
-        matching = [r for r in self.rules if r.get("category", "").strip().upper() == category_upper]
+        matching = [r for r in self.rules if not r.get("auto_promoted")
+                    and r.get("category", "").strip().upper() == category_upper]
         if not matching:
             return None
         best = max(matching, key=lambda r: r.get("last_updated") or r.get("created") or "")

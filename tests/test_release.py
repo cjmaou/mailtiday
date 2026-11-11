@@ -185,7 +185,8 @@ def test_build_command_only_includes_allowlisted_resources(tmp_path):
     assert "--python-flag=no_docstrings" in command
     assert any(option in command for option in ("--output-filename=mailtiday", "--output-filename=mailtiday.exe"))
     assert any(option.endswith("=README.md") for option in data_options)
-    assert any(option.endswith("=docs/LICENSING.md") for option in data_options)
+    assert not any("=docs/" in option or "=doc/" in option for option in data_options)
+    assert "--nofollow-import-to=tests,testcase,pytest,scripts,secret,doc,docs" in command
     assert not any("readme-agent.txt" in option for option in data_options)
 
 
@@ -204,6 +205,66 @@ def test_release_audit_allows_encrypted_resources_and_binary(tmp_path):
     (tmp_path / "mailtiday").write_bytes(b"executable")
     (tmp_path / "categories.enc").write_bytes(b"encrypted")
     audit_distribution(tmp_path)
+
+
+def test_release_audit_rejects_development_directories_even_without_source_files(tmp_path):
+    import pytest
+    from scripts.build_release import audit_distribution, FORBIDDEN_DIRECTORIES
+
+    for directory in FORBIDDEN_DIRECTORIES:
+        path = tmp_path / directory
+        path.mkdir()
+        with pytest.raises(RuntimeError, match=directory):
+            audit_distribution(tmp_path)
+        path.rmdir()
+
+
+def test_release_inventory_counts_nested_files_only(tmp_path):
+    from scripts.build_release import distribution_inventory
+
+    (tmp_path / "mailtiday").write_bytes(b"binary")
+    (tmp_path / "resources.bundle").write_bytes(b"bundle")
+    native = tmp_path / "llama_cpp" / "lib"
+    native.mkdir(parents=True)
+    (native / "libllama.so").write_bytes(b"native")
+    inventory = distribution_inventory(tmp_path)
+    assert inventory["file_count"] == 3
+    assert inventory["files_by_top_level"] == {"[root]": 2, "llama_cpp": 1}
+    assert inventory["root_files"] == ["mailtiday", "resources.bundle"]
+
+
+def test_release_audit_cli_rejects_empty_executable(tmp_path):
+    import pytest
+    from scripts.build_release import main
+    import sys
+
+    (tmp_path / ("mailtiday.exe" if sys.platform == "win32" else "mailtiday")).touch()
+    with pytest.raises(SystemExit) as result:
+        main(["--audit-dir", str(tmp_path)])
+    assert result.value.code == 2
+
+
+def test_release_audit_cli_requires_packaged_resources(tmp_path):
+    import pytest
+    from scripts.build_release import main
+    import sys
+
+    (tmp_path / ("mailtiday.exe" if sys.platform == "win32" else "mailtiday")).write_bytes(b"binary")
+    with pytest.raises(SystemExit) as result:
+        main(["--audit-dir", str(tmp_path)])
+    assert result.value.code == 2
+
+
+def test_release_audit_cli_prints_actual_inventory(tmp_path, capsys):
+    import json
+    from scripts.build_release import main
+    import sys
+
+    for name in ("mailtiday.exe" if sys.platform == "win32" else "mailtiday",
+                 "README.md", "resources.bundle"):
+        (tmp_path / name).write_bytes(b"file")
+    main(["--audit-dir", str(tmp_path)])
+    assert json.loads(capsys.readouterr().out)["file_count"] == 3
 
 
 def test_release_audit_allows_only_certifi_public_bundle(monkeypatch, tmp_path):

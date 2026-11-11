@@ -4,6 +4,7 @@ import json
 from email.message import Message
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import Mock
 
 import pytest
 
@@ -84,6 +85,50 @@ def test_job_category_action_uses_yaml_without_receipt_extraction(environment, c
     assert result["amount"] == 0
     assert result["vendor"] == result["date"] == ""
     assert result["card_last4"] == "0000"
+
+
+@pytest.mark.parametrize("case", json.loads(
+    (Path(__file__).resolve().parents[1] / "testcase" / "sender_classification_cases.json").read_text()
+), ids=lambda case: case["id"])
+def test_sender_categories_use_yaml_and_do_not_extract_receipts(environment, case):
+    result, calls = run_email([
+        {"category": case["category"], "confidence": 0.95, "reason": "Current message purpose"},
+    ], email_case=case)
+    assert len(calls) == 1
+    assert (result["primary_category"], result["action"]) == (case["category"], case["action"])
+    assert result["amount"] == 0
+    assert result["vendor"] == result["date"] == ""
+
+
+def test_automatic_pattern_never_bypasses_llm(environment, monkeypatch):
+    lookup = Mock(return_value=(
+        SimpleNamespace(sender="RBC Alerts"),
+        SimpleNamespace(success=True, amount=999, vendor="Wrong cached merchant",
+                        date="2020-01-01", card_last4="9999"),
+    ))
+    monkeypatch.setattr(classify, "_structured_cache", SimpleNamespace(
+        get=lookup, get_stats=lambda: {},
+    ))
+    result, calls = run_email([
+        {"category": "FINANCE_EXPENSE", "confidence": 0.97, "reason": "Current purchase"},
+        {"amount": 1200, "vendor": "ALLSTATE INS OF CANADA",
+         "date": "2026-11-09", "card_last4": "0332"},
+    ])
+    lookup.assert_not_called()
+    assert len(calls) == 2
+    assert result["amount"] == 1200
+    assert result["vendor"] == "ALLSTATE INS OF CANADA"
+
+
+def test_confirmed_user_rule_still_bypasses_llm(environment, monkeypatch):
+    monkeypatch.setattr(classify, "check_user_rules", lambda *a, **kw: {
+        "category": "ACCOUNT_SECURITY", "action": "keep", "confidence": "exact_sender",
+    })
+    result, calls = run_email([])
+    assert calls == []
+    assert result["primary_category"] == "ACCOUNT_SECURITY"
+    assert result["action"] == "keep"
+    assert result["reason"].startswith("user_rule_hit")
 
 
 def test_expense_classifies_then_extracts_without_changing_classification(environment):

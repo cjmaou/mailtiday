@@ -13,7 +13,7 @@ from unittest.mock import patch
 
 import yaml
 
-from testcase.generate_prompt_examples import BODY, ROOT, SENDER, SUBJECT, build_source_fallback
+from testcase.generate_prompt_examples import BODY, ROOT, SENDER, SUBJECT, build_source_resources
 import gmail.classify as classify
 from gmail.category_config import CategoryConfig
 from gmail.prompt_manager import PromptManager
@@ -23,35 +23,40 @@ from utils.env_loader import load_project_env
 from utils.secrets_vault import get_secret
 
 
-def validate_deployed_sources(decrypted: dict[str, str], source_fallback: str) -> None:
+def validate_deployed_sources(decrypted: dict[str, str], expected: dict[str, str]) -> None:
     """Reject stale deployment artifacts rather than passing source-only tests."""
-    expected = {
-        "categories.enc": (ROOT / "secret" / "categories.yaml").read_text(),
-        "prompt_template.enc": (ROOT / "secret" / "prompt_template.txt").read_text(),
-        "fallback.enc": source_fallback,
-    }
-    stale = [
-        name for name, source in expected.items()
-        if (yaml.safe_load(decrypted[name]) != yaml.safe_load(source)
-            if name == "categories.enc" else decrypted[name] != source)
-    ]
+    stale = []
+    for name, source in expected.items():
+        actual = decrypted[name]
+        if name == "categories.enc":
+            matches = yaml.safe_load(actual) == yaml.safe_load(source)
+        elif name == "lookup.enc" or name[:-4].isdigit():
+            matches = json.loads(actual) == json.loads(source)
+        else:
+            matches = actual == source
+        if not matches:
+            stale.append(name)
     if stale:
         raise RuntimeError(
-            f"Stale deployed files: {', '.join(stale)}. Rebuild prompt_template, categories "
-            "and fallback with scripts/encrypt_category.py, then restart the agent."
+            f"Stale deployed files: {', '.join(stale)}. Rebuild prompt_template, categories, "
+            "fallback, bank_templates and lookup with scripts/encrypt_category.py, "
+            "then restart the agent."
         )
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--jobs-only", action="store_true", help="Run job matching/interview controls only")
+    parser.add_argument("--senders-only", action="store_true", help="Run promotion/security sender controls only")
     parser.add_argument(
         "--deployed", action="store_true",
         help="Test actual config/*.enc with the vault key instead of freshly compiled authoring sources",
     )
     args = parser.parse_args()
     load_project_env()
-    source_fallback = build_source_fallback()
+    if args.jobs_only and args.senders_only:
+        parser.error("--jobs-only and --senders-only cannot be combined")
+    source_resources = build_source_resources()
     if args.deployed:
         config_dir = ROOT / "config"
         key = get_secret("ENCRYPTION_KEY")
@@ -61,19 +66,22 @@ def main() -> None:
 
         cipher = Fernet(key.encode())
         decrypted = {}
-        for name in ("categories.enc", "fallback.enc", "prompt_template.enc"):
+        for name in source_resources:
             path = config_dir / name
             decrypted[name] = cipher.decrypt(path.read_bytes()).decode()
             print(f"Deployed file: {path} (modified "
                   f"{datetime.fromtimestamp(path.stat().st_mtime).isoformat()})", flush=True)
-        validate_deployed_sources(decrypted, source_fallback)
+        validate_deployed_sources(decrypted, source_resources)
         manager = PromptManager(str(config_dir), encryption_key=key.encode())
         deployed_policy = yaml.safe_load(decrypted["categories.enc"])
     else:
         manager = PromptManager.__new__(PromptManager)
-        manager._lookup_table = {}
-        manager._bank_prompt_cache = {}
-        manager._fallback_prompt = source_fallback
+        manager._lookup_table = json.loads(source_resources["lookup.enc"])
+        manager._bank_prompt_cache = {
+            name[:-4]: json.loads(text) for name, text in source_resources.items()
+            if name[:-4].isdigit()
+        }
+        manager._fallback_prompt = source_resources["fallback.enc"]
     fallback = manager.get_fallback_prompt()
     if not fallback:
         raise RuntimeError("No fallback prompt was loaded")
@@ -111,8 +119,15 @@ def main() -> None:
         (case["category"], case["action"], case["sender"], case["subject"], case["body"])
         for case in job_cases
     )
-    controls = job_controls if args.jobs_only else controls + job_controls
-    initial_emails = () if args.jobs_only else (
+    sender_cases = json.loads((ROOT / "testcase" / "sender_classification_cases.json").read_text())
+    sender_controls = tuple(
+        (case["category"], case["action"], case["sender"], case["subject"], case["body"])
+        for case in sender_cases
+    )
+    selected_only = args.jobs_only or args.senders_only
+    controls = (job_controls if args.jobs_only else sender_controls if args.senders_only
+                else controls + job_controls + sender_controls)
+    initial_emails = () if selected_only else (
         (SENDER, SUBJECT, BODY),
         ("notifications@calgarylibrary.ca", "Library renewals notice - do not reply",
          "The following items have been successfully renewed. Please note their new "
@@ -153,12 +168,12 @@ def main() -> None:
                 SimpleNamespace(generate=generate),
             )({"raw_messages": messages})["classified"]
         assert len(results) == len(messages), results
-        if args.jobs_only:
+        if selected_only:
             for result, (category, action, *_email) in zip(results, controls):
                 assert (result["primary_category"], result["action"]) == (category, action), result
                 assert result["amount"] == 0 and result["vendor"] == result["date"] == "", result
             assert len(calls) == len(messages), len(calls)
-            print("PASS: platform matches use JOB_SEARCH / READ; direct and platform interviews use JOB / KEEP.")
+            print("PASS: selected sender/category controls use expected categories and actions.")
             return
         expense, library, *other_results = results
         actual = tuple(expense[k] for k in (
@@ -176,7 +191,8 @@ def main() -> None:
             assert result["amount"] == 0 and result["vendor"] == result["date"] == "", result
         assert len(calls) == len(messages) + 1, len(calls)
         print("PASS: RBC uses two calls with exact receipt data; library, unpaid bill, "
-              "Co-op promotion, insurance cancellation and job controls use correct actions.")
+              "Co-op promotion, insurance cancellation, job and sender/security controls "
+              "use correct actions.")
 
 
 if __name__ == "__main__":

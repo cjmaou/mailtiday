@@ -31,5 +31,5 @@ pywin32>=305; sys_platform == 'win32'
 secretstorage>=3.3.0; sys_platform == 'linux'
 imapclient>=3.0.0
 gTTS>=2.3.0
-# MCP mode needs Python >=3.10 (the in-process transport works on 3.9)
+# MCP needs Python >=3.10; removing it does not certify the full stack on 3.9.
 mcp>=2,<3

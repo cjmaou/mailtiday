@@ -49,14 +49,40 @@ an action change must override previously learned behavior.
 Verify actual encrypted deployment through the configured llama.cpp library:
 $ .venv/bin/python -m testcase.check_two_stage_local --jobs-only --deployed
 Run from a terminal where you can unlock the existing vault locally. This rejects
-stale categories/template/fallback before inference and reports a prompt fingerprint.
+stale categories/template/fallback and bank templates/lookup before inference.
+When updating bank_templates or bank_template_lookup in YAML, rebuild all five targets:
+$ .venv/bin/python scripts/encrypt_category.py --config secret/categories.yaml --only prompt_template --only categories --only fallback --only bank_templates --only lookup
+The seven numbered files are extraction-only, not first-pass category prompts.
+Only TD is enabled from observed sender history; other profiles remain disabled.
+RBC uses the verified generic extractor. No profile guarantees unseen-email accuracy.
 Without --deployed, the checker tests authoring sources only. Neither mode accesses
 mailboxes or saves learned rules. Restart the agent to clear its cached prompts,
 then run /check_email; the checker does not restart the running agent.
 
+IHG promotional offers and Herr Professor newsletters: MARKETING / READ.
+DBS/POSB scam-prevention advice: ACCOUNT_SECURITY / KEEP, not all DBS mail.
+$ .venv/bin/python -m testcase.check_two_stage_local --senders-only
+
+Unconfirmed automatic patterns no longer bypass the LLM. Auto-promoted sender-wide
+rules are inactive suggestions; only explicit user rules match. The government
+domain safeguard and read policy remain. This is rule confirmation, not mandatory
+approval of every individual read action.
+
 Configuration-only contract tests (new READ, KEEP and GENERATE categories pass
 through encryption, prompt composition, classification and the Telegram picker):
 $ .venv/bin/python -m pytest tests/test_prompt_single_source.py tests/test_category_policy.py tests/test_telegram_category_picker.py -q
+
+Release exclusions: tests/, testcase/, scripts/, secret/, doc/ and docs/ are not
+customer distribution folders. Only the root public README is included as a document.
+The builder rejects prohibited directories (even empty ones), source/secrets/models,
+and missing/empty executables, and prints actual file counts after each build.
+$ .venv/bin/python scripts/build_release.py --dry-run
+$ .venv/bin/python scripts/build_release.py --audit-dir build/nuitka/release_main.dist
+Use a fresh output directory for an actual native build. Current local distributions
+are incomplete placeholders, not releasable artifacts.
+Keep MCP: removing it alone does not certify Python 3.9 for the current stack.
+Installed pandas and pydantic-settings require 3.11; Telegram requires 3.10.
+Release builds remain Python 3.12 and bundle Python, so customers need no interpreter.
 
 ---------------------------------------------------------------------------------------
 $ python -m utils.secrets_vault show

@@ -1,0 +1,47 @@
+[
+  {
+    "id": "ihg-promotion",
+    "sender": "IHG Hotels & Resorts <offers@mc.ihg.com>",
+    "subject": "Save 15% when you stay somewhere new",
+    "body": "Explore somewhere new with IHG Hotels & Resorts. Save 15% on your next stay. Register now for 2K points every 2 nights. Your Bonus Elite Night Credits are waiting. Book an optional new stay to earn bonus loyalty rewards.",
+    "category": "MARKETING",
+    "action": "read",
+    "provenance": "Observed mc.ihg.com subjects; sanitized representative promotional body and illustrative local part."
+  },
+  {
+    "id": "herrprofessor-newsletter",
+    "sender": "Manuel <manuel@herrprofessor.com>",
+    "subject": "How'd you say in German: \"I slipped on the street yesterday.\"?",
+    "body": "Today's German phrase lesson: how would you say this sentence? Join our B1 German Live Intensive next Monday. Discover the course and register for an optional live lesson. Manage your newsletter subscription or unsubscribe.",
+    "category": "MARKETING",
+    "action": "read",
+    "provenance": "User-provided sender and observed newsletter/course subjects; sanitized representative body."
+  },
+  {
+    "id": "dbs-scam-advisory",
+    "sender": "DBS POSB <notice@dbs.com>",
+    "subject": "Shopping online this 11.11? Watch out for these scam traps",
+    "body": "Scam Defence Tip: If a deal or payment request seems suspicious, stop and verify before proceeding. POSB: Neighbours first, bankers second. Year-end sales are here - and so are online shopping scams. As you shop for deals, holidays or festive gifts, stay alert to scammers after your money, banking details or access to your device. Watch out for these three common tactics: 1. Great deals, but no goods delivered. A seller offers a tempting price and an extra discount if you pay directly via PayNow or bank transfer. After payment, the item never arrives and the seller disappears. Scam Defence Tip: Be wary of unusually low prices. Check seller reviews, transact on trusted shopping platforms and use their secure payment options. Never transfer money directly to unknown sellers. 2. Phishing links disguised as payment or delivery websites. A message claims your delivery failed and asks you to update your details or pay a small fee. These may lead to phishing sites that steal your banking credentials, card details or OTPs for unauthorised transactions. Verify requests directly through official apps or websites. 3. Fake sellers trick you into downloading malicious apps. Never install apps through unknown links or QR codes. Spot the red flags and strengthen your banking security.",
+    "category": "ACCOUNT_SECURITY",
+    "action": "keep",
+    "provenance": "User-provided subject/body, with layout removed and illustrative local part; no actual transaction."
+  },
+  {
+    "id": "ihg-existing-booking",
+    "sender": "IHG Hotels & Resorts <reservations@mc.ihg.com>",
+    "subject": "Your hotel reservation is confirmed",
+    "body": "Your existing hotel reservation is confirmed. Confirmation reference TEST-BOOKING. Check-in November 20 and check-out November 22. Review your arrival details. This confirms your requested booking; it is not an offer to book a new stay or a payment receipt.",
+    "category": "TRAVEL_BOOKING",
+    "action": "keep",
+    "provenance": "Synthetic negative control: the same domain is not always marketing."
+  },
+  {
+    "id": "dbs-statement",
+    "sender": "DBS <notice@dbs.com>",
+    "subject": "Your monthly account statement is available",
+    "body": "Your periodic monthly account statement is now available in digibank. View your statement summary and account balance. This is a statement-availability notice, not an authentication alert, scam warning, invoice or new purchase.",
+    "category": "FINANCE_STATEMENT",
+    "action": "read",
+    "provenance": "Synthetic negative control: unrelated DBS mail follows its content."
+  }
+]

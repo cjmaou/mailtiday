@@ -33,7 +33,9 @@ to decide a category. If the normalized category is in YAML
 `date`, and `card_last4`, using applicable bank guidance or generic receipt
 guidance. The second call cannot change the category, confidence, or action.
 Non-receipt categories make no extraction call and retain empty receipt fields.
-Existing deterministic user rules and pattern-cache shortcuts remain unchanged.
+Explicit user rules still take precedence. Automatic extraction patterns no longer
+bypass the LLM; automatically promoted sender-wide rules remain inactive suggestions.
+The deterministic government-domain safeguard and downstream read policy remain.
 Extraction failures are logged and keep the message unread for review; they do
 not produce a receipt. Receipt schema and monthly cost calculations are unchanged.
 
@@ -137,9 +139,10 @@ The source checker now uses the raw compiled fallback, so runtime evidence guida
 is appended exactly once, as in production. Previously it reconstructed an already
 composed prompt and appended that guidance twice; those earlier live results were
 not runtime-equivalent. All five job fixtures pass with the corrected checker.
-The full command also checks RBC receipt fields and the previous non-job controls.
-All ten fixtures passed with the corrected checker through the configured Qwen
-2.5 1.5B Q4_K_M library client at 16384 context, including exact RBC receipt fields.
+The full command also checks RBC receipt fields, previous non-job controls and the
+five promotion/security sender controls. All fifteen fixtures passed with the
+corrected checker through the configured Qwen 2.5 1.5B Q4_K_M library client at
+16384 context, including exact RBC receipt fields.
 
 ### Verify the deployed policy, not just authoring sources
 
@@ -153,13 +156,14 @@ verification session, so deployed contents could not be verified there.
 From a local terminal with access to the existing vault, rebuild and verify:
 
 ```bash
-.venv/bin/python scripts/encrypt_category.py --config secret/categories.yaml --only prompt_template --only categories --only fallback
+.venv/bin/python scripts/encrypt_category.py --config secret/categories.yaml --only prompt_template --only categories --only fallback --only bank_templates --only lookup
 .venv/bin/python -m testcase.check_two_stage_local --jobs-only --deployed
 ```
 
-The deployed check decrypts all three production files with the existing key,
-compares category YAML semantically and template/fallback text exactly with current
-sources, and fails before inference if any are stale. It then tests the encrypted
+The deployed check decrypts all eleven production resources with the existing key,
+compares category YAML and bank-template/lookup JSON semantically and
+template/fallback text exactly with current sources, and fails before inference
+if any are stale. It then tests the encrypted
 configuration through the library client and reports a fallback SHA256 fingerprint.
 It does not replace production files, access mailboxes or write learned rules.
 Unlock the vault locally; do not share its password or encryption key.
@@ -170,6 +174,55 @@ tests a fresh process, not the already-running agent. Learned user rules still
 take precedence over the LLM; an older JOB rule must be corrected separately if
 logs show a user-rule hit. A log saying "Using fallback prompt" identifies the LLM
 path instead; a subsequent "Learned" entry records the result, not its cause.
+
+## Sender-reviewed extraction profiles and confirmation boundaries
+
+Keep `100.enc` through `700.enc` as backward-compatible extraction resources, not
+category prompts. Only the second LLM call can select one, after YAML has identified
+a receipt-eligible category. Classification always uses the general fallback.
+The encrypted files' Fernet structure passes tests; production plaintext still
+requires local vault access to verify. Rebuilding is required to activate changes.
+
+The template format is now authored in YAML `bank_templates` with `schema_version`,
+`name`, `enabled`, `targets` and `guardrail`. Exact sender-domain routing comes from
+`bank_template_lookup`; disabled/unknown profile references are rejected.
+Profiles cannot request category/action output. Generic receipt policy remains
+authoritative, and numeric example receipts were removed from bank prompts to
+avoid copying invented amounts/dates/card digits. Impossible single-email checks
+for duplicate charges, fraud or unusual historical patterns were removed.
+
+Local processed-domain history contains TD (`td.com`, 74 recorded observations),
+including ACH debit and statement subjects; it does not contain the other six
+configured bank domains. Only TD remains enabled/mapped; the other six files are
+retained but disabled until representative samples are reviewed. These counts are
+learner observations, not audited unique messages or correct labels. An ACH subject
+does not itself prove a consumer purchase. RBC's observed `alerts.rbc.com` purchase
+messages continue through generic extraction, which passes the supplied receipt
+fixture. Investment and statement senders remain content-classified, not purchases.
+No sender/domain pattern alone guarantees accuracy.
+
+IHG (`mc.ihg.com`) discounts/bonus-points offers and
+`manuel@herrprofessor.com` German lesson/course newsletters are MARKETING / READ.
+The supplied DBS/POSB shopping-scam advisory is ACCOUNT_SECURITY / KEEP. Actual
+IHG reservations remain TRAVEL_BOOKING / KEEP; DBS statement notices remain
+FINANCE_STATEMENT / READ. Subjects are observed/user-provided; representative
+bodies and negative controls are explicitly labeled in
+[sender_classification_cases.json](../testcase/sender_classification_cases.json).
+No blanket sender rule was added. Run the focused live check:
+
+```bash
+.venv/bin/python -m testcase.check_two_stage_local --senders-only
+```
+
+For ordinary unconfirmed mail, repeatedly using the LLM is safer than trusting
+unreviewed model-derived cache patterns. It costs more latency/CPU and does not
+guarantee correct guesses. An explicit user rule can bypass inference within its
+confirmed scope; automatically inferred sender-wide suggestions cannot match or
+set category defaults. Existing suggestions remain visible but inactive, so no
+user data is deleted. A broad sender rule must be explicitly taught; mixed-purpose
+senders should use subject/content-scoped rules. Learning records remain observations,
+not authority. This change does not require confirming every individual mailbox
+read action; the existing YAML/read policy still decides actions.
 
 ## Local completion boundaries
 

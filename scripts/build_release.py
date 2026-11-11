@@ -10,6 +10,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from collections import Counter
 from datetime import date
 
 
@@ -21,15 +22,13 @@ from utils.resource_bundle import RESOURCE_NAMES, build_resource_bundle
 from scripts.license_tool import DEFAULT_KEY_DIR, load_private_key
 
 
-DOCUMENT_NAMES = (
-    "README.md", "docs/LICENSING.md", "docs/RELEASES.md",
-    "docs/ARCHITECTURE.md", "docs/ARCHITECTURE_MCP.md",
-)
+DOCUMENT_NAMES = ("README.md",)
 PACKAGES = ("gmail", "utils", "learning", "llm", "service", "mcp_servers", "llama_cpp",
             "keyring.backends", "keyrings.alt")
 FORBIDDEN_NAMES = frozenset({"config.env", "license.lic", "license.json", "credentials.json",
                              "token.json", "secret-dump.txt", "categories.yaml", "prompt_template.txt"})
 FORBIDDEN_SUFFIXES = frozenset({".py", ".pyc", ".pyo", ".gguf", ".pem", ".key"})
+FORBIDDEN_DIRECTORIES = frozenset({"tests", "testcase", "scripts", "secret", "doc", "docs"})
 
 
 def build_command(output_dir: Path, jobs: int) -> list[str]:
@@ -38,7 +37,7 @@ def build_command(output_dir: Path, jobs: int) -> list[str]:
         "--output-filename=mailtiday.exe" if sys.platform == "win32" else "--output-filename=mailtiday",
         f"--output-dir={output_dir}", f"--jobs={jobs}",
         f"--report={output_dir / 'compilation-report.xml'}",
-        "--nofollow-import-to=tests,pytest,scripts,secret",
+        "--nofollow-import-to=tests,testcase,pytest,scripts,secret,doc,docs",
         "--lto=yes", "--python-flag=no_docstrings",
         "--include-module=main", "--include-module=master_orchestrator", "--include-module=telegram_agent",
     ]
@@ -49,14 +48,34 @@ def build_command(output_dir: Path, jobs: int) -> list[str]:
 
 
 def audit_distribution(directory: Path) -> None:
+    if not directory.is_dir():
+        raise ValueError(f"Distribution directory does not exist: {directory}")
     forbidden = []
     for path in directory.rglob("*"):
+        relative = path.relative_to(directory)
+        if any(part.lower() in FORBIDDEN_DIRECTORIES for part in relative.parts):
+            forbidden.append(str(relative))
+            continue
         if path.relative_to(directory).parts[-2:] == ("certifi", "cacert.pem"):
             continue
         if path.is_file() and (path.name.lower() in FORBIDDEN_NAMES or path.suffix.lower() in FORBIDDEN_SUFFIXES):
             forbidden.append(str(path.relative_to(directory)))
     if forbidden:
         raise RuntimeError("Refusing to package sensitive/source files: " + ", ".join(sorted(forbidden)))
+
+
+def distribution_inventory(directory: Path) -> dict:
+    files = [path for path in directory.rglob("*") if path.is_file()]
+    counts = Counter(
+        path.relative_to(directory).parts[0] if len(path.relative_to(directory).parts) > 1
+        else "[root]" for path in files
+    )
+    return {
+        "directory": str(directory.resolve()),
+        "file_count": len(files),
+        "files_by_top_level": dict(sorted(counts.items())),
+        "root_files": sorted(path.name for path in files if path.parent == directory),
+    }
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -68,9 +87,23 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--key-dir", type=Path, default=DEFAULT_KEY_DIR,
                         help="Directory holding the release Ed25519 signing key")
     parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--audit-dir", type=Path,
+                        help="Audit an existing standalone directory and print its file inventory without building")
     args = parser.parse_args(argv)
     if args.jobs < 1:
         parser.error("--jobs must be positive")
+    if args.audit_dir:
+        directory = args.audit_dir.resolve()
+        audit_distribution(directory)
+        executable = directory / ("mailtiday.exe" if sys.platform == "win32" else "mailtiday")
+        if not executable.is_file() or executable.stat().st_size == 0:
+            parser.error(f"Not a completed standalone distribution: missing/empty {executable}")
+        missing = [name for name in (*DOCUMENT_NAMES, "resources.bundle")
+                   if not (directory / name).is_file()]
+        if missing:
+            parser.error("Incomplete standalone distribution: missing " + ", ".join(missing))
+        print(json.dumps(distribution_inventory(directory), indent=2))
+        return
     output_dir = args.output_dir.resolve()
     command = build_command(output_dir, args.jobs)
     missing = [name for name in RESOURCE_NAMES if not (ROOT / "config" / name).is_file()]
@@ -87,12 +120,13 @@ def main(argv: list[str] | None = None) -> None:
     subprocess.run(command, cwd=ROOT, check=True)
     distribution = output_dir / "release_main.dist"
     executable = distribution / ("mailtiday.exe" if sys.platform == "win32" else "mailtiday")
-    if not executable.is_file():
+    if not executable.is_file() or executable.stat().st_size == 0:
         raise RuntimeError(f"Nuitka did not produce the expected executable: {executable}")
     build_resource_bundle(
         ROOT / "config", distribution / "resources.bundle", args.resource_version, signing_key,
     )
     audit_distribution(distribution)
+    print(json.dumps(distribution_inventory(distribution), indent=2))
     with tempfile.TemporaryDirectory(prefix="mailtiday-release-smoke-") as temporary:
         env = dict(os.environ)
         env["GMAIL_AGENT_DATA_DIR"] = temporary

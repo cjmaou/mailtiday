@@ -464,42 +464,57 @@ def encrypt_fallback_prompt(cipher, config_dir: Path, categories_yaml_path: Path
         return False
 
 
-BANK_TEMPLATES = {
-    "100": {"name": "TD Bank", "targets": ["amount", "vendor", "date", "card_last4"], "guardrail": "Verify amount is positive"},
-    "200": {"name": "Chase Bank", "targets": ["amount", "vendor", "date", "card_last4"], "guardrail": "Validate transaction date"},
-    "300": {"name": "American Express", "targets": ["amount", "vendor", "date", "card_last4"], "guardrail": "Check for fraud indicators"},
-    "400": {"name": "Wells Fargo", "targets": ["amount", "vendor", "date", "card_last4"], "guardrail": "Verify transaction amount"},
-    "500": {"name": "Citi Bank", "targets": ["amount", "vendor", "date", "card_last4"], "guardrail": "Check for unusual patterns"},
-    "600": {"name": "Bank of America", "targets": ["amount", "vendor", "date", "card_last4"], "guardrail": "Validate merchant"},
-    "700": {"name": "Capital One", "targets": ["amount", "vendor", "date", "card_last4"], "guardrail": "Check for duplicate charges"},
-}
+BANK_TEMPLATE_IDS = ("100", "200", "300", "400", "500", "600", "700")
 
-LOOKUP_MAPPINGS = {
-    "chase.com": "200",
-    "td.com": "100",
-    "americanexpress.com": "300",
-    "amex.com": "300",
-    "wellsfargo.com": "400",
-    "citi.com": "500",
-    "bankofamerica.com": "600",
-    "capitalone.com": "700",
-}
+
+def load_bank_template_policy(categories_yaml_path: Path) -> tuple[dict, dict]:
+    """Validate YAML-owned extraction profiles and exact sender-domain routing."""
+    policy = yaml.safe_load(categories_yaml_path.read_text(encoding="utf-8"))
+    if not isinstance(policy, dict):
+        raise ValueError("Bank template policy must be a YAML mapping")
+    templates = policy.get("bank_templates")
+    lookup = policy.get("bank_template_lookup")
+    if not isinstance(templates, dict) or set(templates) != set(BANK_TEMPLATE_IDS):
+        raise ValueError("bank_templates must define the seven supported resource IDs 100-700")
+    if not isinstance(lookup, dict):
+        raise ValueError("bank_template_lookup must be a domain-to-template mapping")
+    for template_id, template in templates.items():
+        if not isinstance(template, dict) or type(template.get("schema_version")) is not int \
+                or template["schema_version"] != 1:
+            raise ValueError(f"Invalid bank template schema: {template_id}")
+        if not isinstance(template.get("enabled"), bool):
+            raise ValueError(f"Bank template {template_id} requires boolean enabled")
+        if template.get("targets") != ["amount", "vendor", "date", "card_last4"]:
+            raise ValueError(f"Bank template {template_id} must extract receipt fields only")
+        for field in ("name", "guardrail"):
+            if not isinstance(template.get(field), str) or not template[field].strip():
+                raise ValueError(f"Bank template {template_id} requires {field}")
+    for domain, template_id in lookup.items():
+        if not isinstance(domain, str) or domain != domain.lower() or not re.fullmatch(
+            r"(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}", domain
+        ):
+            raise ValueError(f"Invalid bank sender domain: {domain!r}")
+        if not isinstance(template_id, str) or template_id not in templates \
+                or not templates[template_id]["enabled"]:
+            raise ValueError(f"Bank sender {domain} references an unknown/disabled template")
+    return templates, lookup
 
 
 def create_default_templates(cipher, config_dir: Path, categories_yaml_path: Path) -> bool:
-    """Create default bank templates directly in config/."""
-    print("\n   Creating default templates...")
+    """Create YAML-owned bank extraction templates directly in config/."""
+    print("\n   Creating bank extraction templates...")
     try:
         policy = yaml.safe_load(categories_yaml_path.read_text(encoding="utf-8"))
         receipt_categories = policy["overrides"]["generate_categories"]
         if not isinstance(receipt_categories, list) or not receipt_categories:
             raise ValueError("overrides.generate_categories must be a non-empty list")
+        templates, _lookup = load_bank_template_policy(categories_yaml_path)
     except (OSError, KeyError, TypeError, ValueError, yaml.YAMLError) as exc:
         print(f"   ❌ Cannot load receipt categories from {categories_yaml_path}: {exc}")
         return False
 
     all_success = True
-    for template_id, template_data in BANK_TEMPLATES.items():
+    for template_id, template_data in templates.items():
         try:
             template_path = config_dir / f"{template_id}.enc"
             template = {**template_data, "categories": receipt_categories}
@@ -622,7 +637,12 @@ def _build_bank_templates(cipher, ctx: BuildContext) -> bool:
 
 
 def _build_lookup(cipher, ctx: BuildContext) -> bool:
-    encrypted = cipher.encrypt(json.dumps(LOOKUP_MAPPINGS, indent=2).encode("utf-8"))
+    try:
+        _templates, lookup = load_bank_template_policy(ctx.categories_yaml_path)
+    except (OSError, KeyError, TypeError, ValueError, yaml.YAMLError) as exc:
+        print(f"   ❌ Cannot load bank sender routing: {exc}")
+        return False
+    encrypted = cipher.encrypt(json.dumps(lookup, indent=2).encode("utf-8"))
     (ctx.config_dir / "lookup.enc").write_bytes(encrypted)
     print(f"   ✅ Created lookup.enc ({len(encrypted)} bytes)")
     return True
@@ -633,7 +653,7 @@ TARGETS: List[Target] = [
            "LLM prompt template (from plaintext source, or kept if already encrypted)", _build_prompt_template),
     Target("categories", ["categories.enc"], "categories config from YAML", _build_categories),
     Target("fallback", ["fallback.enc"], "prompt template + categories compiled", _build_fallback),
-    Target("bank_templates", [f"{tid}.enc" for tid in BANK_TEMPLATES], "default bank templates",
+    Target("bank_templates", [f"{tid}.enc" for tid in BANK_TEMPLATE_IDS], "YAML bank extraction templates",
            _build_bank_templates, cleanup_globs=["[0-9]*.enc"]),
     Target("lookup", ["lookup.enc"], "domain -> template lookup", _build_lookup),
 ]
@@ -681,6 +701,13 @@ def setup(config_path_str: str, cli_key: str | None = None, only: list | None = 
         print(f"\n❌ ERROR: categories config not found at: {categories_yaml_path}")
         sys.exit(1)
     print(f"   ✅ categories config found: {categories_yaml_path}")
+
+    if any(target.key in ("bank_templates", "lookup") for target in selected):
+        try:
+            load_bank_template_policy(categories_yaml_path)
+        except (OSError, KeyError, TypeError, ValueError, yaml.YAMLError) as exc:
+            print(f"\n❌ Invalid bank template policy; existing resources preserved: {exc}")
+            sys.exit(1)
 
     # Flush only what the selected targets regenerate; other .enc files are left alone.
     for target in selected:

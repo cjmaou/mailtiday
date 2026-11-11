@@ -7,8 +7,10 @@ Python runtime, compiled application modules, dependencies, and native llama.cpp
 libraries. Encrypted prompt resources are a separate `resources.bundle` beside the
 executable, so resource-only updates do not require recompiling the app. A customer
 does not need Python or Ollama. Keep the entire extracted distribution together,
-not just the executable. The public README, licensing overview, release guide, and
-architecture documents are included; historical/private developer notes are not.
+not just the executable. Only the public root README is included as documentation.
+`tests/`, `testcase/`, `scripts/`, `secret/`, `doc/` and `docs/` are excluded and
+rejected by the distribution audit, including empty directories. Build/development
+and architecture documentation remains in the source repository.
 
 Nuitka increases reverse-engineering effort; it is not DRM or a guarantee of
 confidentiality. Locally decrypted prompts and locally enforced licensing remain
@@ -50,6 +52,42 @@ and must not be distributed. A repeated local build requires a fresh
 The archive audit rejects Python source/bytecode, named credential/config files,
 licenses, private-key file extensions, plaintext authoring prompts, and models.
 This is a filename safeguard, not a content scanner or proof of secrecy.
+
+### Distribution structure and file counts
+
+```text
+mailtiday-<os>-<architecture>/
+  mailtiday                  mailtiday.exe on Windows
+  README.md
+  resources.bundle
+  <native runtime libraries and dependency data>
+```
+
+There are three named application/data files at the root, plus platform-dependent
+Nuitka/runtime/dependency files. Application Python modules (including the retained
+MCP transport) are compiled, not shipped as `.py` files. `resources.bundle`
+contains 11 encrypted resources (7 bank profiles plus categories, fallback, lookup
+and prompt template) and one signed manifest: 12 internal ZIP entries, counted as
+one file in the distribution. Archives also have a separate SHA-256 sidecar.
+
+Do not publish a guessed total: each native build prints `file_count`,
+`files_by_top_level` and `root_files` after audit. To check an existing distribution:
+
+```sh
+.venv/bin/python scripts/build_release.py --audit-dir build/nuitka/release_main.dist
+```
+
+On November 11, the existing local `release/` contained one tooling YAML file;
+`build/nuitka-ubuntu-hardened/release_main.dist/` contained zero files, and
+`build/nuitka-ubuntu-hardened-retry/release_main.dist/` contained one zero-byte
+executable. None is a completed customer distribution; the audit CLI rejects
+the empty executable. No completed native artifact was built/verified in this
+review. Use a fresh output directory, sign resources with the existing release
+key, then complete compilation/audit/smoke testing before publishing.
+
+MCP is retained: removing it alone would not certify the current stack for
+Python 3.9. The current resolved non-MCP dependencies require newer Python;
+release builds remain Python 3.12. See [Python-version evidence](ARCHITECTURE_MCP.md#python-versions).
 
 Before each release, update `BUILD_DATE` in `utils/license.py`: signed licenses
 only unlock builds up to their `updates_until` date. Never change the verification

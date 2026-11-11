@@ -42,7 +42,8 @@ The default model location is
 `~/.gmail_agent/llm/qwen2.5-1.5b-instruct-q4_k_m.gguf`. A different model can be
 selected with `LLAMA_MODEL_PATH`. Encrypted prompt resources also need their
 matching key provisioned in the vault; a newly generated key cannot decrypt an
-existing resource bundle. See [release setup and prerequisites](docs/RELEASES.md).
+existing resource bundle. Development guides are in the
+[source repository](https://github.com/cjmaou/gmail_agent), not the customer archive.
 
 ## Run From Source
 
@@ -64,8 +65,8 @@ for eligible builds, with an update-eligibility date rather than a runtime expir
 Existing signed licenses continue to work after this rename.
 
 Put the signed license in `~/.gmail_agent/license.lic`, or use
-`GMAIL_LICENSE_FILE`. See the [licensing overview](docs/LICENSING.md) for issuance,
-current limitations, and the distinction between product licensing and a legal EULA.
+`GMAIL_LICENSE_FILE`. Licensing/build guides in the source repository describe
+issuance and current limitations; product licensing is not a legal EULA.
 
 ## Compatibility and Development
 
@@ -75,9 +76,9 @@ and existing operating-system service IDs are retained for compatibility.
 The repository directory does not need to be renamed. Do not move vault entries
 or generate a new signing key just to change the product name.
 
-- [Builds and release gates](docs/RELEASES.md)
-- [Architecture](docs/ARCHITECTURE.md)
-- [MCP transport](docs/ARCHITECTURE_MCP.md)
+Build/release gates, architecture and MCP transport documentation are maintained
+in the [source repository](https://github.com/cjmaou/gmail_agent). Developer
+folders and documentation are not included in customer distributions.
 
 Build a native Nuitka distribution on each target platform:
 

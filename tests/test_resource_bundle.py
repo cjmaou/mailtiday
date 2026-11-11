@@ -12,6 +12,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 from utils.resource_bundle import (
     MANIFEST_NAME,
+    RESOURCE_NAMES,
     build_resource_bundle,
     install_resource_bundle,
 )
@@ -54,6 +55,19 @@ def test_build_and_install_encrypted_resource_bundle(tmp_path):
         manifest = json.loads(bundle.read(MANIFEST_NAME))
         assert manifest["files"].keys() == {"categories.enc", "fallback.enc"}
         assert bundle.read("fallback.enc") == fallback
+
+
+def test_complete_release_bundle_contains_only_eleven_resources_and_manifest(tmp_path):
+    source = tmp_path / "source"
+    source.mkdir()
+    for name in RESOURCE_NAMES:
+        (source / name).write_bytes(_encrypted(b"test resource"))
+    bundle_path = tmp_path / "resources.bundle"
+    _build(source, bundle_path, "test", RESOURCE_NAMES)
+    with ZipFile(bundle_path) as bundle:
+        assert len(bundle.namelist()) == 12
+        assert set(bundle.namelist()) == set(RESOURCE_NAMES) | {MANIFEST_NAME}
+    assert len(_install(bundle_path, tmp_path / "config")[1]) == 11
 
 
 def test_first_run_staging_does_not_replace_customer_resources(tmp_path):

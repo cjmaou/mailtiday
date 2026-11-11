@@ -31,8 +31,8 @@ Transaction Description: ALLSTATE INS OF CANADA
 Thank you!"""
 
 
-def build_source_fallback() -> str:
-    """Compile exactly the source fallback, before runtime policy is appended."""
+def build_source_resources() -> dict[str, str]:
+    """Compile source resources without touching production files or the vault."""
     compiler = runpy.run_path(str(ROOT / "scripts" / "encrypt_category.py"))
     cipher = Fernet(Fernet.generate_key())
     with tempfile.TemporaryDirectory() as temporary:
@@ -44,9 +44,23 @@ def build_source_fallback() -> str:
             cipher, config_dir, ROOT / "secret" / "categories.yaml",
         ):
             raise RuntimeError("Failed to compile category prompt")
-        return cipher.decrypt(
-            (config_dir / "fallback.enc").read_bytes()
-        ).decode("utf-8")
+        if not compiler["create_default_templates"](
+            cipher, config_dir, ROOT / "secret" / "categories.yaml",
+        ) or not compiler["_build_lookup"](
+            cipher, compiler["BuildContext"](config_dir, ROOT / "secret" / "categories.yaml"),
+        ):
+            raise RuntimeError("Failed to compile bank templates and sender routing")
+        resources = {
+            path.name: cipher.decrypt(path.read_bytes()).decode("utf-8")
+            for path in config_dir.glob("*.enc")
+        }
+        resources["categories.enc"] = (ROOT / "secret" / "categories.yaml").read_text(encoding="utf-8")
+        return resources
+
+
+def build_source_fallback() -> str:
+    """Return the raw compiled fallback, before runtime policy is appended."""
+    return build_source_resources()["fallback.enc"]
 
 
 def main() -> None:

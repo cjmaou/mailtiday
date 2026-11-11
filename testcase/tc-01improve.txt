@@ -1,0 +1,23 @@
+Implemented and verified against current sources.
+
+Bank templates: 100.enc–700.enc remain useful only for receipt extraction, never initial classification. Their encryption structure passes; deployed plaintext verification remains blocked by vault access.
+
+Improved format: Profiles and sender mappings now live in categories.yaml, with schema version, enabled flag, receipt fields and extraction guidance. Removed invented receipt examples and impossible duplicate/fraud checks. After rebuilding, only TD is enabled among these seven because it appears in processed history; RBC keeps the tested generic extractor. Sender matching cannot guarantee accuracy.
+
+Keep MCP: Removing it alone does not achieve Python 3.9 support for the current resolved stack. Pandas and pydantic-settings require 3.11; Telegram requires 3.10. Native builds remain on Python 3.12 and bundle the interpreter.
+
+LLM until confirmation: Implemented. Automatic patterns cannot bypass inference; auto-promoted sender-wide rules remain inactive suggestions. Explicitly confirmed rules still bypass the LLM. Government safeguards remain.
+
+Release exclusions: The builder now excludes and rejects development/test/secret/documentation folders. Only the public root README remains.
+
+Expected layout: executable, README, resource bundle, platform-dependent runtime files.
+Bundle: 11 encrypted resources + 1 manifest.
+Existing local build folders contain 0 files or 1 zero-byte executable—no completed release exists to certify. Added an audit command reporting actual counts; details are in RELEASES.md.
+Category updates:
+
+IHG promotions → MARKETING / READ
+Herr Professor newsletters → MARKETING / READ
+Supplied DBS anti-scam advisory → ACCOUNT_SECURITY / KEEP
+Real hotel reservations and bank statements retain their appropriate categories.
+Validation: 187 tests passed, 7 encrypted-content checks skipped; all 15 live llama.cpp fixtures passed.
+
