@@ -239,7 +239,7 @@ class TelegramAgent:
             "🔹 /yearly\\_expenses — View current year summary\n"
             "🔹 /review — Verify category & fix flagged emails\n"
             "🔹 /recent [n] — Browse the last processed emails (any action) and fix a category\n\n"
-            "🔹 /clear\\_chat — Clear bot messages from this chat\n\n"
+            "🔹 /clear\\_chat — Clear bot messages from this session\n\n"
             "💡 _You can also still type 'check email' naturally if preferred._"
         )
         await self._safe_send_message(update, welcome)
@@ -626,6 +626,8 @@ class TelegramAgent:
         """Delete all messages sent by the bot in this chat."""
         if not self._is_authorized(update):
             return
+
+        await self._setup_telegram_commands(self.application)
 
         if not self._message_ids:
             await self._safe_send_message(update, "📭 *No messages to clear.* Chat is already clean.")
