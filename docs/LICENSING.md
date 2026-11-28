@@ -7,26 +7,80 @@ public sale.
 
 ## Trial and Pro
 
-Without a valid signed license, MailTiday runs in trial mode with one Gmail
-account. Generating estimated expense records requires the `receipts` entitlement.
+Email processing requires a signed Pro or trial license. A seller-issued trial
+is bound to one device and permits one Gmail account and up to 50 emails per
+local calendar day, for 30 days starting on the license's signed start date.
+The end date is exclusive. Existing unsigned trials require a new signed trial.
+Generating estimated expense records requires the `receipts` entitlement.
 Downloading existing receipt attachments is a separate, currently available feature.
 
 MailTiday Pro currently permits unlimited Gmail accounts and enables the
 `receipts` and `reports` entitlements. Monthly/yearly report commands still need
 explicit `reports` enforcement; do not advertise that restriction as implemented.
-There is no enforced daily email quota or time-limited trial.
 
 ## Perpetual Use and Updates
 
 A Pro license permits perpetual use of eligible builds. Its `updates_until`
 field limits the build dates it unlocks, not how long an eligible build can run.
 For example, a license covering updates through 2027-11-08 remains valid for an
-eligible older build after that date. A later build falls back to trial mode
-unless the license is renewed. An update window is not a subscription expiry.
+eligible older build after that date. A later build requires a renewed license;
+an existing Pro license does not automatically grant a trial. An update window
+is not a subscription expiry.
 
 Existing license tokens remain valid after the MailTiday rename. Their signed
 payload format, entitlement identifiers, and verification public key are unchanged.
 Do not edit the signed payload or regenerate the seller's key pair for a rebrand.
+
+## Major-version policy
+
+Each major release should have an explicit compatibility boundary. For example,
+a license issued for MailTiday 1.x should unlock eligible 1.x builds only. Releasing
+2.0 should not silently turn an existing 1.x license into a 2.x license.
+
+A 1.x license must continue to work with eligible 1.x builds indefinitely, even
+after the license's update window ends. Moving to 2.x requires a new or upgraded
+license, with the user's existing license preserved for their 1.x installation.
+
+Existing version-1 license payloads without major-version information default to
+major version 1. Eligible builds still respect the update-eligibility date.
+
+## Offline validation and device use
+
+License validation should remain local: the application verifies a signed license
+file with its embedded public key and does not require a seller server or
+continuous internet connection.
+
+Trial licenses require a device ID; Pro licenses may optionally be bound to one.
+The ID is a hash derived from machine information, not a raw machine identifier.
+Changes to the machine or hostname may require the seller to reissue a license.
+
+Trial usage is kept in the configured credential keyring, with an activation
+marker in the user data directory. Missing or invalid state blocks processing and
+requires seller-assisted recovery. The keyring must be accessible and protected;
+supported backends are Secret Service, macOS Keychain, Windows Credential Locker,
+and keyrings.alt's encrypted file backend. Plaintext and unsupported backends are
+rejected. Email slots are reserved before classification,
+so a failed processing run may still consume its reserved slots. A detected
+clock rollback blocks processing.
+
+This is not tamper-proof: a local user can remove both state and marker, restore
+old state, change the clock, or patch the application. An offline client cannot
+reliably prevent these actions or verify real time. Deleting the legacy
+`trial_usage.json` file does not reset the new counter.
+
+## Upgrade pricing
+
+At a major release, existing customers should receive an upgrade discount code
+or an in-product upgrade path. The offer should clearly state:
+
+- The major versions covered by the existing license.
+- The major version and update period covered by the upgrade.
+- Whether the purchase changes or replaces the existing license.
+- Whether both the old and new major versions remain available and usable.
+
+No server or account lookup is required for the upgrade to validate an issued
+license. Renewal and upgrade files can be delivered or activated through a
+local signed-license workflow.
 
 ## Customer Installation
 
@@ -36,6 +90,13 @@ Compiled releases do not read a developer license from the installation director
 Source runs retain a project-root fallback. Restart the application after replacing
 the license file. The legacy `GMAIL_LICENSE=.../license.json` configuration does not
 control this signed licensing system.
+
+To request a trial for a packaged release, run `./mailtiday --device-id`
+(`mailtiday.exe --device-id` on Windows) and send the displayed ID to the seller.
+Install the returned license as above and unlock the credential keyring when
+prompted. Trial usage and its activation marker must be kept together; if either
+is lost, contact the seller rather than deleting the other. Recovery uses the
+original expiration date and conservatively consumes the recovery day's quota.
 
 ## Seller Workflow
 
@@ -49,6 +110,20 @@ For an existing installation, issue a license without rerunning `init`:
 python scripts/license_tool.py issue --email buyer@example.com --months 12
 python scripts/license_tool.py verify path/to/license.lic
 ```
+
+Issue and verify a trial for a customer-provided device ID:
+
+```sh
+python scripts/license_tool.py issue-trial --email buyer@example.com --device-id DEV-0123456789ABCDEF0123
+python scripts/license_tool.py verify path/to/license.lic --device-id DEV-0123456789ABCDEF0123
+```
+
+The seller-side trial ledger prevents accidental duplicate issuance. For a
+reviewed recovery on the same device, repeat `issue-trial` with `--recovery`;
+it retains the original start and end dates and uses the first day's quota.
+Protect and back up the seller ledger. Device replacement requires seller review;
+the local ledger alone does not establish a customer's identity or prevent
+repeated trials across devices.
 
 `--months` specifies update coverage, not subscription duration. New license files
 have a MailTiday Pro introduction and remain compatible with the existing verifier.

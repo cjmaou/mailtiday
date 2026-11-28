@@ -41,6 +41,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="MailTiday - local AI email assistant")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--setup", action="store_true", help="Configure the credential vault")
+    mode.add_argument("--device-id", action="store_true", help="Show the device ID for requesting a trial")
     mode.add_argument("--smoke-test", action="store_true", help="Check packaged dependencies without credentials")
     mode.add_argument("--mcp-server", action="store_true", help=argparse.SUPPRESS)
     mode.add_argument("--install-resource-bundle", type=Path, metavar="FILE",
@@ -49,6 +50,10 @@ def main() -> None:
     if remaining and not args.mcp_server:
         parser.error("unrecognized arguments: " + " ".join(remaining))
     data_dir = configure_runtime()
+    if args.device_id:
+        from utils.license import current_device_id
+        print(current_device_id())
+        return
     if args.smoke_test:
         for module in ("llama_cpp", "keyring", "keyrings.alt.file", "imapclient", "telegram", "mcp"):
             importlib.import_module(module)

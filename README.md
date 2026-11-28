@@ -59,8 +59,12 @@ python main.py
 
 ## Licenses
 
-Without a valid signed license, MailTiday runs in trial mode with one Gmail
-account and no generated expense estimates. MailTiday Pro licenses are perpetual
+Email processing requires a signed trial or Pro license. Request a trial by
+running `./mailtiday --device-id` (use `mailtiday.exe` on Windows) and sharing
+the displayed device ID with the seller. A trial permits one Gmail account and
+up to 50 emails per local day for the 30-day period stated in the license; it
+does not enable generated expense estimates. The trial counter uses the
+credential keyring and requires it to be accessible. MailTiday Pro licenses are perpetual
 for eligible builds, with an update-eligibility date rather than a runtime expiry.
 Existing signed licenses continue to work after this rename.
 

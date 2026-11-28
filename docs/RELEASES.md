@@ -206,35 +206,13 @@ receipt attachment downloads are a separate feature and remain available.
 The account cap now comes from the signed license, not the editable
 `LICENSE_TIER` environment variable. Current behavior is one trial account and
 unlimited accounts for Pro, matching the existing signed-license evaluator.
-Licenses do not expire; `updates_until` is update eligibility, not subscription
-expiry. There is no daily processing quota. Monthly/yearly report commands still
+Pro licenses do not expire; `updates_until` is update eligibility, not subscription
+expiry. A signed, device-bound trial has a 30-day validity period and a limit of
+50 processing attempts per local calendar day. Without a usable license, email
+processing is disabled. See [licensing](LICENSING.md) for issuance and recovery.
+Monthly/yearly report commands still
 need explicit enforcement of the declared `reports` entitlement; the startup
 message alone does not enforce it. These are not added as part of this build.
-
-## Suggested Free Policy
-
-These are recommendations, not new enforced limits:
-
-| Policy | Free | Pro |
-| --- | --- | --- |
-| Validity | Permanent basic edition | Existing perpetual license + update window |
-| Gmail accounts | 1 | Consider 3 for personal use; separate business tier |
-| Unique emails/day | 25; 5 is too small for a useful evaluation | No artificial daily limit |
-| Generated expense estimates | Disabled | Enabled |
-| Existing receipt downloads | Available within processing quota | Available |
-| Monthly/yearly reports and bulk export | Disabled | Enabled |
-| Privacy and safety controls | Always enabled | Always enabled |
-
-An optional 14-day Pro trial can demonstrate expense estimates and reports. It needs a
-new signed entitlement with `expires_at`; do not reinterpret existing perpetual
-licenses. Prefer authenticated time for activation/renewal, with documented
-offline grace. Offline counters and clock checks are deterrents, not tamper-proof.
-
-A quota implementation must persist across restarts, count unique
-account/message identities rather than retries or processing cycles, synchronize
-startup/manual/IDLE work atomically, and define UTC reset behavior. Once exhausted,
-stop fetching/processing and never mark excess mail read. Keep enough quota for
-users to evaluate accuracy; avoid limits that compromise safety or privacy.
 
 ## Public Release Gates
 
@@ -246,5 +224,6 @@ users to evaluate accuracy; avoid limits that compromise safety or privacy.
 - Freeze reviewed dependency versions per platform after successful native builds.
 - Verify model redistribution terms if providing a model download; do not bundle one here.
 - Test an upgrade with existing customer prompts and document resource migrations.
+- Test trial activation, keyring access and recovery on every supported platform.
 
 No signed installers or notarization are provided by this workflow.

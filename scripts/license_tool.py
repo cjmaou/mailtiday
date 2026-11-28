@@ -22,7 +22,7 @@ import json
 import re
 import secrets
 import sys
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 
 from cryptography.hazmat.primitives import serialization
@@ -100,8 +100,15 @@ def cmd_issue(args: argparse.Namespace) -> None:
     private_key = load_private_key(args.key_dir)
 
     license_id = "L-" + secrets.token_hex(4).upper()
+    major_versions = getattr(args, "major_versions", [1])
+    if isinstance(major_versions, str):
+        major_versions = [int(value.strip()) for value in major_versions.split(",") if value.strip()]
+    device_id = getattr(args, "device_id", None)
     payload = {"v": 1, "lic": license_id, "email": args.email, "edition": "pro",
-               "issued": today.isoformat(), "updates_until": updates_until.isoformat()}
+               "issued": today.isoformat(), "updates_until": updates_until.isoformat(),
+               "major_versions": major_versions}
+    if device_id:
+        payload["device_id"] = device_id
     payload_bytes = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode()
     token = f"{b64e(payload_bytes)}.{b64e(private_key.sign(payload_bytes))}"
 
@@ -109,6 +116,8 @@ def cmd_issue(args: argparse.Namespace) -> None:
     out.write_text(
         f"# MailTiday Pro license for {args.email} ({license_id})\n"
         f"# Perpetual use of eligible builds; updates included through {updates_until}.\n"
+        f"# Major versions: {', '.join(str(value) for value in major_versions)}.\n"
+        f"# Device binding: {'enabled' if device_id else 'disabled'}.\n"
         f"# Save as license.lic in ~/.gmail_agent (or GMAIL_AGENT_DATA_DIR). Do not share it.\n"
         f"# Generated expense records are estimates, not merchant-issued receipts.\n{token}\n",
         encoding="utf-8")
@@ -118,19 +127,73 @@ def cmd_issue(args: argparse.Namespace) -> None:
     with ledger.open("a", newline="", encoding="utf-8") as fh:
         writer = csv.writer(fh)
         if is_new:
-            writer.writerow(["license_id", "email", "issued", "updates_until"])
-        writer.writerow([license_id, args.email, today.isoformat(), updates_until.isoformat()])
+            writer.writerow(["license_id", "email", "issued", "updates_until", "major_versions", "device_id"])
+        writer.writerow([
+            license_id, args.email, today.isoformat(), updates_until.isoformat(),
+            ",".join(str(value) for value in major_versions),
+            device_id or "",
+        ])
 
     print(f"✅ {license_id} for {args.email}, updates until {updates_until}")
     print(f"   File  : {out}")
     print(f"   Ledger: {ledger}")
 
 
+def cmd_issue_trial(args: argparse.Namespace) -> None:
+    if not EMAIL_RE.fullmatch(args.email):
+        sys.exit("Invalid email address.")
+    if not re.fullmatch(r"DEV-[0-9A-F]{20}", args.device_id):
+        sys.exit("Invalid device ID. Request the ID displayed by mailtiday --device-id.")
+    ledger = args.key_dir / "trial_issued.csv"
+    previous = []
+    if ledger.exists():
+        with ledger.open(newline="", encoding="utf-8") as fh:
+            previous = [row for row in csv.DictReader(fh) if row["device_id"] == args.device_id]
+    if previous and not args.recovery:
+        sys.exit("A trial was already issued for this device. Use --recovery only after review.")
+    if args.recovery:
+        if not previous or args.start:
+            sys.exit("Recovery requires an existing trial; its original start date cannot be changed.")
+        start = date.fromisoformat(previous[0]["start"])
+    else:
+        start = date.fromisoformat(args.start) if args.start else date.today()
+    end = start + timedelta(days=30)
+    private_key = load_private_key(args.key_dir)
+    license_id = "T-" + secrets.token_hex(8).upper()
+    payload = {
+        "v": 1, "lic": license_id, "email": args.email, "edition": "trial",
+        "device_id": args.device_id, "major_versions": [1],
+        "trial_start": start.isoformat(), "trial_until": end.isoformat(), "daily_limit": 50,
+        "initial_used": 50 if args.recovery else 0,
+    }
+    data = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode()
+    token = f"{b64e(data)}.{b64e(private_key.sign(data))}"
+    out = args.out or Path.cwd() / f"license_{license_id}.lic"
+    if out.exists():
+        sys.exit(f"Output already exists: {out}")
+    new = not ledger.exists()
+    with ledger.open("a", newline="", encoding="utf-8") as fh:
+        writer = csv.writer(fh)
+        if new:
+            writer.writerow(["license_id", "email", "device_id", "start", "end_exclusive", "recovery"])
+        writer.writerow([license_id, args.email, args.device_id, start, end, args.recovery])
+    out.write_text(
+        f"# MailTiday trial: valid from {start} until {end} (exclusive).\n"
+        f"# Save as license.lic in ~/.gmail_agent (or GMAIL_AGENT_DATA_DIR).\n{token}\n",
+        encoding="utf-8",
+    )
+    print(f"Trial license: {out}; expires {end} (exclusive).")
+
+
 def cmd_verify(args: argparse.Namespace) -> None:
     lines = [ln.strip() for ln in args.file.read_text(encoding="utf-8").splitlines()]
     token = next((ln for ln in lines if ln and not ln.startswith("#")), "")
-    lic = evaluate_token(token)
-    if lic.licensed:
+    lic = evaluate_token(token, expected_device_id=args.device_id)
+    if lic.trial_valid:
+        if not lic.trial_start <= date.today() < lic.trial_until:
+            sys.exit(f"❌ Trial is outside its valid period: {lic.trial_start} to {lic.trial_until} (exclusive)")
+        print(f"✅ VALID trial {lic.license_id} until {lic.trial_until} (exclusive)")
+    elif lic.licensed:
         print(f"✅ VALID  {lic.license_id}  {lic.email}  updates until {lic.updates_until}")
     else:
         sys.exit(f"❌ NOT VALID: {lic.reason}")
@@ -145,10 +208,22 @@ def main() -> None:
     issue.add_argument("--email", required=True)
     issue.add_argument("--months", type=int, default=12, help="months of updates included (default 12)")
     issue.add_argument("--updates-until", help="explicit YYYY-MM-DD instead of --months")
+    issue.add_argument("--major-versions", default="1",
+                       help="comma-separated supported major versions (default: 1)")
+    issue.add_argument("--device-id",
+                       help="optional hashed device ID; omit for a license not bound to one device")
     issue.add_argument("--out", type=Path)
     issue.set_defaults(func=cmd_issue)
+    trial = sub.add_parser("issue-trial", help="issue a device-bound 30-day trial")
+    trial.add_argument("--email", required=True)
+    trial.add_argument("--device-id", required=True)
+    trial.add_argument("--start", help="start date (YYYY-MM-DD, default today)")
+    trial.add_argument("--out", type=Path)
+    trial.add_argument("--recovery", action="store_true", help="allow reissue after manual review")
+    trial.set_defaults(func=cmd_issue_trial)
     verify = sub.add_parser("verify", help="check a license file against this build's public key")
     verify.add_argument("file", type=Path)
+    verify.add_argument("--device-id", help="verify against the customer's device ID")
     verify.set_defaults(func=cmd_verify)
     args = parser.parse_args()
     args.func(args)

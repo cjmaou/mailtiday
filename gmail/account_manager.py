@@ -13,6 +13,8 @@ from typing import TYPE_CHECKING
 from .client_factory import get_gmail_clients, reset_gmail_clients   # in-process IMAP or MCP, see GMAIL_AGENT_TRANSPORT
 from .gmail_orchestrator import UnifiedGmailAPI
 from .review_queue import ReviewQueue
+from utils.license import License, LicenseError, get_license
+from utils.trial_usage import remaining_trial_emails, reserve_trial_emails
 
 if TYPE_CHECKING:                       # only for annotations: keeps imap_client/keyring out of the agent process in MCP mode
     from .imap_client import GmailIMAPClient
@@ -36,9 +38,12 @@ logger = logging.getLogger(__name__)
 class _SingleAccountView:
     """Thin per-account adapter. The mailbox's UNSEEN flag is the only source of truth."""
 
-    def __init__(self, manager: "GmailAccountManager", client: GmailIMAPClient):
+    def __init__(self, manager: "GmailAccountManager", client: GmailIMAPClient,
+                 trial_license: Optional[License] = None, trial_limit: int = 0):
         self._manager = manager
         self._client = client
+        self._trial_license = trial_license
+        self._trial_limit = trial_limit
 
     @property
     def service(self):
@@ -48,7 +53,17 @@ class _SingleAccountView:
         return None  # no local tracking: the mailbox flag is the state
 
     def fetch_all_unread(self) -> List[Dict]:
-        return self._client.fetch_all_unread() or []
+        messages = self._client.fetch_all_unread() or []
+        if self._trial_license is not None:
+            from .fetch import sort_newest_first
+            messages = sort_newest_first([m for m in messages if m.get("id")])[:self._trial_limit]
+        return messages
+
+    def authorize_fetched_messages(self, messages: List[Dict]) -> List[Dict]:
+        if self._trial_license is None:
+            return messages
+        reserved = reserve_trial_emails(self._trial_license, len(messages))
+        return messages[:reserved]
 
     def mark_as_read(self, msg_id):
         return self._client.mark_as_read(msg_id)
@@ -139,8 +154,34 @@ class GmailAccountManager:
             return combined_summary
 
         any_success = False
+        lic = get_license()
+        trial_remaining = None
+        if not lic.licensed:
+            try:
+                trial_remaining = remaining_trial_emails(lic)
+            except LicenseError as exc:
+                logger.warning("Trial unavailable: %s", exc)
+                combined_summary["status"] = "trial_unavailable"
+                combined_summary["message"] = str(exc)
+                return combined_summary
+            if trial_remaining <= 0:
+                combined_summary["status"] = "trial_daily_limit_reached"
+                combined_summary["message"] = (
+                    f"Trial limit reached: {lic.trial_daily_limit} emails per day."
+                )
+                return combined_summary
 
         for email, client in self.clients.items():
+            if trial_remaining is not None:
+                if trial_remaining <= 0:
+                    combined_summary["status"] = "trial_daily_limit_reached"
+                    combined_summary["message"] = (
+                        f"Trial limit reached: {lic.trial_daily_limit} emails per day."
+                    )
+                    break
+                account_limit = min(max_emails, trial_remaining)
+            else:
+                account_limit = max_emails
             masked = mask_email(email)
             try:
                 if not client.ensure_connected():
@@ -150,19 +191,26 @@ class GmailAccountManager:
 
                 orchestrator = UnifiedGmailAPI(
                     settings=self.settings,
-                    gmail_agent=_SingleAccountView(self, client),
+                    gmail_agent=_SingleAccountView(
+                        self, client, None if lic.licensed else lic, account_limit,
+                    ),
                     expenses_agent=self.expenses_agent,
                     llm_client=self.llm_client,
                 )
 
-                result = orchestrator.run(max_results=max_emails)
+                result = orchestrator.run(max_results=account_limit)
                 combined_summary["accounts"][email] = result
+                if not isinstance(result, dict) or result.get("status") not in {"success", "partial"}:
+                    logger.error("Processing failed for %s: %s", masked, result)
+                    continue
                 any_success = True
                 if isinstance(result, dict):
                     try:
                         ReviewQueue.record_decisions(email, result.get("processed_emails") or [])
                     except Exception as exc:
                         logger.warning(f"Could not write decision log: {exc}")
+                    if trial_remaining is not None:
+                        trial_remaining = remaining_trial_emails(lic)
                 logger.debug(f"🏁 [{masked}] Orchestrator process complete: {result['status']}")
                 
 
@@ -186,7 +234,13 @@ class GmailAccountManager:
         # per-account order).
         combined_summary["processed_emails"].sort(key=lambda e: e.get("received_ts", 0.0), reverse=True)
 
-        combined_summary["status"] = "success" if any_success else "error"
+        if trial_remaining is not None and trial_remaining <= 0:
+            combined_summary["status"] = "trial_daily_limit_reached"
+            combined_summary["message"] = (
+                f"Trial limit reached: {lic.trial_daily_limit} emails per day."
+            )
+        else:
+            combined_summary["status"] = "success" if any_success else "error"
         return combined_summary
 
     def process_all(self, max_emails: int = 50) -> Dict[str, Any]:

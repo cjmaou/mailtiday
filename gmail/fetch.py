@@ -111,6 +111,10 @@ def create_fetch_node(gmail_agent):
         new_messages = sort_newest_first(new_messages)
         if len(new_messages) > max_results:
             new_messages = new_messages[:max_results]
+
+        authorize = getattr(gmail_agent, "authorize_fetched_messages", None)
+        if callable(authorize):
+            new_messages = authorize(new_messages)
         
         logger.info(f"📬 {len(raw_messages)} email(s) to process after tracker skipping; using {len(new_messages)}")
         

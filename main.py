@@ -149,8 +149,14 @@ def main():
         logger.info(f"🔑 Licensed to {mask_email(lic.email or '')} ({lic.license_id}), "
                     f"updates until {lic.updates_until}")
     else:
-        logger.warning(f"🧪 MailTiday trial mode: {lic.reason}. One mailbox only; "
-                   f"estimated expense records require a Pro license.")
+        if lic.trial_valid:
+            logger.info(
+                "Trial: one mailbox, up to %d emails per day, before %s; "
+                "estimated expense records require Pro.",
+                lic.trial_daily_limit, lic.trial_until,
+            )
+        else:
+            logger.warning("No usable license: %s. Contact the seller for a signed trial.", lic.reason)
 
     from utils.secrets_vault import get_secret
     from master_orchestrator import MasterOrchestrator

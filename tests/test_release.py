@@ -75,6 +75,206 @@ def test_user_license_path(monkeypatch, tmp_path):
     evaluate.assert_called_once_with("customer-token")
 
 
+def test_trial_usage_requires_intact_protected_state(monkeypatch, tmp_path):
+    from datetime import date
+    import pytest
+    from utils import trial_usage
+
+    monkeypatch.setattr(trial_usage.Path, "home", lambda: tmp_path)
+    monkeypatch.setenv("GMAIL_AGENT_DATA_DIR", str(tmp_path))
+    store = {}
+    keyring = SimpleNamespace(
+        get_password=lambda service, name: store.get((service, name)),
+        set_password=lambda service, name, value: store.__setitem__((service, name), value),
+    )
+    monkeypatch.setattr(trial_usage, "_keyring", lambda: keyring)
+    trial = License(False, "trial", "", license_id="T-123", trial_valid=True,
+                    trial_start=date(2026, 11, 28), trial_until=date(2026, 12, 28))
+    today = date(2026, 11, 28)
+    assert trial_usage.reserve_trial_emails(trial, 45, today=today) == 45
+    assert trial_usage.reserve_trial_emails(trial, 10, today=today) == 5
+    assert trial_usage.remaining_trial_emails(trial, today=today) == 0
+    assert trial_usage.remaining_trial_emails(trial, today=date(2026, 11, 29)) == 50
+    assert trial_usage.reserve_trial_emails(trial, 1, today=date(2026, 11, 29)) == 1
+    with pytest.raises(licensing.LicenseError, match="clock moved backwards"):
+        trial_usage.remaining_trial_emails(trial, today=today)
+    with pytest.raises(licensing.LicenseError, match="expired"):
+        trial_usage.remaining_trial_emails(trial, today=date(2026, 12, 28))
+    store[("gmail_agent_trial", "T-123")] = "{invalid"
+    with pytest.raises(licensing.LicenseError, match="invalid"):
+        trial_usage.remaining_trial_emails(trial, today=date(2026, 11, 29))
+    store.clear()
+    with pytest.raises(licensing.LicenseError, match="missing"):
+        trial_usage.remaining_trial_emails(trial, today=date(2026, 11, 29))
+
+
+def test_signed_trial_validation_and_device_binding(monkeypatch, tmp_path):
+    from datetime import date
+    import json
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+
+    private_key = Ed25519PrivateKey.generate()
+    public_key = private_key.public_key().public_bytes(
+        serialization.Encoding.Raw, serialization.PublicFormat.Raw,
+    ).hex()
+    payload = json.dumps({
+        "v": 1, "lic": "T-123", "email": "customer@example.com",
+        "edition": "trial", "device_id": "DEV-123", "major_versions": [1],
+        "trial_start": "2026-11-28", "trial_until": "2026-12-28", "daily_limit": 50,
+    }).encode()
+    token = licensing.b64e(payload) + "." + licensing.b64e(private_key.sign(payload))
+    valid = licensing.evaluate_token(token, public_key_hex=public_key, expected_device_id="DEV-123")
+    assert valid.trial_valid and not valid.licensed
+    assert valid.trial_until == date(2026, 12, 28)
+    wrong = licensing.evaluate_token(token, public_key_hex=public_key, expected_device_id="DEV-OTHER")
+    assert not wrong.trial_valid and "device" in wrong.reason
+
+
+def test_trial_reserves_before_processing_and_missing_state_blocks(monkeypatch, tmp_path):
+    from datetime import date, timedelta
+    import pytest
+    from gmail.account_manager import _SingleAccountView
+    from gmail.fetch import create_fetch_node
+    from utils import trial_usage
+
+    monkeypatch.setattr(trial_usage.Path, "home", lambda: tmp_path)
+    monkeypatch.setenv("GMAIL_AGENT_DATA_DIR", str(tmp_path))
+    store = {}
+    keyring = SimpleNamespace(
+        get_password=lambda service, name: store.get((service, name)),
+        set_password=lambda service, name, value: store.__setitem__((service, name), value),
+    )
+    monkeypatch.setattr(trial_usage, "_keyring", lambda: keyring)
+    today = date.today()
+    trial = License(False, "trial", "", license_id="T-123", trial_valid=True,
+                    trial_start=today, trial_until=today + timedelta(days=30))
+    messages = [{"id": str(i)} for i in range(60)]
+    view = _SingleAccountView(Mock(), SimpleNamespace(fetch_all_unread=lambda: messages), trial, 50)
+    fetch = create_fetch_node(view)
+    monkeypatch.setenv("GMAIL_MAX_FETCH", "override")
+    selected = fetch({"max_results": 50, "override": 10})["raw_messages"]
+    assert len(selected) == 10
+    assert trial_usage.remaining_trial_emails(trial) == 40
+    selected = fetch({"max_results": 50, "override": 60})["raw_messages"]
+    assert len(selected) == 40
+    assert trial_usage.remaining_trial_emails(trial) == 0
+    assert fetch({"max_results": 50})["raw_messages"] == []
+    (tmp_path / "trial-activation" / "T-123").unlink()
+    with pytest.raises(licensing.LicenseError, match="missing"):
+        fetch({"max_results": 50})
+
+
+def test_trial_storage_failure_and_concurrent_reservations(monkeypatch, tmp_path):
+    from concurrent.futures import ThreadPoolExecutor
+    from datetime import date, timedelta
+    import pytest
+    from utils import trial_usage
+
+    monkeypatch.setattr(trial_usage.Path, "home", lambda: tmp_path)
+    monkeypatch.setenv("GMAIL_AGENT_DATA_DIR", str(tmp_path))
+    store = {}
+    keyring = SimpleNamespace(
+        get_password=lambda service, name: store.get((service, name)),
+        set_password=lambda service, name, value: store.__setitem__((service, name), value),
+    )
+    monkeypatch.setattr(trial_usage, "_keyring", lambda: keyring)
+    today = date.today()
+    trial = License(False, "trial", "", license_id="T-123", trial_valid=True,
+                    trial_start=today, trial_until=today + timedelta(days=30))
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        counts = list(pool.map(lambda _: trial_usage.reserve_trial_emails(trial, 10), range(8)))
+    assert sum(counts) == 50
+    keyring.set_password = Mock(side_effect=RuntimeError("keyring unavailable"))
+    with pytest.raises(licensing.LicenseError, match="Cannot save"):
+        trial_usage.reserve_trial_emails(trial, 1)
+
+
+def test_missing_trial_license_blocks_processing(monkeypatch):
+    from gmail import account_manager
+
+    client = SimpleNamespace(ensure_connected=Mock(return_value=True))
+    manager = account_manager.GmailAccountManager.__new__(account_manager.GmailAccountManager)
+    manager.clients = {"one@example.com": client}
+    manager.llm_client = Mock()
+    manager._heal_corrupted_trackers = Mock()
+    manager._ensure_clients = Mock()
+    monkeypatch.setattr(account_manager, "get_license", lambda: License(False, "trial", "no signed license"))
+    result = manager.process_pending_emails()
+    assert result["status"] == "trial_unavailable"
+    assert "no signed license" in result["message"]
+    client.ensure_connected.assert_not_called()
+
+
+def test_seller_trial_issuance_and_recovery(monkeypatch, tmp_path):
+    import pytest
+    from datetime import date
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+    from scripts import license_tool
+
+    private_key = Ed25519PrivateKey.generate()
+    monkeypatch.setattr(license_tool, "load_private_key", lambda directory: private_key)
+    device_id = "DEV-" + "A" * 20
+    args = SimpleNamespace(email="customer@example.com", device_id=device_id,
+                           start="2026-11-28", out=tmp_path / "first.lic",
+                           key_dir=tmp_path, recovery=False)
+    license_tool.cmd_issue_trial(args)
+    public_key = private_key.public_key().public_bytes(
+        serialization.Encoding.Raw, serialization.PublicFormat.Raw,
+    ).hex()
+    trial = licensing.evaluate_token(
+        licensing._read_token(args.out), public_key_hex=public_key, expected_device_id=device_id,
+    )
+    assert trial.trial_valid and trial.trial_until == date(2026, 12, 28)
+    with pytest.raises(SystemExit, match="already issued"):
+        license_tool.cmd_issue_trial(args)
+    args.recovery = True
+    args.start = None
+    args.out = tmp_path / "recovery.lic"
+    license_tool.cmd_issue_trial(args)
+    recovery = licensing.evaluate_token(
+        licensing._read_token(args.out), public_key_hex=public_key, expected_device_id=device_id,
+    )
+    assert recovery.trial_until == trial.trial_until
+    assert recovery.trial_initial_used == 50
+
+
+def test_major_version_binding_rejects_ineligible_build():
+    from datetime import date
+    import json
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+
+    private_key = Ed25519PrivateKey.generate()
+    public_key = private_key.public_key().public_bytes(
+        serialization.Encoding.Raw,
+        serialization.PublicFormat.Raw,
+    ).hex()
+    payload = json.dumps({
+        "v": 1,
+        "lic": "major-one",
+        "email": "customer@example.com",
+        "updates_until": "2027-12-31",
+        "edition": "pro",
+        "major_versions": [1],
+    }).encode()
+    token = licensing.b64e(payload) + "." + licensing.b64e(private_key.sign(payload))
+
+    assert licensing.evaluate_token(
+        token,
+        public_key_hex=public_key,
+        build_date=date(2026, 11, 28),
+        build_major=1,
+    ).licensed
+    assert not licensing.evaluate_token(
+        token,
+        public_key_hex=public_key,
+        build_date=date(2026, 11, 28),
+        build_major=2,
+    ).licensed
+
+
 def test_trial_account_cap_ignores_environment_tier(monkeypatch):
     from gmail import imap_client
 

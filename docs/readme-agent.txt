@@ -375,3 +375,19 @@ python3 scripts/rotatekeyring.py --dump bank
 
 ########################################## 2026-1103
 python -m unittest discover -s tests -p "test_download_mcp.py" -v
+
+########################################## 2026-1128
+curl -L -O https://huggingface.co/bartowski/Qwen2.5-7B-Instruct-GGUF/resolve/main/Qwen2.5-7B-Instruct-Q4_K_M.gguf
+
+$ python3 release_main.py --device-id
+
+$ python3 scripts/license_tool.py issue-trial \
+  --email somebody@gmail.com \
+  --device-id DEV-E212A0D7290758CBD8D7
+
+# The license covers eligible 1.x builds perpetually, with 12 months of updates.
+$ python3 scripts/license_tool.py issue \
+  --email customer@example.com \
+  --months 12 \
+  --major-versions 1 \
+  --out license-customer.lic

@@ -6,9 +6,11 @@ The payload is JSON signed with Ed25519 by the seller's private key;
 the app ships only the public key (utils/license_pubkey.py, written by
 ``scripts/license_tool.py init``), so it can verify licenses but never create them.
 
-Without a valid license the app runs in trial mode:
+With a valid signed trial license:
     * one mailbox only (``max_accounts == 1``)
     * no generated expense estimates (feature "receipts")
+
+Without a valid license, email processing is disabled.
 
 Monthly/yearly reports declare a paid "reports" entitlement; command enforcement
 is still outstanding. See docs/LICENSING.md for the current technical limits.
@@ -25,8 +27,12 @@ import importlib
 import json
 import logging
 import os
-from dataclasses import dataclass, field
+import platform
+import subprocess
+import hashlib
+import re
 from datetime import date
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Optional, Sequence, TypeVar
 
@@ -37,6 +43,8 @@ logger = logging.getLogger(__name__)
 
 # Bump on every release you ship. A license is valid for builds up to its updates_until.
 BUILD_DATE = date(2026, 11, 9)
+APP_MAJOR_VERSION = 1
+TRIAL_DAILY_EMAIL_LIMIT = 50
 
 LICENSE_FILENAME = "license.lic"
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
@@ -71,6 +79,13 @@ class License:
     updates_until: Optional[date] = None
     max_accounts: Optional[int] = TRIAL_MAX_ACCOUNTS   # None = unlimited
     features: frozenset[str] = field(default_factory=frozenset)
+    major_versions: frozenset[int] = field(default_factory=lambda: frozenset({1}))
+    device_id: Optional[str] = None
+    trial_daily_limit: int = TRIAL_DAILY_EMAIL_LIMIT
+    trial_start: Optional[date] = None
+    trial_until: Optional[date] = None
+    trial_valid: bool = False
+    trial_initial_used: int = 0
 
     def allows(self, feature: str) -> bool:
         return feature in self.features
@@ -78,6 +93,37 @@ class License:
 
 def _trial(reason: str) -> License:
     return License(licensed=False, edition="trial", reason=reason)
+
+
+def current_device_id() -> str:
+    """Return a stable, hashed device identifier; no raw machine identifiers are stored."""
+    parts = [platform.system(), platform.node(), platform.machine()]
+    if platform.system() == "Linux":
+        for candidate in ("/etc/machine-id", "/var/lib/dbus/machine-id"):
+            try:
+                parts.append(Path(candidate).read_text(encoding="utf-8").strip())
+                break
+            except OSError:
+                pass
+    elif platform.system() == "Darwin":
+        try:
+            parts.append(subprocess.check_output(
+                ["ioreg", "-rd1", "-c", "IOPlatformExpertDevice"],
+                text=True,
+                timeout=2,
+            ))
+        except (OSError, subprocess.SubprocessError):
+            pass
+    elif platform.system() == "Windows":
+        try:
+            import winreg
+            with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE,
+                                r"SOFTWARE\Microsoft\Cryptography") as key:
+                parts.append(str(winreg.QueryValueEx(key, "MachineGuid")[0]))
+        except (ImportError, OSError):
+            pass
+    digest = hashlib.sha256("\0".join(parts).encode("utf-8")).hexdigest()
+    return "DEV-" + digest[:20].upper()
 
 
 def _public_key_hex() -> str:
@@ -109,6 +155,8 @@ def evaluate_token(
     *,
     public_key_hex: Optional[str] = None,
     build_date: date = BUILD_DATE,
+    build_major: int = APP_MAJOR_VERSION,
+    expected_device_id: Optional[str] = None,
 ) -> License:
     """Turn a token into a License; anything wrong yields a trial License with the reason."""
     key_hex = public_key_hex if public_key_hex is not None else _public_key_hex()
@@ -120,9 +168,46 @@ def evaluate_token(
             raise LicenseError("unsupported license version")
         email = str(payload["email"])
         license_id = str(payload["lic"])
-        updates_until = date.fromisoformat(str(payload["updates_until"]))
         edition = str(payload.get("edition", "pro"))
-    except (LicenseError, KeyError, ValueError) as exc:
+        device_id = payload.get("device_id")
+        if device_id is not None:
+            device_id = str(device_id)
+            if device_id != (expected_device_id or current_device_id()):
+                raise LicenseError("license is not valid for this device")
+        major_values = payload.get("major_versions")
+        if major_values is None:
+            major_values = [payload.get("major", 1)]
+        if not isinstance(major_values, list):
+            raise LicenseError("invalid major version list")
+        if not major_values or any(type(value) is not int or value < 1 for value in major_values):
+            raise LicenseError("invalid major version list")
+        major_versions = frozenset(major_values)
+        if build_major not in major_versions:
+            raise LicenseError(
+                f"license does not cover major version {build_major}"
+            )
+        if edition == "trial":
+            if not isinstance(device_id, str) or not device_id:
+                raise LicenseError("trial license must be device-bound")
+            if not re.fullmatch(r"[A-Za-z0-9-]{1,80}", license_id):
+                raise LicenseError("invalid trial license identifier")
+            start = date.fromisoformat(str(payload["trial_start"]))
+            end = date.fromisoformat(str(payload["trial_until"]))
+            daily_limit = payload["daily_limit"]
+            initial_used = payload.get("initial_used", 0)
+            if (end <= start or type(daily_limit) is not int
+                    or not 1 <= daily_limit <= TRIAL_DAILY_EMAIL_LIMIT
+                    or type(initial_used) is not int or not 0 <= initial_used <= daily_limit):
+                raise LicenseError("invalid trial period or daily limit")
+            return License(
+                licensed=False, edition="trial", reason="", email=email,
+                license_id=license_id, device_id=device_id,
+                major_versions=major_versions, trial_start=start, trial_until=end,
+                trial_daily_limit=daily_limit, trial_valid=True,
+                trial_initial_used=initial_used,
+            )
+        updates_until = date.fromisoformat(str(payload["updates_until"]))
+    except (LicenseError, KeyError, ValueError, TypeError) as exc:
         return _trial(f"invalid license ({exc})")
 
     if edition != "pro":
@@ -135,6 +220,7 @@ def evaluate_token(
     return License(
         licensed=True, edition="pro", reason="", email=email, license_id=license_id,
         updates_until=updates_until, max_accounts=None, features=PAID_FEATURES,
+        major_versions=major_versions, device_id=device_id,
     )
 
 
