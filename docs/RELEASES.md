@@ -19,32 +19,122 @@ Release builds enable link-time optimization and omit Python docstrings. These
 reduce unused metadata and may improve optimization, but are not encryption or
 strong obfuscation.
 
-## Build
+## Initial release build checklist
 
-Use Python 3.12 and a native C/C++ toolchain on each target OS and architecture.
-Linux also needs patchelf (installed by the release requirements). On Windows,
-install Visual Studio Build Tools with the C++ workload; on macOS, install Xcode
-Command Line Tools. The build tool does not cross-compile.
+Build separately on each target OS and CPU architecture: the build script does
+not cross-compile. Start with Ubuntu/Linux, then Windows 11, then macOS. For
+MacBooks, build Apple Silicon and Intel separately if both are to be supported;
+an Apple Silicon build alone does not establish Intel support. Record the OS,
+architecture, source commit, dependency versions, build result and clean-machine
+test result for each artifact. Do not claim support for an untested target.
+
+The repository currently has no native-release GitHub Actions workflow. The
+commands below describe local builds, not a verified CI pipeline. Local llama.cpp
+builds may optimize for the build machine; choose and validate portable CPU
+settings for each target, force a source build when necessary, and avoid reusing
+a cached native wheel built with incompatible CPU settings. GPU/Metal builds
+require separate builds and testing.
+
+### Common preparation
+
+1. Select the same reviewed source revision for all platforms. Set `BUILD_DATE`
+   in `utils/license.py` for the release, without changing the existing license
+   verification public key.
+2. Verify the category and prompt changes with representative classification
+   tests, then rebuild the affected encrypted resources. For category-only
+   changes, use the existing `scripts/encrypt_category.py` targets `categories`
+   and `fallback`. Do not rotate the encryption key merely to rebuild resources.
+3. Confirm that all 11 encrypted inputs in `config/` exist and are encrypted
+   with the intended customer resource key. Test secure key provisioning; an
+   automatically generated customer key cannot decrypt an existing bundle.
+4. Arrange secure access to the existing release signing key on each trusted
+   build machine. The builder signs the resource bundle and uses
+   `~/.gmail_agent_license/` by default; `--key-dir` selects another directory.
+   The signing key must match the application's verification key. Never put
+   private keys, vaults, credentials or plaintext prompts in an artifact.
+5. Install Python 3.12 and the native C/C++ toolchain for the target. Use a fresh
+   virtual environment and a fresh `--output-dir` for every build. Before public
+   delivery, review and freeze the dependency versions actually tested.
+
+### 1. Ubuntu/Linux
+
+Build on Ubuntu 22.04 or an appropriately chosen oldest supported Linux
+environment, on the target architecture. Install a native C/C++ toolchain;
+`requirements-release.txt` includes Linux `patchelf`.
 
 ```sh
-python3 -m venv .venv
+python3.12 -m venv .venv
 .venv/bin/python -m pip install -r requirements-release.txt
 .venv/bin/python -m pytest tests/test_release.py -q
 .venv/bin/python scripts/build_release.py --dry-run
-.venv/bin/python scripts/build_release.py
+.venv/bin/python scripts/build_release.py --output-dir build/nuitka-linux
+.venv/bin/python scripts/build_release.py --audit-dir build/nuitka-linux/release_main.dist
 ```
 
-On Windows use `.venv\Scripts\python.exe` instead of `.venv/bin/python`.
-Local llama.cpp builds may optimize for the build machine. For portable CPU
-artifacts, use the `CMAKE_ARGS` from the workflow before installing dependencies,
-force a source build of llama-cpp-python, and avoid reusing a previously cached
-native wheel. GPU/Metal builds should be distinct, separately tested artifacts.
+The build produces a `.tar.gz` archive and SHA-256 sidecar under `dist/`. Test
+the extracted archive on a clean compatible Linux machine without Python
+installed. Confirm the supported glibc and CPU baseline in testing; Ubuntu
+compatibility does not imply compatibility with every Linux distribution.
 
-Run the manually triggered **MailTiday Native Release** GitHub Actions workflow for
-Linux x64, Windows x64, macOS Intel, and macOS Apple Silicon builds. Each job tests,
-compiles, audits the output, runs the executable's credential-free smoke test,
-and uploads an unsigned archive plus its SHA-256 checksum. Linux builds target
-Ubuntu 22.04 or compatible newer glibc systems, not every Linux distribution.
+### 2. Windows 11
+
+On the target Windows 11 architecture, install Python 3.12 and Visual Studio
+Build Tools with the C++ workload. Run these commands in PowerShell:
+
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements-release.txt
+.\.venv\Scripts\python.exe -m pytest tests/test_release.py -q
+.\.venv\Scripts\python.exe scripts/build_release.py --dry-run
+.\.venv\Scripts\python.exe scripts/build_release.py --output-dir build/nuitka-windows
+.\.venv\Scripts\python.exe scripts/build_release.py --audit-dir build/nuitka-windows/release_main.dist
+```
+
+The build produces a `.zip` archive and SHA-256 sidecar under `dist/`. Test the
+extracted distribution on a clean Windows 11 machine without Python. Code
+signing is not performed by the script: sign the deliverable and verify its
+signature before public distribution.
+
+### 3. macOS / MacBook
+
+On each supported Mac architecture, install Python 3.12 and Xcode Command Line
+Tools. Confirm that the Python interpreter and native dependencies match the
+intended architecture, then run:
+
+```sh
+python3.12 -m venv .venv
+.venv/bin/python -m pip install -r requirements-release.txt
+.venv/bin/python -m pytest tests/test_release.py -q
+.venv/bin/python scripts/build_release.py --dry-run
+.venv/bin/python scripts/build_release.py --output-dir build/nuitka-macos
+.venv/bin/python scripts/build_release.py --audit-dir build/nuitka-macos/release_main.dist
+```
+
+The build produces a `.tar.gz` archive and SHA-256 sidecar under `dist/`. Test
+the extracted distribution on a clean Mac without Python. The script does not
+sign or notarize macOS distributions; complete Apple signing, notarization and
+verification before public delivery.
+
+### Verification and publishing
+
+The builder creates the signed resource bundle, audits filenames, runs a
+credential-free smoke test and creates the archive and checksum. A successful
+build is not a complete customer test. On each target, check the following:
+
+- [ ] Verify the archive checksum and extract the entire distribution.
+- [ ] Run `./mailtiday --smoke-test` or `.\mailtiday.exe --smoke-test`.
+- [ ] Provision the matching resource key and test setup, vault access, license
+  and trial activation, and recovery.
+- [ ] Test real model inference, Gmail processing, classification, MCP startup,
+  resource updates and an upgrade with existing customer data.
+- [ ] Audit the actual final artifact for sensitive content, not only filenames;
+  verify the platform code signature and macOS notarization where applicable.
+- [ ] Publish the final archive and a checksum calculated **after** any signing,
+  notarization or repackaging. The builder's earlier archive and checksum do
+  not automatically incorporate subsequent changes.
+
+Do not include generated C sources, compiler reports, signing keys, customer
+licenses, developer credentials or models in the customer archive.
 
 Outputs are under `dist/`; C sources and the compiler report stay under `build/`
 and must not be distributed. A repeated local build requires a fresh
@@ -216,7 +306,8 @@ message alone does not enforce it. These are not added as part of this build.
 
 ## Public Release Gates
 
-- Run native CI jobs and clean-machine tests without Python installed.
+- Run native builds and clean-machine tests without Python installed; if CI is
+  added, run and verify the corresponding native jobs too.
 - Test actual GGUF inference, vault provisioning, Gmail processing, and MCP startup.
 - Fix report entitlement enforcement before advertising it as a paid restriction.
 - Sign Windows binaries and sign/notarize macOS distributions before public delivery.
@@ -226,4 +317,4 @@ message alone does not enforce it. These are not added as part of this build.
 - Test an upgrade with existing customer prompts and document resource migrations.
 - Test trial activation, keyring access and recovery on every supported platform.
 
-No signed installers or notarization are provided by this workflow.
+The existing build script does not provide signed installers or notarization.
