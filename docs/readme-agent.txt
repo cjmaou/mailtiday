@@ -19,7 +19,7 @@ $ python mani.py
 the gmail_agent will not call gmail cloud directly, in stead, it use smtp the standard protocol to download your emails.the enduser owns all the data in your laptop.
 
 ---------------------------------------------------------------------------------------
-TASK: update categories.enc , rotate encryption key, and dump ai prompt
+TASK: rotate encryption key, and dump ai prompt
 ---------------------------------------------------------------------------------------
 python scripts/rotatekeyring.py  --apply
 ENCRYPTION_KEY is saved in keyring vault for each user
@@ -40,11 +40,14 @@ For normal additions, removals, renames or prompt/rule tuning, do not modify
 gmail/category_config.py, gmail/category_normalizer.py, scripts/encrypt_category.py,
 gmail/classify.py or telegram_agent.py. A genuinely new execution capability
 (new action or receipt format) is a separate software feature, not category tuning.
-
+################################ option 1
 $ .venv/bin/python scripts/encrypt_category.py --config secret/categories.yaml --only prompt_template --only categories --only fallback
 Restart the agent after rebuilding. Existing learned user rules still take
 precedence; use YAML force_read/force_keep overrides or correct those rules when
 an action change must override previously learned behavior.
+################################ option 2 (categories update only)
+$ .venv/bin/python scripts/encrypt_category.py --config secret/categories.yaml --only categories --only fallback
+
 
 Verify actual encrypted deployment through the configured llama.cpp library:
 $ .venv/bin/python -m testcase.check_two_stage_local --jobs-only --deployed
