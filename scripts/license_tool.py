@@ -145,16 +145,25 @@ def cmd_issue_trial(args: argparse.Namespace) -> None:
     if not re.fullmatch(r"DEV-[0-9A-F]{20}", args.device_id):
         sys.exit("Invalid device ID. Request the ID displayed by mailtiday --device-id.")
     ledger = args.key_dir / "trial_issued.csv"
-    previous = []
+    previous_device_id = getattr(args, "previous_device_id", None)
+    if previous_device_id and (
+        not args.recovery or not re.fullmatch(r"DEV-[0-9A-F]{20}", previous_device_id)
+    ):
+        sys.exit("--previous-device-id requires --recovery and a valid previous device ID.")
+    rows = []
     if ledger.exists():
         with ledger.open(newline="", encoding="utf-8") as fh:
-            previous = [row for row in csv.DictReader(fh) if row["device_id"] == args.device_id]
+            rows = list(csv.DictReader(fh))
+    previous = [row for row in rows if row["device_id"] == (previous_device_id or args.device_id)]
+    target_history = [row for row in rows if row["device_id"] == args.device_id]
     if previous and not args.recovery:
         sys.exit("A trial was already issued for this device. Use --recovery only after review.")
     if args.recovery:
         if not previous or args.start:
             sys.exit("Recovery requires an existing trial; its original start date cannot be changed.")
         start = date.fromisoformat(previous[0]["start"])
+        if any(row["start"] != start.isoformat() for row in target_history):
+            sys.exit("The target device has a different trial history; resolve it before recovery.")
     else:
         start = date.fromisoformat(args.start) if args.start else date.today()
     end = start + timedelta(days=30)
@@ -176,7 +185,8 @@ def cmd_issue_trial(args: argparse.Namespace) -> None:
         writer = csv.writer(fh)
         if new:
             writer.writerow(["license_id", "email", "device_id", "start", "end_exclusive", "recovery"])
-        writer.writerow([license_id, args.email, args.device_id, start, end, args.recovery])
+        recovery_record = f"from:{previous_device_id}" if previous_device_id else str(args.recovery)
+        writer.writerow([license_id, args.email, args.device_id, start, end, recovery_record])
     out.write_text(
         f"# MailTiday trial: valid from {start} until {end} (exclusive).\n"
         f"# Save as license.lic in ~/.gmail_agent (or GMAIL_AGENT_DATA_DIR).\n{token}\n",
@@ -220,6 +230,8 @@ def main() -> None:
     trial.add_argument("--start", help="start date (YYYY-MM-DD, default today)")
     trial.add_argument("--out", type=Path)
     trial.add_argument("--recovery", action="store_true", help="allow reissue after manual review")
+    trial.add_argument("--previous-device-id",
+                       help="previous device ID for reviewed recovery or device-ID migration")
     trial.set_defaults(func=cmd_issue_trial)
     verify = sub.add_parser("verify", help="check a license file against this build's public key")
     verify.add_argument("file", type=Path)

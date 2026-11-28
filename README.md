@@ -67,6 +67,8 @@ does not enable generated expense estimates. The trial counter uses the
 credential keyring and requires it to be accessible. MailTiday Pro licenses are perpetual
 for eligible builds, with an update-eligibility date rather than a runtime expiry.
 Existing signed licenses continue to work after this rename.
+Older Mac device-bound licenses may require reissue for the updated device ID;
+contact the seller if the existing license no longer matches.
 
 Put the signed license in `~/.gmail_agent/license.lic`, or use
 `GMAIL_LICENSE_FILE`. Licensing/build guides in the source repository describe

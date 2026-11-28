@@ -51,8 +51,11 @@ def main() -> None:
         parser.error("unrecognized arguments: " + " ".join(remaining))
     data_dir = configure_runtime()
     if args.device_id:
-        from utils.license import current_device_id
-        print(current_device_id())
+        from utils.license import LicenseError, current_device_id
+        try:
+            print(current_device_id())
+        except LicenseError as exc:
+            parser.exit(1, f"Cannot determine device ID: {exc}\n")
         return
     if args.smoke_test:
         for module in ("llama_cpp", "keyring", "keyrings.alt.file", "imapclient", "telegram", "mcp"):

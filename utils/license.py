@@ -31,6 +31,7 @@ import platform
 import subprocess
 import hashlib
 import re
+import uuid
 from datetime import date
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -95,8 +96,38 @@ def _trial(reason: str) -> License:
     return License(licensed=False, edition="trial", reason=reason)
 
 
+def _device_hash(parts: list[str]) -> str:
+    digest = hashlib.sha256("\0".join(parts).encode("utf-8")).hexdigest()
+    return "DEV-" + digest[:20].upper()
+
+
+def _mac_device_ids() -> tuple[str, str]:
+    try:
+        output = subprocess.check_output(
+            ["ioreg", "-rd1", "-c", "IOPlatformExpertDevice"],
+            text=True,
+            timeout=10,
+        )
+    except (OSError, subprocess.SubprocessError) as exc:
+        raise LicenseError("Cannot read the Mac platform UUID; check that ioreg is available.") from exc
+    match = re.search(r'"IOPlatformUUID"\s*=\s*"([^"]+)"', output)
+    if not match:
+        raise LicenseError("Cannot find the Mac platform UUID in ioreg output.")
+    try:
+        platform_uuid = uuid.UUID(match.group(1))
+    except ValueError as exc:
+        raise LicenseError("The Mac platform UUID is invalid.") from exc
+    if platform_uuid.int == 0:
+        raise LicenseError("The Mac platform UUID is invalid.")
+    stable_id = _device_hash(["Darwin", str(platform_uuid)])
+    legacy_id = _device_hash(["Darwin", platform.node(), platform.machine(), output])
+    return stable_id, legacy_id
+
+
 def current_device_id() -> str:
-    """Return a stable, hashed device identifier; no raw machine identifiers are stored."""
+    """Return a hashed device identifier; no raw machine identifiers are stored."""
+    if platform.system() == "Darwin":
+        return _mac_device_ids()[0]
     parts = [platform.system(), platform.node(), platform.machine()]
     if platform.system() == "Linux":
         for candidate in ("/etc/machine-id", "/var/lib/dbus/machine-id"):
@@ -105,15 +136,6 @@ def current_device_id() -> str:
                 break
             except OSError:
                 pass
-    elif platform.system() == "Darwin":
-        try:
-            parts.append(subprocess.check_output(
-                ["ioreg", "-rd1", "-c", "IOPlatformExpertDevice"],
-                text=True,
-                timeout=2,
-            ))
-        except (OSError, subprocess.SubprocessError):
-            pass
     elif platform.system() == "Windows":
         try:
             import winreg
@@ -122,8 +144,7 @@ def current_device_id() -> str:
                 parts.append(str(winreg.QueryValueEx(key, "MachineGuid")[0]))
         except (ImportError, OSError):
             pass
-    digest = hashlib.sha256("\0".join(parts).encode("utf-8")).hexdigest()
-    return "DEV-" + digest[:20].upper()
+    return _device_hash(parts)
 
 
 def _public_key_hex() -> str:
@@ -172,7 +193,13 @@ def evaluate_token(
         device_id = payload.get("device_id")
         if device_id is not None:
             device_id = str(device_id)
-            if device_id != (expected_device_id or current_device_id()):
+            if expected_device_id is not None:
+                valid_device_ids = (expected_device_id,)
+            elif platform.system() == "Darwin":
+                valid_device_ids = _mac_device_ids()
+            else:
+                valid_device_ids = (current_device_id(),)
+            if device_id not in valid_device_ids:
                 raise LicenseError("license is not valid for this device")
         major_values = payload.get("major_versions")
         if major_values is None:

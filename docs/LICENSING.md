@@ -52,7 +52,15 @@ continuous internet connection.
 
 Trial licenses require a device ID; Pro licenses may optionally be bound to one.
 The ID is a hash derived from machine information, not a raw machine identifier.
-Changes to the machine or hostname may require the seller to reissue a license.
+On macOS, the ID is derived from the platform UUID and does not change with the
+hostname, processor architecture reported by the runtime, or unrelated registry
+properties. On other platforms, machine or hostname changes may require reissue.
+Changing the Mac's platform UUID also requires reissue.
+
+Older Mac-bound licenses used the full `ioreg` output to calculate the ID. They
+remain valid when that legacy ID still matches, but changing registry output can
+make them fail. For a lasting fix, install an updated build and obtain its new
+`--device-id` output, then have the seller reissue the license for that ID.
 
 Trial usage is kept in the configured credential keyring, with an activation
 marker in the user data directory. Missing or invalid state blocks processing and
@@ -124,6 +132,14 @@ it retains the original start and end dates and uses the first day's quota.
 Protect and back up the seller ledger. Device replacement requires seller review;
 the local ledger alone does not establish a customer's identity or prevent
 repeated trials across devices.
+
+To migrate a trial previously issued under a legacy Mac ID, use `issue-trial`
+with the new `--device-id`, `--recovery`, and `--previous-device-id` set to the
+old ID from the trial ledger. The original signed trial period is retained; the
+first day the recovered license is used has no remaining quota. Conflicting
+trial history on the target ID requires manual review. For a Pro license, issue
+a replacement bound to the new ID using the original update-eligibility date and
+major-version coverage. Never regenerate the signing key for this migration.
 
 `--months` specifies update coverage, not subscription duration. New license files
 have a MailTiday Pro introduction and remain compatible with the existing verifier.
