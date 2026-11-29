@@ -11,6 +11,7 @@ from __future__ import annotations
 import os
 import threading
 from pathlib import Path
+from utils.runtime_paths import resolve_data_dir
 
 _lock = threading.Lock()
 _loaded = False
@@ -31,9 +32,14 @@ def load_project_env(*, force: bool = False) -> Path | None:
     Returns:
         Path to the loaded env file, or None if not found.
     """
-    global _loaded
+    global _loaded, ENV_FILE_PATH
 
     with _lock:
+        if force:
+            ENV_FILE_PATH = (
+                Path(os.environ["GMAIL_AGENT_CONFIG_FILE"]).expanduser().resolve()
+                if os.getenv("GMAIL_AGENT_CONFIG_FILE") else _PROJECT_ROOT / ENV_FILE_NAME
+            )
         if _loaded and not force:
             return ENV_FILE_PATH if ENV_FILE_PATH.exists() else None
 
@@ -51,13 +57,15 @@ def load_project_env(*, force: bool = False) -> Path | None:
 
         if ENV_FILE_PATH.exists():
             load_dotenv(ENV_FILE_PATH, override=False)
+            if os.getenv("GMAIL_AGENT_DATA_DIR") or os.getenv("AGENT_DATA_DIR"):
+                os.environ["GMAIL_AGENT_DATA_DIR"] = str(resolve_data_dir())
             _loaded = True
             return ENV_FILE_PATH
         else:
             import warnings
             warnings.warn(
                 f"config.env not found at {ENV_FILE_PATH}. "
-                "Copy env_template.txt to config.env and fill in your values.",
+                "Copy config_env_template.txt to config.env and fill in your values.",
                 RuntimeWarning,
                 stacklevel=2,
             )

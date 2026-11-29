@@ -394,3 +394,10 @@ $ python3 scripts/license_tool.py issue \
   --months 12 \
   --major-versions 1 \
   --out license-customer.lic
+
+
+
+i update config.env to set os independant agent data dir and llm path, you update script to  reflect it.
+add or update  release build script for windowns, ubuntu, and macbook  to be able to install the zip file and setup user's environment to verify if llm has been download and install correctly
+
+

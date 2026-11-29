@@ -3,7 +3,7 @@
 # Store credentials and the prompt encryption key in the vault, not this file.
 
 # LLM Configuration
-LLM_MODEL=qwen2.5:1.5b
+LLM_MODEL=qwen2.5:7b
 
 # Timeout Settings
 LLM_TIMEOUT=60
@@ -15,10 +15,13 @@ LLM_RETRY_DELAY=2
 LLM_BACKEND=local
 
 # ─── Local LLM (llama.cpp) Settings ──────────────────────────────────────
-# Used when LLM_BACKEND=local or llama or llamacpp
-# Path to the GGUF model file (required for local backend)
-# Default: ~/.gmail_agent/llm/qwen2.5-1.5b-instruct-q4_k_m.gguf
-#LLAMA_MODEL_PATH=/absolute/path/to/model.gguf
+# Relative data paths are resolved against the user's home on every OS.
+AGENT_DATA_DIR=.gmail_agent
+# Relative model paths are resolved against the data directory; absolute/~ paths work too.
+LLAMA_MODEL_PATH=llm/Qwen2.5-7B-Instruct-Q4_K_M.gguf
+# --install downloads only when the model is missing (about 4.7 GB).
+LLM_MODEL_URL=https://huggingface.co/bartowski/Qwen2.5-7B-Instruct-GGUF/resolve/8911e8a47f92bac19d6f5c64a2e2095bd2f7d031/Qwen2.5-7B-Instruct-Q4_K_M.gguf
+LLM_MODEL_SHA256=65b8fcd92af6b4fefa935c625d1ac27ea29dcb6ee14589c55a8f115ceaaa1423
 
 # Context length (default: 4096)
 LLAMA_CONTEXT_LENGTH=16384
@@ -64,7 +67,8 @@ GMAIL_MAX_LEARN_PATTERNS=1000
 
 # ─── License ──────────────────────────────────────────────────────────────
 # MailTiday Pro uses a signed license.lic file, not license.json or a server key.
-GMAIL_LICENSE_FILE=~/.gmail_agent/license.lic
+# Defaults to license.lic inside the resolved data directory.
+#GMAIL_LICENSE_FILE=~/custom-location/license.lic
 
 # ─── Paths & File Configuration ───────────────────────────────────────────
 # Default: ~/.gmail_agent

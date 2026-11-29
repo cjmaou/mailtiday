@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 from typing import Optional
 from utils.env_loader import load_project_env, ENV_FILE_PATH
+from utils.runtime_paths import resolve_data_dir
 from pydantic_settings import BaseSettings
 from pydantic import ConfigDict
 
@@ -82,11 +83,7 @@ class Settings(BaseSettings):
         if self.BASE_DIR_OVERRIDE:
             return self.BASE_DIR_OVERRIDE.expanduser()
         
-        env_dir = os.getenv('GMAIL_AGENT_DATA_DIR')
-        if env_dir:
-            return Path(env_dir).expanduser()
-        
-        return Path.home() / f'.{self.app_name}'
+        return resolve_data_dir(Path.home() / f'.{self.app_name}')
     
     @property
     def logs_dir(self) -> Path:

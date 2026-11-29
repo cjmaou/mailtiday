@@ -68,3 +68,23 @@ def test_json_prefill_preserves_assistant_role_newline():
     )
     assert result == '{"category": "OTHER"}'
     assert model.call_args.args[0].endswith("<|im_start|>assistant\n{")
+
+
+@pytest.mark.parametrize("configured", ["llm/model.gguf", "~/models/model.gguf", "/tmp/model.gguf"])
+def test_model_paths_resolve_independently_of_working_directory(monkeypatch, tmp_path, configured):
+    from pathlib import Path
+
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path))
+    monkeypatch.setenv("LLAMA_MODEL_PATH", configured)
+    monkeypatch.setattr(LocalLLamaClient, "_initialize", lambda self: False)
+    monkeypatch.chdir(tmp_path)
+    base = tmp_path / "agent"
+    expected = (
+        base / configured if configured.startswith("llm/")
+        else tmp_path / "models/model.gguf" if configured.startswith("~/")
+        else Path(configured)
+    )
+    client = LocalLLamaClient(SimpleNamespace(base_dir=base))
+    assert client._model_path == str(expected)

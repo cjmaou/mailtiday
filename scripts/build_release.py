@@ -22,7 +22,8 @@ from utils.resource_bundle import RESOURCE_NAMES, build_resource_bundle
 from scripts.license_tool import DEFAULT_KEY_DIR, load_private_key
 
 
-DOCUMENT_NAMES = ("README.md",)
+DOCUMENT_NAMES = ("README.md", "config_env_template.txt")
+SETUP_NAMES = ("setup.cmd",) if sys.platform == "win32" else ("setup.sh",)
 PACKAGES = ("gmail", "utils", "learning", "llm", "service", "mcp_servers", "llama_cpp",
             "keyring.backends", "keyrings.alt")
 FORBIDDEN_NAMES = frozenset({"config.env", "license.lic", "license.json", "credentials.json",
@@ -43,6 +44,7 @@ def build_command(output_dir: Path, jobs: int) -> list[str]:
     ]
     command.extend(f"--include-package={package}" for package in PACKAGES)
     command.extend(f"--include-data-files={ROOT / name}={name}" for name in DOCUMENT_NAMES)
+    command.extend(f"--include-data-files={ROOT / 'release' / name}={name}" for name in SETUP_NAMES)
     command.append(str(ROOT / "release_main.py"))
     return command
 
@@ -98,7 +100,7 @@ def main(argv: list[str] | None = None) -> None:
         executable = directory / ("mailtiday.exe" if sys.platform == "win32" else "mailtiday")
         if not executable.is_file() or executable.stat().st_size == 0:
             parser.error(f"Not a completed standalone distribution: missing/empty {executable}")
-        missing = [name for name in (*DOCUMENT_NAMES, "resources.bundle")
+        missing = [name for name in (*DOCUMENT_NAMES, *SETUP_NAMES, "resources.bundle")
                    if not (directory / name).is_file()]
         if missing:
             parser.error("Incomplete standalone distribution: missing " + ", ".join(missing))
@@ -108,6 +110,7 @@ def main(argv: list[str] | None = None) -> None:
     command = build_command(output_dir, args.jobs)
     missing = [name for name in RESOURCE_NAMES if not (ROOT / "config" / name).is_file()]
     missing.extend(name for name in DOCUMENT_NAMES if not (ROOT / name).is_file())
+    missing.extend(name for name in SETUP_NAMES if not (ROOT / "release" / name).is_file())
     if missing:
         parser.error("Missing release resources: " + ", ".join(missing))
     if args.dry_run:
@@ -135,7 +138,7 @@ def main(argv: list[str] | None = None) -> None:
     artifact_dir = args.artifact_dir.resolve()
     artifact_dir.mkdir(parents=True, exist_ok=True)
     name = f"mailtiday-{platform.system().lower()}-{platform.machine().lower()}"
-    archive = Path(shutil.make_archive(str(artifact_dir / name), "zip" if sys.platform == "win32" else "gztar", root_dir=distribution))
+    archive = Path(shutil.make_archive(str(artifact_dir / name), "zip", root_dir=distribution))
     with archive.open("rb") as stream:
         digest = hashlib.file_digest(stream, "sha256").hexdigest()
     archive.with_name(archive.name + ".sha256").write_text(f"{digest}  {archive.name}\n", encoding="utf-8")

@@ -30,17 +30,32 @@ Credentials are configured through the existing credential vault.
 Keep the entire extracted distribution together. On macOS and Linux:
 
 ```sh
-./mailtiday --smoke-test
-./mailtiday --setup
+sh ./setup.sh
 ./mailtiday
 ```
 
-On Windows, use `mailtiday.exe`. Native release archives are named
-`mailtiday-<os>-<architecture>`. Signed installers are not yet provided.
+On Windows, run `.\setup.cmd`, then `.\mailtiday.exe`.
+Native release ZIP archives are named `mailtiday-<os>-<architecture>.zip`.
+Extract the entire ZIP before running setup; administrator access is not required.
+These setup scripts are not signed OS installers.
 
-The default model location is
-`~/.gmail_agent/llm/qwen2.5-1.5b-instruct-q4_k_m.gguf`. A different model can be
-selected with `LLAMA_MODEL_PATH`. Encrypted prompt resources also need their
+Setup creates a user `config.env` from the public template only if missing,
+downloads a missing model from `LLM_MODEL_URL`, checks its GGUF header and
+`LLM_MODEL_SHA256` (when configured), then loads it with llama.cpp and tests
+real inference before opening credential setup. The template downloads Qwen2.5
+7B Q4_K_M (about 4.7 GB); allow additional disk space and sufficient RAM for
+the model and configured context. Existing models/configuration are not replaced.
+Download or inference failure stops setup with a nonzero exit code.
+
+`AGENT_DATA_DIR=.gmail_agent` resolves relative to the user's home on every OS.
+`LLAMA_MODEL_PATH=llm/Qwen2.5-7B-Instruct-Q4_K_M.gguf` resolves relative to that
+data directory; absolute paths and `~` paths are also supported. The legacy
+`GMAIL_AGENT_DATA_DIR` override takes precedence. To use another model, update
+the path, download URL and checksum together in the user's configuration.
+Older configurations without a model path retain the 1.5B default.
+Run `./mailtiday --verify-model` (Windows: `.\mailtiday.exe --verify-model`)
+to check an existing model without downloading or accessing credentials.
+Encrypted prompt resources also need their
 matching key provisioned in the vault; a newly generated key cannot decrypt an
 existing resource bundle. Development guides are in the
 [source repository](https://github.com/cjmaou/gmail_agent), not the customer archive.

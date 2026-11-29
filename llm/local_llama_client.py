@@ -6,6 +6,7 @@ import os
 import time
 from pathlib import Path
 from typing import Optional, Dict, Any
+from utils.runtime_paths import resolve_model_path
 
 logger = logging.getLogger(__name__)
 
@@ -57,12 +58,7 @@ class LocalLLamaClient:
 
     def _resolve_model_path(self):
         """Resolve the model path from settings or environment."""
-        if self.model_path:
-            path = Path(self.model_path)
-        else:
-            # Default paths
-            base_dir = Path(self.settings.base_dir)
-            path = base_dir / "llm" / "qwen2.5-1.5b-instruct-q4_k_m.gguf"
+        path = resolve_model_path(Path(self.settings.base_dir))
         
         # Check if path exists, try common variations
         if not path.exists():
@@ -72,12 +68,6 @@ class LocalLLamaClient:
                     self._model_path = str(test_path)
                     logger.info(f"✅ Found model at: {test_path}")
                     return
-            
-            env_path = os.getenv("LLAMA_MODEL_PATH")
-            if env_path and Path(env_path).exists():
-                self._model_path = env_path
-                logger.info(f"✅ Found model at (env): {env_path}")
-                return
             
             logger.warning(f"⚠️ Model not found at: {path}")
             self._model_path = str(path)

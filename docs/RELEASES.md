@@ -7,7 +7,8 @@ Python runtime, compiled application modules, dependencies, and native llama.cpp
 libraries. Encrypted prompt resources are a separate `resources.bundle` beside the
 executable, so resource-only updates do not require recompiling the app. A customer
 does not need Python or Ollama. Keep the entire extracted distribution together,
-not just the executable. Only the public root README is included as documentation.
+not just the executable. The public root README, sanitized configuration template
+and platform setup launcher are included; private `config.env` is never packaged.
 `tests/`, `testcase/`, `scripts/`, `secret/`, `doc/` and `docs/` are excluded and
 rejected by the distribution audit, including empty directories. Build/development
 and architecture documentation remains in the source repository.
@@ -71,7 +72,7 @@ python3.12 -m venv .venv
 .venv/bin/python scripts/build_release.py --audit-dir build/nuitka-linux/release_main.dist
 ```
 
-The build produces a `.tar.gz` archive and SHA-256 sidecar under `dist/`. Test
+The build produces a `.zip` archive and SHA-256 sidecar under `dist/`. Test
 the extracted archive on a clean compatible Linux machine without Python
 installed. Confirm the supported glibc and CPU baseline in testing; Ubuntu
 compatibility does not imply compatibility with every Linux distribution.
@@ -110,7 +111,7 @@ python3.12 -m venv .venv
 .venv/bin/python scripts/build_release.py --audit-dir build/nuitka-macos/release_main.dist
 ```
 
-The build produces a `.tar.gz` archive and SHA-256 sidecar under `dist/`. Test
+The build produces a `.zip` archive and SHA-256 sidecar under `dist/`. Test
 the extracted distribution on a clean Mac without Python. The script does not
 sign or notarize macOS distributions; complete Apple signing, notarization and
 verification before public delivery.
@@ -123,6 +124,10 @@ build is not a complete customer test. On each target, check the following:
 
 - [ ] Verify the archive checksum and extract the entire distribution.
 - [ ] Run `./mailtiday --smoke-test` or `.\mailtiday.exe --smoke-test`.
+- [ ] Run the packaged setup launcher and confirm missing-model download,
+  checksum validation and real inference; run `--verify-model` again on restart.
+- [ ] Test interrupted download, invalid model, insufficient RAM/disk, paths
+  containing spaces, and an upgrade preserving user config and existing models.
 - [ ] Provision the matching resource key and test setup, vault access, license
   and trial activation, and recovery.
 - [ ] Test real model inference, Gmail processing, classification, MCP startup,
@@ -149,11 +154,13 @@ This is a filename safeguard, not a content scanner or proof of secrecy.
 mailtiday-<os>-<architecture>/
   mailtiday                  mailtiday.exe on Windows
   README.md
+  config_env_template.txt
+  setup.sh                  setup.cmd on Windows
   resources.bundle
   <native runtime libraries and dependency data>
 ```
 
-There are three named application/data files at the root, plus platform-dependent
+There are five named application/data files at the root, plus platform-dependent
 Nuitka/runtime/dependency files. Application Python modules (including the retained
 MCP transport) are compiled, not shipped as `.py` files. `resources.bundle`
 contains 11 encrypted resources (7 bank profiles plus categories, fallback, lookup
@@ -240,14 +247,18 @@ resources have been regenerated successfully from their plaintext sources.
 ~/.gmail_agent/
   license.lic
   config.env                 optional user overrides
-  llm/qwen2.5-1.5b-instruct-q4_k_m.gguf
+  llm/Qwen2.5-7B-Instruct-Q4_K_M.gguf
   config/                    staged encrypted prompt resources
   data/
   cache/
   logs/
 ```
 
-Set `GMAIL_AGENT_DATA_DIR` to relocate this directory. `GMAIL_LICENSE_FILE`
+Set `AGENT_DATA_DIR` to relocate this directory: relative paths are resolved
+against the user's home, not the extraction/working directory. Absolute and
+`~` paths also work. Legacy `GMAIL_AGENT_DATA_DIR` takes precedence when set.
+Relative `LLAMA_MODEL_PATH` paths resolve against the data directory, while
+absolute and `~` model paths are expanded without rebasing. `GMAIL_LICENSE_FILE`
 overrides the signed-license location and `GMAIL_AGENT_CONFIG_FILE` overrides the
 user configuration path. The old `GMAIL_LICENSE=.../license.json` setting is not
 the signed Ed25519 licensing mechanism. Release binaries never fall back to a
@@ -256,13 +267,45 @@ developer license in the installation directory.
 After extraction:
 
 ```sh
-./mailtiday --smoke-test
-./mailtiday --setup
+sh ./setup.sh
 ./mailtiday
 ```
 
-Use `mailtiday.exe` on Windows. Archives are named
-`mailtiday-<os>-<architecture>`. The smoke test imports native/runtime
+On Windows use `.\setup.cmd`, then `.\mailtiday.exe`.
+Archives are named `mailtiday-<os>-<architecture>.zip` on all platforms.
+On Ubuntu/macOS the setup script restores execute permission on the binary
+because ZIP extraction tools may not preserve it. These scripts install the
+user environment beside a portable extracted app; they do not copy the app
+to a system directory, register a service, modify PATH, or require administrator
+access. Platform signing/notarization is still a separate release gate.
+
+Setup first runs the credential-free smoke test, then `--install`. Installation
+creates missing user configuration from the sanitized public template, stages
+missing encrypted resources, creates data/cache/log directories, downloads a
+missing GGUF from `LLM_MODEL_URL` and verifies real inference before running
+vault setup. It never copies the developer's private `config.env`.
+The configuration path is chosen before loading configuration: by default
+`<initial data directory>/config.env`, or `GMAIL_AGENT_CONFIG_FILE`. If that file
+sets a different `AGENT_DATA_DIR`, the file remains at its original path so
+subsequent launches can still discover it. For a fully relocated layout, set
+`GMAIL_AGENT_DATA_DIR` or `GMAIL_AGENT_CONFIG_FILE` before running setup.
+
+The public template uses a revision-pinned Qwen2.5 7B Q4_K_M download and its
+publisher-reported SHA-256. The model is about 4.7 GB on disk; budget additional
+RAM for the configured 16384-token context. Change `LLAMA_MODEL_PATH`,
+`LLM_MODEL_URL`, and `LLM_MODEL_SHA256` together for another model. SHA-256 is
+optional for custom models, but without a trusted checksum the GGUF header,
+load and inference checks do not prove publisher authenticity.
+Downloads use HTTPS and a temporary file in the destination folder; failed
+downloads are cleaned up and are never installed as completed model files.
+Existing models are validated, not overwritten. A bad existing model must be
+explicitly moved/removed by the user before retrying download.
+
+`--verify-model` validates the configured file and runs native inference without
+downloading, unlocking the vault or contacting Gmail. Both model modes fail
+with a nonzero exit status rather than accepting the application's fallback
+response as proof of working inference. `--setup` remains a vault-only command.
+The smoke test imports native/runtime
 dependencies, checks the verification key, and validates the packaged resource
 bundle's signature and ciphertext structure. It does not load a model, unlock the
 vault, contact Gmail, decrypt prompt resources, or prove inference works.
@@ -318,3 +361,19 @@ message alone does not enforce it. These are not added as part of this build.
 - Test trial activation, keyring access and recovery on every supported platform.
 
 The existing build script does not provide signed installers or notarization.
+
+
+# Step 1: Initialize the signing key (do this once)
+python scripts/license_tool.py init
+
+# Step 2: Now you can build the release
+python scripts/build_release.py --dry-run
+python scripts/build_release.py
+python scripts/build_release.py --output-dir ./custom-build --artifact-dir ./custom-dist
+
+install: 
+
+winget install --id Microsoft.VisualStudio.2022.BuildTools --exact --override "--wait --passive --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended"
+
+cmd.exe /c 'call "C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Auxiliary\Build\vcvars64.bat" && powershell.exe -NoExit'
+

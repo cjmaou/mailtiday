@@ -371,11 +371,11 @@ def test_windows_single_instance_lock(monkeypatch, tmp_path):
 
 
 def test_build_command_only_includes_allowlisted_resources(tmp_path):
-    from scripts.build_release import build_command, RESOURCE_NAMES, DOCUMENT_NAMES
+    from scripts.build_release import build_command, RESOURCE_NAMES, DOCUMENT_NAMES, SETUP_NAMES
 
     command = build_command(tmp_path, 2)
     data_options = [option for option in command if option.startswith("--include-data-files=")]
-    assert len(data_options) == len(DOCUMENT_NAMES)
+    assert len(data_options) == len(DOCUMENT_NAMES) + len(SETUP_NAMES)
     assert not any("config.env" in option or "license.lic" in option or "/secret/" in option for option in command)
     assert not any("/config/" in option for option in data_options)
     assert "--include-package=llama_cpp" in command
@@ -458,13 +458,14 @@ def test_release_audit_cli_requires_packaged_resources(tmp_path):
 def test_release_audit_cli_prints_actual_inventory(tmp_path, capsys):
     import json
     from scripts.build_release import main
+    from scripts.build_release import DOCUMENT_NAMES, SETUP_NAMES
     import sys
 
     for name in ("mailtiday.exe" if sys.platform == "win32" else "mailtiday",
-                 "README.md", "resources.bundle"):
+                 *DOCUMENT_NAMES, *SETUP_NAMES, "resources.bundle"):
         (tmp_path / name).write_bytes(b"file")
     main(["--audit-dir", str(tmp_path)])
-    assert json.loads(capsys.readouterr().out)["file_count"] == 3
+    assert json.loads(capsys.readouterr().out)["file_count"] == 2 + len(DOCUMENT_NAMES) + len(SETUP_NAMES)
 
 
 def test_release_audit_allows_only_certifi_public_bundle(monkeypatch, tmp_path):
@@ -561,3 +562,235 @@ def test_seller_issues_mailtiday_license_with_compatible_payload(monkeypatch, tm
     assert result.licensed
     assert result.email == "customer@example.com"
     assert (tmp_path / "issued.csv").is_file()
+
+
+def test_runtime_reads_home_relative_paths_from_user_config(monkeypatch, tmp_path):
+    import os
+    from utils.runtime_paths import resolve_model_path
+
+    monkeypatch.delenv("GMAIL_AGENT_DATA_DIR", raising=False)
+    monkeypatch.delenv("AGENT_DATA_DIR", raising=False)
+    monkeypatch.delenv("LLAMA_MODEL_PATH", raising=False)
+    monkeypatch.setattr(release_main.Path, "home", lambda: tmp_path)
+    config = tmp_path / ".gmail_agent" / "config.env"
+    config.parent.mkdir()
+    config.write_text("AGENT_DATA_DIR=custom-data\nLLAMA_MODEL_PATH=llm/model.gguf\n", encoding="utf-8")
+    monkeypatch.setenv("GMAIL_AGENT_CONFIG_FILE", str(config))
+    # dotenv updates os.environ itself, so register these keys for test cleanup.
+    monkeypatch.setenv("AGENT_DATA_DIR", "")
+    monkeypatch.delenv("AGENT_DATA_DIR")
+    assert release_main.configure_runtime() == tmp_path / "custom-data"
+    assert os.environ["GMAIL_AGENT_DATA_DIR"] == str(tmp_path / "custom-data")
+    assert resolve_model_path(tmp_path / "custom-data") == tmp_path / "custom-data/llm/model.gguf"
+
+
+def test_install_creates_config_without_replacing_existing_overrides(monkeypatch, tmp_path):
+    from pathlib import Path
+
+    config = tmp_path / "config.env"
+    monkeypatch.setenv("GMAIL_AGENT_DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("GMAIL_AGENT_CONFIG_FILE", str(config))
+    assert release_main.configure_runtime(install=True) == tmp_path
+    assert config.read_text() == (Path(release_main.__file__).parent / "config_env_template.txt").read_text()
+    config.write_text("# customer overrides\n", encoding="utf-8")
+    release_main.configure_runtime(install=True)
+    assert config.read_text() == "# customer overrides\n"
+
+
+def test_model_download_is_atomic_and_reuses_existing_file(monkeypatch, tmp_path):
+    import hashlib
+    import io
+    from utils import model_setup
+
+    model = b"GGUF" + b"test model bytes"
+    monkeypatch.setenv("LLAMA_MODEL_PATH", "llm/model.gguf")
+    monkeypatch.setenv("LLM_MODEL_URL", "https://example.com/model.gguf")
+    monkeypatch.setenv("LLM_MODEL_SHA256", hashlib.sha256(model).hexdigest())
+    response = io.BytesIO(model)
+    response.headers = {"Content-Length": str(len(model))}
+    response.geturl = lambda: "https://example.com/model.gguf"
+    request = Mock(return_value=response)
+    monkeypatch.setattr(model_setup, "urlopen", request)
+    path = model_setup.ensure_model(tmp_path, download=True)
+    assert path == tmp_path / "llm/model.gguf"
+    assert path.read_bytes() == model
+    assert not list(path.parent.glob("*.part"))
+    assert model_setup.ensure_model(tmp_path, download=True) == path
+    request.assert_called_once()
+
+
+def test_model_download_rejects_incomplete_invalid_and_wrong_hash(monkeypatch, tmp_path):
+    import io
+    import pytest
+    from utils import model_setup
+
+    monkeypatch.setenv("LLAMA_MODEL_PATH", "llm/model.gguf")
+    monkeypatch.setenv("LLM_MODEL_URL", "https://example.com/model.gguf")
+    for body, length, checksum, error in (
+        (b"GGUFpartial", "999", "", "Incomplete"),
+        (b"<html>error</html>", None, "", "Not a GGUF"),
+        (b"GGUFwrong", None, "0" * 64, "SHA-256 mismatch"),
+    ):
+        monkeypatch.setenv("LLM_MODEL_SHA256", checksum)
+        response = io.BytesIO(body)
+        response.headers = {"Content-Length": length} if length else {}
+        response.geturl = lambda: "https://example.com/model.gguf"
+        monkeypatch.setattr(model_setup, "urlopen", Mock(return_value=response))
+        with pytest.raises(ValueError, match=error):
+            model_setup.ensure_model(tmp_path, download=True)
+        assert not (tmp_path / "llm/model.gguf").exists()
+        assert not list((tmp_path / "llm").glob("*.part"))
+
+
+def test_model_setup_requires_https_and_preserves_invalid_existing_model(monkeypatch, tmp_path):
+    import pytest
+    from utils import model_setup
+
+    monkeypatch.setenv("LLAMA_MODEL_PATH", "model.gguf")
+    monkeypatch.setenv("LLM_MODEL_SHA256", "")
+    monkeypatch.setenv("LLM_MODEL_URL", "http://example.com/model.gguf")
+    request = Mock()
+    monkeypatch.setattr(model_setup, "urlopen", request)
+    with pytest.raises(FileNotFoundError, match="Run --install"):
+        model_setup.ensure_model(tmp_path, download=False)
+    with pytest.raises(ValueError, match="HTTPS"):
+        model_setup.ensure_model(tmp_path, download=True)
+    path = tmp_path / "model.gguf"
+    path.write_bytes(b"invalid customer model")
+    with pytest.raises(ValueError, match="Not a GGUF"):
+        model_setup.ensure_model(tmp_path, download=True)
+    assert path.read_bytes() == b"invalid customer model"
+    request.assert_not_called()
+
+
+def test_model_verification_runs_native_inference_and_rejects_empty_output(monkeypatch, tmp_path):
+    import sys
+    import pytest
+    from utils.model_setup import verify_model
+
+    monkeypatch.setenv("LLAMA_MODEL_PATH", "llm/model.gguf")
+    path = tmp_path / "llm/model.gguf"
+    path.parent.mkdir()
+    path.write_bytes(b"GGUFtest")
+    native_model = Mock(return_value={"choices": [{"text": "Hello"}]})
+    constructor = Mock(return_value=native_model)
+    monkeypatch.setitem(sys.modules, "llama_cpp", SimpleNamespace(Llama=constructor))
+    result = verify_model(tmp_path)
+    assert result == {"status": "ok", "model_path": str(path), "response": "Hello"}
+    assert constructor.call_args.kwargs["model_path"] == str(path)
+    assert native_model.call_args.kwargs["max_tokens"] == 32
+    native_model.close.assert_called_once()
+    native_model.return_value = {"choices": [{"text": ""}]}
+    with pytest.raises(RuntimeError, match="no text"):
+        verify_model(tmp_path)
+    constructor.side_effect = ValueError("invalid tensors")
+    with pytest.raises(RuntimeError, match="could not load"):
+        verify_model(tmp_path)
+
+
+def test_install_failure_does_not_setup_vault_or_report_success(monkeypatch, tmp_path, capsys):
+    import sys
+    import pytest
+    from utils import model_setup, secrets_vault
+
+    monkeypatch.setenv("GMAIL_AGENT_DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("GMAIL_AGENT_CONFIG_FILE", str(tmp_path / "config.env"))
+    monkeypatch.setattr(release_main, "stage_prompts", Mock())
+    monkeypatch.setattr(model_setup, "ensure_model", Mock(side_effect=ValueError("bad model")))
+    vault = Mock()
+    monkeypatch.setattr(secrets_vault, "setup_vault", vault)
+    monkeypatch.setattr(sys, "argv", ["mailtiday", "--install"])
+    with pytest.raises(SystemExit) as result:
+        release_main.main()
+    assert result.value.code == 1
+    assert "bad model" in capsys.readouterr().err
+    vault.assert_not_called()
+
+
+def test_build_creates_zip_with_setup_and_no_private_config(monkeypatch, tmp_path):
+    from zipfile import ZipFile
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+    from scripts import build_release
+
+    output = tmp_path / "build"
+    artifacts = tmp_path / "artifacts"
+    monkeypatch.setattr(build_release, "load_private_key", lambda directory: Ed25519PrivateKey.generate())
+
+    def compile_or_smoke(command, **kwargs):
+        if "--smoke-test" in command:
+            assert kwargs["env"]["GMAIL_AGENT_DATA_DIR"] == kwargs["cwd"]
+            return
+        distribution = output / "release_main.dist"
+        distribution.mkdir()
+        executable = "mailtiday.exe" if build_release.sys.platform == "win32" else "mailtiday"
+        (distribution / executable).write_bytes(b"native executable")
+        for name in build_release.DOCUMENT_NAMES:
+            (distribution / name).write_bytes((build_release.ROOT / name).read_bytes())
+        for name in build_release.SETUP_NAMES:
+            (distribution / name).write_bytes((build_release.ROOT / "release" / name).read_bytes())
+
+    monkeypatch.setattr(build_release.subprocess, "run", compile_or_smoke)
+    build_release.main(["--output-dir", str(output), "--artifact-dir", str(artifacts)])
+    archives = list(artifacts.glob("*.zip"))
+    assert len(archives) == 1
+    with ZipFile(archives[0]) as archive:
+        assert set(build_release.SETUP_NAMES).issubset(archive.namelist())
+        assert "config_env_template.txt" in archive.namelist()
+        assert "resources.bundle" in archive.namelist()
+        assert "config.env" not in archive.namelist()
+    assert archives[0].with_name(archives[0].name + ".sha256").is_file()
+
+
+def test_install_sets_up_user_environment_before_vault(monkeypatch, tmp_path, capsys):
+    import sys
+    from utils import model_setup, secrets_vault
+
+    monkeypatch.setenv("GMAIL_AGENT_DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("GMAIL_AGENT_CONFIG_FILE", str(tmp_path / "config.env"))
+    stage = Mock()
+    monkeypatch.setattr(release_main, "stage_prompts", stage)
+    ensure = Mock(return_value=tmp_path / "llm/model.gguf")
+    monkeypatch.setattr(model_setup, "ensure_model", ensure)
+    verify = Mock(return_value={"status": "ok"})
+    monkeypatch.setattr(model_setup, "verify_model", verify)
+
+    def setup_vault():
+        assert (tmp_path / "config.env").is_file()
+        assert all((tmp_path / name).is_dir() for name in ("data", "cache", "logs", "llm"))
+        stage.assert_called_once_with(tmp_path)
+        ensure.assert_called_once_with(tmp_path, download=True)
+        verify.assert_called_once_with(tmp_path)
+
+    monkeypatch.setattr(secrets_vault, "setup_vault", setup_vault)
+    monkeypatch.setattr(sys, "argv", ["mailtiday", "--install"])
+    release_main.main()
+    assert "Installation complete" in capsys.readouterr().out
+
+
+def test_unix_setup_launcher_handles_spaces_and_stops_on_failure(tmp_path):
+    import subprocess
+    import sys
+    from pathlib import Path
+    import pytest
+
+    if sys.platform == "win32":
+        pytest.skip("Unix setup launcher")
+    directory = tmp_path / "release with spaces"
+    directory.mkdir()
+    script = directory / "setup.sh"
+    script.write_bytes((Path(release_main.__file__).parent / "release/setup.sh").read_bytes())
+    executable = directory / "mailtiday"
+    executable.write_text(
+        '#!/bin/sh\nprintf "%s\\n" "$1" >> "$(dirname "$0")/calls"\nexit 0\n',
+        encoding="utf-8",
+    )
+    subprocess.run(["sh", str(script)], cwd=tmp_path, check=True)
+    assert (directory / "calls").read_text().splitlines() == ["--smoke-test", "--install"]
+    (directory / "calls").unlink()
+    executable.write_text(
+        '#!/bin/sh\nprintf "%s\\n" "$1" >> "$(dirname "$0")/calls"\nexit 7\n',
+        encoding="utf-8",
+    )
+    result = subprocess.run(["sh", str(script)], cwd=tmp_path, check=False)
+    assert result.returncode == 7
+    assert (directory / "calls").read_text().splitlines() == ["--smoke-test"]
