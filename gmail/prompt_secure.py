@@ -7,6 +7,7 @@ import logging
 from pathlib import Path
 from typing import Optional, Dict, Any
 from cryptography.fernet import Fernet
+from utils.content_key import resource_key
 from utils.env_loader import load_project_env  # noqa: F401
 logger = logging.getLogger(__name__)
 
@@ -44,14 +45,7 @@ class PromptSecure:
             return
         
         try:
-            key_str = os.getenv('ENCRYPTION_KEY')
-            if not key_str:
-                logger.warning("ENCRYPTION_KEY not found, cannot decrypt prompt cache")
-                self._cache = {}
-                return
-            
-            key = key_str.encode()
-            cipher = Fernet(key)
+            cipher = Fernet(resource_key())
             
             with open(self.cache_file, 'rb') as f:
                 encrypted_data = f.read()
@@ -69,6 +63,8 @@ class PromptSecure:
             logger.info(f"   Length: {len(content)} characters")
             
         except Exception as e:
+            if os.getenv("GMAIL_AGENT_COMPILED") == "1":
+                raise
             logger.warning(f"Failed to load prompt cache: {e}")
             self._cache = {}
     
@@ -95,13 +91,7 @@ class PromptSecure:
             return False
         
         try:
-            key_str = os.getenv('ENCRYPTION_KEY')
-            if not key_str:
-                logger.warning("ENCRYPTION_KEY not found, cannot save prompt cache")
-                return False
-            
-            key = key_str.encode()
-            cipher = Fernet(key)
+            cipher = Fernet(resource_key())
             
             # Ensure directory exists
             self.config_dir.mkdir(parents=True, exist_ok=True)
@@ -122,6 +112,8 @@ class PromptSecure:
             
         except Exception as e:
             logger.warning(f"Failed to save prompt cache: {e}")
+            if os.getenv("GMAIL_AGENT_COMPILED") == "1":
+                raise
             return False
     
     def get_prompt(self) -> Optional[str]:

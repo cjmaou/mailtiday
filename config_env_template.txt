@@ -43,6 +43,7 @@ LOG_FILE=gmail_agent.log
 
 # ─── Telegram Configuration ────────────────────────────────────────────────
 #TELEGRAM_BOT_TOKEN=
+# Monthly/yearly expense reports require this ID and a private chat with the bot.
 #TELEGRAM_USER_ID=
 
 # ─── Schedule Configuration ────────────────────────────────────────────────

@@ -30,19 +30,19 @@ class CategoryConfig:
         if encrypted_path.exists():
             from cryptography.fernet import Fernet, InvalidToken
             from utils.env_loader import load_project_env
-            from utils.secrets_vault import get_secret
+            from utils.content_key import resource_key
 
             load_project_env()
-            key = get_secret("ENCRYPTION_KEY")
-            if key:
-                try:
-                    content = Fernet(key.encode()).decrypt(encrypted_path.read_bytes()).decode("utf-8")
-                    source = encrypted_path
-                except InvalidToken:
-                    logger.warning("Cannot decrypt %s; trying authoring YAML for bootstrap.", encrypted_path)
-            else:
-                logger.warning("No ENCRYPTION_KEY for %s; trying authoring YAML for bootstrap.", encrypted_path)
+            try:
+                content = Fernet(resource_key()).decrypt(encrypted_path.read_bytes()).decode("utf-8")
+                source = encrypted_path
+            except (InvalidToken, RuntimeError) as exc:
+                if os.getenv("GMAIL_AGENT_COMPILED") == "1":
+                    raise RuntimeError(f"Cannot decrypt required category policy: {encrypted_path}") from exc
+                logger.warning("Cannot decrypt %s; trying authoring YAML for bootstrap.", encrypted_path)
         if content is None:
+            if os.getenv("GMAIL_AGENT_COMPILED") == "1":
+                raise RuntimeError(f"Missing encrypted category policy: {encrypted_path}")
             source = self.config_dir / "categories.yaml"
             if not source.exists():
                 source = Path(__file__).resolve().parents[1] / "secret" / "categories.yaml"

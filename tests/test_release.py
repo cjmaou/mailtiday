@@ -342,14 +342,20 @@ def test_external_bundle_staging_and_explicit_update(monkeypatch, tmp_path, caps
     assert (config_dir / "categories.enc").read_bytes() == b"customer-version"
 
     update_bundle = tmp_path / "update.bundle"
-    updated = Fernet(Fernet.generate_key()).encrypt(b"updated categories")
-    (source / "categories.enc").write_bytes(updated)
-    resource_bundle.build_resource_bundle(source, update_bundle, "2026.11.09.2", signing_key, ["categories.enc"])
+    key = Fernet.generate_key()
+    updated = Fernet(key).encrypt(b"updated categories")
+    for name in resource_bundle.RESOURCE_NAMES:
+        (source / name).write_bytes(updated)
+    resource_bundle.build_resource_bundle(source, update_bundle, "2026.11.09.2", signing_key)
+    monkeypatch.setattr(release_main, "current_content_key", lambda: key)
     monkeypatch.setenv("GMAIL_AGENT_DATA_DIR", str(data_dir))
     monkeypatch.setattr(sys, "argv", ["mailtiday", "--install-resource-bundle", str(update_bundle)])
     release_main.main()
 
     assert (config_dir / "categories.enc").read_bytes() == updated
+    backups = list((data_dir / "resource-backups").glob("*/categories.enc"))
+    assert len(backups) == 1
+    assert backups[0].read_bytes() == b"customer-version"
     assert "Installed resource bundle 2026.11.09.2" in capsys.readouterr().out
 
 
@@ -709,17 +715,21 @@ def test_install_failure_does_not_setup_vault_or_report_success(monkeypatch, tmp
 
 def test_build_creates_zip_with_setup_and_no_private_config(monkeypatch, tmp_path):
     from zipfile import ZipFile
-    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
     from scripts import build_release
 
     output = tmp_path / "build"
     artifacts = tmp_path / "artifacts"
-    monkeypatch.setattr(build_release, "load_private_key", lambda directory: Ed25519PrivateKey.generate())
 
     def compile_or_smoke(command, **kwargs):
         if "--smoke-test" in command:
             assert kwargs["env"]["GMAIL_AGENT_DATA_DIR"] == kwargs["cwd"]
             return
+        staged = kwargs["cwd"]
+        assert staged != build_release.ROOT
+        assert command[-1] == str(staged / "release_main.py")
+        assert (staged / "utils" / "_x9.py").is_file()
+        assert not (staged / "utils" / "license.py").exists()
+        assert kwargs["env"]["PYTHONPATH"].split(build_release.os.pathsep)[0] == str(staged)
         distribution = output / "release_main.dist"
         distribution.mkdir()
         executable = "mailtiday.exe" if build_release.sys.platform == "win32" else "mailtiday"
@@ -736,7 +746,7 @@ def test_build_creates_zip_with_setup_and_no_private_config(monkeypatch, tmp_pat
     with ZipFile(archives[0]) as archive:
         assert set(build_release.SETUP_NAMES).issubset(archive.namelist())
         assert "config_env_template.txt" in archive.namelist()
-        assert "resources.bundle" in archive.namelist()
+        assert "resources.bundle" not in archive.namelist()
         assert "config.env" not in archive.namelist()
     assert archives[0].with_name(archives[0].name + ".sha256").is_file()
 

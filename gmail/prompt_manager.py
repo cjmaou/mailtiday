@@ -126,6 +126,8 @@ class PromptManager:
             return decrypted.decode('utf-8')
         except Exception as e:
             logger.error(f"Failed to decrypt {file_path}: {e}")
+            if os.getenv("GMAIL_AGENT_COMPILED") == "1":
+                raise
             return None
     
     def _encrypt_file(self, file_path: Path, data: str):
@@ -598,24 +600,9 @@ _prompt_manager = None
 
 
 def _resolve_encryption_key() -> bytes:
-    """The single key for every config/*.enc file: ENCRYPTION_KEY from the vault
-    (environment as a fallback). Fails loudly when it is missing - generating a
-    throwaway key would make existing .enc files unreadable and new ones
-    unrecoverable after a restart."""
-    try:
-        from utils.secrets_vault import get_secret
-    except ImportError:
-        def get_secret(name, default=None):
-            return os.getenv(name, default)
-
-    key_str = get_secret('ENCRYPTION_KEY')
-    if not key_str:
-        raise RuntimeError(
-            "ENCRYPTION_KEY not found in the vault or environment. "
-            "Run: python -m utils.secrets_vault setup"
-        )
-    logger.info("🔑 Using ENCRYPTION_KEY from vault/environment")
-    return key_str.encode()
+    """Resolve the release content key or the development vault key."""
+    from utils.content_key import resource_key
+    return resource_key()
 
 
 def get_prompt_manager(config_dir: str = "config", encryption_key: bytes = None) -> PromptManager:

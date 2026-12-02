@@ -7,8 +7,11 @@ import os
 from http.client import HTTPException
 from pathlib import Path
 import shutil
+import uuid
 
-from utils.resource_bundle import install_resource_bundle
+from cryptography.fernet import Fernet, InvalidToken
+from utils.content_key import current_content_key
+from utils.resource_bundle import RESOURCE_NAMES, install_resource_bundle
 from utils.runtime_paths import resolve_data_dir
 
 
@@ -28,6 +31,8 @@ def configure_runtime(*, install: bool = False) -> Path:
     data_dir = resolve_data_dir()
     data_dir.mkdir(parents=True, exist_ok=True)
     os.environ["GMAIL_AGENT_DATA_DIR"] = str(data_dir)
+    if os.getenv("GMAIL_LICENSE_FILE"):
+        os.environ["GMAIL_LICENSE_FILE"] = str(Path(os.environ["GMAIL_LICENSE_FILE"]).expanduser().resolve())
     os.environ.setdefault("GMAIL_AGENT_CONFIG_FILE", str(data_dir / "config.env"))
     os.environ.setdefault("LLM_BACKEND", "local")
     if "__compiled__" in globals():
@@ -38,6 +43,8 @@ def configure_runtime(*, install: bool = False) -> Path:
 def stage_prompts(data_dir: Path) -> None:
     target = data_dir / "config"
     target.mkdir(parents=True, exist_ok=True)
+    if os.getenv("GMAIL_AGENT_COMPILED") == "1":
+        return
     bundle = Path(__file__).resolve().parent / "resources.bundle"
     if bundle.is_file():
         install_resource_bundle(bundle, target, only_missing=True)
@@ -49,6 +56,18 @@ def stage_prompts(data_dir: Path) -> None:
         destination = target / source.name
         if not destination.exists():
             shutil.copy2(source, destination)
+
+
+def validate_release_resources(data_dir: Path) -> None:
+    cipher = Fernet(current_content_key())
+    for name in RESOURCE_NAMES:
+        path = data_dir / "config" / name
+        if not path.is_file():
+            raise RuntimeError(f"Missing licensed resource {path}; install your personalized bundle.")
+        try:
+            cipher.decrypt(path.read_bytes())
+        except InvalidToken as exc:
+            raise RuntimeError(f"Resource does not match the installed license: {path}") from exc
 
 
 def main() -> None:
@@ -96,22 +115,24 @@ def main() -> None:
         from utils.license import _public_key_hex
         if len(bytes.fromhex(_public_key_hex())) != 32:
             raise RuntimeError("A valid Ed25519 verification key must be included")
-        bundle = Path(__file__).resolve().parent / "resources.bundle"
-        if not bundle.is_file():
-            raise RuntimeError(f"Missing packaged resource bundle: {bundle}")
-        resource_version, installed = install_resource_bundle(bundle, data_dir / "config", only_missing=True)
         print(json.dumps({
             "status": "ok", "backend": "local",
-            "resource_bundle": resource_version, "resources_checked": len(installed),
+            "resource_bundle": "delivered separately",
         }))
         return
     if args.install_resource_bundle:
+        backup_dir = data_dir / "resource-backups" / uuid.uuid4().hex
         version, installed = install_resource_bundle(
             args.install_resource_bundle, data_dir / "config",
+            content_key=current_content_key(), require_complete=True, backup_dir=backup_dir,
         )
         print(f"Installed resource bundle {version}: {', '.join(installed) or 'no changes'}")
+        if backup_dir.exists():
+            print(f"Previous resources backed up to {backup_dir}")
         return
     stage_prompts(data_dir)
+    if os.getenv("GMAIL_AGENT_COMPILED") == "1" and not args.setup:
+        validate_release_resources(data_dir)
     os.chdir(data_dir)
     if args.setup:
         from utils.secrets_vault import setup_vault

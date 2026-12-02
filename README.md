@@ -31,10 +31,13 @@ Keep the entire extracted distribution together. On macOS and Linux:
 
 ```sh
 sh ./setup.sh
+# Save your license, then install the matching bundle supplied by the seller:
+./mailtiday --install-resource-bundle /path/to/your.bundle
 ./mailtiday
 ```
 
-On Windows, run `.\setup.cmd`, then `.\mailtiday.exe`.
+On Windows, run `.\setup.cmd`, install the matching bundle with
+`.\mailtiday.exe --install-resource-bundle <bundle-path>`, then run `.\mailtiday.exe`.
 Native release ZIP archives are named `mailtiday-<os>-<architecture>.zip`.
 Extract the entire ZIP before running setup; administrator access is not required.
 These setup scripts are not signed OS installers.
@@ -55,9 +58,11 @@ the path, download URL and checksum together in the user's configuration.
 Older configurations without a model path retain the 1.5B default.
 Run `./mailtiday --verify-model` (Windows: `.\mailtiday.exe --verify-model`)
 to check an existing model without downloading or accessing credentials.
-Encrypted prompt resources also need their
-matching key provisioned in the vault; a newly generated key cannot decrypt an
-existing resource bundle. Development guides are in the
+Encrypted prompt resources require the separately supplied bundle matching your
+signed license. After saving the license, install that bundle with
+`./mailtiday --install-resource-bundle /path/to/your.bundle` (on Windows, use
+`.\mailtiday.exe`). A renewed license requires a new matching bundle.
+Development guides are in the
 [source repository](https://github.com/cjmaou/gmail_agent), not the customer archive.
 
 ## Run From Source

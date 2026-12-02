@@ -11,15 +11,14 @@ import subprocess
 import sys
 import tempfile
 from collections import Counter
-from datetime import date
 
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from utils.resource_bundle import RESOURCE_NAMES, build_resource_bundle
-from scripts.license_tool import DEFAULT_KEY_DIR, load_private_key
+from utils.resource_bundle import RESOURCE_NAMES
+from scripts.build_prepare import prepare_source
 
 
 DOCUMENT_NAMES = ("README.md", "config_env_template.txt")
@@ -32,7 +31,7 @@ FORBIDDEN_SUFFIXES = frozenset({".py", ".pyc", ".pyo", ".gguf", ".pem", ".key"})
 FORBIDDEN_DIRECTORIES = frozenset({"tests", "testcase", "scripts", "secret", "doc", "docs"})
 
 
-def build_command(output_dir: Path, jobs: int) -> list[str]:
+def build_command(output_dir: Path, jobs: int, source_dir: Path = ROOT) -> list[str]:
     command = [
         sys.executable, "-m", "nuitka", "--mode=standalone", "--assume-yes-for-downloads",
         "--output-filename=mailtiday.exe" if sys.platform == "win32" else "--output-filename=mailtiday",
@@ -45,7 +44,7 @@ def build_command(output_dir: Path, jobs: int) -> list[str]:
     command.extend(f"--include-package={package}" for package in PACKAGES)
     command.extend(f"--include-data-files={ROOT / name}={name}" for name in DOCUMENT_NAMES)
     command.extend(f"--include-data-files={ROOT / 'release' / name}={name}" for name in SETUP_NAMES)
-    command.append(str(ROOT / "release_main.py"))
+    command.append(str(source_dir / "release_main.py"))
     return command
 
 
@@ -85,9 +84,6 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--output-dir", type=Path, default=ROOT / "build" / "nuitka")
     parser.add_argument("--artifact-dir", type=Path, default=ROOT / "dist")
     parser.add_argument("--jobs", type=int, default=min(os.cpu_count() or 2, 4))
-    parser.add_argument("--resource-version", default=date.today().isoformat())
-    parser.add_argument("--key-dir", type=Path, default=DEFAULT_KEY_DIR,
-                        help="Directory holding the release Ed25519 signing key")
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--audit-dir", type=Path,
                         help="Audit an existing standalone directory and print its file inventory without building")
@@ -100,34 +96,39 @@ def main(argv: list[str] | None = None) -> None:
         executable = directory / ("mailtiday.exe" if sys.platform == "win32" else "mailtiday")
         if not executable.is_file() or executable.stat().st_size == 0:
             parser.error(f"Not a completed standalone distribution: missing/empty {executable}")
-        missing = [name for name in (*DOCUMENT_NAMES, *SETUP_NAMES, "resources.bundle")
+        missing = [name for name in (*DOCUMENT_NAMES, *SETUP_NAMES)
                    if not (directory / name).is_file()]
         if missing:
             parser.error("Incomplete standalone distribution: missing " + ", ".join(missing))
         print(json.dumps(distribution_inventory(directory), indent=2))
         return
     output_dir = args.output_dir.resolve()
-    command = build_command(output_dir, args.jobs)
-    missing = [name for name in RESOURCE_NAMES if not (ROOT / "config" / name).is_file()]
-    missing.extend(name for name in DOCUMENT_NAMES if not (ROOT / name).is_file())
+    missing = [name for name in DOCUMENT_NAMES if not (ROOT / name).is_file()]
     missing.extend(name for name in SETUP_NAMES if not (ROOT / "release" / name).is_file())
     if missing:
         parser.error("Missing release resources: " + ", ".join(missing))
     if args.dry_run:
-        print(json.dumps(command, indent=2))
+        print(json.dumps(build_command(output_dir, args.jobs, output_dir / "staged-source"), indent=2))
         return
-    signing_key = load_private_key(args.key_dir)
     if (output_dir / "release_main.dist").exists():
         parser.error("Output already exists; choose a fresh --output-dir to avoid stale release files")
     output_dir.mkdir(parents=True, exist_ok=True)
-    subprocess.run(command, cwd=ROOT, check=True)
+    with tempfile.TemporaryDirectory(prefix="mailtiday-build-") as temporary:
+        source_dir = Path(temporary) / "source"
+        prepare_source(ROOT, source_dir)
+        command = build_command(output_dir, args.jobs, source_dir)
+        env = dict(os.environ)
+        env["PYTHONPATH"] = os.pathsep.join(
+            [str(source_dir)] + [
+                entry for entry in env.get("PYTHONPATH", "").split(os.pathsep)
+                if entry and Path(entry).resolve() != ROOT
+            ]
+        )
+        subprocess.run(command, cwd=source_dir, env=env, check=True)
     distribution = output_dir / "release_main.dist"
     executable = distribution / ("mailtiday.exe" if sys.platform == "win32" else "mailtiday")
     if not executable.is_file() or executable.stat().st_size == 0:
         raise RuntimeError(f"Nuitka did not produce the expected executable: {executable}")
-    build_resource_bundle(
-        ROOT / "config", distribution / "resources.bundle", args.resource_version, signing_key,
-    )
     audit_distribution(distribution)
     print(json.dumps(distribution_inventory(distribution), indent=2))
     with tempfile.TemporaryDirectory(prefix="mailtiday-release-smoke-") as temporary:

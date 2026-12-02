@@ -11,6 +11,7 @@ from typing import Iterable
 from zipfile import ZIP_DEFLATED, BadZipFile, ZipFile
 
 from cryptography.exceptions import InvalidSignature
+from cryptography.fernet import Fernet, InvalidToken
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey, Ed25519PublicKey
 
 from utils.license import _public_key_hex, b64d, b64e
@@ -40,6 +41,9 @@ def build_resource_bundle(
     version: str,
     signing_key: Ed25519PrivateKey,
     resource_names: Iterable[str] = RESOURCE_NAMES,
+    *,
+    source_key: bytes | None = None,
+    content_key: bytes | None = None,
 ) -> Path:
     """Bundle Fernet-encrypted resources and sign their manifest."""
     names = tuple(dict.fromkeys(resource_names))
@@ -47,6 +51,10 @@ def build_resource_bundle(
         raise ValueError("Resource bundle version cannot be empty")
     if not names or any(name not in RESOURCE_NAMES for name in names):
         raise ValueError("Resource bundle contains an unknown or empty resource list")
+    if (source_key is None) != (content_key is None):
+        raise ValueError("Both source and content keys are required for personalization")
+    source_cipher = Fernet(source_key) if source_key is not None else None
+    content_cipher = Fernet(content_key) if content_key is not None else None
 
     resources = {}
     for name in names:
@@ -54,6 +62,11 @@ def build_resource_bundle(
         content = path.read_bytes()
         if len(content) > MAX_RESOURCE_SIZE or not _is_fernet_token(content):
             raise ValueError(f"Resource is not a valid Fernet token: {name}")
+        if source_cipher is not None and content_cipher is not None:
+            try:
+                content = content_cipher.encrypt(source_cipher.decrypt(content))
+            except InvalidToken as exc:
+                raise ValueError(f"Source key cannot decrypt resource: {name}") from exc
         resources[name] = content
 
     manifest = {
@@ -82,6 +95,9 @@ def install_resource_bundle(
     *,
     only_missing: bool = False,
     public_key_hex: str | None = None,
+    content_key: bytes | None = None,
+    require_complete: bool = False,
+    backup_dir: Path | None = None,
 ) -> tuple[str, list[str]]:
     """Validate a bundle, then install its encrypted files into the config directory."""
     target_dir.mkdir(parents=True, exist_ok=True)
@@ -96,6 +112,8 @@ def install_resource_bundle(
             resource_names = [name for name in names if name != MANIFEST_NAME]
             if not resource_names or any(name not in RESOURCE_NAMES for name in resource_names):
                 raise ValueError("Bundle contains an unknown or empty resource list")
+            if require_complete and set(resource_names) != set(RESOURCE_NAMES):
+                raise ValueError("A complete personalized resource bundle is required")
             if sum(info.file_size for info in infos) > MAX_BUNDLE_SIZE:
                 raise ValueError("Bundle exceeds the maximum supported size")
 
@@ -128,6 +146,11 @@ def install_resource_bundle(
             raise ValueError(f"Resource is not a valid Fernet token: {name}")
         if hashlib.sha256(content).hexdigest() != manifest["files"].get(name):
             raise ValueError(f"Resource checksum mismatch: {name}")
+        if content_key is not None:
+            try:
+                Fernet(content_key).decrypt(content)
+            except InvalidToken as exc:
+                raise ValueError(f"Resource does not match the installed license: {name}") from exc
 
     to_install = [
         name for name in resource_names
@@ -140,6 +163,11 @@ def install_resource_bundle(
         name: (target_dir / name).read_bytes() if (target_dir / name).exists() else None
         for name in to_install
     }
+    if backup_dir is not None and any(content is not None for content in originals.values()):
+        backup_dir.mkdir(parents=True, exist_ok=False)
+        for name, content in originals.items():
+            if content is not None:
+                (backup_dir / name).write_bytes(content)
     replaced: list[str] = []
     with tempfile.TemporaryDirectory(dir=target_dir) as temporary_dir:
         staged = Path(temporary_dir)

@@ -4,8 +4,8 @@
 
 MailTiday's release launcher is `release_main.py`. Nuitka standalone mode packages the
 Python runtime, compiled application modules, dependencies, and native llama.cpp
-libraries. Encrypted prompt resources are a separate `resources.bundle` beside the
-executable, so resource-only updates do not require recompiling the app. A customer
+libraries. Encrypted prompt resources are delivered in a separate per-license
+bundle, so resource-only updates do not require recompiling the app. A customer
 does not need Python or Ollama. Keep the entire extracted distribution together,
 not just the executable. The public root README, sanitized configuration template
 and platform setup launcher are included; private `config.env` is never packaged.
@@ -19,6 +19,24 @@ recoverable or patchable by a determined user.
 Release builds enable link-time optimization and omit Python docstrings. These
 reduce unused metadata and may improve optimization, but are not encryption or
 strong obfuscation.
+
+Release builds copy the application into a temporary source tree immediately before
+Nuitka runs. The explicit mappings in [release/obfuscation_map.yaml](../release/obfuscation_map.yaml)
+rename selected module files and their supported `from ... import ...` references
+in that copy only; the checkout and Git history retain the readable filenames.
+The map lives under `release/`, rather than the ignored `build/` output directory,
+so it can be reviewed and versioned. Preparation rejects missing files, collisions,
+unsupported imports and literal dynamic references to mapped modules. When adding a
+mapping, review dynamic imports and package attribute access manually; arbitrary
+identifier rewriting is not performed. Module names, strings and other metadata
+may still be recoverable in the executable. The temporary source tree is removed
+after compilation; generated C and the Nuitka report remain build artifacts.
+
+To inspect a staged copy separately, run
+`python scripts/build_prepare.py --output-dir /path/to/new/staged-source`.
+Use a new directory and keep it private; it contains application source code.
+The release command stages automatically; `--dry-run` prints an illustrative
+staged entry point without creating it.
 
 ## Initial release build checklist
 
@@ -45,12 +63,11 @@ require separate builds and testing.
    tests, then rebuild the affected encrypted resources. For category-only
    changes, use the existing `scripts/encrypt_category.py` targets `categories`
    and `fallback`. Do not rotate the encryption key merely to rebuild resources.
-3. Confirm that all 11 encrypted inputs in `config/` exist and are encrypted
-   with the intended customer resource key. Test secure key provisioning; an
-   automatically generated customer key cannot decrypt an existing bundle.
+3. Confirm that all 11 encrypted inputs in `config/` exist and can be decrypted
+   using the seller's `ENCRYPTION_KEY` in the vault or environment.
 4. Arrange secure access to the existing release signing key on each trusted
-   build machine. The builder signs the resource bundle and uses
-   `~/.gmail_agent_license/` by default; `--key-dir` selects another directory.
+   issuance machine. The separate bundle builder uses `~/.gmail_agent_license/`
+   by default; its `--key-dir` selects another directory.
    The signing key must match the application's verification key. Never put
    private keys, vaults, credentials or plaintext prompts in an artifact.
 5. Install Python 3.12 and the native C/C++ toolchain for the target. Use a fresh
@@ -118,7 +135,7 @@ verification before public delivery.
 
 ### Verification and publishing
 
-The builder creates the signed resource bundle, audits filenames, runs a
+The builder audits filenames, runs a
 credential-free smoke test and creates the archive and checksum. A successful
 build is not a complete customer test. On each target, check the following:
 
@@ -128,8 +145,8 @@ build is not a complete customer test. On each target, check the following:
   checksum validation and real inference; run `--verify-model` again on restart.
 - [ ] Test interrupted download, invalid model, insufficient RAM/disk, paths
   containing spaces, and an upgrade preserving user config and existing models.
-- [ ] Provision the matching resource key and test setup, vault access, license
-  and trial activation, and recovery.
+- [ ] Issue a matching bundle and test setup, vault access, license and trial
+  activation, renewal, and recovery.
 - [ ] Test real model inference, Gmail processing, classification, MCP startup,
   resource updates and an upgrade with existing customer data.
 - [ ] Audit the actual final artifact for sensitive content, not only filenames;
@@ -156,16 +173,15 @@ mailtiday-<os>-<architecture>/
   README.md
   config_env_template.txt
   setup.sh                  setup.cmd on Windows
-  resources.bundle
   <native runtime libraries and dependency data>
 ```
 
-There are five named application/data files at the root, plus platform-dependent
+There are four named application/data files at the root, plus platform-dependent
 Nuitka/runtime/dependency files. Application Python modules (including the retained
-MCP transport) are compiled, not shipped as `.py` files. `resources.bundle`
-contains 11 encrypted resources (7 bank profiles plus categories, fallback, lookup
-and prompt template) and one signed manifest: 12 internal ZIP entries, counted as
-one file in the distribution. Archives also have a separate SHA-256 sidecar.
+MCP transport) are compiled, not shipped as `.py` files. Each separately delivered
+personalized bundle contains 11 encrypted resources (7 bank profiles plus categories,
+fallback, lookup and prompt template) and one signed manifest. Archives also have
+a separate SHA-256 sidecar.
 
 Do not publish a guessed total: each native build prints `file_count`,
 `files_by_top_level` and `root_files` after audit. To check an existing distribution:
@@ -203,25 +219,17 @@ are also unchanged. See [the project introduction](../README.md) and
 
 ## Prompt Resource Updates
 
-Native releases keep prompt resources in a separate `resources.bundle` beside the
-executable, rather than compiling them into the application. The bundle contains
-the existing Fernet-encrypted `.enc` resources plus a versioned Ed25519-signed
-manifest. Filenames, version, signature, and checksums are visible, but
-prompt/category contents remain encrypted. The app verifies the signature against
-its embedded release public key before installing any resource.
-The app stages bundled resources only when a user's config is missing them. It
-never silently overwrites existing customer resources.
-
-For a category or prompt-only patch, first regenerate the affected encrypted files
-using the customer's matching resource key. Then build a partial bundle:
+Issue the license first, then build a separate full bundle for that exact license.
+The seller-side builder decrypts the source resources with the developer vault's
+`ENCRYPTION_KEY`, re-encrypts them in memory with a key derived from the signed
+license token, and signs the bundle manifest. It never writes plaintext resources
+to the bundle. Keep the source key, signing key and customer license private:
 
 ```sh
 .venv/bin/python scripts/build_resource_bundle.py \
   --version 2026.11.09.1 \
-  --include categories.enc \
-  --include fallback.enc \
-  --include prompt_template.enc \
-  --output dist/mailtiday-resources-2026.11.09.1.bundle
+  --license-file /secure/path/customer-license.lic \
+  --output /secure/path/customer-resources.bundle
 ```
 
 The builder loads the Ed25519 private key from `~/.gmail_agent_license/` by
@@ -229,19 +237,27 @@ default and prompts for its passphrase if protected. Keep that private key off
 customer machines and out of all archives. The same key currently signs licenses
 and resource manifests, so it must be handled as a release-critical secret.
 
-Ship that bundle separately. The customer applies it with the updated app:
+Deliver the license and bundle separately to that customer through a secure channel.
+The customer saves the license in the data directory, then installs the bundle:
 
 ```sh
-./mailtiday --install-resource-bundle mailtiday-resources-2026.11.09.1.bundle
+./mailtiday --install-resource-bundle /path/to/customer-resources.bundle
 ```
 
-Use `mailtiday.exe` on Windows. The installer validates the format, allowlisted
-filenames, Ed25519 signature, Fernet-token structure, and checksums before
-replacing resources, and restores originals if a write fails. This CLI requires
-an app release that supports `--install-resource-bundle`.
-The customer must still have the matching Fernet key; this bundle format does not
-solve customer-specific key provisioning. Do not build a patch until the encrypted
-resources have been regenerated successfully from their plaintext sources.
+Use `mailtiday.exe` on Windows. The installer checks the signature, checksums and
+decryption of every required resource against the installed license before
+replacing files. It backs up replaced files under `resource-backups/` and restores
+them if replacement fails. The application requires all 11 resources at startup.
+Partial bundles are not accepted. A changed license token (including renewal,
+trial recovery or upgrade) requires a newly issued full bundle. Backups encrypted
+with an old license require that old token to decrypt; keep it securely if needed.
+Custom encrypted files are not migrated automatically and can become unreadable
+after a token change; back them up and plan their migration before renewal.
+
+The token and salt are available to the customer, so a valid license holder can
+derive the key and recover plaintext; this is not DRM or protection against a
+determined customer. Old vault-key-encrypted development files are not migrated
+automatically. Source runs retain the development `ENCRYPTION_KEY` workflow.
 
 ```text
 ~/.gmail_agent/
@@ -249,6 +265,7 @@ resources have been regenerated successfully from their plaintext sources.
   config.env                 optional user overrides
   llm/Qwen2.5-7B-Instruct-Q4_K_M.gguf
   config/                    staged encrypted prompt resources
+  resource-backups/          encrypted files replaced by bundle installs
   data/
   cache/
   logs/
@@ -268,10 +285,12 @@ After extraction:
 
 ```sh
 sh ./setup.sh
+./mailtiday --install-resource-bundle /path/to/customer-resources.bundle
 ./mailtiday
 ```
 
-On Windows use `.\setup.cmd`, then `.\mailtiday.exe`.
+On Windows use `.\setup.cmd`, then install the bundle with
+`.\mailtiday.exe --install-resource-bundle <bundle-path>`, then run `.\mailtiday.exe`.
 Archives are named `mailtiday-<os>-<architecture>.zip` on all platforms.
 On Ubuntu/macOS the setup script restores execute permission on the binary
 because ZIP extraction tools may not preserve it. These scripts install the
@@ -280,8 +299,8 @@ to a system directory, register a service, modify PATH, or require administrator
 access. Platform signing/notarization is still a separate release gate.
 
 Setup first runs the credential-free smoke test, then `--install`. Installation
-creates missing user configuration from the sanitized public template, stages
-missing encrypted resources, creates data/cache/log directories, downloads a
+creates missing user configuration from the sanitized public template, creates
+data/cache/log directories, downloads a
 missing GGUF from `LLM_MODEL_URL` and verifies real inference before running
 vault setup. It never copies the developer's private `config.env`.
 The configuration path is chosen before loading configuration: by default
@@ -306,21 +325,16 @@ downloading, unlocking the vault or contacting Gmail. Both model modes fail
 with a nonzero exit status rather than accepting the application's fallback
 response as proof of working inference. `--setup` remains a vault-only command.
 The smoke test imports native/runtime
-dependencies, checks the verification key, and validates the packaged resource
-bundle's signature and ciphertext structure. It does not load a model, unlock the
+dependencies and checks the verification key. It does not validate the separately
+delivered bundle, load a model, unlock the
 vault, contact Gmail, decrypt prompt resources, or prove inference works.
 The compiled launcher also supports the MCP transport through a child instance
 of itself, so no external Python interpreter is needed.
 
 Customers must configure Gmail app-password credentials and, optionally,
-Telegram credentials through `--setup`. **Prompt-key provisioning is still a
-release prerequisite:** packaged `.enc` resources require their matching Fernet
-key in the customer vault. Setup's auto-generated key cannot decrypt existing
-resources. Provision the matching key through an approved secure channel or
-implement authenticated customer-specific resource/key delivery before selling
-a "license and model only" experience. Never include a developer vault or
-private signing key. First-run prompt staging does not overwrite customer files;
-prompt updates need an explicit migration policy.
+Telegram credentials through `--setup`. Install the matching personalized bundle
+after placing the license in the data directory. Never include a developer vault
+or private signing key in customer artifacts.
 
 OCR functionality additionally requires Tesseract/Poppler system executables;
 these are not included by this build. Audio summaries use gTTS and are not an
@@ -343,16 +357,14 @@ Pro licenses do not expire; `updates_until` is update eligibility, not subscript
 expiry. A signed, device-bound trial has a 30-day validity period and a limit of
 50 processing attempts per local calendar day. Without a usable license, email
 processing is disabled. See [licensing](LICENSING.md) for issuance and recovery.
-Monthly/yearly report commands still
-need explicit enforcement of the declared `reports` entitlement; the startup
-message alone does not enforce it. These are not added as part of this build.
+Monthly/yearly Telegram report commands enforce the `reports` entitlement and
+require a configured authorized user in a private chat.
 
 ## Public Release Gates
 
 - Run native builds and clean-machine tests without Python installed; if CI is
   added, run and verify the corresponding native jobs too.
 - Test actual GGUF inference, vault provisioning, Gmail processing, and MCP startup.
-- Fix report entitlement enforcement before advertising it as a paid restriction.
 - Sign Windows binaries and sign/notarize macOS distributions before public delivery.
 - Add dependency license notices and verify redistribution terms for native libraries.
 - Freeze reviewed dependency versions per platform after successful native builds.

@@ -12,8 +12,8 @@ With a valid signed trial license:
 
 Without a valid license, email processing is disabled.
 
-Monthly/yearly reports declare a paid "reports" entitlement; command enforcement
-is still outstanding. See docs/LICENSING.md for the current technical limits.
+Monthly/yearly Telegram reports require the paid "reports" entitlement.
+See docs/LICENSING.md for the current technical limits.
 
 Licenses never expire. ``updates_until`` limits which *builds* a key unlocks: a build
 dated after that day falls back to trial until the customer gets a renewed key, while

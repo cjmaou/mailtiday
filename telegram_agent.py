@@ -12,6 +12,7 @@ from telegram.ext import Application, CommandHandler, MessageHandler, CallbackQu
 from gmail.expense_summary import build_summary, format_for_telegram
 from gmail.review_queue import ReviewQueue, _resolve_action_for_category
 from learning.user_rule_store import get_user_rule_store
+from utils.license import get_license, upgrade_text
 
 logger = logging.getLogger(__name__)
 
@@ -783,7 +784,31 @@ class TelegramAgent:
             except Exception as e:
                 logger.warning(f"Could not remove review buttons: {e}")
 
+    async def _can_show_expense_report(self, update: Update) -> bool:
+        configured_id = str(self.settings.telegram_user_id or "").strip()
+        if not configured_id:
+            logger.warning("Expense reports require TELEGRAM_USER_ID to be configured.")
+            await self._safe_send_message(update, "Expense reports require TELEGRAM_USER_ID to be configured.",
+                                          parse_mode=None)
+            return False
+        user = update.effective_user
+        chat = update.effective_chat
+        if user is None or str(user.id) != configured_id:
+            logger.warning("Denied an expense report request from an unauthorized Telegram user.")
+            return False
+        if chat is None or chat.type != "private" or chat.id != user.id:
+            logger.warning("Denied an expense report request outside a private Telegram chat.")
+            await self._safe_send_message(update, "Expense reports are available only in a private chat.",
+                                          parse_mode=None)
+            return False
+        if not get_license().allows("reports"):
+            await self._safe_send_message(update, upgrade_text("reports"))
+            return False
+        return True
+
     async def monthly_expenses_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
+        if not await self._can_show_expense_report(update):
+            return
         try:
             receipts_path = getattr(self.settings, "receipts_dir", None)
             summary_data = build_summary(receipts_path)
@@ -797,6 +822,8 @@ class TelegramAgent:
             await self._safe_send_message(update, f"❌ *Summary Error*: `{self._code_safe(str(e))}`")
 
     async def yearly_expenses_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
+        if not await self._can_show_expense_report(update):
+            return
         try:
             receipts_path = getattr(self.settings, "receipts_dir", None)
             summary_data = build_summary(receipts_path)

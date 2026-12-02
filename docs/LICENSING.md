@@ -15,8 +15,9 @@ Generating estimated expense records requires the `receipts` entitlement.
 Downloading existing receipt attachments is a separate, currently available feature.
 
 MailTiday Pro currently permits unlimited Gmail accounts and enables the
-`receipts` and `reports` entitlements. Monthly/yearly report commands still need
-explicit `reports` enforcement; do not advertise that restriction as implemented.
+`receipts` and `reports` entitlements. Monthly/yearly Telegram reports require
+the `reports` entitlement, a configured `TELEGRAM_USER_ID`, and a private chat
+with that user. The same checks apply to slash and natural-language commands.
 
 ## Perpetual Use and Updates
 
@@ -52,6 +53,9 @@ continuous internet connection.
 
 Trial licenses require a device ID; Pro licenses may optionally be bound to one.
 The ID is a hash derived from machine information, not a raw machine identifier.
+Each license token also requires a separately issued resource bundle. Renewal,
+trial recovery or reissue changes the token and requires a new bundle; see the
+[bundle issuance and installation instructions](RELEASES.md#prompt-resource-updates).
 On macOS, the ID is derived from the platform UUID and does not change with the
 hostname, processor architecture reported by the runtime, or unrelated registry
 properties. On other platforms, machine or hostname changes may require reissue.
@@ -154,5 +158,5 @@ original records. A paid license does not guarantee extraction accuracy.
 
 Local AI inference does not make email access or optional Telegram/audio features
 offline. Describe the external services and data flows accurately in commercial
-materials. See [release prerequisites](RELEASES.md) for signing, prompt-key
-provisioning, dependency notices, and remaining production gates.
+materials. See [release prerequisites](RELEASES.md) for signing, personalized
+bundle issuance, dependency notices, and remaining production gates.
