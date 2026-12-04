@@ -1,3 +1,8 @@
+# Historical project-structure snapshot
+
+This file is an older Gmail-module snapshot. For the current repository layout,
+see [PROJECT_STRUCTURE.md](PROJECT_STRUCTURE.md).
+
 LangGraph is a powerful framework for orchestrating complex workflows, allowing you to define sequences of operations (nodes) and 
 how they connect (edges) to form a complete application. It’s particularly adept at managing interactions between various components, 
 including Large Language Models (LLMs), external APIs, and custom functions.
