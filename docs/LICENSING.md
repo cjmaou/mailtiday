@@ -123,7 +123,7 @@ expiration date and conservatively consumes the recovery day's quota.
 ## Seller Workflow
 
 The seller tool is not included in customer release artifacts. Continue using the
-existing private key under `~/.gmail_agent_license/` and the existing verification
+existing private key under `~/.mailtiday/` and the existing verification
 public key. Back up the private key securely and never ship or commit it.
 
 For an existing installation, issue a license without rerunning `init`:

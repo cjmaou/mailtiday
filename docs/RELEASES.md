@@ -66,7 +66,7 @@ require separate builds and testing.
 3. Confirm that all 11 encrypted inputs in `config/` exist and can be decrypted
    using the seller's `ENCRYPTION_KEY` in the vault or environment.
 4. Arrange secure access to the existing release signing key on each trusted
-   issuance machine. The separate bundle builder uses `~/.gmail_agent_license/`
+   issuance machine. The separate bundle builder uses `~/.mailtiday/`
    by default; its `--key-dir` selects another directory.
    The signing key must match the application's verification key. Never put
    private keys, vaults, credentials or plaintext prompts in an artifact.
@@ -232,7 +232,7 @@ to the bundle. Keep the source key, signing key and customer license private:
   --output /secure/path/customer-resources.bundle
 ```
 
-The builder loads the Ed25519 private key from `~/.gmail_agent_license/` by
+The builder loads the Ed25519 private key from `~/.mailtiday/` by
 default and prompts for its passphrase if protected. Keep that private key off
 customer machines and out of all archives. The same key currently signs licenses
 and resource manifests, so it must be handled as a release-critical secret.

@@ -7,7 +7,7 @@ MailTiday seller-side license tool: create the signing key and issue licenses.
     python scripts/license_tool.py issue --email b@x.com --months 24
     python scripts/license_tool.py verify path/to/license.lic
 
-The PRIVATE key lives in ~/.gmail_agent_license/ (outside the project) - never ship or
+The PRIVATE key lives in ~/.mailtiday/ (outside the project) - never ship or
 commit it, and back it up: lose it and you cannot issue licenses valid for existing
 builds. `init` writes only the PUBLIC key into utils/license_pubkey.py, which ships
 with the app.
@@ -33,7 +33,7 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(PROJECT_ROOT))
 from utils.license import b64e, evaluate_token  # noqa: E402
 
-DEFAULT_KEY_DIR = Path.home() / ".gmail_agent_license"
+DEFAULT_KEY_DIR = Path.home() / ".mailtiday"
 PRIVATE_KEY_NAME = "private_key.pem"
 LEDGER_NAME = "issued.csv"
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
