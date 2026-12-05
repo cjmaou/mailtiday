@@ -106,7 +106,7 @@ control this signed licensing system.
 The packaged `setup.sh` / `setup.cmd` flow runs `--setup-license` after app
 installation. If no usable license is found in the configured user license
 location, MailTiday opens a prefilled request draft addressed to
-`LICENSE_REQUEST_EMAIL` (default: `license-free@cyzm.ca`). The user must review
+`LICENSE_REQUEST_EMAIL` (default: `freelicense@cyzm.ca`). The user must review
 and send it. After receiving the signed license, enter its downloaded path when
 prompted; MailTiday verifies its signature and device binding before installing
 it as `license.lic` in the user's data directory (or at `GMAIL_LICENSE_FILE`).

@@ -111,7 +111,7 @@ def install_license_file(source: Path, data_dir: Path) -> Path:
 
 
 def license_request_url(customer_email: str, device_id: str) -> str:
-    recipient = os.getenv("LICENSE_REQUEST_EMAIL", "license-free@cyzm.ca").strip()
+    recipient = os.getenv("LICENSE_REQUEST_EMAIL", "freelicense@cyzm.ca").strip()
     if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", recipient):
         raise ValueError("LICENSE_REQUEST_EMAIL is not a valid email address.")
     body = (
@@ -159,7 +159,7 @@ def setup_license(data_dir: Path) -> None:
     if opened:
         print("A license request draft was opened. Review it and press Send in your email app.")
     else:
-        recipient = os.getenv("LICENSE_REQUEST_EMAIL", "license-free@cyzm.ca").strip()
+        recipient = os.getenv("LICENSE_REQUEST_EMAIL", "freelicense@cyzm.ca").strip()
         print(f"Could not open an email app. Send a request to {recipient} with:")
         print(f"Email: {customer_email}")
         print(f"Device ID: {device_id}")

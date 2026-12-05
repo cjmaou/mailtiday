@@ -70,6 +70,9 @@ GMAIL_MAX_LEARN_PATTERNS=1000
 # MailTiday Pro uses a signed license.lic file, not license.json or a server key.
 # Defaults to license.lic inside the resolved data directory.
 #GMAIL_LICENSE_FILE=~/custom-location/license.lic
+# For a self-hosted free-license issuer, set this to its public request mailbox.
+# The application opens a prefilled email draft addressed to this value.
+#LICENSE_REQUEST_EMAIL=license@example.com
 
 # ─── Paths & File Configuration ───────────────────────────────────────────
 # Default: ~/.gmail_agent
