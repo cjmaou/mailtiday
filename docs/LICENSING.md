@@ -103,12 +103,22 @@ Source runs retain a project-root fallback. Restart the application after replac
 the license file. The legacy `GMAIL_LICENSE=.../license.json` configuration does not
 control this signed licensing system.
 
-To request a trial for a packaged release, run `./mailtiday --device-id`
-(`mailtiday.exe --device-id` on Windows) and send the displayed ID to the seller.
-Install the returned license as above and unlock the credential keyring when
-prompted. Trial usage and its activation marker must be kept together; if either
-is lost, contact the seller rather than deleting the other. Recovery uses the
-original expiration date and conservatively consumes the recovery day's quota.
+The packaged `setup.sh` / `setup.cmd` flow runs `--setup-license` after app
+installation. If no usable license is found in the configured user license
+location, MailTiday opens a prefilled request draft addressed to
+`LICENSE_REQUEST_EMAIL` (default: `license-free@cyzm.ca`). The user must review
+and send it. After receiving the signed license, enter its downloaded path when
+prompted; MailTiday verifies its signature and device binding before installing
+it as `license.lic` in the user's data directory (or at `GMAIL_LICENSE_FILE`).
+
+If the license arrives later, run `./mailtiday --install-license
+/path/to/license.lic` (Windows: `.\mailtiday.exe --install-license <path>`).
+`./mailtiday --setup-license` can also be rerun; it skips the email request when
+a usable license is already installed. `--device-id` remains available for
+manual support requests. Unlock the credential keyring when prompted. Trial
+usage and its activation marker must be kept together; if either is lost,
+contact the seller rather than deleting the other. Recovery uses the original
+expiration date and conservatively consumes the recovery day's quota.
 
 ## Seller Workflow
 
@@ -160,3 +170,16 @@ Local AI inference does not make email access or optional Telegram/audio feature
 offline. Describe the external services and data flows accurately in commercial
 materials. See [release prerequisites](RELEASES.md) for signing, personalized
 bundle issuance, dependency notices, and remaining production gates.
+
+## Installation Flow Tests
+
+Run the focused automated tests for license-request setup and downloaded-license
+validation from the `core` directory:
+
+```sh
+python3 -m pytest -v -rP tests/test_license_install.py
+```
+
+`-rP` prints each test's `TEST:` scenario and `RESULT:` outcome, including output
+from passed tests. The Pro payment issuer has separate mock-only tests documented
+in [`../../mailtiday-pro-issuer/README.md`](../../mailtiday-pro-issuer/README.md).

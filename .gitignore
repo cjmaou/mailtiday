@@ -70,3 +70,7 @@ config.bak_*
 **/config.bak_*
 build/
 dist/
+
+# Seller-side payment issuer secrets and generated license/payment data
+/mailtiday-pro-issuer/.env
+/mailtiday-pro-issuer/data/

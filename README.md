@@ -90,6 +90,15 @@ Existing signed licenses continue to work after this rename.
 Older Mac device-bound licenses may require reissue for the updated device ID;
 contact the seller if the existing license no longer matches.
 
+The packaged setup script checks the user's license location. If no valid signed
+license is installed, it opens a prefilled email draft addressed to
+`LICENSE_REQUEST_EMAIL` (default: `license-free@cyzm.ca`) and prompts for the
+downloaded license file. The user must review and send the draft; the installer
+does not send email or wait for the reply. A received license is signature- and
+device-validated before it is copied to the user license location. To import it
+later, run `./mailtiday --install-license /path/to/license.lic` (Windows:
+`.\mailtiday.exe --install-license <path>`), or rerun `--setup-license`.
+
 Put the signed license in `~/.gmail_agent/license.lic`, or use
 `GMAIL_LICENSE_FILE`. Licensing/build guides in the source repository describe
 issuance and current limitations; product licensing is not a legal EULA.

@@ -22,6 +22,7 @@ import json
 import re
 import secrets
 import sys
+from dataclasses import dataclass
 from datetime import date, timedelta
 from pathlib import Path
 
@@ -73,17 +74,27 @@ def cmd_init(args: argparse.Namespace) -> None:
     print(f"✅ Public key  : {pubkey_module}   (ships with the app)")
 
 
-def load_private_key(key_dir: Path) -> Ed25519PrivateKey:
+def load_private_key(
+    key_dir: Path,
+    *,
+    passphrase: str | None = None,
+    allow_prompt: bool = True,
+) -> Ed25519PrivateKey:
     key_path = key_dir / PRIVATE_KEY_NAME
     if not key_path.exists():
         sys.exit(f"❌ {key_path} not found. Run `init` first.")
     data = key_path.read_bytes()
     try:
         try:
-            key = serialization.load_pem_private_key(data, password=None)
-        except TypeError:  # encrypted key
-            key = serialization.load_pem_private_key(
-                data, password=getpass.getpass("Private key passphrase: ").encode())
+            password = passphrase.encode() if passphrase else None
+            key = serialization.load_pem_private_key(data, password=password)
+        except TypeError as exc:
+            if not allow_prompt and passphrase is None:
+                raise ValueError(
+                    "The private key is encrypted; configure MAILTIDAY_LICENSE_KEY_PASSPHRASE."
+                ) from exc
+            password = (passphrase or getpass.getpass("Private key passphrase: ")).encode()
+            key = serialization.load_pem_private_key(data, password=password)
     except ValueError as exc:
         sys.exit(f"❌ Could not load the private key ({exc}) - wrong passphrase?")
     if not isinstance(key, Ed25519PrivateKey):
@@ -91,26 +102,88 @@ def load_private_key(key_dir: Path) -> Ed25519PrivateKey:
     return key
 
 
-def cmd_issue(args: argparse.Namespace) -> None:
-    if not EMAIL_RE.match(args.email):
-        sys.exit("❌ That doesn't look like an email address.")
-    today = date.today()
-    updates_until = (date.fromisoformat(args.updates_until) if args.updates_until
-                     else add_months(today, args.months))
-    private_key = load_private_key(args.key_dir)
+@dataclass(frozen=True)
+class IssuedProLicense:
+    license_id: str
+    token: str
+    issued_at: date
+    updates_until: date
+    major_versions: tuple[int, ...]
 
+
+def create_pro_license(
+    email: str,
+    key_dir: Path,
+    *,
+    months: int = 12,
+    updates_until: str | None = None,
+    major_versions: tuple[int, ...] = (1,),
+    device_id: str | None = None,
+    passphrase: str | None = None,
+    allow_prompt: bool = True,
+) -> IssuedProLicense:
+    if not EMAIL_RE.fullmatch(email):
+        raise ValueError("That doesn't look like an email address.")
+    if months < 1:
+        raise ValueError("Update coverage must be at least one month.")
+    today = date.today()
+    update_date = (
+        date.fromisoformat(updates_until) if updates_until
+        else add_months(today, months)
+    )
+    if update_date < today:
+        raise ValueError("The update eligibility date cannot be in the past.")
+    try:
+        if passphrase is None and allow_prompt:
+            private_key = load_private_key(key_dir)
+        else:
+            private_key = load_private_key(
+                key_dir, passphrase=passphrase, allow_prompt=allow_prompt,
+            )
+    except SystemExit as exc:
+        raise ValueError(str(exc)) from exc
     license_id = "L-" + secrets.token_hex(4).upper()
-    major_versions = getattr(args, "major_versions", [1])
-    if isinstance(major_versions, str):
-        major_versions = [int(value.strip()) for value in major_versions.split(",") if value.strip()]
-    device_id = getattr(args, "device_id", None)
-    payload = {"v": 1, "lic": license_id, "email": args.email, "edition": "pro",
-               "issued": today.isoformat(), "updates_until": updates_until.isoformat(),
-               "major_versions": major_versions}
+    payload = {
+        "v": 1,
+        "lic": license_id,
+        "email": email,
+        "edition": "pro",
+        "issued": today.isoformat(),
+        "updates_until": update_date.isoformat(),
+        "major_versions": list(major_versions),
+    }
     if device_id:
         payload["device_id"] = device_id
     payload_bytes = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode()
     token = f"{b64e(payload_bytes)}.{b64e(private_key.sign(payload_bytes))}"
+    return IssuedProLicense(
+        license_id=license_id,
+        token=token,
+        issued_at=today,
+        updates_until=update_date,
+        major_versions=major_versions,
+    )
+
+
+def cmd_issue(args: argparse.Namespace) -> None:
+    major_versions = getattr(args, "major_versions", [1])
+    if isinstance(major_versions, str):
+        major_versions = [int(value.strip()) for value in major_versions.split(",") if value.strip()]
+    device_id = getattr(args, "device_id", None)
+    try:
+        issued = create_pro_license(
+            args.email, args.key_dir,
+            months=args.months,
+            updates_until=args.updates_until,
+            major_versions=tuple(major_versions),
+            device_id=device_id,
+        )
+    except ValueError as exc:
+        sys.exit(f"❌ {exc}")
+    license_id = issued.license_id
+    token = issued.token
+    today = issued.issued_at
+    updates_until = issued.updates_until
 
     out = args.out or Path.cwd() / f"license_{license_id}.lic"
     out.write_text(

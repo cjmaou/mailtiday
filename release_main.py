@@ -4,9 +4,13 @@ import argparse
 import importlib
 import json
 import os
+import re
+import tempfile
 from http.client import HTTPException
 from pathlib import Path
 import shutil
+import webbrowser
+from urllib.parse import urlencode
 import uuid
 
 from cryptography.fernet import Fernet, InvalidToken
@@ -70,12 +74,126 @@ def validate_release_resources(data_dir: Path) -> None:
             raise RuntimeError(f"Resource does not match the installed license: {path}") from exc
 
 
+def license_destination(data_dir: Path) -> Path:
+    configured = os.getenv("GMAIL_LICENSE_FILE")
+    return Path(configured).expanduser().resolve() if configured else data_dir / "license.lic"
+
+
+def install_license_file(source: Path, data_dir: Path) -> Path:
+    from utils.license import load_license
+
+    source = source.expanduser().resolve()
+    if not source.is_file():
+        raise FileNotFoundError(f"License file not found: {source}")
+    license_ = load_license(source)
+    if not license_.licensed and not license_.trial_valid:
+        raise ValueError(f"License is invalid for this build or device: {license_.reason}")
+
+    destination = license_destination(data_dir)
+    if source == destination:
+        return destination
+
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    temporary_path: Path | None = None
+    try:
+        with tempfile.NamedTemporaryFile(dir=destination.parent, delete=False) as output:
+            temporary_path = Path(output.name)
+            with source.open("rb") as input_file:
+                shutil.copyfileobj(input_file, output)
+            output.flush()
+            os.fsync(output.fileno())
+        os.chmod(temporary_path, 0o600)
+        os.replace(temporary_path, destination)
+    finally:
+        if temporary_path is not None:
+            temporary_path.unlink(missing_ok=True)
+    return destination
+
+
+def license_request_url(customer_email: str, device_id: str) -> str:
+    recipient = os.getenv("LICENSE_REQUEST_EMAIL", "license-free@cyzm.ca").strip()
+    if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", recipient):
+        raise ValueError("LICENSE_REQUEST_EMAIL is not a valid email address.")
+    body = (
+        "Please issue a MailTiday license for this installation.\n\n"
+        f"Customer email: {customer_email}\n"
+        f"Device ID: {device_id}\n"
+    )
+    return f"mailto:{recipient}?{urlencode({'subject': 'MailTiday license request', 'body': body})}"
+
+
+def setup_license(data_dir: Path) -> None:
+    from utils.license import LicenseError, current_device_id, load_license
+
+    destination = license_destination(data_dir)
+    existing = load_license(destination)
+    if existing.licensed or existing.trial_valid:
+        print(f"A valid license is already installed: {destination}")
+        return
+
+    print(f"No valid license found at {destination}.")
+    try:
+        device_id = current_device_id()
+    except LicenseError as exc:
+        raise RuntimeError(f"Cannot create a license request: {exc}") from exc
+
+    while True:
+        try:
+            customer_email = input("Email address for your license request (or Enter to skip): ").strip()
+        except EOFError:
+            print("No interactive input available. Run --setup-license later to request a license.")
+            return
+        if not customer_email:
+            print("Skipping the license request. Run --setup-license later to request one.")
+            return
+        if re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", customer_email):
+            break
+        print("Please enter a valid email address.")
+
+    request_url = license_request_url(customer_email, device_id)
+    try:
+        opened = webbrowser.open(request_url)
+    except (OSError, webbrowser.Error) as exc:
+        opened = False
+        print(f"Could not open an email draft: {exc}")
+    if opened:
+        print("A license request draft was opened. Review it and press Send in your email app.")
+    else:
+        recipient = os.getenv("LICENSE_REQUEST_EMAIL", "license-free@cyzm.ca").strip()
+        print(f"Could not open an email app. Send a request to {recipient} with:")
+        print(f"Email: {customer_email}")
+        print(f"Device ID: {device_id}")
+
+    while True:
+        try:
+            source_text = input(
+                "After downloading the signed license, enter its file path now "
+                "(or press Enter to finish installation): "
+            ).strip()
+        except EOFError:
+            source_text = ""
+        if not source_text:
+            print(f"To install it later, run: mailtiday --install-license /path/to/license.lic")
+            return
+        try:
+            installed = install_license_file(Path(source_text), data_dir)
+        except (OSError, ValueError) as exc:
+            print(f"License was not installed: {exc}")
+            continue
+        print(f"Installed license: {installed}")
+        return
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="MailTiday - local AI email assistant")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--setup", action="store_true", help="Configure the credential vault")
     mode.add_argument("--install", action="store_true",
                       help="Initialize user data/config, download a missing model, verify inference and set up the vault")
+    mode.add_argument("--setup-license", action="store_true",
+                      help="Request a license and install the signed file you receive")
+    mode.add_argument("--install-license", type=Path, metavar="FILE",
+                      help="Validate and install a received signed license file")
     mode.add_argument("--verify-model", action="store_true", help="Check the configured GGUF and run real inference")
     mode.add_argument("--device-id", action="store_true", help="Show the device ID for requesting a trial")
     mode.add_argument("--smoke-test", action="store_true", help="Check packaged dependencies without credentials")
@@ -85,7 +203,17 @@ def main() -> None:
     args, remaining = parser.parse_known_args()
     if remaining and not args.mcp_server:
         parser.error("unrecognized arguments: " + " ".join(remaining))
-    data_dir = configure_runtime(install=args.install)
+    data_dir = configure_runtime(install=args.install or args.setup_license or args.install_license is not None)
+    if args.setup_license:
+        setup_license(data_dir)
+        return
+    if args.install_license is not None:
+        try:
+            installed = install_license_file(args.install_license, data_dir)
+        except (OSError, ValueError) as exc:
+            parser.exit(1, f"License installation failed: {exc}\n")
+        print(f"Installed license: {installed}")
+        return
     if args.install or args.verify_model:
         from utils.model_setup import ensure_model, verify_model
         try:

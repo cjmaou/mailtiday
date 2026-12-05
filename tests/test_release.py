@@ -795,7 +795,9 @@ def test_unix_setup_launcher_handles_spaces_and_stops_on_failure(tmp_path):
         encoding="utf-8",
     )
     subprocess.run(["sh", str(script)], cwd=tmp_path, check=True)
-    assert (directory / "calls").read_text().splitlines() == ["--smoke-test", "--install"]
+    assert (directory / "calls").read_text().splitlines() == [
+        "--smoke-test", "--install", "--setup-license",
+    ]
     (directory / "calls").unlink()
     executable.write_text(
         '#!/bin/sh\nprintf "%s\\n" "$1" >> "$(dirname "$0")/calls"\nexit 7\n',
