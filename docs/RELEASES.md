@@ -82,7 +82,7 @@ environment, on the target architecture. Install a native C/C++ toolchain;
 
 ```sh
 python3.12 -m venv .venv
-.venv/bin/python -m pip install -r requirements-release.txt
+.venv/bin/python -m pip install -r core/requirements.txt
 .venv/bin/python -m pytest tests/test_release.py -q
 .venv/bin/python scripts/build_release.py --dry-run
 .venv/bin/python scripts/build_release.py --output-dir build/nuitka-linux
@@ -98,13 +98,24 @@ compatibility does not imply compatibility with every Linux distribution.
 
 On the target Windows 11 architecture, install Python 3.12 and Visual Studio
 Build Tools with the C++ workload. Run these commands in PowerShell:
+issues:
+-tests
+  FAILED core/tests/test_release.py::test_install_creates_config_without_replacing_existing_overrides - UnicodeDecodeError: 'gbk' codec can't decode byte 0x80 in position 318: illegal multibyte sequence
+  1 failed, 39 passed, 1 skipped, 2 warnings in 5.96s
+-install nuitka, 
+  nuitka zstandard
+-llama-cpp
+  .\.venv\Scripts\python.exe -m pip install llama-cpp-python
+
+
+
 
 ```powershell
 py -3.12 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements-release.txt
-.\.venv\Scripts\python.exe -m pytest tests/test_release.py -q
-.\.venv\Scripts\python.exe scripts/build_release.py --dry-run
-.\.venv\Scripts\python.exe scripts/build_release.py --output-dir build/nuitka-windows
+.\.venv\Scripts\python.exe -m pip install -r core/requirements.txt
+.\.venv\Scripts\python.exe -m pytest core/tests/test_release.py -q
+.\.venv\Scripts\python.exe core/scripts/build_release.py --dry-run
+.\.venv\Scripts\python.exe core/scripts/build_release.py --output-dir build/nuitka-windows
 .\.venv\Scripts\python.exe scripts/build_release.py --audit-dir build/nuitka-windows/release_main.dist
 ```
 

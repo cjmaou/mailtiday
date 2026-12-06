@@ -33,3 +33,7 @@ imapclient>=3.0.0
 gTTS>=2.3.0
 # MCP needs Python >=3.10; removing it does not certify the full stack on 3.9.
 mcp>=2,<3
+
+nuitka>=1.0.0
+zstandard>=0.21.0
+llama-cpp-python>=0.1.0
