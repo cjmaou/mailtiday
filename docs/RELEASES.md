@@ -116,7 +116,7 @@ py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m pytest core/tests/test_release.py -q
 .\.venv\Scripts\python.exe core/scripts/build_release.py --dry-run
 .\.venv\Scripts\python.exe core/scripts/build_release.py --output-dir build/nuitka-windows
-.\.venv\Scripts\python.exe scripts/build_release.py --audit-dir build/nuitka-windows/release_main.dist
+.\.venv\Scripts\python.exe core/scripts/build_release.py --audit-dir build/nuitka-windows/release_main.dist
 ```
 
 The build produces a `.zip` archive and SHA-256 sidecar under `dist/`. Test the
