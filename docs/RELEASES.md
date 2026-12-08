@@ -79,14 +79,25 @@ require separate builds and testing.
 Build on Ubuntu 22.04 or an appropriately chosen oldest supported Linux
 environment, on the target architecture. Install a native C/C++ toolchain;
 `requirements-release.txt` includes Linux `patchelf`.
+#2026-1207
+sudo apt update
+sudo apt install -y patchelf
+#use root systemd credantial for service.
+
+printf '%s' 'Ilmwgc2@' | sudo tee /etc/mailtiday/credentials/mailtiday_license_key_passphrase >/dev/null
+sudo chmod 600 /etc/mailtiday/credentials/mailtiday_license_key_passphrase
+sudo chown root:root /etc/mailtiday/credentials/mailtiday_license_key_passphrase
+sudo wc -c /etc/mailtiday/credentials/mailtiday_license_key_passphrase
+
+
 
 ```sh
 python3.12 -m venv .venv
-.venv/bin/python -m pip install -r core/requirements.txt
-.venv/bin/python -m pytest tests/test_release.py -q
-.venv/bin/python scripts/build_release.py --dry-run
-.venv/bin/python scripts/build_release.py --output-dir build/nuitka-linux
-.venv/bin/python scripts/build_release.py --audit-dir build/nuitka-linux/release_main.dist
+~/myrepo/.venv/bin/python  -m pip install -r core/requirements.txt
+~/myrepo/.venv/bin/python  -m pytest core/tests/test_release.py -q
+~/myrepo/.venv/bin/python  core/scripts/build_release.py --dry-run 
+~/myrepo/.venv/bin/python  core/scripts/build_release.py --output-dir build/nuitka-linux
+~/myrepo/.venv/bin/python  core/scripts/build_release.py --audit-dir build/nuitka-linux/release_main.dist
 ```
 
 The build produces a `.zip` archive and SHA-256 sidecar under `dist/`. Test
