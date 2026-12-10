@@ -1,6 +1,6 @@
 from __future__ import annotations
 # gmail/settings.py
-"""Settings - Load from config.env file and Secure Vault."""
+"""Settings - Load from .env file and Secure Vault."""
 
 import os
 from pathlib import Path
@@ -8,7 +8,7 @@ from typing import Optional
 from utils.env_loader import load_project_env, ENV_FILE_PATH
 from utils.runtime_paths import resolve_data_dir
 from pydantic_settings import BaseSettings
-from pydantic import ConfigDict
+from pydantic import ConfigDict, Field
 
 class Settings(BaseSettings):
     """Application settings with environment variable support."""
@@ -27,7 +27,8 @@ class Settings(BaseSettings):
     # ─── Base Directory ────────────────────────────────────────────────────
     BASE_DIR_OVERRIDE: Optional[Path] = None
     
-    # ─── IMAP IDLE ──────────────────────────────────────────────────────────
+    # ─── Gmail polling ──────────────────────────────────────────────────────
+    email_check_interval: int = Field(default=60, gt=0)
     gmail_email: str = ""
     gmail_app_password: str = ""
     gmail_imap_server: str = "imap.gmail.com"
@@ -166,7 +167,7 @@ def get_settings() -> Settings:
     global _settings
     
     if _settings is None:
-        # 1. First ingest config.env variables
+        # 1. First ingest .env variables
         load_project_env()
         
         # 2. Synchronously intercept and unlock vault keys on the main thread

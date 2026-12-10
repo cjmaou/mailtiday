@@ -8,7 +8,7 @@ libraries. Encrypted prompt resources are delivered in a separate per-license
 bundle, so resource-only updates do not require recompiling the app. A customer
 does not need Python or Ollama. Keep the entire extracted distribution together,
 not just the executable. The public root README, sanitized configuration template
-and platform setup launcher are included; private `config.env` is never packaged.
+and platform setup launcher are included; private `.env` is never packaged.
 `tests/`, `testcase/`, `scripts/`, `secret/`, `doc/` and `docs/` are excluded and
 rejected by the distribution audit, including empty directories. Build/development
 and architecture documentation remains in the source repository.
@@ -79,25 +79,16 @@ require separate builds and testing.
 Build on Ubuntu 22.04 or an appropriately chosen oldest supported Linux
 environment, on the target architecture. Install a native C/C++ toolchain;
 `requirements-release.txt` includes Linux `patchelf`.
-#2026-1207
-sudo apt update
-sudo apt install -y patchelf
-#use root systemd credantial for service.
-
-printf '%s' 'Ilmwgc2@' | sudo tee /etc/mailtiday/credentials/mailtiday_license_key_passphrase >/dev/null
-sudo chmod 600 /etc/mailtiday/credentials/mailtiday_license_key_passphrase
-sudo chown root:root /etc/mailtiday/credentials/mailtiday_license_key_passphrase
-sudo wc -c /etc/mailtiday/credentials/mailtiday_license_key_passphrase
-
-
+Run from this application's repository root with its own `.venv`. Issuer
+systemd credentials and deployments belong to the separate server repositories.
 
 ```sh
 python3.12 -m venv .venv
-~/myrepo/.venv/bin/python  -m pip install -r core/requirements.txt
-~/myrepo/.venv/bin/python  -m pytest core/tests/test_release.py -q
-~/myrepo/.venv/bin/python  core/scripts/build_release.py --dry-run 
-~/myrepo/.venv/bin/python  core/scripts/build_release.py --output-dir build/nuitka-linux
-~/myrepo/.venv/bin/python  core/scripts/build_release.py --audit-dir build/nuitka-linux/release_main.dist
+.venv/bin/python -m pip install -r requirements-release.txt
+.venv/bin/python -m pytest tests/test_release.py -q
+.venv/bin/python scripts/build_release.py --dry-run
+.venv/bin/python scripts/build_release.py --output-dir build/nuitka-linux
+.venv/bin/python scripts/build_release.py --audit-dir build/nuitka-linux/release_main.dist
 ```
 
 The build produces a `.zip` archive and SHA-256 sidecar under `dist/`. Test
@@ -111,7 +102,7 @@ On the target Windows 11 architecture, install Python 3.12 and Visual Studio
 Build Tools with the C++ workload. Run these commands in PowerShell:
 issues:
 -tests
-  FAILED core/tests/test_release.py::test_install_creates_config_without_replacing_existing_overrides - UnicodeDecodeError: 'gbk' codec can't decode byte 0x80 in position 318: illegal multibyte sequence
+  FAILED tests/test_release.py::test_install_creates_config_without_replacing_existing_overrides - UnicodeDecodeError: 'gbk' codec can't decode byte 0x80 in position 318: illegal multibyte sequence
   1 failed, 39 passed, 1 skipped, 2 warnings in 5.96s
 -install nuitka, 
   nuitka zstandard
@@ -123,11 +114,11 @@ issues:
 
 ```powershell
 py -3.12 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r core/requirements.txt
-.\.venv\Scripts\python.exe -m pytest core/tests/test_release.py -q
-.\.venv\Scripts\python.exe core/scripts/build_release.py --dry-run
-.\.venv\Scripts\python.exe core/scripts/build_release.py --output-dir build/nuitka-windows
-.\.venv\Scripts\python.exe core/scripts/build_release.py --audit-dir build/nuitka-windows/release_main.dist
+.\.venv\Scripts\python.exe -m pip install -r requirements-release.txt
+.\.venv\Scripts\python.exe -m pytest tests/test_release.py -q
+.\.venv\Scripts\python.exe scripts/build_release.py --dry-run
+.\.venv\Scripts\python.exe scripts/build_release.py --output-dir build/nuitka-windows
+.\.venv\Scripts\python.exe scripts/build_release.py --audit-dir build/nuitka-windows/release_main.dist
 ```
 
 The build produces a `.zip` archive and SHA-256 sidecar under `dist/`. Test the
@@ -193,7 +184,7 @@ This is a filename safeguard, not a content scanner or proof of secrecy.
 mailtiday-<os>-<architecture>/
   mailtiday                  mailtiday.exe on Windows
   README.md
-  config_env_template.txt
+  .env.example
   setup.sh                  setup.cmd on Windows
   <native runtime libraries and dependency data>
 ```
@@ -284,7 +275,7 @@ automatically. Source runs retain the development `ENCRYPTION_KEY` workflow.
 ```text
 ~/.gmail_agent/
   license.lic
-  config.env                 optional user overrides
+  .env                 optional user overrides
   llm/Qwen2.5-7B-Instruct-Q4_K_M.gguf
   config/                    staged encrypted prompt resources
   resource-backups/          encrypted files replaced by bundle installs
@@ -324,9 +315,9 @@ Setup first runs the credential-free smoke test, then `--install`. Installation
 creates missing user configuration from the sanitized public template, creates
 data/cache/log directories, downloads a
 missing GGUF from `LLM_MODEL_URL` and verifies real inference before running
-vault setup. It never copies the developer's private `config.env`.
+vault setup. It never copies the developer's private `.env`.
 The configuration path is chosen before loading configuration: by default
-`<initial data directory>/config.env`, or `GMAIL_AGENT_CONFIG_FILE`. If that file
+`<initial data directory>/.env`, or `GMAIL_AGENT_CONFIG_FILE`. If that file
 sets a different `AGENT_DATA_DIR`, the file remains at its original path so
 subsequent launches can still discover it. For a fully relocated layout, set
 `GMAIL_AGENT_DATA_DIR` or `GMAIL_AGENT_CONFIG_FILE` before running setup.
@@ -413,14 +404,14 @@ cmd.exe /c 'call "C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools
 #2026-1207
 #Update the public key
 
-On each trusted issuer machine, from the core directory, derive the public key from that issuer’s existing private key:
+On each trusted issuer machine, from the application repository root, derive the public key from that issuer’s existing private key:
 $ python -c "from pathlib import Path; from scripts.license_tool import load_private_key; from cryptography.hazmat.primitives import serialization; k=load_private_key(Path('/path/to/signing-key-directory')); print(k.public_key().public_bytes(serialization.Encoding.Raw, serialization.PublicFormat.Raw).hex())"
-Replace the path with the directory containing private_key.pem. The command prompts for its passphrase if needed. Run it for both issuers and confirm both results equal PUBLIC_KEY_HEX in core. Configure the free issuer with LICENSE_KEY_DIR and the Pro issuer with LICENSE_SIGNING_KEY_DIR.
+Replace the path with the directory containing private_key.pem. The command prompts for its passphrase if needed. Run it for both issuers and confirm both results equal PUBLIC_KEY_HEX in this application. Configure the free issuer with LICENSE_KEY_DIR and the Pro issuer with LICENSE_SIGNING_KEY_DIR.
 
 Before release
 
 1. On each target machine, run the packaged app with --device-id. Issue a real free license for that ID through the free issuer and a Pro license through the Pro issuer.
-2.From core, verify both against the source key:
+2.From the application repository root, verify both against the source key:
 $ python scripts/license_tool.py verify /path/to/free.lic --device-id DEVICE_ID
 $ python scripts/license_tool.py verify /path/to/pro.lic
 
@@ -430,6 +421,6 @@ Add --device-id DEVICE_ID for a device-bound Pro license.
 4.Issue and install the matching personalized resource bundle for each license, then exercise the application. Each changed license token needs a new bundle. Follow the platform checklist in RELEASES.md, including signing and macOS notarization.
 
 #update public key after generated in free-issuer
-On Windows, set `PUBLIC_KEY_HEX` in `core/utils/license_pubkey.py` to the verified 64-character public key derived from the Linux free issuer's existing private key. From the repository's core directory, check the result with:
+On Windows, set `PUBLIC_KEY_HEX` in `utils/license_pubkey.py` to the verified 64-character public key derived from the Linux free issuer's existing private key. From the application repository root, check the result with:
 py -3.12 -c "from utils.license import _public_key_hex; print(_public_key_hex())"
 The output must match the Linux public key. Then rebuild the Windows release. Do not copy the private key to the customer build or run init again.

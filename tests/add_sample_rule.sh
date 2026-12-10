@@ -1,7 +1,7 @@
 #!/bin/bash
 # add_sample_rule.sh - Add a sample rule for testing
 
-cd ~/myrepo/gmail_agent
+cd ~/myrepo/mailtiday
 
 # Get the auth token
 TOKEN=$(cat ~/.gmail_agent/data/cache/ui_token.txt 2>/dev/null || echo "")

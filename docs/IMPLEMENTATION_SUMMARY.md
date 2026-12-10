@@ -1,7 +1,7 @@
 # Category Definitions Review & Update Summary
 
 **Date**: November 28, 2026  
-**Repository**: cjmaou/gmail_agent  
+**Repository**: cjmaou/mailtiday
 **Primary File Updated**: `secret/categories.yaml`
 
 ## Overview

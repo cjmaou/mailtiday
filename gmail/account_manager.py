@@ -6,13 +6,13 @@ import logging
 import os
 import tempfile
 import threading
-import time
 from pathlib import Path
 from typing import Dict, Any, Iterable, Optional, List, Set
 from typing import TYPE_CHECKING
 from .client_factory import get_gmail_clients, reset_gmail_clients   # in-process IMAP or MCP, see GMAIL_AGENT_TRANSPORT
 from .gmail_orchestrator import UnifiedGmailAPI
 from .review_queue import ReviewQueue
+from .settings import get_settings
 from utils.license import License, LicenseError, get_license
 from utils.trial_usage import remaining_trial_emails, reserve_trial_emails
 
@@ -84,11 +84,11 @@ class GmailAccountManager:
 
     def __init__(self, settings: Optional[Any] = None, llm_client: Optional[Any] = None,
                  expenses_agent: Optional[Any] = None):
-        self.settings = settings
+        self.settings = settings if settings is not None else get_settings()
         self.llm_client = llm_client
         self.expenses_agent = expenses_agent
-        self._idle_running = False
-        self._idle_thread = None
+        self._poll_stop = threading.Event()
+        self._poll_thread: Optional[threading.Thread] = None
 
         self.clients: Dict[str, GmailIMAPClient] = {}
         for client in get_gmail_clients(force_reconnect=True):
@@ -247,32 +247,39 @@ class GmailAccountManager:
         """Alias for process_pending_emails."""
         return self.process_pending_emails(max_emails)
 
-    def start_idle(self):
-        import threading
-        self._ensure_clients()
-        if not self.clients:
-            logger.error("❌ Cannot start IDLE: no IMAP clients configured.")
+    def start_polling(self):
+        """Scan all accounts at intervals after the caller's startup scan."""
+        if self._poll_thread is not None and self._poll_thread.is_alive():
             return
 
-        self._idle_running = True
+        interval = self.settings.email_check_interval
+        self._poll_stop.clear()
 
-        def _round_robin_idle_loop():
-            while self._idle_running:
-                if not self.clients:
-                    time.sleep(5)
-                    continue
-                for email, client in list(self.clients.items()):
-                    if not self._idle_running:
-                        break
-                    client.idle_once(window_seconds=10.0)
-                time.sleep(1)
-
-        self._idle_thread = threading.Thread(
-            target=_round_robin_idle_loop, name="imap-idle-round-robin", daemon=True
+        def _poll_loop():
+            while not self._poll_stop.wait(interval):
+                try:
+                    result = self.process_pending_emails()
+                    if result.get("status") != "success":
+                        logger.warning("Gmail polling scan returned status: %s", result.get("status"))
+                except Exception:
+                    logger.exception("Gmail polling scan failed; retrying after %s seconds", interval)
+        self._poll_thread = threading.Thread(
+            target=_poll_loop, name="gmail-polling", daemon=True
         )
-        self._idle_thread.start()
+        self._poll_thread.start()
+        logger.info("Gmail polling enabled: %s seconds between scans", interval)
 
-    def stop_idle(self):
-        self._idle_running = False
+    def stop_polling(self):
+        self._poll_stop.set()
+        if self._poll_thread is not None and self._poll_thread is not threading.current_thread():
+            self._poll_thread.join()
         for client in self.clients.values():
             client.stop()
+
+    def start_idle(self):
+        """Compatibility entry point for callers using the former IDLE monitor."""
+        self.start_polling()
+
+    def stop_idle(self):
+        """Compatibility entry point for stopping mailbox monitoring."""
+        self.stop_polling()

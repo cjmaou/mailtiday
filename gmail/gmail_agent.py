@@ -145,7 +145,7 @@ class GmailAPI:
         )
         self._sender_cache = SenderImportanceCache(cache_path)
 
-        # Receipts drop folder — read from Settings (config.env-driven via
+        # Receipts drop folder — read from Settings (.env-driven via
         # AI_AGENT_DATA_DIR / base_dir), never hardcoded. This is where
         # FINANCE/"generate" emails get written as JSON receipts for
         # ExpensesAgent to pick up on its next scheduled scan.
@@ -154,7 +154,7 @@ class GmailAPI:
             logger.warning(
                 "settings.receipts_dir not found — falling back to "
                 "./gmail/receipts (relative to current working directory). "
-                "Set AI_AGENT_DATA_DIR in config.env to control this explicitly."
+                "Set AI_AGENT_DATA_DIR in .env to control this explicitly."
             )
             receipts_dir = Path(os.getenv("GMAIL_GENERATED_RECEIPT_PATH", "gmail/receipts"))
         self.receipts_dir = Path(receipts_dir)

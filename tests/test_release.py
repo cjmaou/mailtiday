@@ -293,7 +293,7 @@ def test_release_runtime_uses_writable_user_directory(monkeypatch, tmp_path):
     monkeypatch.delenv("LLM_BACKEND", raising=False)
     assert release_main.configure_runtime() == tmp_path / "user"
     import os
-    assert os.environ["GMAIL_AGENT_CONFIG_FILE"] == str(tmp_path / "user" / "config.env")
+    assert os.environ["GMAIL_AGENT_CONFIG_FILE"] == str(tmp_path / "user" / ".env")
     assert os.environ["LLM_BACKEND"] == "local"
 
 
@@ -382,7 +382,7 @@ def test_build_command_only_includes_allowlisted_resources(tmp_path):
     command = build_command(tmp_path, 2)
     data_options = [option for option in command if option.startswith("--include-data-files=")]
     assert len(data_options) == len(DOCUMENT_NAMES) + len(SETUP_NAMES)
-    assert not any("config.env" in option or "license.lic" in option or "/secret/" in option for option in command)
+    assert not any(option.endswith("=.env") or "config.env" in option or "license.lic" in option or "/secret/" in option for option in command)
     assert not any("/config/" in option for option in data_options)
     assert "--include-package=llama_cpp" in command
     assert "--include-package=mcp_servers" in command
@@ -402,6 +402,11 @@ def test_release_audit_rejects_sensitive_files(tmp_path):
 
     (tmp_path / "config.env").write_text("private", encoding="utf-8")
     with pytest.raises(RuntimeError, match="config.env"):
+        audit_distribution(tmp_path)
+
+    (tmp_path / "config.env").unlink()
+    (tmp_path / ".env").write_text("private", encoding="utf-8")
+    with pytest.raises(RuntimeError, match=r"\.env"):
         audit_distribution(tmp_path)
 
 
@@ -578,7 +583,7 @@ def test_runtime_reads_home_relative_paths_from_user_config(monkeypatch, tmp_pat
     monkeypatch.delenv("AGENT_DATA_DIR", raising=False)
     monkeypatch.delenv("LLAMA_MODEL_PATH", raising=False)
     monkeypatch.setattr(release_main.Path, "home", lambda: tmp_path)
-    config = tmp_path / ".gmail_agent" / "config.env"
+    config = tmp_path / ".gmail_agent" / ".env"
     config.parent.mkdir()
     config.write_text("AGENT_DATA_DIR=custom-data\nLLAMA_MODEL_PATH=llm/model.gguf\n", encoding="utf-8")
     monkeypatch.setenv("GMAIL_AGENT_CONFIG_FILE", str(config))
@@ -593,14 +598,48 @@ def test_runtime_reads_home_relative_paths_from_user_config(monkeypatch, tmp_pat
 def test_install_creates_config_without_replacing_existing_overrides(monkeypatch, tmp_path):
     from pathlib import Path
 
-    config = tmp_path / "config.env"
+    config = tmp_path / ".env"
     monkeypatch.setenv("GMAIL_AGENT_DATA_DIR", str(tmp_path))
-    monkeypatch.setenv("GMAIL_AGENT_CONFIG_FILE", str(config))
+    monkeypatch.delenv("GMAIL_AGENT_CONFIG_FILE", raising=False)
     assert release_main.configure_runtime(install=True) == tmp_path
-    assert config.read_text() == (Path(release_main.__file__).parent / "config_env_template.txt").read_text()
+    assert config.read_text() == (Path(release_main.__file__).parent / ".env.example").read_text()
     config.write_text("# customer overrides\n", encoding="utf-8")
     release_main.configure_runtime(install=True)
     assert config.read_text() == "# customer overrides\n"
+
+
+def test_install_preserves_legacy_config_without_creating_another_file(monkeypatch, tmp_path):
+    import os
+
+    legacy = tmp_path / "config.env"
+    legacy.write_text("# existing customer configuration\n", encoding="utf-8")
+    monkeypatch.setenv("GMAIL_AGENT_DATA_DIR", str(tmp_path))
+    monkeypatch.delenv("GMAIL_AGENT_CONFIG_FILE", raising=False)
+
+    release_main.configure_runtime(install=True)
+
+    assert os.environ["GMAIL_AGENT_CONFIG_FILE"] == str(legacy)
+    assert legacy.read_text() == "# existing customer configuration\n"
+    assert not (tmp_path / ".env").exists()
+
+
+def test_dotenv_takes_precedence_over_legacy_config(monkeypatch, tmp_path):
+    from utils import env_loader
+
+    (tmp_path / ".env").write_text("EMAIL_CHECK_INTERVAL=90\n", encoding="utf-8")
+    (tmp_path / "config.env").write_text("EMAIL_CHECK_INTERVAL=300\n", encoding="utf-8")
+    monkeypatch.delenv("GMAIL_AGENT_CONFIG_FILE", raising=False)
+    monkeypatch.delenv("EMAIL_CHECK_INTERVAL", raising=False)
+    monkeypatch.setattr(env_loader, "_PROJECT_ROOT", tmp_path)
+    monkeypatch.setattr(env_loader, "ENV_FILE_PATH", env_loader.ENV_FILE_PATH)
+    monkeypatch.setattr(env_loader, "_loaded", env_loader._loaded)
+
+    assert env_loader.load_project_env(force=True) == tmp_path / ".env"
+    import os
+    assert os.environ["EMAIL_CHECK_INTERVAL"] == "90"
+    monkeypatch.setenv("EMAIL_CHECK_INTERVAL", "120")
+    env_loader.load_project_env(force=True)
+    assert os.environ["EMAIL_CHECK_INTERVAL"] == "120"
 
 
 def test_model_download_is_atomic_and_reuses_existing_file(monkeypatch, tmp_path):
@@ -700,7 +739,7 @@ def test_install_failure_does_not_setup_vault_or_report_success(monkeypatch, tmp
     from utils import model_setup, secrets_vault
 
     monkeypatch.setenv("GMAIL_AGENT_DATA_DIR", str(tmp_path))
-    monkeypatch.setenv("GMAIL_AGENT_CONFIG_FILE", str(tmp_path / "config.env"))
+    monkeypatch.setenv("GMAIL_AGENT_CONFIG_FILE", str(tmp_path / ".env"))
     monkeypatch.setattr(release_main, "stage_prompts", Mock())
     monkeypatch.setattr(model_setup, "ensure_model", Mock(side_effect=ValueError("bad model")))
     vault = Mock()
@@ -745,9 +784,10 @@ def test_build_creates_zip_with_setup_and_no_private_config(monkeypatch, tmp_pat
     assert len(archives) == 1
     with ZipFile(archives[0]) as archive:
         assert set(build_release.SETUP_NAMES).issubset(archive.namelist())
-        assert "config_env_template.txt" in archive.namelist()
+        assert ".env.example" in archive.namelist()
         assert "resources.bundle" not in archive.namelist()
         assert "config.env" not in archive.namelist()
+        assert ".env" not in archive.namelist()
     assert archives[0].with_name(archives[0].name + ".sha256").is_file()
 
 
@@ -756,7 +796,7 @@ def test_install_sets_up_user_environment_before_vault(monkeypatch, tmp_path, ca
     from utils import model_setup, secrets_vault
 
     monkeypatch.setenv("GMAIL_AGENT_DATA_DIR", str(tmp_path))
-    monkeypatch.setenv("GMAIL_AGENT_CONFIG_FILE", str(tmp_path / "config.env"))
+    monkeypatch.setenv("GMAIL_AGENT_CONFIG_FILE", str(tmp_path / ".env"))
     stage = Mock()
     monkeypatch.setattr(release_main, "stage_prompts", stage)
     ensure = Mock(return_value=tmp_path / "llm/model.gguf")
@@ -765,7 +805,7 @@ def test_install_sets_up_user_environment_before_vault(monkeypatch, tmp_path, ca
     monkeypatch.setattr(model_setup, "verify_model", verify)
 
     def setup_vault():
-        assert (tmp_path / "config.env").is_file()
+        assert (tmp_path / ".env").is_file()
         assert all((tmp_path / name).is_dir() for name in ("data", "cache", "logs", "llm"))
         stage.assert_called_once_with(tmp_path)
         ensure.assert_called_once_with(tmp_path, download=True)

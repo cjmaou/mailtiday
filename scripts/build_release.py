@@ -21,11 +21,11 @@ from utils.resource_bundle import RESOURCE_NAMES
 from scripts.build_prepare import prepare_source
 
 
-DOCUMENT_NAMES = ("README.md", "config_env_template.txt")
+DOCUMENT_NAMES = ("README.md", ".env.example")
 SETUP_NAMES = ("setup.cmd",) if sys.platform == "win32" else ("setup.sh",)
 PACKAGES = ("gmail", "utils", "learning", "llm", "service", "mcp_servers", "llama_cpp",
             "keyring.backends", "keyrings.alt")
-FORBIDDEN_NAMES = frozenset({"config.env", "license.lic", "license.json", "credentials.json",
+FORBIDDEN_NAMES = frozenset({".env", "config.env", "license.lic", "license.json", "credentials.json",
                              "token.json", "secret-dump.txt", "categories.yaml", "prompt_template.txt"})
 FORBIDDEN_SUFFIXES = frozenset({".py", ".pyc", ".pyo", ".gguf", ".pem", ".key"})
 FORBIDDEN_DIRECTORIES = frozenset({"tests", "testcase", "scripts", "secret", "doc", "docs"})
@@ -134,7 +134,7 @@ def main(argv: list[str] | None = None) -> None:
     with tempfile.TemporaryDirectory(prefix="mailtiday-release-smoke-") as temporary:
         env = dict(os.environ)
         env["GMAIL_AGENT_DATA_DIR"] = temporary
-        env["GMAIL_AGENT_CONFIG_FILE"] = str(Path(temporary) / "config.env")
+        env["GMAIL_AGENT_CONFIG_FILE"] = str(Path(temporary) / ".env")
         subprocess.run([str(executable), "--smoke-test"], cwd=temporary, env=env, check=True)
     artifact_dir = args.artifact_dir.resolve()
     artifact_dir.mkdir(parents=True, exist_ok=True)

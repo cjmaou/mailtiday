@@ -3,7 +3,7 @@
 
 Bank templates only apply to emails classified into one of their "categories"
 (defaulted from overrides.generate_categories in secret/categories.yaml). This decrypts each template with the project's
-ENCRYPTION_KEY (env / config.env / OS vault), adds the field if missing, re-encrypts
+ENCRYPTION_KEY (env / .env / OS vault), adds the field if missing, re-encrypts
 with the same Fernet key and verifies the round trip. Only "categories" is added;
 "targets" and every other field are left untouched. Dry run unless --apply is given.
 
@@ -53,7 +53,7 @@ def main() -> int:
 
     key = resolve_key()
     if not key:
-        print("ENCRYPTION_KEY not found in env, config.env or the OS vault.")
+        print("ENCRYPTION_KEY not found in env, .env or the OS vault.")
         return 2
     cipher = Fernet(key.encode())
 

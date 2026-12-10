@@ -174,7 +174,7 @@ bundle issuance, dependency notices, and remaining production gates.
 ## Installation Flow Tests
 
 Run the focused automated tests for license-request setup and downloaded-license
-validation from the `core` directory:
+validation from this application's repository root:
 
 ```sh
 python3 -m pytest -v -rP tests/test_license_install.py
@@ -182,4 +182,5 @@ python3 -m pytest -v -rP tests/test_license_install.py
 
 `-rP` prints each test's `TEST:` scenario and `RESULT:` outcome, including output
 from passed tests. The Pro payment issuer has separate mock-only tests documented
-in [`../../mailtiday-pro-issuer/README.md`](../../mailtiday-pro-issuer/README.md).
+in the separate `mailtiday-pro` repository's README. No sibling checkout is
+required to run this application's tests.

@@ -1,26 +1,31 @@
 #!/bin/bash
 
-# Ensure the script runs relative to the project root (even if called from inside script/)
-cd "$(dirname "$0")/.." || exit 1
+set -euo pipefail
 
-echo "Cleaning up project root: $(pwd)"
+project_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
+if [[ ! -f "$project_root/main.py" || ! -d "$project_root/gmail" ]]; then
+    printf 'Refusing cleanup: not a MailTiday application repository: %s\n' "$project_root" >&2
+    exit 1
+fi
 
-# Delete Python compiled files
-find . -type f -name "*.pyc" -delete
+printf 'Cleaning generated caches and temporary files across repository: %s\n' "$project_root"
 
-# Delete Windows Zone.Identifier alternate stream files copied to Linux
-find . -type f -name "*:Zone.Identifier" -delete
+# Do not traverse environments, dependencies, or repository/editor configuration.
+find "$project_root" -mindepth 1 \
+    \( -type d \( -name ".git" -o -name ".hg" -o -name ".svn" \
+        -o -name ".venv" -o -name "venv" -o -name "env" \
+        -o -name "node_modules" -o -name ".vscode" -o -name ".github" \) -prune \) -o \
+    \( -type d \( -name "__pycache__" -o -name ".pytest_cache" \
+        -o -name ".mypy_cache" -o -name ".ruff_cache" -o -name ".tox" \
+        -o -name ".cache" -o -name "*.egg-info" \) \
+        -prune -exec bash -c 'find "$@" -depth -delete' bash {} + \) -o \
+    \( -type f \( -name "*.pyc" -o -name "*.pyo" \
+        -o -name "*.tmp" -o -name "*.temp" -o -name "*~" \
+        -o -name ".coverage" -o -name ".coverage.*" \
+        -o -name "*:Zone.Identifier" \) -exec rm -- {} + \)
 
-# Delete Python cache and tool directories
-find . -type d \( -name "__pycache__" -o -name ".pytest_cache" -o -name ".mypy_cache" -o -name ".ruff_cache" -o -name ".tox" -o -name ".cache" \) -exec rm -rf {} +
-
-# Delete Python build and distribution artifacts
-find . -type d \( -name "build" -o -name "dist" -o -name "*.egg-info" \) -exec rm -rf {} +
-
-# Delete specified project root folders (.venv, .vscode, .github)
-find . -type d \( -name ".venv" -o -name ".vscode" -o -name ".github" \) -exec rm -rf {} +
-
-# Delete local project backup files (restricted to project folder only)
-find . -type f \( -name "*.bak_202*" -o -name "*.enc*.backup" \) -delete
+find "$project_root" -mindepth 1 -maxdepth 1 -type d \
+    \( -name "build" -o -name "dist" -o -name "tmp" -o -name "temp" -o -name "htmlcov" \) \
+    -exec bash -c 'find "$@" -depth -delete' bash {} +
 
 echo "Cleanup complete."

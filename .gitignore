@@ -1,76 +1,55 @@
-# ai_agent/.gitignore
-# Already ignores tests/ but we want to keep the test files in repo
-# Just ensure you're not excluding the entire tests folder
-
-# Python
+# Per-repository environments and generated artifacts
+.venv/
+venv/
+env/
 __pycache__/
 *.py[cod]
-*$py.class
 *.so
-.Python
-env/
-venv/
-##config.env
-.venv
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.tox/
+.cache/
+.coverage
+.coverage.*
+htmlcov/
+/build/
+/dist/
+/tmp/
+/temp/
+*.tmp
+*.temp
+*~
+*.zip
+*.tar.gz
 
-# Project specific data (keep structure but ignore content)
-# Input directories - ignore files but keep folders
-input/notes/*
-!input/notes/.gitkeep
-input/receipts/*
-!input/receipts/.gitkeep
-input/receipts/processed/*
-!input/receipts/processed/.gitkeep
-input/receipts/failed/*
-!input/receipts/failed/.gitkeep
-
-# Output directories - ignore all generated files
-output/notes/*
-!output/notes/.gitkeep
-output/expenses/*.csv
-output/expenses/*.json
-output/expenses/*.txt
-!output/expenses/.gitkeep
-output/expenses/archive/*
-!output/expenses/archive/.gitkeep
-
-# Credentials
+# Local configuration, credentials and customer data
+.env
+.env.*
+!.env.example
+config.env
 credentials.json
 token.json
-
-# Logs
+*.lic
+*.pem
+*.key
+.credentials/
 logs/
 *.log
+/data/
+/input/
+/output/
+config.bak_*
+*.backup
+*.bak_*
+secret/secret-dump.txt
 
-# IDE
+# Editor and operating-system metadata
 .vscode/
 .idea/
 *.swp
 *.swo
-
-# OS
 .DS_Store
 Thumbs.db
-
-# Test artifacts (but keep the test files themselves)
-.pytest_cache/
-.coverage
-htmlcov/
-.tox/
-.credentials/
-__init__/
-**/*Zone.Identifier
-**/*.zip
-**/*.tar.gz
-**/*backup*
-**/.backup
-# Decrypted dumps (never commit)
-secret/secret-dump.txt
-config.bak_*
-**/config.bak_*
-build/
-dist/
-
-# Seller-side payment issuer secrets and generated license/payment data
-/mailtiday-pro-issuer/.env
-/mailtiday-pro-issuer/data/
+*:Zone.Identifier

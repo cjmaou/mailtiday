@@ -16,16 +16,14 @@ import uuid
 from cryptography.fernet import Fernet, InvalidToken
 from utils.content_key import current_content_key
 from utils.resource_bundle import RESOURCE_NAMES, install_resource_bundle
-from utils.runtime_paths import resolve_data_dir
+from utils.runtime_paths import resolve_data_dir, resolve_env_file
 
 
 def configure_runtime(*, install: bool = False) -> Path:
-    config_path = Path(os.getenv(
-        "GMAIL_AGENT_CONFIG_FILE", str(resolve_data_dir() / "config.env"),
-    )).expanduser().resolve()
+    config_path = resolve_env_file(resolve_data_dir()).resolve()
     if install and not config_path.exists():
         config_path.parent.mkdir(parents=True, exist_ok=True)
-        template = Path(__file__).resolve().parent / "config_env_template.txt"
+        template = Path(__file__).resolve().parent / ".env.example"
         contents = template.read_text(encoding="utf-8")
         with config_path.open("x", encoding="utf-8") as output:
             output.write(contents)
@@ -37,7 +35,6 @@ def configure_runtime(*, install: bool = False) -> Path:
     os.environ["GMAIL_AGENT_DATA_DIR"] = str(data_dir)
     if os.getenv("GMAIL_LICENSE_FILE"):
         os.environ["GMAIL_LICENSE_FILE"] = str(Path(os.environ["GMAIL_LICENSE_FILE"]).expanduser().resolve())
-    os.environ.setdefault("GMAIL_AGENT_CONFIG_FILE", str(data_dir / "config.env"))
     os.environ.setdefault("LLM_BACKEND", "local")
     if "__compiled__" in globals():
         os.environ["GMAIL_AGENT_COMPILED"] = "1"

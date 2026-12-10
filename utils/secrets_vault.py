@@ -395,7 +395,7 @@ def setup_vault():
     )
     print(
         "You can now remove these values "
-        "from your config.env file."
+        "from your .env file."
     )
 
 

@@ -60,7 +60,7 @@ For an opt-in live check using the agent's `LocalLLamaClient` directly through
 .venv/bin/python -m testcase.check_two_stage_local
 ```
 
-The check loads the configured GGUF model and `LLAMA_*` settings from `config.env`.
+The check loads the configured GGUF model and `LLAMA_*` settings from `.env`.
 It compiles authoring sources into temporary encrypted files, not production
 configuration, and fails explicitly if the library model cannot be loaded.
 

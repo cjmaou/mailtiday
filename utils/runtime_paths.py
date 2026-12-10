@@ -4,6 +4,16 @@ import os
 from pathlib import Path
 
 
+def resolve_env_file(directory: Path) -> Path:
+    """Prefer .env, retaining existing config.env installations as a fallback."""
+    override = os.getenv("GMAIL_AGENT_CONFIG_FILE")
+    if override:
+        return Path(override).expanduser().resolve()
+    path = directory / ".env"
+    legacy = directory / "config.env"
+    return legacy if not path.exists() and legacy.exists() else path
+
+
 def resolve_data_dir(default: Path | None = None) -> Path:
     """Resolve relative data directories against the user's home, never cwd."""
     value = os.getenv("GMAIL_AGENT_DATA_DIR") or os.getenv("AGENT_DATA_DIR")

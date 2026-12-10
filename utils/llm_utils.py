@@ -2,7 +2,7 @@ from __future__ import annotations
 # utils/llm_utils.py
 """
 LLM client utilities - supports Ollama (HTTP) and local llama.cpp.
-Backend is selected at instantiation time via LLM_BACKEND in config.env:
+Backend is selected at instantiation time via LLM_BACKEND in .env:
   - "local" / "llama" / "llamacpp" → llm.local_llama_client.LocalLLamaClient
   - "ollama" (default)             → Ollama HTTP API
 """
@@ -51,7 +51,7 @@ class LLMClient:
         if not self._local_client.is_available():
             logger.critical(
                 f"❌ LLM_BACKEND=local but model is not available.\n"
-                f"   Check LLAMA_MODEL_PATH in config.env: "
+                f"   Check LLAMA_MODEL_PATH in .env: "
                 f"{os.getenv('LLAMA_MODEL_PATH', '(not set)')}"
             )
             sys.exit(1)

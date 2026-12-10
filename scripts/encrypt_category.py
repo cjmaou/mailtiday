@@ -55,9 +55,9 @@ except ImportError as e:
 from utils.env_loader import load_project_env, ENV_FILE_PATH
 _loaded_path = load_project_env()
 if _loaded_path:
-    print(f"✅ Loaded config.env from {_loaded_path}")
+    print(f"✅ Loaded .env from {_loaded_path}")
 else:
-    print(f"⚠️  config.env not found at {ENV_FILE_PATH}")
+    print(f"⚠️  .env not found at {ENV_FILE_PATH}")
 
 
 # ─── VAULT IMPORT ──────────────────────────────────────────────────────
@@ -165,7 +165,7 @@ def resolve_encryption_key(cli_key: str | None) -> str:
     """Resolve ENCRYPTION_KEY from (in order):
         1. --key CLI flag
         2. OS vault via utils.secrets_vault.get_secret("ENCRYPTION_KEY")
-        3. ENCRYPTION_KEY environment variable (config.env)
+        3. ENCRYPTION_KEY environment variable (.env)
         4. interactive paste
     On failure, prints a precise diagnostic of what's wrong with the vault.
     """
@@ -193,7 +193,7 @@ def resolve_encryption_key(cli_key: str | None) -> str:
     # 3) Env var fallback
     env_key = (os.environ.get("ENCRYPTION_KEY") or "").strip()
     if env_key:
-        print("🔑 Using ENCRYPTION_KEY from environment variable (config.env)")
+        print("🔑 Using ENCRYPTION_KEY from environment variable (.env)")
         return env_key
 
     # 4) Diagnose why the vault didn't yield a value
@@ -237,7 +237,7 @@ def resolve_encryption_key(cli_key: str | None) -> str:
         print("         python -m utils.secrets_vault setup")
 
     print("\n   Alternative unblock (one-off, no vault write):")
-    print("     • Put ENCRYPTION_KEY=<fernet-key> in your config.env, or")
+    print("     • Put ENCRYPTION_KEY=<fernet-key> in your .env, or")
     print("     • Pass it directly: python scripts/encrypt_category.py --key <fernet-key>")
     print('     • Generate one: python -c "from cryptography.fernet import Fernet;'
           ' print(Fernet.generate_key().decode())"')
@@ -777,7 +777,7 @@ if __name__ == "__main__":
         print("✅ Vault backend is unlocked and ready.")
     else:
         print("⚠️  Vault backend could not be unlocked. "
-              "You can still proceed by supplying --key or ENCRYPTION_KEY in config.env.")
+              "You can still proceed by supplying --key or ENCRYPTION_KEY in .env.")
 
     config_path = args.config or prompt_for_config_path(DEFAULT_CONFIG_REL)
 

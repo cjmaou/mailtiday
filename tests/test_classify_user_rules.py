@@ -231,12 +231,15 @@ def test_clearing_rules_restores_llm_path():
 
 
 @pytest.mark.parametrize("encoded_subject", [False, True])
-def test_coop_correction_survives_repeated_check_email(isolated_cache_dir, encoded_subject):
+def test_coop_correction_survives_repeated_check_email(isolated_cache_dir, encoded_subject, monkeypatch):
     import asyncio
     from gmail.account_manager import GmailAccountManager
     from gmail.review_queue import ReviewQueue
     from learning.user_rule_store import invalidate_user_rule_store
     from telegram_agent import TelegramAgent
+    from utils.license import License
+
+    monkeypatch.setattr("gmail.account_manager.get_license", lambda: License(True, "pro", ""))
 
     sender = "Calgary Co-op <no-reply@links.mycalgarycoop.com>"
     subject = "Earn 3% on your prescriptions"

@@ -93,7 +93,7 @@ def signal_handler(sig, frame):
     print("\n🛑 Shutting down environment, please wait gracefully... (press Ctrl+C again to force quit)")
     if _master_orchestrator and hasattr(_master_orchestrator, "gmail_manager"):
         try:
-            _master_orchestrator.gmail_manager.stop_idle()
+            _master_orchestrator.gmail_manager.stop_polling()
         except:
             pass
 
@@ -213,12 +213,12 @@ def main():
         logger.error(f"Startup execution thread fault: {e}")
 
     print("\n" + "=" * 60)
-    print("📡 DEPLOYING PERSISTENT IMAP INBOX LISTENER")
+    print("📡 STARTING PERIODIC GMAIL POLLING")
     print("=" * 60)
     
     try:
-        gmail_manager.start_idle()
-        logger.info("✅ Listening for new emails (round-robin IDLE thread running). Press Ctrl+C to stop.")
+        gmail_manager.start_polling()
+        logger.info("✅ Gmail polling active. Press Ctrl+C to stop.")
         while True:
             time.sleep(60)
     except KeyboardInterrupt:

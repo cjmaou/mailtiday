@@ -77,11 +77,11 @@ class GmailAgentService:
         except Exception as e:
             logger.error(f"Initial run failed: {e}")
         
-        # Start IDLE listener
+        # Start mailbox polling
         try:
             self._service.start_idle()
         except Exception as e:
-            logger.error(f"IDLE listener failed: {e}")
+            logger.error(f"Gmail polling failed: {e}")
             return
         
         self._svc_run()

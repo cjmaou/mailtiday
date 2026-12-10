@@ -48,10 +48,13 @@ from pathlib import Path
 # ── Project paths (must be set before importing project modules) ──────────────
 PROJECT_ROOT  = Path(__file__).resolve().parent.parent   # scripts/ → project root
 CONFIG_DIR    = PROJECT_ROOT / "config"
-CONFIG_ENV    = PROJECT_ROOT / "config.env"
 BACKUP_SUFFIX = f".bak_{datetime.now().strftime('%Y%m%d_%H%M%S')}"
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
+
+from utils.runtime_paths import resolve_env_file
+
+CONFIG_ENV = resolve_env_file(PROJECT_ROOT)
 
 # ── Dependency check ──────────────────────────────────────────────────────────
 try:
@@ -146,7 +149,7 @@ def show_vault_contents() -> None:
 
 # ── Key / file helpers ────────────────────────────────────────────────────────
 def load_old_key(blob: dict[str, str] | None) -> str:
-    """Current key: vault first (what the agent uses), config.env only as a fallback."""
+    """Current key: vault first (what the agent uses), .env only as a fallback."""
     if blob and blob.get("ENCRYPTION_KEY"):
         print(f"🔑 Old key source: vault ({vault.SERVICE_NAME}/{vault.VAULT_ENTRY} -> ENCRYPTION_KEY)")
         return blob["ENCRYPTION_KEY"]
@@ -157,10 +160,10 @@ def load_old_key(blob: dict[str, str] | None) -> str:
             if line.startswith("ENCRYPTION_KEY=") and not line.startswith("#"):
                 val = line.split("=", 1)[1].strip().strip("'\"")
                 if val:
-                    print("⚠️  Old key source: config.env (plaintext fallback) - vault has no ENCRYPTION_KEY yet")
+                    print("⚠️  Old key source: .env (plaintext fallback) - vault has no ENCRYPTION_KEY yet")
                     return val
 
-    sys.exit("❌ Could not find ENCRYPTION_KEY in the vault or config.env.")
+    sys.exit("❌ Could not find ENCRYPTION_KEY in the vault or .env.")
 
 
 def discover_enc_files() -> list[Path]:
@@ -260,7 +263,7 @@ def decrypt_keys(blob: dict[str, str] | None) -> list[tuple[str, Fernet]]:
     if blob:
         candidates += [("current key", blob.get("ENCRYPTION_KEY")), ("previous key", blob.get(PREVIOUS_KEY_FIELD))]
     if not any(k for _, k in candidates):
-        candidates = [("config.env key", load_old_key(blob))]   # exits if there is no key anywhere
+        candidates = [(".env key", load_old_key(blob))]   # exits if there is no key anywhere
     for label, key in candidates:
         if not key:
             continue

@@ -291,5 +291,5 @@ Consider for next update:
 ---
 
 **Last Updated**: November 28, 2026  
-**Repository**: cjmaou/gmail_agent  
+**Repository**: cjmaou/mailtiday
 **Primary File**: secret/categories.yaml

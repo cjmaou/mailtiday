@@ -38,7 +38,7 @@ def ensure_model(base_dir: Path, *, download: bool) -> Path:
         raise FileNotFoundError(f"Model missing: {path}. Run --install to download it.")
     url = os.getenv("LLM_MODEL_URL", "").strip()
     if urlparse(url).scheme != "https" or not urlparse(url).netloc:
-        raise ValueError("Set LLM_MODEL_URL to an HTTPS GGUF download URL in the user config.env")
+        raise ValueError("Set LLM_MODEL_URL to an HTTPS GGUF download URL in the user .env")
     if expected and not re.fullmatch(r"[0-9a-fA-F]{64}", expected):
         raise ValueError("LLM_MODEL_SHA256 must contain exactly 64 hexadecimal characters")
     path.parent.mkdir(parents=True, exist_ok=True)

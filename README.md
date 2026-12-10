@@ -42,7 +42,7 @@ Native release ZIP archives are named `mailtiday-<os>-<architecture>.zip`.
 Extract the entire ZIP before running setup; administrator access is not required.
 These setup scripts are not signed OS installers.
 
-Setup creates a user `config.env` from the public template only if missing,
+Setup creates a user `.env` from `.env.example` only if missing,
 downloads a missing model from `LLM_MODEL_URL`, checks its GGUF header and
 `LLM_MODEL_SHA256` (when configured), then loads it with llama.cpp and tests
 real inference before opening credential setup. The template downloads Qwen2.5
@@ -63,19 +63,55 @@ signed license. After saving the license, install that bundle with
 `./mailtiday --install-resource-bundle /path/to/your.bundle` (on Windows, use
 `.\mailtiday.exe`). A renewed license requires a new matching bundle.
 Development guides are in the
-[source repository](https://github.com/cjmaou/gmail_agent), not the customer archive.
+[source repository](https://github.com/cjmaou/mailtiday), not the customer archive.
 
 ## Run From Source
 
 Use Python 3.12 and install `requirements-release.txt` in a virtual environment
-for the local LLM and packaging dependencies. Copy `config_env_template.txt` to
-`config.env` when configuration overrides are needed; never include private
+for the local LLM and packaging dependencies. Copy `.env.example` to
+`.env` when configuration overrides are needed; never include private
 configuration or vault data in release archives.
 
 ```sh
-python -m utils.secrets_vault setup
-python main.py
+python3.12 -m venv .venv
+.venv/bin/python -m pip install -r requirements-release.txt
+cp .env.example .env
+.venv/bin/python -m utils.secrets_vault setup
+.venv/bin/python main.py
 ```
+
+Run these commands from this repository's root; there is no enclosing `core/`
+directory. On Windows, use `py -3.12 -m venv .venv` and
+`.\.venv\Scripts\python.exe` instead of `.venv/bin/python`.
+Never copy an existing virtual environment when moving a checkout: recreate it
+at its new path. See [repository layout](docs/PROJECT_STRUCTURE.md) and
+[migration details](docs/REPOSITORY_MIGRATION.md).
+
+## Gmail Polling Configuration
+
+Mailbox monitoring polls all configured accounts rather than relying on IMAP IDLE
+notifications. Each scan checks unread mail using the existing processing rules.
+A failed scan is logged and retried on the next cycle.
+After the startup scan, monitoring waits for the configured interval before
+scanning again.
+
+The public [configuration example](.env.example) exposes:
+
+```dotenv
+# Seconds between completed scans (default: one minute).
+EMAIL_CHECK_INTERVAL=60
+```
+
+Set a positive integer in your `.env` or environment and restart MailTiday.
+Existing overrides remain effective. Scans run sequentially, so processing time
+adds to the interval; polling does not guarantee delivery within 60 seconds.
+Packaged setup preserves existing configuration files; edit the user configuration
+created by setup to change its interval.
+The source default is `.env` at the repository root; packaged releases use
+`~/.gmail_agent/.env`. `GMAIL_AGENT_CONFIG_FILE` overrides the path.
+Existing `config.env` files remain supported when `.env` is absent; rename the
+existing file to `.env` to migrate without losing overrides. Environment variables
+take precedence over file values. Keep `.env` private; only `.env.example` is public.
 
 ## Licenses
 
@@ -105,6 +141,20 @@ issuance and current limitations; product licensing is not a legal EULA.
 
 ## Compatibility and Development
 
+From the repository root, run `./scripts/cleanup.sh` to remove generated
+Python/tool caches, bytecode, `.tmp`/`.temp` files, editor backup files ending in
+`~`, and coverage data in this repository only. It also removes `build/`, `dist/`,
+`tmp/`, `temp/`, and `htmlcov/` at its root. The script works from any working
+directory, never cleans sibling repositories, and does not follow directory symlinks.
+
+Cleanup preserves virtual environments, dependency directories, `.git`, `.github`,
+`.vscode`, `.env`, encrypted resources, licenses, saved backups, logs, and application
+data. It does not clean the runtime data in `~/.gmail_agent` or system temporary
+directories. Files installed in `.venv/` or legacy `venv/` directories (including
+their bytecode, shared libraries, and package metadata) are dependencies, not
+project temporary files, and are deliberately preserved. Stop builds and tests
+before running cleanup.
+
 MailTiday is the product name. Internal `gmail` modules, `GMAIL_*` environment
 variables, `~/.gmail_agent`, the `gmail_agent` vault service, signing-key locations,
 and existing operating-system service IDs are retained for compatibility.
@@ -112,12 +162,28 @@ The repository directory does not need to be renamed. Do not move vault entries
 or generate a new signing key just to change the product name.
 
 Build/release gates, architecture and MCP transport documentation are maintained
-in the [source repository](https://github.com/cjmaou/gmail_agent). Developer
+in the [source repository](https://github.com/cjmaou/mailtiday). Developer
 folders and documentation are not included in customer distributions.
 
 Build a native Nuitka distribution on each target platform:
 
 ```sh
-python scripts/build_release.py --dry-run
-python scripts/build_release.py
+.venv/bin/python scripts/build_release.py --dry-run
+.venv/bin/python scripts/build_release.py
 ```
+
+`release/` contains tracked build inputs and setup templates. Generated compilation
+files go into `build/`; ZIP archives and checksums go into `dist/`. Neither generated
+directory nor `.venv/` is committed. A build may include native compilation and
+large model dependencies; run it on each supported target platform.
+
+Run focused, offline development tests from this repository root:
+
+```sh
+.venv/bin/python -m pytest tests/test_cleanup.py tests/test_gmail_polling.py tests/test_release.py tests/test_build_prepare.py -q
+```
+
+MailTiday Free and MailTiday Pro are separate server repositories, not runtime
+Python dependencies of this application. Revocation server source belongs to
+MailTiday Pro. See the [license compatibility contract](docs/LICENSE_CONTRACT.md)
+before changing issuance or verification.

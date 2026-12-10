@@ -180,17 +180,17 @@ class AgentService:
             return {"error": str(e), "processed": 0}
     
     def start_idle(self):
-        """Start the IDLE listener."""
+        """Start periodic mailbox polling (legacy service entry point)."""
         if not self._initialized:
             if not self.initialize():
                 logger.error("❌ Service not initialized")
                 return
         
-        logger.info("📡 Starting IDLE listener...")
+        logger.info("📡 Starting Gmail polling...")
         try:
-            self.manager.start_idle()
+            self.manager.start_polling()
         except Exception as e:
-            logger.error(f"❌ IDLE listener error: {e}")
+            logger.error(f"❌ Gmail polling error: {e}")
             raise
     
     def stop(self):
@@ -200,8 +200,8 @@ class AgentService:
         
         if self.manager:
             try:
-                self.manager.stop_idle()
-                logger.info("✅ IDLE listener stopped")
+                self.manager.stop_polling()
+                logger.info("✅ Gmail polling stopped")
             except Exception as e:
                 logger.error(f"❌ Error stopping manager: {e}")
 
