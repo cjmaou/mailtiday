@@ -30,6 +30,15 @@ FORBIDDEN_NAMES = frozenset({".env", "config.env", "license.lic", "license.json"
 FORBIDDEN_SUFFIXES = frozenset({".py", ".pyc", ".pyo", ".gguf", ".pem", ".key"})
 FORBIDDEN_DIRECTORIES = frozenset({"tests", "testcase", "scripts", "secret", "doc", "docs"})
 
+RELEASE_METADATA = {
+    "company_name": "cyzm.ca",
+    "product_name": "cyzm.ca",
+    "app_name": "mailtiday",
+    "description": "cyzm.ca Application",
+    "version": "1.0.0.0",
+    "target_os": "ubuntu-24",
+}
+
 
 def build_command(output_dir: Path, jobs: int, source_dir: Path = ROOT) -> list[str]:
     command = [
@@ -60,7 +69,7 @@ def audit_distribution(directory: Path) -> None:
         if path.relative_to(directory).parts[-2:] == ("certifi", "cacert.pem"):
             continue
         if path.is_file() and (path.name.lower() in FORBIDDEN_NAMES or path.suffix.lower() in FORBIDDEN_SUFFIXES):
-            forbidden.append(str(path.relative_to(directory)))
+            forbidden.append(str(relative))
     if forbidden:
         raise RuntimeError("Refusing to package sensitive/source files: " + ", ".join(sorted(forbidden)))
 
@@ -80,7 +89,7 @@ def distribution_inventory(directory: Path) -> dict:
 
 
 def main(argv: list[str] | None = None) -> None:
-    parser = argparse.ArgumentParser(description="Build a native MailTiday Nuitka standalone release on this OS/architecture")
+    parser = argparse.ArgumentParser(description="Build a native MailTiday Nuitka standalone release on Ubuntu 24")
     parser.add_argument("--output-dir", type=Path, default=ROOT / "build" / "nuitka")
     parser.add_argument("--artifact-dir", type=Path, default=ROOT / "dist")
     parser.add_argument("--jobs", type=int, default=min(os.cpu_count() or 2, 4))
@@ -108,7 +117,10 @@ def main(argv: list[str] | None = None) -> None:
     if missing:
         parser.error("Missing release resources: " + ", ".join(missing))
     if args.dry_run:
-        print(json.dumps(build_command(output_dir, args.jobs, output_dir / "staged-source"), indent=2))
+        print(json.dumps({
+            "release_metadata": RELEASE_METADATA,
+            "command": build_command(output_dir, args.jobs, output_dir / "staged-source"),
+        }, indent=2))
         return
     if (output_dir / "release_main.dist").exists():
         parser.error("Output already exists; choose a fresh --output-dir to avoid stale release files")
@@ -124,6 +136,8 @@ def main(argv: list[str] | None = None) -> None:
                 if entry and Path(entry).resolve() != ROOT
             ]
         )
+        print("Release metadata:", json.dumps(RELEASE_METADATA))
+        print("Build command:", " ".join(command))
         subprocess.run(command, cwd=source_dir, env=env, check=True)
     distribution = output_dir / "release_main.dist"
     executable = distribution / ("mailtiday.exe" if sys.platform == "win32" else "mailtiday")

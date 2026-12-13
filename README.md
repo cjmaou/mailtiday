@@ -25,6 +25,51 @@ Email access still connects to Gmail over IMAP. Optional Telegram and gTTS audio
 features use external services, so MailTiday is not a fully offline application.
 Credentials are configured through the existing credential vault.
 
+
+## Run From Source
+
+Use Python 3.12 and install `requirements-release.txt` in a virtual environment
+for the local LLM and packaging dependencies. Copy `.env.example` to
+`.env` when configuration overrides are needed; never include private
+configuration or vault data in release archives.
+
+```sh
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements-release.txt
+cp .env.example .env
+.venv/bin/python -m utils.secrets_vault setup
+.venv/bin/python main.py
+```
+
+Run these commands from this repository's root; there is no enclosing `core/`
+directory. On Windows, use `py -3.12 -m venv .venv` and
+`.\.venv\Scripts\python.exe` instead of `.venv/bin/python`.
+Never copy an existing virtual environment when moving a checkout: recreate it
+at its new path. See [repository layout](docs/PROJECT_STRUCTURE.md) and
+[migration details](docs/REPOSITORY_MIGRATION.md).
+
+
+## Built From Source
+
+
+Build/release gates, architecture and MCP transport documentation are maintained
+in Developer and documentation are not included in customer distributions.
+
+Build a native Nuitka distribution on each target platform:
+
+```sh
+.venv/bin/python scripts/build_release.py --dry-run
+.venv/bin/python scripts/build_release.py
+.venv/bin/python scripts/build_release_bundle.py
+```
+
+
+`release/` contains tracked build inputs and setup templates. Generated compilation
+files go into `build/`; ZIP archives and checksums go into `dist/`. Neither generated
+directory nor `.venv/` is committed. A build may include native compilation and
+large model dependencies; run it on each supported target platform.
+
+
 ## Run a Packaged Release
 
 Keep the entire extracted distribution together. On macOS and Linux:
@@ -62,30 +107,9 @@ Encrypted prompt resources require the separately supplied bundle matching your
 signed license. After saving the license, install that bundle with
 `./mailtiday --install-resource-bundle /path/to/your.bundle` (on Windows, use
 `.\mailtiday.exe`). A renewed license requires a new matching bundle.
-Development guides are in the
-[source repository](https://github.com/cjmaou/mailtiday), not the customer archive.
+Development guides are not the customer archive.
 
-## Run From Source
 
-Use Python 3.12 and install `requirements-release.txt` in a virtual environment
-for the local LLM and packaging dependencies. Copy `.env.example` to
-`.env` when configuration overrides are needed; never include private
-configuration or vault data in release archives.
-
-```sh
-python3.12 -m venv .venv
-.venv/bin/python -m pip install -r requirements-release.txt
-cp .env.example .env
-.venv/bin/python -m utils.secrets_vault setup
-.venv/bin/python main.py
-```
-
-Run these commands from this repository's root; there is no enclosing `core/`
-directory. On Windows, use `py -3.12 -m venv .venv` and
-`.\.venv\Scripts\python.exe` instead of `.venv/bin/python`.
-Never copy an existing virtual environment when moving a checkout: recreate it
-at its new path. See [repository layout](docs/PROJECT_STRUCTURE.md) and
-[migration details](docs/REPOSITORY_MIGRATION.md).
 
 ## Gmail Polling Configuration
 
@@ -161,21 +185,6 @@ and existing operating-system service IDs are retained for compatibility.
 The repository directory does not need to be renamed. Do not move vault entries
 or generate a new signing key just to change the product name.
 
-Build/release gates, architecture and MCP transport documentation are maintained
-in the [source repository](https://github.com/cjmaou/mailtiday). Developer
-folders and documentation are not included in customer distributions.
-
-Build a native Nuitka distribution on each target platform:
-
-```sh
-.venv/bin/python scripts/build_release.py --dry-run
-.venv/bin/python scripts/build_release.py
-```
-
-`release/` contains tracked build inputs and setup templates. Generated compilation
-files go into `build/`; ZIP archives and checksums go into `dist/`. Neither generated
-directory nor `.venv/` is committed. A build may include native compilation and
-large model dependencies; run it on each supported target platform.
 
 Run focused, offline development tests from this repository root:
 
