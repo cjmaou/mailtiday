@@ -25,6 +25,15 @@ Email access still connects to Gmail over IMAP. Optional Telegram and gTTS audio
 features use external services, so MailTiday is not a fully offline application.
 Credentials are configured through the existing credential vault.
 
+## Build from source for a Release
+#2026-1212
+python3 -m venv .venv
+.venv/bin/python3 -m pip install -r requirements-release.txt
+### 1-2GB per job, my pc has 4gb, so 2jobs
+python3 scripts/build_release.py --jobs 8
+
+
+
 ## Run a Packaged Release
 
 Keep the entire extracted distribution together. On macOS and Linux:

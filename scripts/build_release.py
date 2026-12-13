@@ -36,18 +36,18 @@ RELEASE_METADATA = {
     "app_name": "mailtiday",
     "description": "cyzm.ca Application",
     "version": "1.0.0.0",
-    "target_os": "ubuntu-24",
+    "target_os": "ubuntu-26",
 }
 
 
-def build_command(output_dir: Path, jobs: int, source_dir: Path = ROOT) -> list[str]:
+def build_command(output_dir: Path, jobs: int, source_dir: Path = ROOT, lto: bool = True) -> list[str]:
     command = [
         sys.executable, "-m", "nuitka", "--mode=standalone", "--assume-yes-for-downloads",
         "--output-filename=mailtiday.exe" if sys.platform == "win32" else "--output-filename=mailtiday",
         f"--output-dir={output_dir}", f"--jobs={jobs}",
         f"--report={output_dir / 'compilation-report.xml'}",
         "--nofollow-import-to=tests,testcase,pytest,scripts,secret,doc,docs",
-        "--lto=yes", "--python-flag=no_docstrings",
+        f"--lto={'yes' if lto else 'no'}", "--python-flag=no_docstrings",
         "--include-module=main", "--include-module=master_orchestrator", "--include-module=telegram_agent",
     ]
     command.extend(f"--include-package={package}" for package in PACKAGES)
@@ -88,17 +88,54 @@ def distribution_inventory(directory: Path) -> dict:
     }
 
 
+def clean(output_dir: Path, artifact_dir: Path, include_artifacts: bool = False,
+          dry_run: bool = False) -> list[Path]:
+    """Remove the Nuitka build directory and, optionally, previously built release artifacts.
+
+    Only touches ``output_dir`` and ``<artifact_dir>/mailtiday-*.zip[.sha256]``; never ROOT or its parents.
+    """
+    output_dir, artifact_dir = output_dir.resolve(), artifact_dir.resolve()
+    if output_dir == ROOT or output_dir in ROOT.parents or output_dir == Path(output_dir.anchor):
+        raise RuntimeError(f"Refusing to clean unsafe directory: {output_dir}")
+    targets: list[Path] = [output_dir] if output_dir.exists() else []
+    if include_artifacts and artifact_dir.is_dir():
+        targets.extend(sorted(artifact_dir.glob("mailtiday-*.zip")))
+        targets.extend(sorted(artifact_dir.glob("mailtiday-*.zip.sha256")))
+    for target in targets:
+        print(("Would remove: " if dry_run else "Removing: ") + str(target))
+        if dry_run:
+            continue
+        if target.is_dir() and not target.is_symlink():
+            shutil.rmtree(target)
+        else:
+            target.unlink()
+    if not targets:
+        print("Nothing to clean.")
+    return targets
+
+
 def main(argv: list[str] | None = None) -> None:
-    parser = argparse.ArgumentParser(description="Build a native MailTiday Nuitka standalone release on Ubuntu 24")
+    parser = argparse.ArgumentParser(description="Build a native MailTiday Nuitka standalone release on Ubuntu 26")
     parser.add_argument("--output-dir", type=Path, default=ROOT / "build" / "nuitka")
     parser.add_argument("--artifact-dir", type=Path, default=ROOT / "dist")
     parser.add_argument("--jobs", type=int, default=min(os.cpu_count() or 2, 4))
     parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--no-lto", action="store_true",
+                        help="Disable link-time optimization (much lower RAM use and faster link)")
+    parser.add_argument("--clean", action="store_true",
+                        help="Remove the build output directory and exit (no build)")
+    parser.add_argument("--clean-artifacts", action="store_true",
+                        help="With --clean, also remove mailtiday-*.zip/.sha256 from --artifact-dir")
     parser.add_argument("--audit-dir", type=Path,
                         help="Audit an existing standalone directory and print its file inventory without building")
     args = parser.parse_args(argv)
     if args.jobs < 1:
         parser.error("--jobs must be positive")
+    if args.clean_artifacts and not args.clean:
+        parser.error("--clean-artifacts requires --clean")
+    if args.clean:
+        clean(args.output_dir, args.artifact_dir, args.clean_artifacts, args.dry_run)
+        return
     if args.audit_dir:
         directory = args.audit_dir.resolve()
         audit_distribution(directory)
@@ -119,7 +156,7 @@ def main(argv: list[str] | None = None) -> None:
     if args.dry_run:
         print(json.dumps({
             "release_metadata": RELEASE_METADATA,
-            "command": build_command(output_dir, args.jobs, output_dir / "staged-source"),
+            "command": build_command(output_dir, args.jobs, output_dir / "staged-source", not args.no_lto),
         }, indent=2))
         return
     if (output_dir / "release_main.dist").exists():
@@ -128,7 +165,7 @@ def main(argv: list[str] | None = None) -> None:
     with tempfile.TemporaryDirectory(prefix="mailtiday-build-") as temporary:
         source_dir = Path(temporary) / "source"
         prepare_source(ROOT, source_dir)
-        command = build_command(output_dir, args.jobs, source_dir)
+        command = build_command(output_dir, args.jobs, source_dir, not args.no_lto)
         env = dict(os.environ)
         env["PYTHONPATH"] = os.pathsep.join(
             [str(source_dir)] + [
