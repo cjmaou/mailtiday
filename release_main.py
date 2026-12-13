@@ -237,9 +237,17 @@ def main() -> None:
     if args.smoke_test:
         for module in ("llama_cpp", "keyring", "keyrings.alt.file", "imapclient", "telegram", "mcp"):
             importlib.import_module(module)
-        from utils.license import _public_key_hex
-        if len(bytes.fromhex(_public_key_hex())) != 32:
-            raise RuntimeError("A valid Ed25519 verification key must be included")
+        from utils.license import _free_public_key_hex, _legacy_pro_public_key_hexes, _public_key_hex
+        try:
+            pro_key = bytes.fromhex(_public_key_hex())
+            free_key = bytes.fromhex(_free_public_key_hex())
+            legacy_keys = tuple(bytes.fromhex(key) for key in _legacy_pro_public_key_hexes())
+        except ValueError as exc:
+            raise RuntimeError("Valid Free and Pro Ed25519 verification keys must be included") from exc
+        if (len(pro_key) != 32 or len(free_key) != 32
+                or any(len(key) != 32 for key in legacy_keys)
+                or free_key in (pro_key, *legacy_keys)):
+            raise RuntimeError("Distinct Free and Pro Ed25519 verification keys must be included")
         print(json.dumps({
             "status": "ok", "backend": "local",
             "resource_bundle": "delivered separately",

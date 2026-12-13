@@ -41,7 +41,7 @@ def main(argv: list[str] | None = None) -> None:
     bundle = build_resource_bundle(
         args.source_dir, args.output, args.version, signing_key, RESOURCE_NAMES,
         source_key=resource_key(),
-        content_key=license_content_key(token, public_key_hex=public_key, seller=True),
+        content_key=license_content_key(token, seller=True),
     )
     print(f"Created resource bundle {bundle} (version {args.version})")
 

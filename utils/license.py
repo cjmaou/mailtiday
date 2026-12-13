@@ -155,19 +155,63 @@ def _public_key_hex() -> str:
     return str(getattr(module, "PUBLIC_KEY_HEX", ""))
 
 
-def verify_token(token: str, public_key_hex: str) -> dict[str, object]:
+def _free_public_key_hex() -> str:
+    try:
+        module = importlib.import_module("utils.license_pubkey")
+    except ImportError:
+        return ""
+    return str(getattr(module, "FREE_PUBLIC_KEY_HEX", ""))
+
+
+def _legacy_pro_public_key_hexes() -> tuple[str, ...]:
+    try:
+        module = importlib.import_module("utils.license_pubkey")
+    except ImportError:
+        return ()
+    keys = getattr(module, "LEGACY_PRO_PUBLIC_KEY_HEXES", ())
+    if not isinstance(keys, (tuple, list)) or not all(isinstance(key, str) for key in keys):
+        raise LicenseError("invalid legacy Pro verification keys")
+    return tuple(keys)
+
+
+def verify_token(token: str, public_key_hex: Optional[str] = None) -> dict[str, object]:
     """Check the signature and return the payload. Raises LicenseError on any problem."""
     try:
         payload_b64, sig_b64 = token.strip().split(".")
         payload_bytes = b64d(payload_b64)
-        Ed25519PublicKey.from_public_bytes(bytes.fromhex(public_key_hex)).verify(
-            b64d(sig_b64), payload_bytes
-        )
+        signature = b64d(sig_b64)
         payload = json.loads(payload_bytes)
+        if not isinstance(payload, dict):
+            raise LicenseError("payload is not an object")
+        # The unverified edition selects a key; it is trusted only after verification.
+        edition = payload.get("edition", "pro")
+        if edition not in ("pro", "trial"):
+            raise LicenseError(f"unknown license edition '{edition}'")
+        pro_key = _public_key_hex()
+        free_key = _free_public_key_hex()
+        pro_keys = (bytes.fromhex(pro_key), *(bytes.fromhex(key) for key in _legacy_pro_public_key_hexes()))
+        free_bytes = bytes.fromhex(free_key)
+        if any(len(key) != 32 for key in pro_keys[1:]):
+            raise LicenseError("invalid legacy Pro verification keys")
+        if free_bytes and free_bytes in pro_keys:
+            raise LicenseError("Free and Pro verification keys must be distinct")
+        keys = (bytes.fromhex(public_key_hex),) if public_key_hex is not None else (
+            (free_bytes,) if edition == "trial" else pro_keys
+        )
+        if (edition == "trial" and any(key in pro_keys for key in keys)) or (
+            edition == "pro" and free_bytes and free_bytes in keys
+        ):
+            raise InvalidSignature
+        for key in keys:
+            try:
+                Ed25519PublicKey.from_public_bytes(key).verify(signature, payload_bytes)
+            except InvalidSignature:
+                continue
+            break
+        else:
+            raise InvalidSignature
     except (ValueError, binascii.Error, InvalidSignature) as exc:
         raise LicenseError("signature check failed") from exc
-    if not isinstance(payload, dict):
-        raise LicenseError("payload is not an object")
     return payload
 
 
@@ -184,7 +228,7 @@ def evaluate_token(
     if not key_hex:
         return _trial("license verification is not configured in this build")
     try:
-        payload = verify_token(token, key_hex)
+        payload = verify_token(token, public_key_hex)
         if payload.get("v") != 1:
             raise LicenseError("unsupported license version")
         email = str(payload["email"])

@@ -40,7 +40,7 @@ def test_install_license_validates_and_copies_to_user_data_directory(
     print("TEST: validate a signed trial license and install it in the user data directory")
     device_id = "DEV-1234567890ABCDEF1234"
     token, public_key = _signed_trial(device_id)
-    monkeypatch.setattr(licensing, "_public_key_hex", lambda: public_key)
+    monkeypatch.setattr(licensing, "_free_public_key_hex", lambda: public_key)
     monkeypatch.setattr(licensing, "current_device_id", lambda: device_id)
     monkeypatch.delenv("GMAIL_LICENSE_FILE", raising=False)
 
@@ -62,7 +62,7 @@ def test_install_license_rejects_wrong_device_without_creating_destination(
 ):
     print("TEST: reject a signed license bound to another device")
     token, public_key = _signed_trial("DEV-OTHERDEVICE12345678")
-    monkeypatch.setattr(licensing, "_public_key_hex", lambda: public_key)
+    monkeypatch.setattr(licensing, "_free_public_key_hex", lambda: public_key)
     monkeypatch.setattr(licensing, "current_device_id", lambda: "DEV-1234567890ABCDEF1234")
     monkeypatch.delenv("GMAIL_LICENSE_FILE", raising=False)
     source = tmp_path / "license.lic"
@@ -86,7 +86,7 @@ def test_setup_license_opens_request_draft_and_imports_received_file(
     print("TEST: open a prefilled license-request email and import the received license")
     device_id = "DEV-1234567890ABCDEF1234"
     token, public_key = _signed_trial(device_id)
-    monkeypatch.setattr(licensing, "_public_key_hex", lambda: public_key)
+    monkeypatch.setattr(licensing, "_free_public_key_hex", lambda: public_key)
     monkeypatch.setattr(licensing, "current_device_id", lambda: device_id)
     monkeypatch.delenv("GMAIL_LICENSE_FILE", raising=False)
     monkeypatch.setenv("LICENSE_REQUEST_EMAIL", "trial-test@example.test")
@@ -130,7 +130,7 @@ def test_setup_license_skips_request_when_valid_license_already_installed(
     print("TEST: skip the request flow when a valid user license is already installed")
     device_id = "DEV-1234567890ABCDEF1234"
     token, public_key = _signed_trial(device_id)
-    monkeypatch.setattr(licensing, "_public_key_hex", lambda: public_key)
+    monkeypatch.setattr(licensing, "_free_public_key_hex", lambda: public_key)
     monkeypatch.setattr(licensing, "current_device_id", lambda: device_id)
     monkeypatch.delenv("GMAIL_LICENSE_FILE", raising=False)
     data_dir = tmp_path / "user-data"

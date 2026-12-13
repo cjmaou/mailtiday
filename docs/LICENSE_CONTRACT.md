@@ -12,8 +12,11 @@ not over the base64 text or a reserialized payload.
 
 The payload is an object containing `v: 1`, `lic` (license identifier) and `email`.
 Issuers currently serialize JSON with sorted keys and compact separators.
-The customer application trusts the reviewed public key in
-`utils/license_pubkey.py`; private signing keys remain seller-side.
+The customer application verifies Pro licenses with `PUBLIC_KEY_HEX` or
+`LEGACY_PRO_PUBLIC_KEY_HEXES`, and trial licenses with `FREE_PUBLIC_KEY_HEX`,
+in `utils/license_pubkey.py`. A signature from the wrong edition's key is
+rejected. The active Pro key remains the trust anchor for resource bundle
+signatures. Private keys remain seller-side.
 Never generate replacement production keys just to split repositories.
 
 ## Entitlements

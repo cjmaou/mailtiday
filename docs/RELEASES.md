@@ -406,21 +406,21 @@ cmd.exe /c 'call "C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools
 
 On each trusted issuer machine, from the application repository root, derive the public key from that issuer’s existing private key:
 $ python -c "from pathlib import Path; from scripts.license_tool import load_private_key; from cryptography.hazmat.primitives import serialization; k=load_private_key(Path('/path/to/signing-key-directory')); print(k.public_key().public_bytes(serialization.Encoding.Raw, serialization.PublicFormat.Raw).hex())"
-Replace the path with the directory containing private_key.pem. The command prompts for its passphrase if needed. Run it for both issuers and confirm both results equal PUBLIC_KEY_HEX in this application. Configure the free issuer with LICENSE_KEY_DIR and the Pro issuer with LICENSE_SIGNING_KEY_DIR.
+Replace the path with the directory containing private_key.pem. The command prompts for its passphrase if needed. Confirm the Pro issuer's result equals `PUBLIC_KEY_HEX` and the Free issuer's result equals `FREE_PUBLIC_KEY_HEX` in this application; the two keys must differ. Configure the free issuer with LICENSE_KEY_DIR and the Pro issuer with LICENSE_SIGNING_KEY_DIR.
 
 Before release
 
 1. On each target machine, run the packaged app with --device-id. Issue a real free license for that ID through the free issuer and a Pro license through the Pro issuer.
-2.From the application repository root, verify both against the source key:
+2.From the application repository root, verify both against their edition-specific source keys:
 $ python scripts/license_tool.py verify /path/to/free.lic --device-id DEVICE_ID
 $ python scripts/license_tool.py verify /path/to/pro.lic
 
 Add --device-id DEVICE_ID for a device-bound Pro license.
 
-3.Build separately on Ubuntu, Windows, and macOS, using the same source revision. On a clean machine for each OS and architecture, run the packaged app’s --smoke-test, then --install-license with each actual issuer-produced license. Test rejection of a modified license and a free license for another device. The smoke test checks key format, not that it matches the issuers.
+3.Build separately on Ubuntu, Windows, and macOS, using the same source revision. On a clean machine for each OS and architecture, run the packaged app’s --smoke-test, then --install-license with each actual issuer-produced license. Test rejection of a modified license and a free license for another device. The smoke test checks both key formats and that they differ, not that they match the issuers.
 4.Issue and install the matching personalized resource bundle for each license, then exercise the application. Each changed license token needs a new bundle. Follow the platform checklist in RELEASES.md, including signing and macOS notarization.
 
 #update public key after generated in free-issuer
-On Windows, set `PUBLIC_KEY_HEX` in `utils/license_pubkey.py` to the verified 64-character public key derived from the Linux free issuer's existing private key. From the application repository root, check the result with:
-py -3.12 -c "from utils.license import _public_key_hex; print(_public_key_hex())"
+On Windows, set `FREE_PUBLIC_KEY_HEX` in `utils/license_pubkey.py` to the verified 64-character public key derived from the Linux free issuer's existing private key. From the application repository root, check the result with:
+py -3.12 -c "from utils.license import _free_public_key_hex; print(_free_public_key_hex())"
 The output must match the Linux public key. Then rebuild the Windows release. Do not copy the private key to the customer build or run init again.

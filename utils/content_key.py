@@ -7,7 +7,7 @@ import os
 from datetime import date
 from pathlib import Path
 
-from utils.license import LicenseError, _public_key_hex, _read_token, evaluate_token, verify_token
+from utils.license import LicenseError, _read_token, evaluate_token, verify_token
 
 
 CONTENT_SALT = b"mailtiday-resource-key-v1"
@@ -17,12 +17,11 @@ def license_content_key(
     token: str, *, public_key_hex: str | None = None, seller: bool = False,
 ) -> bytes:
     token = token.strip()
-    public_key = public_key_hex if public_key_hex is not None else _public_key_hex()
-    payload = verify_token(token, public_key)
+    payload = verify_token(token, public_key_hex)
     device = payload.get("device_id") if seller else None
     if device is not None and not isinstance(device, str):
         raise LicenseError("invalid device ID in license")
-    license_ = evaluate_token(token, public_key_hex=public_key, expected_device_id=device)
+    license_ = evaluate_token(token, public_key_hex=public_key_hex, expected_device_id=device)
     if not license_.licensed and not license_.trial_valid:
         raise LicenseError(license_.reason or "A valid signed license is required.")
     if license_.trial_valid and not seller:

@@ -9,6 +9,8 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 import release_main
 import utils.content_key as content_key
+import utils.license as licensing
+import utils.license_pubkey as license_pubkey
 import utils.resource_bundle as bundles
 from scripts import build_resource_bundle as builder
 from utils.license import LicenseError, b64e
@@ -20,6 +22,81 @@ def signed_token(signing_key, license_id):
         "edition": "pro", "updates_until": "2099-12-31",
     }, sort_keys=True, separators=(",", ":")).encode()
     return f"{b64e(payload)}.{b64e(signing_key.sign(payload))}"
+
+
+def signed_trial_token(signing_key):
+    today = date.today()
+    payload = json.dumps({
+        "v": 1, "lic": "T-123", "email": "buyer@example.test",
+        "edition": "trial", "device_id": "DEV-123",
+        "trial_start": (today - timedelta(days=1)).isoformat(),
+        "trial_until": (today + timedelta(days=1)).isoformat(), "daily_limit": 50,
+    }, sort_keys=True, separators=(",", ":")).encode()
+    return f"{b64e(payload)}.{b64e(signing_key.sign(payload))}"
+
+
+def test_license_keys_are_restricted_to_their_editions(monkeypatch):
+    pro_key, old_pro_key, free_key, unknown_key = [Ed25519PrivateKey.generate() for _ in range(4)]
+    public = lambda key: key.public_key().public_bytes(serialization.Encoding.Raw, serialization.PublicFormat.Raw).hex()
+    monkeypatch.setattr(licensing, "_public_key_hex", lambda: public(pro_key))
+    monkeypatch.setattr(license_pubkey, "FREE_PUBLIC_KEY_HEX", public(free_key), raising=False)
+    monkeypatch.setattr(license_pubkey, "LEGACY_PRO_PUBLIC_KEY_HEXES", (public(old_pro_key),))
+    monkeypatch.setattr(licensing, "current_device_id", lambda: "DEV-123")
+
+    assert licensing.evaluate_token(signed_token(pro_key, "pro")).licensed
+    assert licensing.evaluate_token(signed_token(old_pro_key, "old-pro")).licensed
+    assert licensing.evaluate_token(signed_trial_token(free_key)).trial_valid
+    assert content_key.license_content_key(signed_token(pro_key, "pro"))
+    assert content_key.license_content_key(signed_trial_token(free_key))
+
+    for token in (signed_token(free_key, "forged-pro"), signed_trial_token(pro_key), signed_trial_token(old_pro_key),
+                  signed_token(unknown_key, "unknown"), signed_trial_token(unknown_key)):
+        result = licensing.evaluate_token(token)
+        assert not result.licensed and not result.trial_valid
+        with pytest.raises(LicenseError, match="signature"):
+            content_key.license_content_key(token)
+
+    assert not licensing.evaluate_token(signed_token(free_key, "forged-pro"), public_key_hex=public(free_key)).licensed
+    assert not licensing.evaluate_token(signed_trial_token(pro_key), public_key_hex=public(pro_key)).trial_valid
+    assert not licensing.evaluate_token(signed_trial_token(old_pro_key), public_key_hex=public(old_pro_key)).trial_valid
+    legacy = json.dumps({"v": 1, "lic": "legacy", "email": "buyer@example.test",
+                         "updates_until": "2099-12-31"}).encode()
+    legacy_free = f"{b64e(legacy)}.{b64e(free_key.sign(legacy))}"
+    assert not licensing.evaluate_token(legacy_free).licensed
+    monkeypatch.setattr(license_pubkey, "FREE_PUBLIC_KEY_HEX", public(pro_key))
+    assert not licensing.evaluate_token(signed_token(pro_key, "same-key")).licensed
+    monkeypatch.setattr(license_pubkey, "FREE_PUBLIC_KEY_HEX", public(old_pro_key))
+    assert not licensing.evaluate_token(signed_token(pro_key, "shared-legacy-key")).licensed
+
+
+def test_pro_key_init_preserves_free_public_key(monkeypatch, tmp_path):
+    from types import SimpleNamespace
+    from scripts import license_tool
+
+    utils = tmp_path / "utils"
+    utils.mkdir()
+    public_key = utils / "license_pubkey.py"
+    free_key = "12" * 32
+    public_key.write_text(f'PUBLIC_KEY_HEX = "{"34" * 32}"\nFREE_PUBLIC_KEY_HEX = "{free_key}"\n')
+    monkeypatch.setattr(license_tool, "PROJECT_ROOT", tmp_path)
+    monkeypatch.setattr(license_tool.getpass, "getpass", lambda _: "")
+    license_tool.cmd_init(SimpleNamespace(key_dir=tmp_path / "keys"))
+    assert f'FREE_PUBLIC_KEY_HEX = "{free_key}"' in public_key.read_text()
+    assert f'LEGACY_PRO_PUBLIC_KEY_HEXES = ({repr("34" * 32)},)' in public_key.read_text()
+
+
+def test_smoke_test_rejects_missing_or_shared_edition_keys(monkeypatch, tmp_path, capsys):
+    monkeypatch.setattr(release_main, "configure_runtime", lambda **kwargs: tmp_path)
+    monkeypatch.setattr(release_main.importlib, "import_module", lambda name: None)
+    monkeypatch.setattr(sys, "argv", ["mailtiday", "--smoke-test"])
+    monkeypatch.setattr(licensing, "_public_key_hex", lambda: "11" * 32)
+    for free in ("", "11" * 32, "not-hex"):
+        monkeypatch.setattr(licensing, "_free_public_key_hex", lambda: free)
+        with pytest.raises(RuntimeError, match="Free and Pro"):
+            release_main.main()
+    monkeypatch.setattr(licensing, "_free_public_key_hex", lambda: "22" * 32)
+    release_main.main()
+    assert '"status": "ok"' in capsys.readouterr().out
 
 
 @pytest.fixture
@@ -37,7 +114,7 @@ def issuance(monkeypatch, tmp_path):
     monkeypatch.setattr(builder, "_public_key_hex", lambda: public_key)
     monkeypatch.setattr(builder, "resource_key", lambda: source_key)
     monkeypatch.setattr(bundles, "_public_key_hex", lambda: public_key)
-    monkeypatch.setattr(content_key, "_public_key_hex", lambda: public_key)
+    monkeypatch.setattr(licensing, "_public_key_hex", lambda: public_key)
     return signing_key, source_key, source
 
 
@@ -84,6 +161,24 @@ def test_personalized_bundle_requires_matching_signed_license_and_backs_up(issua
     release_main.validate_release_resources(data)
     assert any(path.read_bytes() == encrypted
                for path in (data / "resource-backups").glob("*/categories.enc"))
+
+
+def test_bundle_for_trial_license_signed_by_free_key(issuance, monkeypatch, tmp_path):
+    signing_key, _, source = issuance
+    primary = signing_key.public_key().public_bytes(serialization.Encoding.Raw, serialization.PublicFormat.Raw).hex()
+    secondary = Ed25519PrivateKey.generate()
+    secondary_public = secondary.public_key().public_bytes(serialization.Encoding.Raw, serialization.PublicFormat.Raw).hex()
+    monkeypatch.setattr(licensing, "_public_key_hex", lambda: primary)
+    monkeypatch.setattr(license_pubkey, "FREE_PUBLIC_KEY_HEX", secondary_public, raising=False)
+    monkeypatch.setattr(licensing, "current_device_id", lambda: "DEV-123")
+    token = signed_trial_token(secondary)
+    license_path = tmp_path / "license.lic"
+    license_path.write_text(token, encoding="utf-8")
+    bundle = tmp_path / "personal.bundle"
+    builder.main(["--source-dir", str(source), "--output", str(bundle),
+                  "--license-file", str(license_path), "--version", "1"])
+    bundles.install_resource_bundle(bundle, tmp_path / "config",
+                                    public_key_hex=primary, content_key=content_key.license_content_key(token))
 
 
 def test_forged_license_cannot_derive_key_even_if_boolean_gate_is_patched(issuance, monkeypatch):
@@ -172,7 +267,9 @@ def test_compiled_resource_loaders_use_license_key_not_vault(issuance, monkeypat
 
 
 def test_expired_trial_is_issuable_but_not_usable_at_runtime(issuance, monkeypatch):
-    signing_key, _, _ = issuance
+    signing_key = Ed25519PrivateKey.generate()
+    public_key = signing_key.public_key().public_bytes(serialization.Encoding.Raw, serialization.PublicFormat.Raw).hex()
+    monkeypatch.setattr(licensing, "_free_public_key_hex", lambda: public_key)
     today = date.today()
     payload = json.dumps({
         "v": 1, "lic": "T-123", "email": "buyer@example.test", "edition": "trial",
