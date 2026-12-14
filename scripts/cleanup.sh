@@ -25,7 +25,7 @@ find "$project_root" -mindepth 1 \
         -o -name "*:Zone.Identifier" \) -exec rm -- {} + \)
 
 find "$project_root" -mindepth 1 -maxdepth 1 -type d \
-    \( -name "build" -o -name "dist" -o -name "tmp" -o -name "temp" -o -name "htmlcov" \) \
+    \( -name "build"  -o -name "tmp" -o -name "temp" -o -name "htmlcov" \) \
     -exec bash -c 'find "$@" -depth -delete' bash {} +
 
 echo "Cleanup complete."
