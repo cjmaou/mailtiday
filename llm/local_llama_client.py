@@ -84,6 +84,10 @@ class LocalLLamaClient:
             logger.error(f"❌ Model file not found: {self._model_path}")
             logger.error("   Download a GGUF model from Hugging Face and set LLAMA_MODEL_PATH")
             return False
+
+        if os.getenv("GMAIL_AGENT_COMPILED") == "1":
+            from utils.model_setup import RELEASE_MODEL_SHA256, validate_model_file
+            validate_model_file(Path(self._model_path), RELEASE_MODEL_SHA256)
         
         try:
             from llama_cpp import Llama

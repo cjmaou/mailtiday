@@ -16,7 +16,8 @@ The customer application verifies Pro licenses with `PUBLIC_KEY_HEX` or
 `LEGACY_PRO_PUBLIC_KEY_HEXES`, and trial licenses with `FREE_PUBLIC_KEY_HEX`,
 in `utils/license_pubkey.py`. A signature from the wrong edition's key is
 rejected. The active Pro key remains the trust anchor for resource bundle
-signatures. Private keys remain seller-side.
+signatures. Nonconfidential Free bundles are reusable; Pro bundles are encrypted
+for one license. Private keys remain seller-side.
 Never generate replacement production keys just to split repositories.
 
 ## Entitlements

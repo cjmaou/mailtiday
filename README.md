@@ -40,12 +40,12 @@ Keep the entire extracted distribution together. On macOS and Linux:
 
 ```sh
 sh ./setup.sh
-# Save your license, then install the matching bundle supplied by the seller:
-./mailtiday --install-resource-bundle /path/to/your.bundle
+# Save your license, then install the signed resource bundle:
+./mailtiday --install-resource-bundle /path/to/resources.bundle
 ./mailtiday
 ```
 
-On Windows, run `.\setup.cmd`, install the matching bundle with
+On Windows, run `.\setup.cmd`, install the resource bundle with
 `.\mailtiday.exe --install-resource-bundle <bundle-path>`, then run `.\mailtiday.exe`.
 Native release ZIP archives are named `mailtiday-<os>-<architecture>.zip`.
 Extract the entire ZIP before running setup; administrator access is not required.
@@ -53,7 +53,7 @@ These setup scripts are not signed OS installers.
 
 Setup creates a user `.env` from `.env.example` only if missing,
 downloads a missing model from `LLM_MODEL_URL`, checks its GGUF header and
-`LLM_MODEL_SHA256` (when configured), then loads it with llama.cpp and tests
+the release-embedded SHA-256, then loads it with llama.cpp and tests
 real inference before opening credential setup. The template downloads Qwen2.5
 7B Q4_K_M (about 4.7 GB); allow additional disk space and sufficient RAM for
 the model and configured context. Existing models/configuration are not replaced.
@@ -62,15 +62,18 @@ Download or inference failure stops setup with a nonzero exit code.
 `AGENT_DATA_DIR=.gmail_agent` resolves relative to the user's home on every OS.
 `LLAMA_MODEL_PATH=llm/Qwen2.5-7B-Instruct-Q4_K_M.gguf` resolves relative to that
 data directory; absolute paths and `~` paths are also supported. The legacy
-`GMAIL_AGENT_DATA_DIR` override takes precedence. To use another model, update
-the path, download URL and checksum together in the user's configuration.
-Older configurations without a model path retain the 1.5B default.
+`GMAIL_AGENT_DATA_DIR` override takes precedence. Source runs can use another
+model by updating the path, download URL and checksum together. Older source
+configurations without a model path retain the 1.5B default.
 Run `./mailtiday --verify-model` (Windows: `.\mailtiday.exe --verify-model`)
 to check an existing model without downloading or accessing credentials.
-Encrypted prompt resources require the separately supplied bundle matching your
-signed license. After saving the license, install that bundle with
-`./mailtiday --install-resource-bundle /path/to/your.bundle` (on Windows, use
-`.\mailtiday.exe`). A renewed license requires a new matching bundle.
+Compiled releases require the approved model contents and local backend; changing
+the filename or configured checksum does not authorize a different model.
+Prompt resources require a separately supplied signed bundle. After saving the
+license, install it with `./mailtiday --install-resource-bundle
+/path/to/resources.bundle` (on Windows, use `.\mailtiday.exe`). After renewing
+the license, reinstall the reusable Free bundle or obtain a new matching Pro
+bundle. The Pro issuer sends the personalized bundle with the license.
 Development guides are not the customer archive.
 
 ## Run From Source
@@ -180,3 +183,11 @@ MailTiday Free and MailTiday Pro are separate server repositories, not runtime
 Python dependencies of this application. Revocation server source belongs to
 MailTiday Pro. See the [license compatibility contract](docs/LICENSE_CONTRACT.md)
 before changing issuance or verification.
+
+
+Latest release changes #2026-1214
+Free: signed demo bundle with seven broad categories; messages are kept for review.
+Pro: license service generates and emails a matching encrypted bundle with each license.
+Model: compiled releases check the approved model’s SHA-256 before loading.
+Operations: added a Pro deployment/control script.
+Before deployment: the new control script does not yet handle the Pro resource encryption credential. Pro delivery needs that credential. The model check and bundle encryption also do not prevent extraction by a determined local user.

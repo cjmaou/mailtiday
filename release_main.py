@@ -64,7 +64,7 @@ def validate_release_resources(data_dir: Path) -> None:
     for name in RESOURCE_NAMES:
         path = data_dir / "config" / name
         if not path.is_file():
-            raise RuntimeError(f"Missing licensed resource {path}; install your personalized bundle.")
+            raise RuntimeError(f"Missing licensed resource {path}; install the signed resource bundle.")
         try:
             cipher.decrypt(path.read_bytes())
         except InvalidToken as exc:

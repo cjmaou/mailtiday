@@ -4,8 +4,8 @@
 
 MailTiday's release launcher is `release_main.py`. Nuitka standalone mode packages the
 Python runtime, compiled application modules, dependencies, and native llama.cpp
-libraries. Encrypted prompt resources are delivered in a separate per-license
-bundle, so resource-only updates do not require recompiling the app. A customer
+libraries. Free and Pro prompt resources are delivered in separate signed
+bundles, so resource-only updates do not require recompiling the app. A customer
 does not need Python or Ollama. Keep the entire extracted distribution together,
 not just the executable. The public root README, sanitized configuration template
 and platform setup launcher are included; private `.env` is never packaged.
@@ -158,7 +158,7 @@ build is not a complete customer test. On each target, check the following:
   checksum validation and real inference; run `--verify-model` again on restart.
 - [ ] Test interrupted download, invalid model, insufficient RAM/disk, paths
   containing spaces, and an upgrade preserving user config and existing models.
-- [ ] Issue a matching bundle and test setup, vault access, license and trial
+- [ ] Install the Free and personalized Pro bundles and test setup, vault access, license and trial
   activation, renewal, and recovery.
 - [ ] Test real model inference, Gmail processing, classification, MCP startup,
   resource updates and an upgrade with existing customer data.
@@ -192,7 +192,7 @@ mailtiday-<os>-<architecture>/
 There are four named application/data files at the root, plus platform-dependent
 Nuitka/runtime/dependency files. Application Python modules (including the retained
 MCP transport) are compiled, not shipped as `.py` files. Each separately delivered
-personalized bundle contains 11 encrypted resources (7 bank profiles plus categories,
+bundle contains 11 encrypted resources (7 bank profiles plus categories,
 fallback, lookup and prompt template) and one signed manifest. Archives also have
 a separate SHA-256 sidecar.
 
@@ -232,44 +232,59 @@ are also unchanged. See [the project introduction](../README.md) and
 
 ## Prompt Resource Updates
 
-Issue the license first, then build a separate full bundle for that exact license.
-The seller-side builder decrypts the source resources with the developer vault's
-`ENCRYPTION_KEY`, re-encrypts them in memory with a key derived from the signed
-license token, and signs the bundle manifest. It never writes plaintext resources
-to the bundle. Keep the source key, signing key and customer license private:
+Build one reusable Free bundle per resource version from the reviewed
+`release/free/categories.yaml`. It contains no Pro source resources:
 
 ```sh
 .venv/bin/python scripts/build_resource_bundle.py \
+  --edition free \
   --version 2026.11.09.1 \
+  --output /secure/path/free-resources.bundle
+```
+
+For Pro, the issuer builds and emails a personalized bundle together with each
+license. Provision its encrypted Pro resources and source encryption key as
+described in the independent Pro issuer deployment guide. To build a bundle
+manually, on a trusted machine with the developer vault's `ENCRYPTION_KEY`:
+
+```sh
+.venv/bin/python scripts/build_resource_bundle.py \
+  --edition pro --version 2026.11.09.1 \
   --license-file /secure/path/customer-license.lic \
   --output /secure/path/customer-resources.bundle
 ```
+
+The Pro builder decrypts source resources in memory and re-encrypts them using
+the customer's license-derived key. Keep the source key and customer license
+private.
 
 The builder loads the Ed25519 private key from `~/.mailtiday/` by
 default and prompts for its passphrase if protected. Keep that private key off
 customer machines and out of all archives. The same key currently signs licenses
 and resource manifests, so it must be handled as a release-critical secret.
 
-Deliver the license and bundle separately to that customer through a secure channel.
-The customer saves the license in the data directory, then installs the bundle:
+Deliver the Free bundle with trial licenses; deliver each Pro bundle only with
+its matching license. The customer saves the license, then installs the bundle:
 
 ```sh
-./mailtiday --install-resource-bundle /path/to/customer-resources.bundle
+./mailtiday --install-resource-bundle /path/to/resources.bundle
 ```
 
-Use `mailtiday.exe` on Windows. The installer checks the signature, checksums and
-decryption of every required resource against the installed license before
-replacing files. It backs up replaced files under `resource-backups/` and restores
-them if replacement fails. The application requires all 11 resources at startup.
-Partial bundles are not accepted. A changed license token (including renewal,
-trial recovery or upgrade) requires a newly issued full bundle. Backups encrypted
-with an old license require that old token to decrypt; keep it securely if needed.
+Use `mailtiday.exe` on Windows. The installer validates the license, signature,
+checksums and decryption of every required resource, then encrypts the resources
+with the installed license's key before replacing files. It backs up replaced
+files under `resource-backups/` and restores them if replacement fails. The
+application requires all 11 resources at startup. Partial bundles are not accepted.
+When a trial license changes, reinstall the Free bundle. A changed Pro token
+requires a new personalized bundle. Backups encrypted with an old
+license require that old token to decrypt; keep it securely if needed.
 Custom encrypted files are not migrated automatically and can become unreadable
 after a token change; back them up and plan their migration before renewal.
 
-The token and salt are available to the customer, so a valid license holder can
-derive the key and recover plaintext; this is not DRM or protection against a
-determined customer. Old vault-key-encrypted development files are not migrated
+The Free bundle's shared encryption key is public: anyone with it can recover
+the Free resources. A Pro customer can derive the Pro bundle key from their
+license and recover its plaintext. Signatures provide authenticity, not DRM.
+Old vault-key-encrypted development files are not migrated
 automatically. Source runs retain the development `ENCRYPTION_KEY` workflow.
 
 ```text
@@ -298,7 +313,7 @@ After extraction:
 
 ```sh
 sh ./setup.sh
-./mailtiday --install-resource-bundle /path/to/customer-resources.bundle
+./mailtiday --install-resource-bundle /path/to/resources.bundle
 ./mailtiday
 ```
 
@@ -324,10 +339,14 @@ subsequent launches can still discover it. For a fully relocated layout, set
 
 The public template uses a revision-pinned Qwen2.5 7B Q4_K_M download and its
 publisher-reported SHA-256. The model is about 4.7 GB on disk; budget additional
-RAM for the configured 16384-token context. Change `LLAMA_MODEL_PATH`,
-`LLM_MODEL_URL`, and `LLM_MODEL_SHA256` together for another model. SHA-256 is
-optional for custom models, but without a trusted checksum the GGUF header,
-load and inference checks do not prove publisher authenticity.
+RAM for the configured 16384-token context. Compiled releases require this exact
+model and the local backend. They check a release-embedded SHA-256 at setup and
+before loading the model; user configuration cannot override that digest. The
+model may be stored at another path, but must have the same contents. Changing
+the model requires a new release with a reviewed digest. Source runs may still
+use a custom model and `LLM_MODEL_SHA256`. A user controlling the client can
+patch local checks; this is not tamper-proof DRM. Hashing the model on each
+load also adds startup time.
 Downloads use HTTPS and a temporary file in the destination folder; failed
 downloads are cleaned up and are never installed as completed model files.
 Existing models are validated, not overwritten. A bad existing model must be
@@ -345,7 +364,7 @@ The compiled launcher also supports the MCP transport through a child instance
 of itself, so no external Python interpreter is needed.
 
 Customers must configure Gmail app-password credentials and, optionally,
-Telegram credentials through `--setup`. Install the matching personalized bundle
+Telegram credentials through `--setup`. Install the appropriate signed bundle
 after placing the license in the data directory. Never include a developer vault
 or private signing key in customer artifacts.
 
@@ -418,7 +437,7 @@ $ python scripts/license_tool.py verify /path/to/pro.lic
 Add --device-id DEVICE_ID for a device-bound Pro license.
 
 3.Build separately on Ubuntu, Windows, and macOS, using the same source revision. On a clean machine for each OS and architecture, run the packaged app’s --smoke-test, then --install-license with each actual issuer-produced license. Test rejection of a modified license and a free license for another device. The smoke test checks both key formats and that they differ, not that they match the issuers.
-4.Issue and install the matching personalized resource bundle for each license, then exercise the application. Each changed license token needs a new bundle. Follow the platform checklist in RELEASES.md, including signing and macOS notarization.
+4. Install the Free bundle for a trial and a matching personalized Pro bundle for each Pro license, then exercise the application. Follow the platform checklist in RELEASES.md, including signing and macOS notarization.
 
 #update public key after generated in free-issuer
 On Windows, set `FREE_PUBLIC_KEY_HEX` in `utils/license_pubkey.py` to the verified 64-character public key derived from the Linux free issuer's existing private key. From the application repository root, check the result with:

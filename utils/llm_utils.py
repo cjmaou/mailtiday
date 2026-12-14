@@ -28,6 +28,8 @@ class LLMClient:
         self.model     = settings.llm_model or "qwen2.5:1.5b"
         self.backend   = os.getenv("LLM_BACKEND", "ollama").lower()
 
+        if os.getenv("GMAIL_AGENT_COMPILED") == "1" and self.backend not in ("local", "llama", "llamacpp"):
+            raise RuntimeError("The release requires the approved local LLM backend.")
         if self.backend in ("local", "llama", "llamacpp"):
             self._init_local()
         else:

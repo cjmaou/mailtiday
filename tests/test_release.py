@@ -708,6 +708,44 @@ def test_model_setup_requires_https_and_preserves_invalid_existing_model(monkeyp
     request.assert_not_called()
 
 
+def test_compiled_model_lock_checks_contents_even_with_overridden_checksum(monkeypatch, tmp_path):
+    import hashlib
+    import sys
+    import pytest
+    from llm.local_llama_client import LocalLLamaClient
+    from utils import model_setup
+
+    approved = b"GGUFapproved"
+    replacement = b"GGUFdifferent"
+    path = tmp_path / "model.gguf"
+    path.write_bytes(approved)
+    monkeypatch.setenv("GMAIL_AGENT_COMPILED", "1")
+    monkeypatch.setenv("LLAMA_MODEL_PATH", str(path))
+    monkeypatch.setattr(model_setup, "RELEASE_MODEL_SHA256", hashlib.sha256(approved).hexdigest())
+    native = Mock()
+    monkeypatch.setitem(sys.modules, "llama_cpp", SimpleNamespace(Llama=native))
+    assert model_setup.ensure_model(tmp_path, download=False) == path
+    assert LocalLLamaClient(SimpleNamespace(base_dir=tmp_path)).is_available()
+    native.reset_mock()
+    path.write_bytes(replacement)
+    monkeypatch.setenv("LLM_MODEL_SHA256", hashlib.sha256(replacement).hexdigest())
+    with pytest.raises(ValueError, match="SHA-256 mismatch"):
+        model_setup.ensure_model(tmp_path, download=False)
+    with pytest.raises(ValueError, match="SHA-256 mismatch"):
+        LocalLLamaClient(SimpleNamespace(base_dir=tmp_path))
+    native.assert_not_called()
+
+
+def test_compiled_release_rejects_alternate_backend(monkeypatch):
+    import pytest
+    from utils.llm_utils import LLMClient
+
+    monkeypatch.setenv("GMAIL_AGENT_COMPILED", "1")
+    monkeypatch.setenv("LLM_BACKEND", "ollama")
+    with pytest.raises(RuntimeError, match="approved local"):
+        LLMClient(SimpleNamespace(llm_model="test"))
+
+
 def test_model_verification_runs_native_inference_and_rejects_empty_output(monkeypatch, tmp_path):
     import sys
     import pytest

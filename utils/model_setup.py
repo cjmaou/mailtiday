@@ -15,6 +15,9 @@ import certifi
 from utils.runtime_paths import resolve_model_path
 
 
+RELEASE_MODEL_SHA256 = "65b8fcd92af6b4fefa935c625d1ac27ea29dcb6ee14589c55a8f115ceaaa1423"
+
+
 def validate_model_file(path: Path, expected_sha256: str = "") -> str:
     if expected_sha256 and not re.fullmatch(r"[0-9a-fA-F]{64}", expected_sha256):
         raise ValueError("LLM_MODEL_SHA256 must contain exactly 64 hexadecimal characters")
@@ -30,7 +33,8 @@ def validate_model_file(path: Path, expected_sha256: str = "") -> str:
 
 def ensure_model(base_dir: Path, *, download: bool) -> Path:
     path = resolve_model_path(base_dir)
-    expected = os.getenv("LLM_MODEL_SHA256", "").strip()
+    expected = (RELEASE_MODEL_SHA256 if os.getenv("GMAIL_AGENT_COMPILED") == "1"
+                else os.getenv("LLM_MODEL_SHA256", "").strip())
     if path.exists():
         validate_model_file(path, expected)
         return path

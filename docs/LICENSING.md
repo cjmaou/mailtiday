@@ -53,8 +53,10 @@ continuous internet connection.
 
 Trial licenses require a device ID; Pro licenses may optionally be bound to one.
 The ID is a hash derived from machine information, not a raw machine identifier.
-Each license token also requires a separately issued resource bundle. Renewal,
-trial recovery or reissue changes the token and requires a new bundle; see the
+Resources are installed from separate signed bundles. Free uses a reusable
+nonconfidential demo bundle; Pro uses a bundle personalized for its license.
+Trial recovery requires reinstalling the Free bundle; renewal or reissue of a
+Pro license requires a newly personalized bundle. See the
 [bundle issuance and installation instructions](RELEASES.md#prompt-resource-updates).
 On macOS, the ID is derived from the platform UUID and does not change with the
 hostname, processor architecture reported by the runtime, or unrelated registry
@@ -168,7 +170,7 @@ original records. A paid license does not guarantee extraction accuracy.
 
 Local AI inference does not make email access or optional Telegram/audio features
 offline. Describe the external services and data flows accurately in commercial
-materials. See [release prerequisites](RELEASES.md) for signing, personalized
+materials. See [release prerequisites](RELEASES.md) for signing, Free and Pro
 bundle issuance, dependency notices, and remaining production gates.
 
 ## Installation Flow Tests
