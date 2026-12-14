@@ -10,7 +10,7 @@ from http.client import HTTPException
 from pathlib import Path
 import shutil
 import webbrowser
-from urllib.parse import urlencode
+from urllib.parse import quote, urlencode
 import uuid
 
 from cryptography.fernet import Fernet, InvalidToken
@@ -116,7 +116,7 @@ def license_request_url(customer_email: str, device_id: str) -> str:
         f"Customer email: {customer_email}\n"
         f"Device ID: {device_id}\n"
     )
-    return f"mailto:{recipient}?{urlencode({'subject': 'MailTiday license request', 'body': body})}"
+    return f"mailto:{recipient}?{urlencode({'subject': 'MailTiday license request', 'body': body}, quote_via=quote)}"
 
 
 def setup_license(data_dir: Path) -> None:

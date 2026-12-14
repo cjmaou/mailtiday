@@ -4,7 +4,7 @@ import stat
 import subprocess
 from datetime import date, timedelta
 from pathlib import Path
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, unquote, urlparse
 
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
@@ -122,6 +122,23 @@ def test_setup_license_opens_request_draft_and_imports_received_file(
     assert "A license request draft was opened" in output
     assert "Installed license:" in output
     print(f"RESULT: PASS - request draft opened and license installed at {data_dir / 'license.lic'}")
+
+
+def test_license_request_url_uses_mailto_percent_encoding(monkeypatch):
+    monkeypatch.setenv("LICENSE_REQUEST_EMAIL", "trial-test@example.test")
+    device_id = "DEV-1234567890ABCDEF1234"
+
+    url = release_main.license_request_url("customer+trial@example.test", device_id)
+    parsed = urlparse(url)
+    fields = dict(part.split("=", 1) for part in parsed.query.split("&"))
+
+    assert unquote(fields["subject"]) == "MailTiday license request"
+    assert unquote(fields["body"]) == (
+        "Please issue a MailTiday license for this installation.\n\n"
+        "Customer email: customer+trial@example.test\n"
+        f"Device ID: {device_id}\n"
+    )
+    assert "+" not in parsed.query
 
 
 def test_setup_license_skips_request_when_valid_license_already_installed(
