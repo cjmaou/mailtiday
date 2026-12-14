@@ -23,8 +23,13 @@ RESOURCE_NAMES = (
 )
 MANIFEST_NAME = "manifest.json"
 FORMAT_VERSION = 1
+REUSABLE_FORMAT_VERSION = 2
 MAX_RESOURCE_SIZE = 8 * 1024 * 1024
 MAX_BUNDLE_SIZE = len(RESOURCE_NAMES) * MAX_RESOURCE_SIZE
+
+
+def _reusable_content_key() -> bytes:
+    return base64.urlsafe_b64encode(hashlib.sha256(b"mailtiday-reusable-resource-bundle-v2").digest())
 
 
 def _is_fernet_token(content: bytes) -> bool:
@@ -44,6 +49,7 @@ def build_resource_bundle(
     *,
     source_key: bytes | None = None,
     content_key: bytes | None = None,
+    reusable: bool = False,
 ) -> Path:
     """Bundle Fernet-encrypted resources and sign their manifest."""
     names = tuple(dict.fromkeys(resource_names))
@@ -51,6 +57,10 @@ def build_resource_bundle(
         raise ValueError("Resource bundle version cannot be empty")
     if not names or any(name not in RESOURCE_NAMES for name in names):
         raise ValueError("Resource bundle contains an unknown or empty resource list")
+    if reusable:
+        if source_key is None or content_key is not None:
+            raise ValueError("A reusable bundle requires only the source key")
+        content_key = _reusable_content_key()
     if (source_key is None) != (content_key is None):
         raise ValueError("Both source and content keys are required for personalization")
     source_cipher = Fernet(source_key) if source_key is not None else None
@@ -70,7 +80,7 @@ def build_resource_bundle(
         resources[name] = content
 
     manifest = {
-        "format_version": FORMAT_VERSION,
+        "format_version": REUSABLE_FORMAT_VERSION if reusable else FORMAT_VERSION,
         "version": version.strip(),
         "files": {name: hashlib.sha256(content).hexdigest() for name, content in resources.items()},
     }
@@ -113,13 +123,13 @@ def install_resource_bundle(
             if not resource_names or any(name not in RESOURCE_NAMES for name in resource_names):
                 raise ValueError("Bundle contains an unknown or empty resource list")
             if require_complete and set(resource_names) != set(RESOURCE_NAMES):
-                raise ValueError("A complete personalized resource bundle is required")
+                raise ValueError("A complete resource bundle is required")
             if sum(info.file_size for info in infos) > MAX_BUNDLE_SIZE:
                 raise ValueError("Bundle exceeds the maximum supported size")
 
             manifest = json.loads(bundle.read(MANIFEST_NAME))
             if (not isinstance(manifest, dict)
-                    or manifest.get("format_version") != FORMAT_VERSION
+                    or manifest.get("format_version") not in (FORMAT_VERSION, REUSABLE_FORMAT_VERSION)
                     or not isinstance(manifest.get("version"), str)
                     or not manifest["version"].strip()
                     or not isinstance(manifest.get("files"), dict)
@@ -141,14 +151,26 @@ def install_resource_bundle(
     except (InvalidSignature, ValueError, TypeError) as exc:
         raise ValueError("Bundle manifest signature is invalid") from exc
 
+    reusable = manifest["format_version"] == REUSABLE_FORMAT_VERSION
+    if reusable and content_key is None:
+        raise ValueError("A license content key is required to install a reusable bundle")
+    reusable_cipher = Fernet(_reusable_content_key()) if reusable else None
+    destination_cipher = Fernet(content_key) if content_key is not None else None
     for name, content in resources.items():
         if not _is_fernet_token(content):
             raise ValueError(f"Resource is not a valid Fernet token: {name}")
         if hashlib.sha256(content).hexdigest() != manifest["files"].get(name):
             raise ValueError(f"Resource checksum mismatch: {name}")
-        if content_key is not None:
+        if reusable_cipher is not None:
             try:
-                Fernet(content_key).decrypt(content)
+                plaintext = reusable_cipher.decrypt(content)
+            except InvalidToken as exc:
+                raise ValueError(f"Reusable resource cannot be decrypted: {name}") from exc
+            assert destination_cipher is not None
+            resources[name] = destination_cipher.encrypt(plaintext)
+        elif destination_cipher is not None:
+            try:
+                destination_cipher.decrypt(content)
             except InvalidToken as exc:
                 raise ValueError(f"Resource does not match the installed license: {name}") from exc
 

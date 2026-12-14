@@ -125,6 +125,46 @@ def test_install_rejects_modified_manifest_signature(tmp_path):
         _install(bundle_path, tmp_path / "user" / "config")
 
 
+def test_reusable_bundle_rejects_tampering_before_replacing_resources(tmp_path):
+    source = tmp_path / "source"
+    source.mkdir()
+    key = Fernet.generate_key()
+    (source / "categories.enc").write_bytes(Fernet(key).encrypt(b"categories"))
+    bundle_path = tmp_path / "reusable.mrb"
+    build_resource_bundle(source, bundle_path, "1", TEST_SIGNING_KEY, ["categories.enc"],
+                          source_key=key, reusable=True)
+    with ZipFile(bundle_path) as bundle:
+        manifest = json.loads(bundle.read(MANIFEST_NAME))
+        resource = bundle.read("categories.enc")
+    manifest["format_version"] = 1
+    with ZipFile(bundle_path, "w", compression=ZIP_DEFLATED) as bundle:
+        bundle.writestr(MANIFEST_NAME, json.dumps(manifest))
+        bundle.writestr("categories.enc", resource)
+    target = tmp_path / "user" / "config"
+    target.mkdir(parents=True)
+    (target / "categories.enc").write_bytes(b"existing")
+    with pytest.raises(ValueError, match="signature is invalid"):
+        _install(bundle_path, target, content_key=Fernet.generate_key())
+    assert (target / "categories.enc").read_bytes() == b"existing"
+
+
+def test_reusable_bundle_rejects_modified_resource(tmp_path):
+    source = tmp_path / "source"
+    source.mkdir()
+    key = Fernet.generate_key()
+    (source / "categories.enc").write_bytes(Fernet(key).encrypt(b"categories"))
+    bundle_path = tmp_path / "reusable.mrb"
+    build_resource_bundle(source, bundle_path, "1", TEST_SIGNING_KEY, ["categories.enc"],
+                          source_key=key, reusable=True)
+    with ZipFile(bundle_path) as bundle:
+        manifest = bundle.read(MANIFEST_NAME)
+    with ZipFile(bundle_path, "w", compression=ZIP_DEFLATED) as bundle:
+        bundle.writestr(MANIFEST_NAME, manifest)
+        bundle.writestr("categories.enc", _encrypted(b"modified"))
+    with pytest.raises(ValueError, match="checksum mismatch"):
+        _install(bundle_path, tmp_path / "config", content_key=Fernet.generate_key())
+
+
 def test_install_rejects_unknown_archive_paths(tmp_path):
     bundle_path = tmp_path / "unsafe.mrb"
     with ZipFile(bundle_path, "w", compression=ZIP_DEFLATED) as bundle:

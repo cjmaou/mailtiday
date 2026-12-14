@@ -125,8 +125,8 @@ def test_personalized_bundle_requires_matching_signed_license_and_backs_up(issua
     license_path = tmp_path / "license.lic"
     license_path.write_text(token, encoding="utf-8")
     bundle = tmp_path / "personal.bundle"
-    builder.main(["--source-dir", str(source), "--output", str(bundle),
-                  "--license-file", str(license_path), "--version", "1"])
+    bundles.build_resource_bundle(source, bundle, "1", signing_key, source_key=source_key,
+                                  content_key=content_key.license_content_key(token, seller=True))
 
     data = tmp_path / "data"
     monkeypatch.setenv("GMAIL_AGENT_DATA_DIR", str(data))
@@ -154,8 +154,8 @@ def test_personalized_bundle_requires_matching_signed_license_and_backs_up(issua
     with pytest.raises(RuntimeError, match="does not match"):
         release_main.validate_release_resources(data)
     renewed_bundle = tmp_path / "renewed.bundle"
-    builder.main(["--source-dir", str(source), "--output", str(renewed_bundle),
-                  "--license-file", str(license_path), "--version", "2"])
+    bundles.build_resource_bundle(source, renewed_bundle, "2", signing_key, source_key=source_key,
+                                  content_key=content_key.license_content_key(other_token, seller=True))
     monkeypatch.setattr(sys, "argv", ["mailtiday", "--install-resource-bundle", str(renewed_bundle)])
     release_main.main()
     release_main.validate_release_resources(data)
@@ -163,22 +163,82 @@ def test_personalized_bundle_requires_matching_signed_license_and_backs_up(issua
                for path in (data / "resource-backups").glob("*/categories.enc"))
 
 
-def test_bundle_for_trial_license_signed_by_free_key(issuance, monkeypatch, tmp_path):
-    signing_key, _, source = issuance
+def test_free_bundle_works_for_pro_trial_and_renewal(issuance, monkeypatch, tmp_path):
+    from gmail.category_config import CategoryConfig
+
+    signing_key, source_key, source = issuance
     primary = signing_key.public_key().public_bytes(serialization.Encoding.Raw, serialization.PublicFormat.Raw).hex()
     secondary = Ed25519PrivateKey.generate()
     secondary_public = secondary.public_key().public_bytes(serialization.Encoding.Raw, serialization.PublicFormat.Raw).hex()
     monkeypatch.setattr(licensing, "_public_key_hex", lambda: primary)
     monkeypatch.setattr(license_pubkey, "FREE_PUBLIC_KEY_HEX", secondary_public, raising=False)
     monkeypatch.setattr(licensing, "current_device_id", lambda: "DEV-123")
-    token = signed_trial_token(secondary)
+    license_path = tmp_path / "license.lic"
+    bundle = tmp_path / "reusable.bundle"
+    builder.main(["--edition", "free", "--output", str(bundle), "--version", "1"])
+    target = tmp_path / "config"
+    monkeypatch.setenv("GMAIL_LICENSE_FILE", str(license_path))
+    monkeypatch.setenv("GMAIL_AGENT_DATA_DIR", str(tmp_path))
+    for token in (signed_token(signing_key, "first"), signed_trial_token(secondary),
+                  signed_token(signing_key, "renewed")):
+        license_path.write_text(token, encoding="utf-8")
+        monkeypatch.setattr(sys, "argv", ["mailtiday", "--install-resource-bundle", str(bundle)])
+        release_main.main()
+        release_main.validate_release_resources(tmp_path)
+        encrypted = (target / "categories.enc").read_bytes()
+        policy = Fernet(content_key.license_content_key(token)).decrypt(encrypted)
+        assert b"Free demo policy" in policy
+        assert b"contents of categories.enc" not in policy
+        monkeypatch.setenv("GMAIL_AGENT_COMPILED", "1")
+        categories = CategoryConfig(str(target))
+        assert len(categories.get_categories()) == 7
+        assert all(categories.get_forced_action(name) == "KEEP" for name in categories.get_categories())
+        for name in bundles.RESOURCE_NAMES:
+            assert b"contents of" not in Fernet(content_key.license_content_key(token)).decrypt(
+                (target / name).read_bytes())
+        with pytest.raises(InvalidToken):
+            Fernet(source_key).decrypt(encrypted)
+
+
+def test_reusable_bundle_requires_a_valid_installed_license(issuance, monkeypatch, tmp_path):
+    _, _, source = issuance
+    bundle = tmp_path / "reusable.bundle"
+    builder.main(["--edition", "free", "--output", str(bundle), "--version", "1"])
+    target = tmp_path / "config"
+    with pytest.raises(ValueError, match="license content key"):
+        bundles.install_resource_bundle(bundle, target)
+    monkeypatch.setenv("GMAIL_AGENT_DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("GMAIL_LICENSE_FILE", str(tmp_path / "missing.lic"))
+    monkeypatch.setattr(sys, "argv", ["mailtiday", "--install-resource-bundle", str(bundle)])
+    with pytest.raises(LicenseError, match="Cannot read license"):
+        release_main.main()
+    (tmp_path / "missing.lic").write_text(signed_token(Ed25519PrivateKey.generate(), "forged"))
+    with pytest.raises(LicenseError, match="signature"):
+        release_main.main()
+    assert not list(target.glob("*.enc"))
+
+
+def test_pro_builder_personalizes_for_one_license(issuance, tmp_path):
+    signing_key, _, source = issuance
+    token = signed_token(signing_key, "first")
     license_path = tmp_path / "license.lic"
     license_path.write_text(token, encoding="utf-8")
-    bundle = tmp_path / "personal.bundle"
-    builder.main(["--source-dir", str(source), "--output", str(bundle),
+    bundle = tmp_path / "pro.bundle"
+    builder.main(["--edition", "pro", "--source-dir", str(source), "--output", str(bundle),
                   "--license-file", str(license_path), "--version", "1"])
+    with pytest.raises(ValueError, match="does not match"):
+        bundles.install_resource_bundle(bundle, tmp_path / "config",
+                                        content_key=content_key.license_content_key(
+                                            signed_token(signing_key, "another")))
     bundles.install_resource_bundle(bundle, tmp_path / "config",
-                                    public_key_hex=primary, content_key=content_key.license_content_key(token))
+                                    content_key=content_key.license_content_key(token))
+
+
+def test_free_builder_rejects_pro_source_directory(issuance, tmp_path):
+    _, _, source = issuance
+    with pytest.raises(SystemExit):
+        builder.main(["--edition", "free", "--source-dir", str(source),
+                      "--output", str(tmp_path / "free.bundle"), "--version", "1"])
 
 
 def test_forged_license_cannot_derive_key_even_if_boolean_gate_is_patched(issuance, monkeypatch):
@@ -231,7 +291,7 @@ def test_partial_bundle_is_rejected_without_replacing_files(issuance, tmp_path):
     target = tmp_path / "config"
     target.mkdir()
     (target / "categories.enc").write_bytes(b"existing")
-    with pytest.raises(ValueError, match="complete personalized"):
+    with pytest.raises(ValueError, match="complete resource bundle"):
         bundles.install_resource_bundle(bundle, target, content_key=key, require_complete=True)
     assert (target / "categories.enc").read_bytes() == b"existing"
 
@@ -257,7 +317,7 @@ def test_compiled_resource_loaders_use_license_key_not_vault(issuance, monkeypat
         (source / name).write_bytes(Fernet(source_key).encrypt(b'{"name": "bank"}'))
     bundle = tmp_path / "resources.bundle"
     bundles.build_resource_bundle(source, bundle, "1", signing_key,
-                                  source_key=source_key, content_key=content_key.current_content_key())
+                                  source_key=source_key, reusable=True)
     target = tmp_path / "user" / "config"
     bundles.install_resource_bundle(bundle, target, content_key=content_key.current_content_key(),
                                     require_complete=True)
