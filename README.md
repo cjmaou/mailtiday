@@ -191,3 +191,18 @@ Pro: license service generates and emails a matching encrypted bundle with each 
 Model: compiled releases check the approved model’s SHA-256 before loading.
 Operations: added a Pro deployment/control script.
 Before deployment: the new control script does not yet handle the Pro resource encryption credential. Pro delivery needs that credential. The model check and bundle encryption also do not prevent extraction by a determined local user.
+
+############## bundle decryption key
+signed license token
+        |
+        v
+PBKDF2-SHA256
+salt = mailtiday-resource-key-v1
+iterations = 200000
+        |
+        v
+Fernet key
+        |
+        v
+decrypt bundle/resource .enc files
+

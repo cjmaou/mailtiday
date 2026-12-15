@@ -1,6 +1,7 @@
 import json
 import sys
 from datetime import date, timedelta
+from zipfile import ZipFile
 
 import pytest
 from cryptography.fernet import Fernet, InvalidToken
@@ -232,6 +233,36 @@ def test_pro_builder_personalizes_for_one_license(issuance, tmp_path):
                                             signed_token(signing_key, "another")))
     bundles.install_resource_bundle(bundle, tmp_path / "config",
                                     content_key=content_key.license_content_key(token))
+
+
+def test_customer_derives_bundle_key_from_license_and_reads_prompt(issuance, monkeypatch, tmp_path):
+    signing_key, _, source = issuance
+    license_path = tmp_path / "license.lic"
+    license_path.write_text(
+        f"# Customer's downloaded Pro license\n{signed_token(signing_key, 'customer')}\n",
+        encoding="utf-8",
+    )
+    bundle_path = tmp_path / "customer.bundle"
+    builder.main(["--edition", "pro", "--source-dir", str(source),
+                  "--license-file", str(license_path), "--output", str(bundle_path),
+                  "--version", "1"])
+
+    def seller_key_unavailable(*args, **kwargs):
+        pytest.fail("Customer decryption must not access seller keys")
+
+    monkeypatch.setattr(builder, "load_private_key", seller_key_unavailable)
+    monkeypatch.setattr(builder, "resource_key", seller_key_unavailable)
+    monkeypatch.setenv("GMAIL_LICENSE_FILE", str(license_path))
+    with ZipFile(bundle_path) as bundle:
+        encrypted_prompt = bundle.read("fallback.enc")
+    customer_key = content_key.current_content_key()
+    prompt_text = Fernet(customer_key).decrypt(encrypted_prompt).decode("utf-8")
+    assert prompt_text == "contents of fallback.enc"
+    print(f"RESULT: Customer license alone derives the key; decrypted test prompt: {prompt_text}")
+
+    license_path.write_text(signed_token(signing_key, "other-customer"), encoding="utf-8")
+    with pytest.raises(InvalidToken):
+        Fernet(content_key.current_content_key()).decrypt(encrypted_prompt)
 
 
 def test_free_builder_rejects_pro_source_directory(issuance, tmp_path):
