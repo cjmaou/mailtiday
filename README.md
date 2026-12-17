@@ -30,7 +30,7 @@ Credentials are configured through the existing credential vault.
 python3 -m venv .venv
 .venv/bin/python3 -m pip install -r requirements-release.txt
 ### 1-2GB per job, my pc has 4gb, so 2jobs
-python3 scripts/build_release.py --jobs 8 --resource-bundle /secure/path/free-resources.bundle --free-license /secure/path/free.lic
+python3 scripts/build_release.py --jobs 8 --resource-bundle /secure/path/free-resources.bundle --free-license /secure/path/free.lic --oauth-client /secure/path/google-oauth-client.json
 
 
 
@@ -99,6 +99,52 @@ directory. On Windows, use `py -3.12 -m venv .venv` and
 Never copy an existing virtual environment when moving a checkout: recreate it
 at its new path. See [repository layout](docs/PROJECT_STRUCTURE.md) and
 [migration details](docs/REPOSITORY_MIGRATION.md).
+
+## Gmail Sign-In and Reconnection
+
+Fresh credential setup recommends **Sign in with Google** in your system
+browser. MailTiday never asks for your Google account password or reads browser
+cookies. Offline authorization refreshes automatically; there is no fixed
+manual-refresh schedule. Google may still revoke authorization or require
+consent again.
+
+Connect, reconnect, or switch just one account:
+
+```sh
+./mailtiday --connect-gmail you@gmail.com --gmail-auth oauth
+# Optional alternative, with a hidden app-password prompt:
+./mailtiday --connect-gmail you@gmail.com --gmail-auth app_password
+```
+
+For source runs, replace `./mailtiday` with `.venv/bin/python release_main.py`.
+App passwords require an eligible Google account with 2-Step Verification and
+can also be revoked. Existing comma-separated vault/environment accounts still
+work; setup does not force them to reconnect.
+
+Each replacement is tested against readonly Gmail INBOX before saving.
+Failed sign-in leaves the previous connection intact. Non-secret account/method
+metadata lives in `accounts.json` under the resolved user-data directory;
+passwords and refresh tokens remain in the protected user vault. Access tokens
+are memory-only. Learning, trial timestamps and other mailboxes are untouched.
+Existing clients pick up method changes on their next connection check.
+Restart the agent to load newly added mailboxes; active-license mailbox limits
+still apply, and extra stored accounts are not deleted.
+
+**Publisher/release prerequisite:** Supply an application-owned Google Desktop
+client via `--oauth-client FILE` when building. Source developers can use
+`GMAIL_OAUTH_CLIENT_FILE`; compiled releases ignore that override. Desktop client
+metadata is public-client configuration, not a secret an executable can protect;
+never supply user tokens. No production client or consent approval is supplied
+by this repository. Ordinary customers should not create their own Cloud project.
+
+Both authentication methods use the existing IMAP processing path. Google IMAP
+OAuth requires `https://mail.google.com/`. Publisher consent verification,
+scope justification and any required restricted-scope assessment remain public
+release gates; Google may require a more granular Gmail API integration if the
+app cannot qualify for full-mail access. See
+[Google's desktop OAuth guidance](https://developers.google.com/identity/protocols/oauth2/native-app)
+and [Gmail's XOAUTH2 requirements](https://developers.google.com/workspace/gmail/imap/xoauth2-protocol).
+Local protocol/mock tests do not establish live Google sign-in or approval.
 
 ## Gmail Polling Configuration
 

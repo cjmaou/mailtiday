@@ -2,8 +2,9 @@
 
 Status: implementation in progress. Centralized learning, plaintext resources,
 static Free/Pro licensing, the local full-Pro trial, prompt-disclosure checks,
-and source-only AI/MCP tracing are implemented. Gmail OAuth, confirmed full-wipe
-UX, actual-model adversarial checks, and native-release acceptance remain pending.
+source-only AI/MCP tracing, and browser-first Gmail OAuth are implemented.
+Live Google consent/client approval, confirmed full-wipe UX, actual-model
+adversarial checks, and native-release acceptance remain pending.
 
 This plan incorporates the user's feedback and replaces the earlier unclear
 steps. Follow the numbered order, from policy and storage changes to runtime
@@ -15,6 +16,19 @@ is implied.
 
 ### Implementation Progress
 
+- Implemented browser-first Gmail OAuth through one `gmail/account_auth.py`
+  owner, with optional app passwords, tested per-account switching, protected
+  refresh-token persistence, automatic refresh and reconnect-required status.
+  Existing IMAP/MCP processing, model locking, learning and trial state remain
+  intact. Actual builds now require publisher-owned Desktop client metadata.
+- Current combined validation: **527 passed, 1 pre-existing failure deselected,
+  4 missing-test-profile-config warnings**. Forty added OAuth/vault/build-gate
+  cases cover real loopback callbacks, the actual Google refresh parser with
+  mocked transport, isolation, failed-switch rollback and credential-free
+  artifacts/logging. Test meanings/results are printable with `pytest -v -s`.
+  Source dependency/public-key smoke and editor diagnostics passed; no live
+  Gmail credentials, production OAuth approval, model inference, native build
+  or real user-profile wipe was involved.
 - Implemented one SQLite `MemoryStore` in `learning/memory_store.py` and one
   database-path resolver. Rule, sender, pattern, and prompt-learning adapters
   now persist through it, including the formerly separate Gmail sender cache.
@@ -445,6 +459,55 @@ UI, while retaining an optional non-UI app-password connection for later use.
 
 **Dependencies:** Step 2's shared data paths and existing user-side credential
 vault. This must preserve the current Gmail processing and account interfaces.
+
+**Implementation:** `gmail/account_auth.py` is the single owner for browser
+consent, connection-method metadata, refresh/reconnect status, candidate testing
+and protected credentials. Both methods use the existing IMAP/MCP processing
+interfaces. The standard Google OAuth library constructs PKCE requests and
+parses token responses; a bounded `127.0.0.1` callback validates host/path/state
+without logging authorization URLs/codes. Browser wait is 180 seconds; token
+exchange has a 30-second transport timeout; refresh has 20-second per-attempt
+timeouts with the Google SDK's bounded transient-error retry behavior.
+
+`accounts.json` contains only versioned account/method/credential-reference/status
+metadata in the resolved profile. Profile-scoped, revisioned secrets live under
+the protected `mailtiday_gmail_auth` keyring service, never in the app bundle or
+AI traces. Access tokens are memory-only; refresh-token rotation is persisted.
+The shared vault owner rejects plaintext backends and serializes whole-file
+encrypted-keyring operations across Gmail/trial writers. Metadata publication
+is atomic, after a readonly INBOX connection succeeds. Network refresh locks
+only that account, not other mailboxes.
+
+`--connect-gmail [EMAIL] --gmail-auth oauth|app_password` reconnects/switches
+one account; initial vault setup recommends Google sign-in. Existing legacy
+accounts remain valid. Failed candidates preserve the old active reference;
+existing pooled clients notice method changes on their next connection check.
+New mailbox additions currently require agent restart, preserving the existing
+pool lifecycle. Runtime entitlements cap the merged pool; onboarding does not
+start/reset a trial, modify learning, or silently fall back to another method.
+
+**Publisher integration:** Actual builds/audits require `--oauth-client FILE`,
+with only a Google Desktop public-client document and trusted Google endpoints.
+Source overrides use `GMAIL_OAUTH_CLIENT_FILE`; compiled sign-in ignores them.
+No production client has been invented, committed or tested live.
+
+**Selected transport and public-release limitation:** OAuth-authenticated IMAP
+preserves readonly fetch/read-flag behavior without a second processing engine.
+Google requires the full-mail `https://mail.google.com/` scope for IMAP and
+requires scope justification/verification. If this app cannot qualify, a
+separately reviewed Gmail API transport with narrower scopes is necessary before
+public distribution. Local tests do not establish Google's approval.
+
+**Executed verification:** 37 cases in `tests/test_gmail_account_auth.py`, two
+pre-compilation OAuth build gates in `tests/test_release.py`, and one shared
+encrypted-vault writer-lock case in `tests/test_vault_password_passthrough.py`.
+These include host/path/state rejection, non-ASCII invalid state, denied consent,
+missing offline/access tokens, bounded timeout, actual SDK refresh/rotation and
+503 retry limits, stale access-token eviction after IMAP rejection, refresh-token
+rotation by another process, legacy/managed live switches, atomic-save failure,
+Free account capping, untouched learning/trial state and compiled config selection.
+The existing archive/audit tests verify inclusion of public client metadata.
+All are included in the 527-test combined result above.
 
 **Meaning of "UI login":** Open Google's OAuth authorization page in the system
 browser. Do not automate the Gmail website, scrape cookies, embed Google's login

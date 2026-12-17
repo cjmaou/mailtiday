@@ -2,8 +2,6 @@
 from __future__ import annotations
 
 import json
-import os
-import threading
 from contextlib import contextmanager
 from datetime import date
 from pathlib import Path
@@ -12,8 +10,8 @@ from typing import Generator
 
 from utils.license import License, LicenseError
 from utils.runtime_paths import resolve_data_dir
+from utils.file_lock import profile_file_lock
 
-_lock = threading.RLock()
 _SERVICE = "gmail_agent_trial"
 
 
@@ -21,19 +19,7 @@ def _keyring():
     from utils import secrets_vault
 
     try:
-        if not secrets_vault._KEYRING_AVAILABLE or not secrets_vault._ensure_usable_backend():
-            raise LicenseError("Trial storage is unavailable; unlock the credential vault.")
-        backend = secrets_vault.keyring.get_keyring()
-        module = type(backend).__module__
-        secure_modules = {
-            "keyring.backends.SecretService",
-            "keyring.backends.macOS",
-            "keyring.backends.Windows",
-        }
-        if not (module in secure_modules
-                or (module == "keyrings.alt.file" and type(backend).__name__ == "EncryptedKeyring")):
-            raise LicenseError("Trial usage requires a supported protected keyring backend.")
-        return secrets_vault.keyring
+        return secrets_vault.protected_keyring()
     except LicenseError:
         raise
     except Exception as exc:
@@ -46,31 +32,11 @@ def _marker(license_id: str) -> Path:
 
 @contextmanager
 def _usage_lock() -> Generator[None, None, None]:
-    with _lock:
-        lock_path = resolve_data_dir() / "trial-usage.lock"
-        try:
-            lock_path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-            with lock_path.open("a+b") as lock_file:
-                lock_file.seek(0)
-                if os.name == "nt":
-                    import msvcrt
-                    lock_file.write(b"0")
-                    lock_file.flush()
-                    lock_file.seek(0)
-                    msvcrt.locking(lock_file.fileno(), msvcrt.LK_LOCK, 1)
-                else:
-                    import fcntl
-                    fcntl.flock(lock_file.fileno(), fcntl.LOCK_EX)
-                try:
-                    yield
-                finally:
-                    if os.name == "nt":
-                        lock_file.seek(0)
-                        msvcrt.locking(lock_file.fileno(), msvcrt.LK_UNLCK, 1)
-                    else:
-                        fcntl.flock(lock_file.fileno(), fcntl.LOCK_UN)
-        except OSError as exc:
-            raise LicenseError(f"Cannot lock trial usage: {exc}") from exc
+    try:
+        with profile_file_lock(resolve_data_dir() / "trial-usage.lock"):
+            yield
+    except OSError as exc:
+        raise LicenseError(f"Cannot lock trial usage: {exc}") from exc
 
 
 def _validate_trial(lic: License, today: date) -> None:

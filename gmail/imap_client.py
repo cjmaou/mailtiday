@@ -10,6 +10,7 @@ from email.header import decode_header
 from typing import Any, Callable, Dict, List, Optional
 
 from imapclient import IMAPClient
+from imapclient.exceptions import LoginError
 from utils.env_loader import load_project_env  # noqa: F401
 from utils.license import get_license
 
@@ -75,10 +76,21 @@ class GmailIMAPClient:
             "GMAIL_IMAP_SERVER",
             "imap.gmail.com",
         ),
+        *,
+        auth_method: str = "app_password",
+        access_token_provider: Optional[Callable[[], str]] = None,
+        managed: bool = False,
+        follow_account_config: bool = False,
     ):
         self.email = email
         self.app_password = app_password
         self.imap_server = imap_server
+        self.auth_method = auth_method
+        self._access_token_provider = access_token_provider
+        self._managed = managed
+        self._follow_account_config = managed or follow_account_config
+        self._credential_id: Optional[str] = None
+        self.auth_error: Optional[str] = None
         self.client: Optional[IMAPClient] = None
         self._running = False
         self._on_message_callback: Optional[Callable] = None
@@ -116,6 +128,21 @@ class GmailIMAPClient:
                 self.client = None
 
             try:
+                from gmail.account_auth import AccountAuthError, AccountAuthStore
+
+                secret = self.app_password
+                account = None
+                if self._follow_account_config and not self._managed:
+                    self._managed = any(item.email == self.email.casefold() for item in AccountAuthStore().accounts())
+                if self._managed:
+                    account, secret = AccountAuthStore().login(self.email)
+                    self.auth_method = account.method
+                elif self.auth_method == "oauth":
+                    if self._access_token_provider is None:
+                        raise AccountAuthError("Google sign-in requires an access-token provider.")
+                    secret = self._access_token_provider()
+                if self.auth_method == "oauth" and self.imap_server != "imap.gmail.com":
+                    raise AccountAuthError("Google access tokens may only be sent to imap.gmail.com.")
                 socket.setdefaulttimeout(30.0)
                 self.client = IMAPClient(
                     self.imap_server,
@@ -154,15 +181,19 @@ class GmailIMAPClient:
                                 3,
                             )
 
-                self.client.login(
-                    self.email,
-                    self.app_password,
-                )
+                if self.auth_method == "oauth":
+                    self.client.oauth2_login(self.email, secret)
+                elif self.auth_method == "app_password":
+                    self.client.login(self.email, secret)
+                else:
+                    raise AccountAuthError("Unknown Gmail authentication method; reconnect this account.")
                 self.client.select_folder(
                     "INBOX",
                     readonly=True,
                 )
                 self._last_success_time = time.time()
+                self._credential_id = account.credential_id if account is not None else None
+                self.auth_error = None
 
                 logger.info(
                     "Connected to Gmail IMAP: %s",
@@ -171,11 +202,33 @@ class GmailIMAPClient:
                 return True
 
             except Exception as error:
+                from gmail.account_auth import AccountAuthError
+
+                if (isinstance(error, LoginError) and self.auth_method == "oauth"
+                        and self._managed and account is not None):
+                    try:
+                        AccountAuthStore().forget_access_token(self.email, account.credential_id)
+                    except OSError:
+                        logger.error("Could not invalidate rejected access credentials; reconnect the Gmail account.")
+                self.auth_error = (
+                    str(error) if isinstance(error, AccountAuthError)
+                    else f"IMAP connection failed ({type(error).__name__}); check connectivity or reconnect this account."
+                )
+                if isinstance(error, LoginError) and self.auth_method == "oauth":
+                    self.auth_error = (
+                        "Google rejected IMAP authorization; access will refresh on the next scan. "
+                        "If needed, reconnect with Google: mailtiday --connect-gmail EMAIL --gmail-auth oauth."
+                    )
                 logger.error(
                     "Connection error for %s: %s",
                     mask_email(self.email),
-                    error,
+                    self.auth_error,
                 )
+                if self.client is not None:
+                    try:
+                        self.client.shutdown()
+                    except OSError:
+                        logger.warning("Could not close the failed Gmail connection.")
                 self.client = None
                 return False
 
@@ -185,6 +238,17 @@ class GmailIMAPClient:
                 return False
 
             try:
+                if self._follow_account_config:
+                    from gmail.account_auth import AccountAuthStore
+                    account = next(
+                        (item for item in AccountAuthStore().accounts() if item.email == self.email.casefold()), None,
+                    )
+                    if account is not None and not self._managed:
+                        return False
+                    if self._managed and (
+                        account is None or account.credential_id != self._credential_id or account.status != "ready"
+                    ):
+                        return False
                 self.client.noop()
                 return True
             except Exception:
@@ -801,6 +865,9 @@ class GmailIMAPClient:
 
 def get_all_imap_credentials() -> List[Dict[str, str]]:
     """Read the credentials inside the IMAP/MCP server process."""
+    from gmail.account_auth import AccountAuthStore
+
+    managed = AccountAuthStore().accounts()
     emails_raw = get_secret("GMAIL_EMAIL", "") or ""
     passwords_raw = get_secret(
         "GMAIL_APP_PASSWORD",
@@ -823,10 +890,12 @@ def get_all_imap_credentials() -> List[Dict[str, str]]:
     ]
 
     if not emails or not passwords:
-        logger.warning(
-            "GMAIL_EMAIL or GMAIL_APP_PASSWORD is not configured"
-        )
-        return []
+        if not managed:
+            logger.warning(
+                "No Gmail connection configured; run mailtiday --connect-gmail."
+            )
+        emails = []
+        passwords = []
 
     if len(emails) != len(passwords):
         logger.error(
@@ -840,32 +909,34 @@ def get_all_imap_credentials() -> List[Dict[str, str]]:
         emails = emails[:count]
         passwords = passwords[:count]
 
+    credentials = {
+        account_email.casefold(): {
+            "email": account_email, "app_password": app_password, "imap_server": imap_server,
+        }
+        for account_email, app_password in zip(emails, passwords)
+    }
+    for account in managed:
+        credentials[account.email] = {
+            "email": account.email, "app_password": "", "imap_server": "imap.gmail.com",
+            "auth_method": account.method, "managed": "1",
+        }
+    all_credentials = list(credentials.values())
     max_accounts = _get_license_max_accounts()
 
-    if max_accounts is not None and len(emails) > max_accounts:
+    if max_accounts is not None and len(all_credentials) > max_accounts:
         dropped = [
-            mask_email(value)
-            for value in emails[max_accounts:]
+            mask_email(value["email"])
+            for value in all_credentials[max_accounts:]
         ]
         logger.warning(
             "%d accounts configured; license permits %d. "
             "Ignoring: %s",
-            len(emails),
+            len(all_credentials),
             max_accounts,
             ", ".join(dropped),
         )
-        emails = emails[:max_accounts]
-        passwords = passwords[:max_accounts]
-
-    return [
-        {
-            "email": account_email,
-            "app_password": app_password,
-            "imap_server": imap_server,
-        }
-        for account_email, app_password
-        in zip(emails, passwords)
-    ]
+        all_credentials = all_credentials[:max_accounts]
+    return all_credentials
 
 
 def get_imap_credentials() -> Optional[Dict[str, str]]:
@@ -893,6 +964,9 @@ def get_imap_clients(
                         email=credentials["email"],
                         app_password=credentials["app_password"],
                         imap_server=credentials["imap_server"],
+                        auth_method=credentials.get("auth_method", "app_password"),
+                        managed=credentials.get("managed") == "1",
+                        follow_account_config=True,
                     )
                 )
 

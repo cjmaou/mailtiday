@@ -30,6 +30,7 @@ htmlcov/
 !.env.example
 config.env
 credentials.json
+google-oauth-client.json
 token.json
 *.lic
 *.pem

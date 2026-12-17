@@ -183,6 +183,10 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="MailTiday - local AI email assistant")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--setup", action="store_true", help="Configure the credential vault")
+    mode.add_argument("--connect-gmail", nargs="?", const="", metavar="EMAIL",
+                      help="Connect/reconnect one Gmail account (Google browser sign-in by default)")
+    parser.add_argument("--gmail-auth", choices=("oauth", "app_password"),
+                        help="Explicit connection method for --connect-gmail")
     mode.add_argument("--install", action="store_true",
                       help="Initialize user data/config, download a missing model, verify inference and set up the vault")
     mode.add_argument("--setup-license", action="store_true",
@@ -196,9 +200,20 @@ def main() -> None:
     mode.add_argument("--install-resource-bundle", type=Path, metavar="FILE",
                       help="Install signature-verified plaintext prompt resources")
     args, remaining = parser.parse_known_args()
+    if args.gmail_auth and args.connect_gmail is None:
+        parser.error("--gmail-auth requires --connect-gmail")
     if remaining and not args.mcp_server:
         parser.error("unrecognized arguments: " + " ".join(remaining))
     data_dir = configure_runtime(install=args.install or args.setup_license or args.install_license is not None)
+    if args.connect_gmail is not None:
+        from gmail.account_auth import AccountAuthError, setup_account
+        try:
+            setup_account(args.connect_gmail or None, args.gmail_auth)
+        except (AccountAuthError, OSError, EOFError) as exc:
+            parser.exit(1, f"Gmail connection failed: {exc}\n")
+        except KeyboardInterrupt:
+            parser.exit(130, "Gmail connection canceled; existing configuration is unchanged.\n")
+        return
     if args.setup_license:
         setup_license(data_dir)
         return
@@ -233,7 +248,8 @@ def main() -> None:
             parser.exit(1, f"Cannot determine device ID: {exc}\n")
         return
     if args.smoke_test:
-        for module in ("llama_cpp", "keyring", "keyrings.alt.file", "imapclient", "telegram", "mcp"):
+        for module in ("llama_cpp", "keyring", "keyrings.alt.file", "imapclient", "telegram", "mcp",
+                       "google_auth_oauthlib.flow", "google.auth.transport.requests"):
             importlib.import_module(module)
         from utils.license import _free_public_key_hex, _legacy_pro_public_key_hexes, _public_key_hex
         try:
@@ -248,7 +264,9 @@ def main() -> None:
             raise RuntimeError("Distinct Free and Pro Ed25519 verification keys must be included")
         if "__compiled__" in globals():
             from utils.license import load_free_license
+            from gmail.account_auth import load_client_config
             load_free_license()
+            load_client_config()
         print(json.dumps({
             "status": "ok", "backend": "local",
             "resource_bundle": "signed plaintext",

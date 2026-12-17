@@ -234,6 +234,7 @@ def test_vault_setup_keeps_credentials_without_generating_a_prompt_key(monkeypat
     existing = {"GMAIL_EMAIL": "test@example.com", "ENCRYPTION_KEY": "unused-old-value"}
     monkeypatch.setattr(secrets_vault, "_KEYRING_AVAILABLE", True)
     monkeypatch.setattr(secrets_vault, "_ensure_usable_backend", lambda: True)
+    monkeypatch.setattr(secrets_vault, "protected_keyring", lambda: secrets_vault.keyring)
     monkeypatch.setattr(secrets_vault, "_backend_name", lambda: "test protected backend")
     monkeypatch.setattr(secrets_vault, "_load_vault_blob", lambda **kwargs: existing.copy())
     monkeypatch.setattr(secrets_vault, "_cache", None)

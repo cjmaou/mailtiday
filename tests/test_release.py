@@ -398,8 +398,9 @@ def test_build_command_only_includes_allowlisted_resources(tmp_path):
 
     command = build_command(tmp_path, 2)
     data_options = [option for option in command if option.startswith("--include-data-files=")]
-    assert len(data_options) == len(DOCUMENT_NAMES) + len(SETUP_NAMES) + 2
+    assert len(data_options) == len(DOCUMENT_NAMES) + len(SETUP_NAMES) + 3
     assert any(option.endswith("=free.lic") for option in data_options)
+    assert any(option.endswith("=google-oauth-client.json") for option in data_options)
     assert not any(option.endswith("=.env") or "config.env" in option or "license.lic" in option or "/secret/" in option for option in command)
     assert not any("/config/" in option for option in data_options)
     assert "--include-package=llama_cpp" in command
@@ -500,7 +501,7 @@ def test_release_audit_cli_requires_packaged_resources(tmp_path):
     assert result.value.code == 2
 
 
-def test_release_audit_cli_prints_actual_inventory(tmp_path, capsys, signed_resources):
+def test_release_audit_cli_prints_actual_inventory(tmp_path, capsys, signed_resources, oauth_client_file):
     import json
     from scripts.build_release import main
     from scripts.build_release import DOCUMENT_NAMES, SETUP_NAMES
@@ -511,11 +512,12 @@ def test_release_audit_cli_prints_actual_inventory(tmp_path, capsys, signed_reso
     _, bundle, _ = signed_resources
     (distribution / "resources.bundle").write_bytes(bundle.read_bytes())
     (distribution / "free.lic").write_bytes((tmp_path / "free.lic").read_bytes())
+    (distribution / "google-oauth-client.json").write_bytes(oauth_client_file.read_bytes())
     for name in ("mailtiday.exe" if sys.platform == "win32" else "mailtiday",
                  *DOCUMENT_NAMES, *SETUP_NAMES):
         (distribution / name).write_bytes(b"file")
     main(["--audit-dir", str(distribution)])
-    assert json.loads(capsys.readouterr().out)["file_count"] == 3 + len(DOCUMENT_NAMES) + len(SETUP_NAMES)
+    assert json.loads(capsys.readouterr().out)["file_count"] == 4 + len(DOCUMENT_NAMES) + len(SETUP_NAMES)
 
 
 def test_release_audit_allows_only_certifi_public_bundle(monkeypatch, tmp_path):
@@ -829,7 +831,7 @@ def test_install_failure_does_not_setup_vault_or_report_success(monkeypatch, tmp
     vault.assert_not_called()
 
 
-def test_build_creates_zip_with_setup_and_no_private_config(monkeypatch, tmp_path, signed_resources):
+def test_build_creates_zip_with_setup_and_no_private_config(monkeypatch, tmp_path, signed_resources, oauth_client_file):
     from zipfile import ZipFile
     from scripts import build_release
 
@@ -856,11 +858,13 @@ def test_build_creates_zip_with_setup_and_no_private_config(monkeypatch, tmp_pat
             (distribution / name).write_bytes((build_release.ROOT / "release" / name).read_bytes())
         (distribution / "resources.bundle").write_bytes((staged / "resources.bundle").read_bytes())
         (distribution / "free.lic").write_bytes((staged / "free.lic").read_bytes())
+        (distribution / "google-oauth-client.json").write_bytes((staged / "google-oauth-client.json").read_bytes())
 
     monkeypatch.setattr(build_release.subprocess, "run", compile_or_smoke)
     _, bundle, _ = signed_resources
     build_release.main(["--output-dir", str(output), "--artifact-dir", str(artifacts),
-                        "--resource-bundle", str(bundle), "--free-license", str(tmp_path / "free.lic")])
+                        "--resource-bundle", str(bundle), "--free-license", str(tmp_path / "free.lic"),
+                        "--oauth-client", str(oauth_client_file)])
     archives = list(artifacts.glob("*.zip"))
     assert len(archives) == 1
     with ZipFile(archives[0]) as archive:
@@ -868,6 +872,7 @@ def test_build_creates_zip_with_setup_and_no_private_config(monkeypatch, tmp_pat
         assert ".env.example" in archive.namelist()
         assert archive.read("resources.bundle") == bundle.read_bytes()
         assert archive.read("free.lic") == (tmp_path / "free.lic").read_bytes()
+        assert archive.read("google-oauth-client.json") == oauth_client_file.read_bytes()
         assert "config.env" not in archive.namelist()
         assert ".env" not in archive.namelist()
     assert archives[0].with_name(archives[0].name + ".sha256").is_file()
@@ -891,6 +896,37 @@ def test_build_rejects_missing_or_invalid_static_free_before_compiling(monkeypat
     compile_.assert_not_called()
     assert not (tmp_path / "output").exists()
     print("RESULT: PASS - invalid build inputs cannot reach compilation or release publication.")
+
+
+@pytest.mark.parametrize("private_fields", [False, True])
+def test_build_rejects_missing_or_private_oauth_before_compiling(
+    monkeypatch, tmp_path, signed_resources, oauth_client_file, private_fields,
+):
+    import json
+    from scripts import build_release
+    from gmail.account_auth import AccountAuthError
+
+    print("TEST: Release build without valid public Google Desktop client metadata.")
+    print("EXPECTED: Missing configuration or included user tokens stop before compilation/artifact creation.")
+    _, bundle, _ = signed_resources
+    compile_ = Mock()
+    monkeypatch.setattr(build_release.subprocess, "run", compile_)
+    args = [
+        "--output-dir", str(tmp_path / "output"), "--resource-bundle", str(bundle),
+        "--free-license", str(tmp_path / "free.lic"),
+    ]
+    if private_fields:
+        document = json.loads(oauth_client_file.read_text())
+        document["installed"]["refresh_token"] = "synthetic-private-token"
+        oauth_client_file.write_text(json.dumps(document))
+        with pytest.raises(AccountAuthError):
+            build_release.main([*args, "--oauth-client", str(oauth_client_file)])
+    else:
+        with pytest.raises(SystemExit):
+            build_release.main(args)
+    compile_.assert_not_called()
+    assert not (tmp_path / "output").exists()
+    print("RESULT: PASS - no unusable or token-contaminated client configuration reaches the native builder.")
 
 
 def test_mcp_release_startup_keeps_vault_diagnostics_off_protocol_stdout(monkeypatch, tmp_path, capsys):

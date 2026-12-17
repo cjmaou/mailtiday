@@ -5,7 +5,9 @@ import logging
 import os
 import subprocess
 import sys
+from pathlib import Path
 from typing import Dict, Optional
+from utils.file_lock import profile_file_lock
 
 logger = logging.getLogger(__name__)
 
@@ -216,15 +218,15 @@ def _load_vault_blob(
         return _cache
 
     try:
-        raw = keyring.get_password(
+        raw = protected_keyring().get_password(
             SERVICE_NAME,
             VAULT_ENTRY,
         )
     except Exception as error:
         logger.error(
-            "Could not access OS vault (%s): %s",
+            "Could not access OS vault (%s, %s); unlock or restore protected credential storage.",
             _backend_name(),
-            error,
+            type(error).__name__,
         )
         _cache = {}
         return _cache
@@ -270,6 +272,41 @@ def get_secret(
         return env_value
 
     return default
+
+
+class _LockedFileKeyring:
+    def __init__(self, path: str):
+        self.lock_path = Path(path + ".mailtiday.lock")
+
+    def get_password(self, service: str, name: str) -> Optional[str]:
+        with profile_file_lock(self.lock_path):
+            return keyring.get_password(service, name)
+
+    def set_password(self, service: str, name: str, value: str) -> None:
+        with profile_file_lock(self.lock_path):
+            keyring.set_password(service, name, value)
+
+    def delete_password(self, service: str, name: str) -> None:
+        with profile_file_lock(self.lock_path):
+            keyring.delete_password(service, name)
+
+
+def protected_keyring():
+    """Return only a supported, unlocked user-side credential backend."""
+    if not _KEYRING_AVAILABLE:
+        raise RuntimeError("The keyring package is missing; install the declared dependencies.")
+    if not _ensure_usable_backend():
+        raise RuntimeError("Protected credential storage is unavailable; unlock your vault.")
+    backend = keyring.get_keyring()
+    module = type(backend).__module__
+    encrypted_file = module == "keyrings.alt.file" and type(backend).__name__ == "EncryptedKeyring"
+    if module not in {
+        "keyring.backends.SecretService", "keyring.backends.macOS", "keyring.backends.Windows",
+    } and not encrypted_file:
+        raise RuntimeError("Credential storage requires a supported protected keyring backend.")
+    if encrypted_file and not _keyring_key_set(backend):
+        raise RuntimeError("Unlock the credential vault in the parent desktop process first.")
+    return _LockedFileKeyring(str(backend.file_path)) if encrypted_file else keyring
 
 
 def setup_vault():
@@ -323,6 +360,16 @@ def setup_vault():
         ),
     ]
 
+    if not blob.get("GMAIL_EMAIL") and not os.getenv("GMAIL_EMAIL"):
+        from gmail.account_auth import AccountAuthError, AccountAuthStore, setup_account
+
+        if not AccountAuthStore().accounts():
+            try:
+                setup_account()
+            except (AccountAuthError, KeyboardInterrupt, EOFError) as exc:
+                print(f"Gmail is not connected: {exc or 'setup canceled'}. Run --connect-gmail to retry.")
+        prompts = prompts[2:]
+
     for label, key, hidden in prompts:
         status = (
             "already set - Enter to keep"
@@ -344,14 +391,14 @@ def setup_vault():
             blob[key] = value
 
     try:
-        keyring.set_password(
+        protected_keyring().set_password(
             SERVICE_NAME,
             VAULT_ENTRY,
             json.dumps(blob),
         )
     except Exception as error:
         print(
-            f"\nFailed to write to the vault: {error}"
+            f"\nFailed to write to the vault ({type(error).__name__}); unlock or restore protected storage."
         )
         return
 

@@ -89,7 +89,7 @@ python3.12 -m venv .venv
 .venv/bin/python -m pip install -r requirements-release.txt
 .venv/bin/python -m pytest tests/test_release.py -q
 .venv/bin/python scripts/build_release.py --dry-run
-.venv/bin/python scripts/build_release.py --output-dir build/nuitka-linux --resource-bundle /secure/path/free-resources.bundle --free-license /secure/path/free.lic
+.venv/bin/python scripts/build_release.py --output-dir build/nuitka-linux --resource-bundle /secure/path/free-resources.bundle --free-license /secure/path/free.lic --oauth-client /secure/path/google-oauth-client.json
 .venv/bin/python scripts/build_release.py --audit-dir build/nuitka-linux/release_main.dist
 ```
 
@@ -119,7 +119,7 @@ py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements-release.txt
 .\.venv\Scripts\python.exe -m pytest tests/test_release.py -q
 .\.venv\Scripts\python.exe scripts/build_release.py --dry-run
-.\.venv\Scripts\python.exe scripts/build_release.py --output-dir build/nuitka-windows --resource-bundle C:/secure/free-resources.bundle --free-license C:/secure/free.lic
+.\.venv\Scripts\python.exe scripts/build_release.py --output-dir build/nuitka-windows --resource-bundle C:/secure/free-resources.bundle --free-license C:/secure/free.lic --oauth-client C:/secure/google-oauth-client.json
 .\.venv\Scripts\python.exe scripts/build_release.py --audit-dir build/nuitka-windows/release_main.dist
 ```
 
@@ -139,7 +139,7 @@ python3.12 -m venv .venv
 .venv/bin/python -m pip install -r requirements-release.txt
 .venv/bin/python -m pytest tests/test_release.py -q
 .venv/bin/python scripts/build_release.py --dry-run
-.venv/bin/python scripts/build_release.py --output-dir build/nuitka-macos --resource-bundle /secure/path/free-resources.bundle --free-license /secure/path/free.lic
+.venv/bin/python scripts/build_release.py --output-dir build/nuitka-macos --resource-bundle /secure/path/free-resources.bundle --free-license /secure/path/free.lic --oauth-client /secure/path/google-oauth-client.json
 .venv/bin/python scripts/build_release.py --audit-dir build/nuitka-macos/release_main.dist
 ```
 
@@ -267,8 +267,17 @@ default and prompts for its passphrase if protected. Keep that private key off
 customer machines and out of all archives. The same key currently signs licenses
 and resource manifests, so it must be handled as a release-critical secret.
 
-The release builder requires `--resource-bundle FILE` and `--free-license FILE`,
-validates their signatures/claims, and includes validated copies in the distribution.
+The release builder requires `--resource-bundle FILE`, `--free-license FILE`,
+and `--oauth-client FILE`. It validates resource/license signatures and claims,
+checks the Google Desktop client's fields/endpoints, and includes validated copies
+in the distribution. Supply the publisher-owned Google Desktop JSON, not user
+tokens, a service-account key or a Web client. Missing client configuration or
+unexpected token/private fields stop the build before compilation.
+Native smoke checks also load the bundled public-client configuration; this is
+not proof that Google accepts the client or has verified its requested scopes.
+Google's IMAP full-mail scope, consent verification, any restricted-scope
+assessment, and a real browser/refresh/revocation test remain release gates.
+See [Gmail sign-in](../README.md#gmail-sign-in-and-reconnection).
 Obtain the reusable static Free token once from the independent Free issuer.
 Never invoke license issuance on each build or supply production private keys
 to the native build machine. Compiled smoke/startup checks authenticate `free.lic`.
@@ -422,8 +431,8 @@ python scripts/license_tool.py init
 
 # Step 2: Now you can build the release
 python scripts/build_release.py --dry-run
-python scripts/build_release.py --resource-bundle /secure/path/resources.bundle --free-license /secure/path/free.lic
-python scripts/build_release.py --output-dir ./custom-build --artifact-dir ./custom-dist --resource-bundle /secure/path/resources.bundle --free-license /secure/path/free.lic
+python scripts/build_release.py --resource-bundle /secure/path/resources.bundle --free-license /secure/path/free.lic --oauth-client /secure/path/google-oauth-client.json
+python scripts/build_release.py --output-dir ./custom-build --artifact-dir ./custom-dist --resource-bundle /secure/path/resources.bundle --free-license /secure/path/free.lic --oauth-client /secure/path/google-oauth-client.json
 
 install: 
 
