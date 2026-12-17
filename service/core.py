@@ -10,16 +10,13 @@ import os
 import signal
 import sys
 from pathlib import Path
-from typing import Optional, Any
+from typing import Optional, Any, TYPE_CHECKING
 
 from utils.env_loader import load_project_env
 from utils.runtime_mode import enforce_release_logging
 
-from gmail.settings import get_settings
-from gmail.imap_client import get_imap_client
-from gmail.account_manager import GmailAccountManager
-from utils.llm_utils import LLMClient
-from utils.env_loader import load_project_env
+if TYPE_CHECKING:
+    from gmail.account_manager import GmailAccountManager
 
 
 logger = logging.getLogger(__name__)
@@ -115,6 +112,12 @@ class AgentService:
             return True
         
         load_project_env()
+        from utils.profile_lifecycle import ensure_profile_access
+        from utils.runtime_paths import resolve_data_dir
+        ensure_profile_access(resolve_data_dir())
+        from gmail.settings import get_settings
+        from gmail.imap_client import get_imap_client
+        from gmail.account_manager import GmailAccountManager
         self.settings = get_settings()
         configure_logging(self.settings)
         

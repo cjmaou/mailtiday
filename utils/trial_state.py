@@ -31,6 +31,10 @@ USAGE_SERVICE = "mailtiday_free_usage"
 TRIAL_DURATION = timedelta(days=30)
 ROLLBACK_TOLERANCE = timedelta(minutes=5)
 
+def profile_storage_entries(root: Path) -> list[tuple[str, str]]:
+    account = hashlib.sha256(str(root.resolve()).encode("utf-8")).hexdigest()
+    return [(SERVICE, account), (USAGE_SERVICE, account)]
+
 
 @dataclass(frozen=True)
 class TrialStatus:

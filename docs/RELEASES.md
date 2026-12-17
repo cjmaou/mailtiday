@@ -275,9 +275,30 @@ tokens, a service-account key or a Web client. Missing client configuration or
 unexpected token/private fields stop the build before compilation.
 Native smoke checks also load the bundled public-client configuration; this is
 not proof that Google accepts the client or has verified its requested scopes.
-Google's IMAP full-mail scope, consent verification, any restricted-scope
-assessment, and a real browser/refresh/revocation test remain release gates.
+Google verification is deferred until market validation. Keep the unverified-app
+warning and the app-side notice: qualifying personal/testing OAuth remains
+subject to Google's access limits and limited testing-token lifetime. A warning
+does not authorize unrestricted public OAuth distribution. App-password IMAP
+requires no OAuth review; verification/scope justification and any applicable
+assessment are future prerequisites for unrestricted public browser sign-in.
+A real browser/refresh/revocation test still requires a registered client and
+eligible Google account; local tests do not establish it.
 See [Gmail sign-in](../README.md#gmail-sign-in-and-reconnection).
+
+Profile removal is a separate `--full-wipe PROFILE` operation, never an install
+or upgrade side effect. See [full-wipe safeguards](../README.md#full-wipe-uninstall).
+
+Real compiled debug-policy verification (Linux, standalone probe only):
+
+```sh
+MAILTIDAY_NATIVE_ACCEPTANCE=1 .venv/bin/python -m pytest tests/test_native_runtime.py -v -s
+```
+
+This compiles the actual runtime/trace policy modules with Nuitka and executes a
+native parent and child under debug-enabling environment overrides. It does not
+replace a complete signed distribution build, supported-GGUF inference, live
+Gmail checks, or an antivirus scan. The default test run skips this expensive
+opt-in test with an explicit reason.
 Obtain the reusable static Free token once from the independent Free issuer.
 Never invoke license issuance on each build or supply production private keys
 to the native build machine. Compiled smoke/startup checks authenticate `free.lic`.

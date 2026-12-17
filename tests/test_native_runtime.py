@@ -1,0 +1,64 @@
+"""Opt-in real compiler evidence, separate from full production acceptance."""
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+
+import pytest
+
+
+@pytest.mark.skipif(
+    os.getenv("MAILTIDAY_NATIVE_ACCEPTANCE") != "1" or sys.platform != "linux",
+    reason="Opt-in Linux Nuitka verification: set MAILTIDAY_NATIVE_ACCEPTANCE=1; not a full release build.",
+)
+def test_real_compiled_parent_and_child_disable_debug(tmp_path):
+    print("TEST: Compile actual release-policy modules with Nuitka, then run native parent and child.")
+    print("EXPECTED: Immutable compiled detection; source/environment flags cannot enable traces or DEBUG; operational logs survive.")
+    with tempfile.TemporaryDirectory(dir=tmp_path, prefix="native-policy-") as directory:
+        root = Path(directory)
+        package = root / "utils"
+        package.mkdir()
+        (package / "__init__.py").write_text("")
+        source = Path(__file__).resolve().parents[1]
+        for name in ("runtime_mode.py", "ai_trace.py"):
+            shutil.copyfile(source / "utils" / name, package / name)
+        probe = root / "runtime_probe.py"
+        probe.write_text(
+            "import json, logging, os, subprocess, sys\n"
+            "from pathlib import Path\n"
+            "os.environ.update(GMAIL_AI_DEBUG_TRACE='1', GMAIL_AGENT_COMPILED='0', LOG_LEVEL='DEBUG')\n"
+            "from utils.runtime_mode import is_compiled_release, source_trace_enabled, enforce_release_logging\n"
+            "from utils.ai_trace import trace_event\n"
+            "logging.basicConfig(level=logging.DEBUG)\n"
+            "enforce_release_logging()\n"
+            "logging.debug('DEBUG_MUST_NOT_APPEAR')\n"
+            "logging.warning('OPERATIONAL_WARNING')\n"
+            "trace_event('TRACE_MUST_NOT_APPEAR', value='synthetic')\n"
+            "result = dict(compiled=is_compiled_release(), trace=source_trace_enabled())\n"
+            "if '--child' not in sys.argv:\n"
+            " child = subprocess.run([str(Path(sys.argv[0]).resolve()), '--child'], capture_output=True, text=True, check=True)\n"
+            " assert 'DEBUG_MUST_NOT_APPEAR' not in child.stderr and 'MAILTIDAY TRACE' not in child.stderr\n"
+            " assert 'OPERATIONAL_WARNING' in child.stderr\n"
+            " result['child'] = json.loads(child.stdout)\n"
+            "print(json.dumps(result))\n"
+        )
+        environment = dict(os.environ)
+        environment["PATH"] = str(Path(sys.executable).parent) + os.pathsep + environment.get("PATH", "")
+        build = subprocess.run([
+            sys.executable, "-m", "nuitka", "--mode=standalone", "--jobs=1", "--lto=no",
+            "--assume-yes-for-downloads", "--output-filename=runtime-probe",
+            f"--output-dir={root / 'build'}", str(probe),
+        ], cwd=root, env=environment, capture_output=True, text=True, timeout=600)
+        assert build.returncode == 0, build.stderr[-12000:]
+        executable = root / "build" / "runtime_probe.dist" / "runtime-probe"
+        result = subprocess.run([str(executable)], capture_output=True, text=True, timeout=30, check=True)
+        assert json.loads(result.stdout) == {
+            "compiled": True, "trace": False, "child": {"compiled": True, "trace": False},
+        }
+        assert "OPERATIONAL_WARNING" in result.stderr
+        assert "DEBUG_MUST_NOT_APPEAR" not in result.stderr
+        assert "MAILTIDAY TRACE" not in result.stderr
+    print("RESULT: Actual compiled parent/child rejected debug overrides; this is not a model/Gmail/full-distribution acceptance test.")

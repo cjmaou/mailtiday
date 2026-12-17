@@ -22,6 +22,8 @@ from utils.runtime_mode import enforce_release_logging
 
 def configure_runtime(*, install: bool = False) -> Path:
     enforce_release_logging()
+    from utils.profile_lifecycle import ensure_profile_access
+    ensure_profile_access(resolve_data_dir())
     config_path = resolve_env_file(resolve_data_dir()).resolve()
     if install and not config_path.exists():
         config_path.parent.mkdir(parents=True, exist_ok=True)
@@ -33,6 +35,7 @@ def configure_runtime(*, install: bool = False) -> Path:
     from utils.env_loader import load_project_env
     load_project_env(force=True)
     data_dir = resolve_data_dir()
+    ensure_profile_access(data_dir)
     data_dir.mkdir(parents=True, exist_ok=True)
     os.environ["GMAIL_AGENT_DATA_DIR"] = str(data_dir)
     if os.getenv("GMAIL_LICENSE_FILE"):
@@ -183,6 +186,8 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="MailTiday - local AI email assistant")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--setup", action="store_true", help="Configure the credential vault")
+    mode.add_argument("--full-wipe", type=Path, metavar="PROFILE",
+                      help="Permanently remove a recognized idle profile after exact-path confirmation")
     mode.add_argument("--connect-gmail", nargs="?", const="", metavar="EMAIL",
                       help="Connect/reconnect one Gmail account (Google browser sign-in by default)")
     parser.add_argument("--gmail-auth", choices=("oauth", "app_password"),
@@ -204,6 +209,13 @@ def main() -> None:
         parser.error("--gmail-auth requires --connect-gmail")
     if remaining and not args.mcp_server:
         parser.error("unrecognized arguments: " + " ".join(remaining))
+    if args.full_wipe is not None:
+        from utils.profile_lifecycle import ProfileError, confirm_full_wipe
+        try:
+            confirm_full_wipe(args.full_wipe)
+        except (ProfileError, OSError, RuntimeError) as exc:
+            parser.exit(1, f"Full wipe refused or incomplete: {exc}\n")
+        return
     data_dir = configure_runtime(install=args.install or args.setup_license or args.install_license is not None)
     if args.connect_gmail is not None:
         from gmail.account_auth import AccountAuthError, setup_account
@@ -236,8 +248,11 @@ def main() -> None:
         except (OSError, HTTPException, ValueError, RuntimeError) as exc:
             parser.exit(1, f"Model setup failed: {exc}\n")
         if args.install:
-            from utils.secrets_vault import setup_vault
-            setup_vault()
+            from utils.secrets_vault import VaultError, setup_vault
+            try:
+                setup_vault()
+            except VaultError as exc:
+                parser.exit(1, f"Credential setup failed: {exc}\n")
             print(f"Installation complete. User data: {data_dir}")
         return
     if args.device_id:
@@ -300,8 +315,11 @@ def main() -> None:
                 print(f"Trial: {license_.trial_days_remaining} day(s) remaining; ends {license_.trial_ends_utc}")
     os.chdir(data_dir)
     if args.setup:
-        from utils.secrets_vault import setup_vault
-        setup_vault()
+        from utils.secrets_vault import VaultError, setup_vault
+        try:
+            setup_vault()
+        except VaultError as exc:
+            parser.exit(1, f"Credential setup failed: {exc}\n")
     elif args.mcp_server:
         from mcp_servers.gmail_server import main as server_main
         server_main(remaining)

@@ -208,6 +208,7 @@ def main(argv: list[str] | None = None) -> None:
                                 require_complete=True)
         command = build_command(output_dir, args.jobs, source_dir, not args.no_lto)
         env = dict(os.environ)
+        env["PATH"] = str(Path(sys.executable).parent) + os.pathsep + env.get("PATH", "")
         env["PYTHONPATH"] = os.pathsep.join(
             [str(source_dir)] + [
                 entry for entry in env.get("PYTHONPATH", "").split(os.pathsep)

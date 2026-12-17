@@ -436,6 +436,13 @@ def main(argv: Optional[List[str]] = None) -> None:
     parser = argparse.ArgumentParser(description="Gmail MCP server (stdio)")
     parser.add_argument("--backend", choices=["imap", "fake"], default=os.getenv("GMAIL_MCP_BACKEND", "imap"))
     args = parser.parse_args(argv)
+    if args.backend == "imap":
+        from utils.env_loader import load_project_env
+        from utils.profile_lifecycle import ensure_profile_access
+        from utils.runtime_paths import resolve_data_dir
+        with contextlib.redirect_stdout(sys.stderr):
+            load_project_env()
+            ensure_profile_access(resolve_data_dir())
     backend = make_backend(args.backend)
     build_server(backend).run(transport="stdio")
 

@@ -542,7 +542,9 @@ def test_initial_setup_recommends_google_without_a_password_prompt(auth_env, mon
     monkeypatch.setattr(auth, "connect_account", connect)
     assert auth.setup_account()
     connect.assert_called_once_with(EMAIL, "oauth", password=None)
-    assert "tested and saved" in capsys.readouterr().out
+    output = capsys.readouterr().out
+    assert "tested and saved" in output
+    assert auth.OAUTH_NOTICE in output
 
 
 def test_cli_connects_only_requested_account(auth_env, monkeypatch):
@@ -605,3 +607,14 @@ def test_vault_first_setup_uses_central_google_onboarding(auth_env, monkeypatch)
     secrets_vault.setup_vault()
     onboard.assert_called_once_with()
     assert len(prompts) == 2
+
+
+def test_app_password_setup_remains_explicit_without_oauth_notice(auth_env, monkeypatch, capsys):
+    """App-password setup does not launch a browser or claim Google verification is needed."""
+    connect = Mock()
+    monkeypatch.setattr(auth, "connect_account", connect)
+    monkeypatch.setattr(auth.webbrowser, "open", Mock(side_effect=AssertionError("browser opened")))
+    monkeypatch.setattr("getpass.getpass", lambda prompt: "abcd efgh ijkl mnop")
+    auth.setup_account(EMAIL, "app_password")
+    connect.assert_called_once_with(EMAIL, "app_password", password="abcdefghijklmnop")
+    assert auth.OAUTH_NOTICE not in capsys.readouterr().out

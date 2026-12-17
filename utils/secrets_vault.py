@@ -6,7 +6,7 @@ import os
 import subprocess
 import sys
 from pathlib import Path
-from typing import Dict, Optional
+from typing import Callable, Dict, Optional
 from utils.file_lock import profile_file_lock
 
 logger = logging.getLogger(__name__)
@@ -17,6 +17,9 @@ VAULT_ENTRY = "credentials"
 _vault_password_provided: bool = False
 _vault_password: Optional[str] = None
 KEYRING_PASSWORD_ENV = "GMAIL_AGENT_KEYRING_PASSWORD"
+
+class VaultError(RuntimeError):
+    pass
 
 
 def _obtain_password() -> Optional[str]:
@@ -199,11 +202,13 @@ def _backend_name() -> str:
     try:
         return keyring.get_keyring().name
     except Exception as error:
-        return f"unknown ({error})"
+        return f"unknown ({type(error).__name__})"
 
 
 def _load_vault_blob(
     force_reload: bool = False,
+    *,
+    strict: bool = False,
 ) -> Dict[str, str]:
     global _cache
 
@@ -214,6 +219,8 @@ def _load_vault_blob(
         not _KEYRING_AVAILABLE
         or not _ensure_usable_backend()
     ):
+        if strict:
+            raise VaultError("Protected credential storage is unavailable; existing credentials were not changed.")
         _cache = {}
         return _cache
 
@@ -228,6 +235,8 @@ def _load_vault_blob(
             _backend_name(),
             type(error).__name__,
         )
+        if strict:
+            raise VaultError("Cannot read protected credentials; unlock or restore the vault before editing.") from error
         _cache = {}
         return _cache
 
@@ -236,16 +245,23 @@ def _load_vault_blob(
         return _cache
 
     try:
-        _cache = json.loads(raw)
+        document = json.loads(raw)
+        if not isinstance(document, dict) or any(
+            not isinstance(key, str) or not isinstance(value, str) for key, value in document.items()
+        ):
+            raise ValueError("credential entries must be strings")
+        _cache = document
         logger.info(
             "Loaded %d credentials from OS vault (%s)",
             len(_cache),
             _backend_name(),
         )
-    except json.JSONDecodeError:
+    except ValueError as error:
         logger.error(
-            "Vault entry is corrupted (invalid JSON)"
+            "Vault entry is corrupted (expected a JSON object of credential strings)"
         )
+        if strict:
+            raise VaultError("The credential vault is corrupt; restore it before editing. Nothing was overwritten.") from error
         _cache = {}
 
     return _cache
@@ -309,18 +325,45 @@ def protected_keyring():
     return _LockedFileKeyring(str(backend.file_path)) if encrypted_file else keyring
 
 
+def prepare_profile_secret_removal(root: Path) -> Callable[[], None]:
+    """Preflight only this profile's keys, preserving shared/legacy vault entries."""
+    from utils.trial_state import profile_storage_entries
+
+    entries = profile_storage_entries(root)
+    if (root / "accounts.json").is_symlink():
+        raise VaultError("Refusing redirected Gmail account metadata during full wipe.")
+    if (root / "accounts.json").exists():
+        from gmail.account_auth import AccountAuthStore
+        entries.extend(AccountAuthStore(root).credential_entries())
+    try:
+        backend = protected_keyring()
+        for service, name in entries:
+            backend.get_password(service, name)
+    except Exception as error:
+        raise VaultError("Cannot verify profile credentials; unlock the protected vault before wiping.") from error
+
+    def remove() -> None:
+        try:
+            for service, name in entries:
+                if backend.get_password(service, name) is not None:
+                    backend.delete_password(service, name)
+        except Exception as error:
+            raise VaultError("Could not remove all profile credentials. Retry the full wipe after unlocking the vault.") from error
+
+    return remove
+
+
 def setup_vault():
     import getpass
+    from utils.profile_lifecycle import ensure_profile_access
+    from utils.runtime_paths import resolve_data_dir
 
     if not _KEYRING_AVAILABLE:
-        print(
-            "The keyring package is not installed. "
-            "Run: pip install keyring"
-        )
-        return
+        raise VaultError("The keyring package is missing; install the declared dependencies.")
 
     if not _ensure_usable_backend():
-        return
+        raise VaultError("Protected credential storage is unavailable.")
+    ensure_profile_access(resolve_data_dir())
 
     print("MailTiday - Secure Credential Setup")
     print(f"Backend in use: {_backend_name()}")
@@ -333,7 +376,7 @@ def setup_vault():
     )
 
     blob = dict(
-        _load_vault_blob(force_reload=True)
+        _load_vault_blob(force_reload=True, strict=True)
     )
 
     prompts = [
@@ -397,10 +440,7 @@ def setup_vault():
             json.dumps(blob),
         )
     except Exception as error:
-        print(
-            f"\nFailed to write to the vault ({type(error).__name__}); unlock or restore protected storage."
-        )
-        return
+        raise VaultError("Failed to write credentials; unlock or restore protected storage.") from error
 
     global _cache
     _cache = blob
@@ -475,7 +515,7 @@ def remove_secret(
         return
 
     blob = dict(
-        _load_vault_blob(force_reload=True)
+        _load_vault_blob(force_reload=True, strict=True)
     )
 
     if name not in blob:
@@ -487,16 +527,13 @@ def remove_secret(
     del blob[name]
 
     try:
-        keyring.set_password(
+        protected_keyring().set_password(
             SERVICE_NAME,
             VAULT_ENTRY,
             json.dumps(blob),
         )
     except Exception as error:
-        print(
-            f"Failed to write to the vault: {error}"
-        )
-        return
+        raise VaultError("Failed to update protected credentials; nothing was reported as removed.") from error
 
     global _cache
     _cache = blob
@@ -513,7 +550,7 @@ def clear_vault():
         return
 
     try:
-        keyring.delete_password(
+        protected_keyring().delete_password(
             SERVICE_NAME,
             VAULT_ENTRY,
         )
@@ -524,13 +561,10 @@ def clear_vault():
         print("Vault entry cleared.")
 
     except Exception as error:
-        print(
-            "Nothing to clear or an error occurred: "
-            f"{error}"
-        )
+        raise VaultError("Could not clear the legacy vault entry; unlock it and check whether it exists.") from error
 
 
-if __name__ == "__main__":
+def main() -> None:
     args = sys.argv[1:]
 
     if args and args[0] == "setup":
@@ -559,3 +593,11 @@ if __name__ == "__main__":
             "  python -m utils.secrets_vault remove NAME\n"
             "  python -m utils.secrets_vault clear"
         )
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except VaultError as error:
+        print(f"Credential operation failed: {error}", file=sys.stderr)
+        sys.exit(1)

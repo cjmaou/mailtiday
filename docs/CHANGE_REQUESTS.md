@@ -3,8 +3,10 @@
 Status: implementation in progress. Centralized learning, plaintext resources,
 static Free/Pro licensing, the local full-Pro trial, prompt-disclosure checks,
 source-only AI/MCP tracing, and browser-first Gmail OAuth are implemented.
-Live Google consent/client approval, confirmed full-wipe UX, actual-model
-adversarial checks, and native-release acceptance remain pending.
+Confirmed full-wipe UX is implemented. Google verification is intentionally
+deferred until market validation, with unverified-app warnings and access
+restrictions retained. Live sign-in, actual-model adversarial checks and complete
+native-distribution acceptance remain unverified, not silently counted as passes.
 
 This plan incorporates the user's feedback and replaces the earlier unclear
 steps. Follow the numbered order, from policy and storage changes to runtime
@@ -16,12 +18,35 @@ is implied.
 
 ### Implementation Progress
 
+- Final local implementation batch: **544 passed, 1 opt-in native test skipped,
+  1 known unrelated baseline deselected, 4 missing-test-config warnings**.
+  The opt-in native test was also run separately: **1 passed in 74.44 seconds**,
+  compiling the real runtime/trace policy modules with Nuitka and executing
+  native parent/child processes under debug-enabling environment overrides.
+  This verifies the actual compile marker, trace suppression and operational
+  logging, not the complete app or third-party model output.
+- Implemented exact-path, separately confirmed full wipe with ownership markers,
+  live-process leases and partial-failure recovery. Fourteen disposable-profile
+  cases cover the wipe and startup boundaries. Credential setup now fails
+  explicitly on corrupt/unwritable vault data instead of reporting success or
+  overwriting it. The source startup smoke and editor diagnostics passed.
+- Google verification is intentionally deferred until market validation.
+  Browser onboarding retains an explicit unverified-app notice and Google's
+  restrictions; app-password setup remains available without OAuth review.
+  No warning is bypassed and no silent authentication fallback is introduced.
+- Full production/native acceptance is **blocked on supplied release inputs**:
+  no workspace `free.lic`, `resources.bundle`, or `google-oauth-client.json`
+  exists. A registered Desktop client is configuration, not Google approval.
+  No production signatures/client credentials were invented. A complete
+  distribution build, approved-GGUF inference/adversarial tests, live Gmail,
+  antivirus results and other native platforms remain unverified. No existing
+  user profile or OS credential store was wiped.
 - Implemented browser-first Gmail OAuth through one `gmail/account_auth.py`
   owner, with optional app passwords, tested per-account switching, protected
   refresh-token persistence, automatic refresh and reconnect-required status.
   Existing IMAP/MCP processing, model locking, learning and trial state remain
   intact. Actual builds now require publisher-owned Desktop client metadata.
-- Current combined validation: **527 passed, 1 pre-existing failure deselected,
+- Earlier OAuth-batch validation: **527 passed, 1 pre-existing failure deselected,
   4 missing-test-profile-config warnings**. Forty added OAuth/vault/build-gate
   cases cover real loopback callbacks, the actual Google refresh parser with
   mocked transport, isolation, failed-switch rollback and credential-free
@@ -496,7 +521,11 @@ preserves readonly fetch/read-flag behavior without a second processing engine.
 Google requires the full-mail `https://mail.google.com/` scope for IMAP and
 requires scope justification/verification. If this app cannot qualify, a
 separately reviewed Gmail API transport with narrower scopes is necessary before
-public distribution. Local tests do not establish Google's approval.
+unrestricted public OAuth distribution. Per the user's latest decision,
+verification is deferred until market validation; preserve Google's warning and
+the app-side notice. Qualifying personal/testing use remains restricted by
+Google; app-password IMAP needs no OAuth review. A warning does not remove access
+limits or authorize otherwise ineligible distribution.
 
 **Executed verification:** 37 cases in `tests/test_gmail_account_auth.py`, two
 pre-compilation OAuth build gates in `tests/test_release.py`, and one shared
@@ -555,8 +584,12 @@ password and app password -> OAuth switches, failed switches, and multiple
 accounts. Confirm no credentials enter logs or release artifacts and learning
 history survives reconnecting and switching.
 
-**Release gate:** Verify the production consent/client configuration and scope
-requirements. Do not promise fixed reconnect intervals or indefinite credentials.
+**Deferred step:** After market validation, revisit Google verification, scope
+justification and any assessment for unrestricted public browser sign-in.
+Before then, keep unverified-app warnings and respect personal/testing access
+restrictions; registration of a Desktop client is still required. App-password
+releases do not require OAuth review. Do not promise fixed reconnect intervals
+or indefinite credentials.
 See Google's [desktop OAuth guidance](https://developers.google.com/identity/protocols/oauth2/native-app).
 
 ## 8. Add Local AI Debug Tracing and Audit MCP Usage (Hard)
@@ -676,7 +709,8 @@ Executed verification:
 
 No live Gmail, credentials, or model inference was used. The current user's
 running session transport and live Gmail MCP behavior remain unverified.
-No MCP files were deleted, and the planned debug trace is not yet implemented.
+No MCP files were deleted. The later source-only tracing implementation now
+records actual invocation and consumption as described above.
 
 ## 9. Add Explicit Full-Wipe Uninstall (Hard / Destructive)
 
@@ -684,6 +718,27 @@ No MCP files were deleted, and the planned debug trace is not yet implemented.
 trial state together, creating a practical cost to resetting the trial.
 
 **Dependencies:** Steps 1, 2, and 5.
+
+**Implemented:** `utils/profile_lifecycle.py` owns marker validation, external
+live-process leases, exact-path confirmation, partial-wipe recovery and removal.
+`--full-wipe PROFILE` executes before normal startup/configuration or vault
+unlock. Only new/empty dedicated profiles receive a marker; old unmarked data
+is preserved, not silently adopted. Main, service, launcher/setup and IMAP MCP
+startup hold process leases. Cancellation performs no vault operations.
+
+The user must stop agents/services/MCP children, back up learning/save Pro,
+then type `DELETE <resolved absolute path>`. Home/workspace/repository/shared
+roots, root or ancestor symlinks/junctions, copied markers, nested mounts and
+active process leases are rejected. Child symlinks are unlinked, not followed.
+An incomplete wipe retains a blocking marker and can be retried.
+
+The complete profile, local-trial HMAC secret, Free quota and active managed
+Gmail credentials are removed together; a clean install can start a new local
+trial. Shared legacy vault credentials, original signed-trial usage, orphaned
+vault entries and external path overrides remain untouched. No real user profile
+was wiped during implementation. Fourteen focused disposable-profile cases
+cover cancellation, target safety, a real competing process lease, secret
+isolation, clean trial restart, upgrade preservation and failure/retry behavior.
 
 **Actions, in order:**
 

@@ -136,6 +136,11 @@ def run_telegram_bot(settings, master_orchestrator):
 
 def main():
     global _master_orchestrator, _telegram_agent
+    from utils.env_loader import load_project_env
+    from utils.runtime_paths import resolve_data_dir
+    from utils.profile_lifecycle import ensure_profile_access
+    load_project_env()
+    ensure_profile_access(resolve_data_dir())
     
     from gmail.settings import get_settings
     settings = get_settings()

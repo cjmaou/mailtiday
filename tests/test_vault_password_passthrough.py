@@ -46,3 +46,43 @@ def test_encrypted_vault_operations_are_serialized_across_accounts(monkeypatch, 
         list(executor.map(lambda index: protected.set_password("test-service", str(index), "synthetic"), range(8)))
     assert maximum == 1
     print("RESULT: PASS - shared protected-vault locking prevents concurrent whole-file rewrites.")
+
+
+def test_corrupt_vault_is_not_overwritten_during_setup(monkeypatch, tmp_path):
+    import pytest
+    from types import SimpleNamespace
+    from unittest.mock import Mock
+
+    print("TEST: Edit a corrupt credential vault.")
+    print("EXPECTED: An explicit failure before prompts/writes; existing entries are not replaced with an empty object.")
+    monkeypatch.setenv("GMAIL_AGENT_DATA_DIR", str(tmp_path / "profile"))
+    monkeypatch.setattr(sv, "_KEYRING_AVAILABLE", True)
+    monkeypatch.setattr(sv, "_ensure_usable_backend", lambda: True)
+    monkeypatch.setattr(sv, "_backend_name", lambda: "synthetic protected backend")
+    monkeypatch.setattr(sv, "_cache", None)
+    backend = SimpleNamespace(get_password=lambda *args: '["not", "a", "credential object"]', set_password=Mock())
+    monkeypatch.setattr(sv, "protected_keyring", lambda: backend)
+    with pytest.raises(sv.VaultError, match="corrupt"):
+        sv.setup_vault()
+    backend.set_password.assert_not_called()
+    print("RESULT: Corrupt protected data was not overwritten.")
+
+
+def test_setup_write_failure_is_not_reported_as_success(monkeypatch, tmp_path, capsys):
+    import pytest
+    from types import SimpleNamespace
+    from unittest.mock import Mock
+
+    monkeypatch.setenv("GMAIL_AGENT_DATA_DIR", str(tmp_path / "profile"))
+    monkeypatch.setattr(sv, "_KEYRING_AVAILABLE", True)
+    monkeypatch.setattr(sv, "_ensure_usable_backend", lambda: True)
+    monkeypatch.setattr(sv, "_backend_name", lambda: "synthetic protected backend")
+    monkeypatch.setattr(sv, "_load_vault_blob", lambda **kwargs: {"GMAIL_EMAIL": "test@example.com"})
+    backend = SimpleNamespace(set_password=Mock(side_effect=RuntimeError("must-not-print-secret")))
+    monkeypatch.setattr(sv, "protected_keyring", lambda: backend)
+    monkeypatch.setattr("builtins.input", lambda prompt: "")
+    monkeypatch.setattr("getpass.getpass", lambda prompt: "")
+    with pytest.raises(sv.VaultError):
+        sv.setup_vault()
+    output = capsys.readouterr().out
+    assert "Saved " not in output and "must-not-print-secret" not in output

@@ -138,13 +138,43 @@ never supply user tokens. No production client or consent approval is supplied
 by this repository. Ordinary customers should not create their own Cloud project.
 
 Both authentication methods use the existing IMAP processing path. Google IMAP
-OAuth requires `https://mail.google.com/`. Publisher consent verification,
-scope justification and any required restricted-scope assessment remain public
-release gates; Google may require a more granular Gmail API integration if the
-app cannot qualify for full-mail access. See
+OAuth requires `https://mail.google.com/`. Google verification is **deferred
+until after market validation**. Keep Google's unverified-app warning; MailTiday
+also explains that Google can restrict/block access and testing authorizations
+have limited lifetimes. Unverified OAuth is only for qualifying personal/testing
+use, not a promise of unrestricted public sign-in. App-password IMAP does not
+require an OAuth app review. A warning does not waive Google's policies:
+verification/scope justification and any applicable assessment must be addressed
+before unrestricted public OAuth rollout. Google may require a narrower Gmail
+API integration. See
 [Google's desktop OAuth guidance](https://developers.google.com/identity/protocols/oauth2/native-app)
 and [Gmail's XOAUTH2 requirements](https://developers.google.com/workspace/gmail/imap/xoauth2-protocol).
 Local protocol/mock tests do not establish live Google sign-in or approval.
+
+## Full-Wipe Uninstall
+
+Normal upgrades/reinstalls preserve data. A separately confirmed wipe is available:
+
+```sh
+./mailtiday --full-wipe "$HOME/.gmail_agent"
+```
+
+Stop all agents, services and MCP children first. Back up/export learning and
+save your Pro license. The command displays the exact path and requires typing
+`DELETE <that exact absolute path>`; Enter cancels without unlocking the vault.
+It deletes the entire recognized profile (including locally cached models),
+its local-trial/Free-quota keys and active managed Gmail credentials. A clean
+installation can then start a new local trial. This is intentionally not
+tamper-proof offline licensing.
+
+New empty profiles receive an ownership marker. Unmarked existing directories,
+copied markers, unsafe paths, symlink/junction redirection, nested mounts and
+live process leases are refused. Existing pre-marker data is never silently
+adopted or deleted; back it up and manage its removal manually if necessary.
+An interrupted wipe blocks normal startup until the same wipe is retried or a
+backup is restored. Files configured outside the profile, shared/legacy vault
+entries, orphaned credentials from earlier cleanup failures, and other profiles
+are not removed. No whole OS credential store is deleted.
 
 ## Gmail Polling Configuration
 

@@ -38,6 +38,12 @@ CLIENT_FILENAME = "google-oauth-client.json"
 TOKEN_URI = "https://oauth2.googleapis.com/token"
 SCOPES = ["https://mail.google.com/"]
 SERVICE = "mailtiday_gmail_auth"
+OAUTH_NOTICE = (
+    "Google browser sign-in is currently unverified. Google may show a warning, limit access "
+    "to configured test/personal users, or block sign-in. Testing authorizations have limited "
+    "lifetimes and may require reconnection. App passwords remain an explicit alternative. "
+    "This warning does not remove Google's access restrictions."
+)
 AuthMethod = Literal["oauth", "app_password"]
 _credentials: dict[tuple[Path, str], tuple[str, Credentials]] = {}
 
@@ -352,6 +358,9 @@ class AccountAuthStore:
             if cached is not None and cached[0] == credential_id:
                 del _credentials[(self.root, email)]
 
+    def credential_entries(self) -> list[tuple[str, str]]:
+        return [(SERVICE, self._key(account.credential_id)) for account in self.accounts()]
+
 
 def connect_account(email: str, method: AuthMethod = "oauth", *, password: str | None = None) -> None:
     from gmail.imap_client import GmailIMAPClient
@@ -390,6 +399,8 @@ def setup_account(email: str | None = None, method: AuthMethod | None = None) ->
             raise AccountAuthError("Choose Enter for Google sign-in or p for an app password.")
         method = "app_password" if choice == "p" else "oauth"
     password = None
+    if method == "oauth":
+        print(OAUTH_NOTICE)
     if method == "app_password":
         print("App passwords require an eligible Google account with 2-Step Verification and may be revoked.")
         password = getpass.getpass("Google app password (hidden): ").replace(" ", "").strip()
