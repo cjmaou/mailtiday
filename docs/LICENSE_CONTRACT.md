@@ -23,7 +23,10 @@ Never generate replacement production keys just to split repositories.
 ## Resource bundle format 3
 
 The ZIP contains exactly `100.json` through `700.json`, `categories.yaml`,
-`fallback.txt`, `lookup.json`, `prompt_template.txt`, and `manifest.json`.
+`classification_prompt.txt`, `lookup.json`, `prompt_template.txt`, and `manifest.json`.
+The generated general category prompt was renamed before production release;
+old bundles with `fallback.txt` are not accepted. Rebuild and re-sign using the
+new inventory rather than editing a signed manifest or renaming installed files.
 The manifest has exactly `format_version: 3`, a nonempty `version`, `files`
 (resource filenames mapped to lowercase SHA-256 hex), and `signature`.
 Sign sorted compact UTF-8 JSON of the manifest without `signature` using the

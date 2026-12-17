@@ -1,5 +1,11 @@
 # Prompt Evolution Documentation
 
+The current generated prompt is `config/classification_prompt.txt`, built with
+the `classification` target and loaded through `get_classification_prompt()`.
+Earlier historical notes may call it the fallback prompt. Current logs say
+"Using classification prompt"; the category policy remains YAML-backed.
+Old signed bundles require rebuilding and re-signing with the renamed inventory.
+
 ## Configuration-only category maintenance
 
 Normal category updates change `secret/categories.yaml` and its rebuilt plaintext
@@ -39,7 +45,7 @@ The deterministic government-domain safeguard and downstream read policy remain.
 Extraction failures are logged and keep the message unread for review; they do
 not produce a receipt. Receipt schema and monthly cost calculations are unchanged.
 
-Rebuild `prompt_template`, `categories`, and `fallback` with `scripts/build_prompts.py`,
+Rebuild `prompt_template`, `categories`, and `classification` with `scripts/build_prompts.py`,
 then restart the agent. Regression tests:
 
 ```bash
@@ -300,7 +306,7 @@ source compiler to rebuild only the affected plaintext files:
 
 ```sh
 python scripts/build_prompts.py --config secret/categories.yaml \
-  --only prompt_template --only categories --only fallback
+  --only prompt_template --only categories --only classification
 ```
 
 Restart the agent on each machine after updating. No prompt encryption key is used.

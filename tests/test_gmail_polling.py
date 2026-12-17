@@ -81,6 +81,40 @@ def test_polling_processes_all_accounts_without_callbacks(manager, monkeypatch):
         client.ensure_connected.assert_called_once()
 
 
+@pytest.mark.parametrize("blocked", ["missing_license", "quota_exhausted", "quota_unavailable"])
+def test_blocked_scan_reports_why_no_mail_or_ai_was_processed(manager, monkeypatch, blocked):
+    from utils.license import License, LicenseError
+
+    print("TEST: A configured mailbox scan is blocked before fetching or AI inference.")
+    print("EXPECTED: The result and operational warning explain the license/quota blocker.")
+    reason = "No signed license found."
+    license_ = License(False, "trial", reason)
+    if blocked != "missing_license":
+        license_ = License(False, "free", "", free_valid=True)
+        reason = "50 emails per day" if blocked == "quota_exhausted" else "Quota vault unavailable"
+    monkeypatch.setattr(account_manager, "get_license", lambda: license_)
+    quota = Mock(return_value=0)
+    if blocked == "quota_unavailable":
+        quota.side_effect = LicenseError(reason)
+    monkeypatch.setattr(account_manager, "remaining_trial_emails", quota)
+    graph = Mock()
+    monkeypatch.setattr(account_manager, "UnifiedGmailAPI", graph)
+    warning = Mock()
+    monkeypatch.setattr(account_manager.logger, "warning", warning)
+    monkeypatch.setattr(manager, "_heal_corrupted_trackers", Mock())
+    manager.llm_client = Mock()
+
+    result = manager.process_pending_emails()
+
+    assert result["status"] != "success"
+    assert result["scanned"] == 0
+    assert reason in result["message"]
+    assert any(reason in str(call.args) for call in warning.call_args_list)
+    graph.assert_not_called()
+    manager.clients["test@example.com"].ensure_connected.assert_not_called()
+    print("RESULT: The blocker is visible; no mailbox fetch or AI call occurred.")
+
+
 def test_interval_defaults_to_one_minute_and_accepts_environment_override(monkeypatch):
     monkeypatch.delenv("EMAIL_CHECK_INTERVAL", raising=False)
     assert Settings(_env_file=None).email_check_interval == 60

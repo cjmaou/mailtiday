@@ -265,7 +265,7 @@ class _FakePM:
     def __init__(self):
         from gmail.category_config import CategoryConfig
         self._cfg = CategoryConfig(config_dir="/nonexistent")
-    def compose_prompt(self, **kw): return {"source": "fallback", "system": "s", "user": "u"}
+    def compose_prompt(self, **kw): return {"source": "classification", "system": "s", "user": "u"}
     def get_default_action(self, c): return self._cfg.get_default_action(c)
     def get_requires_action(self, c): return self._cfg.get_requires_action(c)
     def get_stats(self): return {"lookup_size": 0, "template_cache_size": 0}

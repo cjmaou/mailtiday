@@ -350,13 +350,13 @@ def load_license(path: Optional[Path] = None, *, data_dir: Optional[Path] = None
             return trial
         return _trial("; ".join(failures) or f"No signed license found at {', '.join(map(str, candidates))}")
     if not path.exists():
-        return _trial(f"no {LICENSE_FILENAME} found at {path}")
+        return _trial(f"no {path.name} found at {path}")
     try:
         token = _read_token(path)
     except (OSError, UnicodeError) as exc:
-        return _trial(f"cannot read {LICENSE_FILENAME} ({exc})")
+        return _trial(f"cannot read {path.name} ({exc})")
     if not token:
-        return _trial(f"{LICENSE_FILENAME} is empty")
+        return _trial(f"{path.name} is empty")
     return evaluate_token(token)
 
 

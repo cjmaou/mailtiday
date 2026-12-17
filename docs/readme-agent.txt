@@ -400,4 +400,15 @@ $ python3 scripts/license_tool.py issue \
 i update config.env to set os independant agent data dir and llm path, you update script to  reflect it.
 add or update  release build script for windowns, ubuntu, and macbook  to be able to install the zip file and setup user's environment to verify if llm has been download and install correctly
 
+############################2026-1216
+GMAIL_AI_DEBUG_TRACE=1 .venv/bin/python3 main.py
+
+### in free project
+.venv/bin/python scripts/license_tool.py issue-free  --email nych.mao@gmail.com  --out free.lic
+
+### Regenerate
+From the app repository:
+.venv/bin/python scripts/build_prompts.py --config secret/categories.yaml
+
+
 

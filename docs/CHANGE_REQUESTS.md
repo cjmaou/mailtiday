@@ -18,7 +18,44 @@ is implied.
 
 ### Implementation Progress
 
-- Final local implementation batch: **544 passed, 1 opt-in native test skipped,
+- Renamed the generated general-category resource to
+  `config/classification_prompt.txt`, with compiler target `classification`.
+  Updated loaders, prompt APIs/metadata, source inspection/checking tools,
+  signed-resource inventory, packaging tests, configuration example and docs.
+  Logs now say "Using classification prompt" and count the 35 categories
+  rather than the eight top-level YAML sections. The moved prompt is
+  byte-identical to the previous resource and to a fresh CLI compilation;
+  category and extraction behavior are unchanged. **345 tests passed**,
+  one known unrelated baseline was deselected, and four temporary-profile
+  configuration warnings remain. Editor diagnostics and patch checks passed.
+  Existing signed bundles need rebuilding/re-signing for the new inventory.
+  The running agent was not restarted or its cached prompt modified.
+- Source-scan follow-up (2026-12-16): the startup log confirmed that no
+  signed entitlement was installed, and the reusable Free token has not yet
+  been issued. This blocks fetching before any LLM/MCP processing, not a
+  demonstrated Gmail or model failure. Installing the real issuer-signed
+  Free token remains an external prerequisite; signature checks were not
+  bypassed and existing issuer keys were not changed.
+  Corrected configured-account counts, exposed per-scan license/quota
+  blockers, stopped reporting failed startup scans as successful, and
+  corrected Free-file error labels. Source startup now states whether
+  opt-in AI tracing is enabled. Source setup and diagnostics are documented
+  in the README. Regression cases cover these reporting failures without
+  accessing real Gmail credentials or mailbox contents. Focused validation:
+  **190 passed**, including ten new reporting regressions, with four
+  missing-test-config warnings; editor diagnostics and patch checks passed.
+- Static Free issuer handoff: with approval, added manual `issue-free` to
+  the independent `mailtiday-free` checkout. It consumes the existing
+  `mailtiday-infra` key, validates its signature against the issuer public-key
+  snapshot, refuses output replacement, and writes no device/trial state or
+  trial ledger. Existing email-agent and device-bound trial issuance are
+  unchanged. **54 issuer tests passed**, including twelve new cases.
+  Separate-process integration using disposable keys confirmed the issuer's
+  real creation/verification CLI output is accepted by the app and rejected
+  after tampering. Actual public-key snapshots match. No production key was
+  accessed or replaced; a real signed default Free file must still be issued
+  on the trusted issuer machine. Both READMEs now document the handoff.
+- Earlier full local implementation batch: **544 passed, 1 opt-in native test skipped,
   1 known unrelated baseline deselected, 4 missing-test-config warnings**.
   The opt-in native test was also run separately: **1 passed in 74.44 seconds**,
   compiling the real runtime/trace policy modules with Nuitka and executing
@@ -310,7 +347,7 @@ the project's `config/`.
    | `categories.yaml` | Validated category/action policy |
    | `lookup.json` | Exact sender-domain routing |
    | `prompt_template.txt` | Canonical template with category placeholder |
-   | `fallback.txt` | Template compiled with category descriptions/guidance |
+   | `classification_prompt.txt` | Template compiled with category descriptions/guidance |
 
 3. Updated runtime readers, source-only writers, learning separation, and
    maintenance scripts. `scripts/build_prompts.py` replaces the encryption

@@ -59,7 +59,8 @@ def test_build_install_and_startup_verify_plaintext_without_keys(bundle, tmp_pat
     print("EXPECTED: Eleven plaintext resources and a persistent signed manifest verify at startup.")
     with ZipFile(bundle) as archive:
         assert set(archive.namelist()) == {*RESOURCE_NAMES, MANIFEST_NAME}
-        assert archive.read("fallback.txt") == b"plaintext contents of fallback.txt"
+        assert archive.read("classification_prompt.txt") == b"plaintext contents of classification_prompt.txt"
+        assert "fallback.txt" not in archive.namelist()
     target = tmp_path / "user" / "config"
     version, installed = _install(bundle, target, require_complete=True)
     assert version == "1"
@@ -67,6 +68,29 @@ def test_build_install_and_startup_verify_plaintext_without_keys(bundle, tmp_pat
     assert _validate(target)["version"] == "1"
     assert (target / "categories.yaml").read_text() == "plaintext contents of categories.yaml"
     print("RESULT: Plaintext delivery and startup signature/checksum verification succeeded.")
+
+
+def test_signed_bundle_with_obsolete_prompt_name_requires_rebuild(bundle, tmp_path):
+    print("TEST: A correctly signed bundle still uses the obsolete prompt filename.")
+    print("EXPECTED: Reject the old inventory before touching a deployment; require a rebuilt signed bundle.")
+    with ZipFile(bundle) as archive:
+        content = {name: archive.read(name) for name in archive.namelist()}
+    content["fallback.txt"] = content.pop("classification_prompt.txt")
+    manifest = json.loads(content[MANIFEST_NAME])
+    manifest["files"]["fallback.txt"] = manifest["files"].pop("classification_prompt.txt")
+    unsigned = {key: value for key, value in manifest.items() if key != "signature"}
+    manifest["signature"] = resources.b64e(TEST_SIGNING_KEY.sign(
+        json.dumps(unsigned, sort_keys=True, separators=(",", ":")).encode(),
+    ))
+    content[MANIFEST_NAME] = json.dumps(manifest).encode()
+    with ZipFile(bundle, "w") as archive:
+        for name, value in content.items():
+            archive.writestr(name, value)
+    target = tmp_path / "deployment"
+    with pytest.raises(ValueError, match="unknown"):
+        _install(bundle, target, require_complete=True)
+    assert not target.exists()
+    print("RESULT: A valid signature cannot authorize an obsolete resource inventory.")
 
 
 def test_first_run_never_mixes_or_replaces_existing_resources(bundle, tmp_path):
@@ -77,7 +101,7 @@ def test_first_run_never_mixes_or_replaces_existing_resources(bundle, tmp_path):
     assert version == "1" and installed == []
     assert (target / "categories.yaml").read_text() == "customer data"
     assert not (target / MANIFEST_NAME).exists()
-    assert not (target / "fallback.txt").exists()
+    assert not (target / "classification_prompt.txt").exists()
 
 
 @pytest.mark.parametrize("tamper,match", [
@@ -88,7 +112,7 @@ def test_tampering_is_rejected_before_backup_or_replacement(bundle, tmp_path, ta
     print(f"TEST: Reject {tamper} tampering before changing any installed resources.")
     print("EXPECTED: Explicit validation failure, no backup, original data retained.")
     if tamper == "resource":
-        _rewrite(bundle, resource_update={"fallback.txt": b"modified plaintext"})
+        _rewrite(bundle, resource_update={"classification_prompt.txt": b"modified plaintext"})
     elif tamper == "signature":
         _rewrite(bundle, manifest_update=lambda manifest: manifest.update(version="forged"))
     elif tamper == "format":
@@ -97,11 +121,11 @@ def test_tampering_is_rejected_before_backup_or_replacement(bundle, tmp_path, ta
         _rewrite(bundle, resource_update={"../outside.txt": b"unsafe"})
     target = tmp_path / "config"
     target.mkdir()
-    (target / "fallback.txt").write_text("original")
+    (target / "classification_prompt.txt").write_text("original")
     backup = tmp_path / "backup"
     with pytest.raises(ValueError, match=match):
         _install(bundle, target, backup_dir=backup)
-    assert (target / "fallback.txt").read_text() == "original"
+    assert (target / "classification_prompt.txt").read_text() == "original"
     assert not backup.exists()
     assert not (tmp_path / "outside.txt").exists()
     print("RESULT: Tampered bundle rejected; existing deployment unchanged.")
@@ -112,7 +136,7 @@ def test_startup_rejects_modified_installed_resources_and_manifest(bundle, tmp_p
     print("EXPECTED: Checksums catch resource edits and signatures catch manifest edits.")
     target = tmp_path / "config"
     _install(bundle, target)
-    (target / "fallback.txt").write_text("edited after installation")
+    (target / "classification_prompt.txt").write_text("edited after installation")
     with pytest.raises(ValueError, match="checksum mismatch"):
         _validate(target)
     _install(bundle, target)
@@ -177,6 +201,6 @@ def test_build_rejects_unknown_resource_name(tmp_path):
 
 def test_install_rejects_duplicate_archive_entries(bundle, tmp_path):
     with ZipFile(bundle, "a") as archive, pytest.warns(UserWarning, match="Duplicate"):
-        archive.writestr("fallback.txt", b"duplicate")
+        archive.writestr("classification_prompt.txt", b"duplicate")
     with pytest.raises(ValueError, match="duplicate"):
         _install(bundle, tmp_path / "config")

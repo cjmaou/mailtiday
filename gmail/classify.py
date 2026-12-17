@@ -104,8 +104,10 @@ def _build_classification_prompt(sender: str, subject: str, body: str, category:
         bank_name = prompt_data.get('bank_name', 'Unknown')
         template_id = prompt_data.get('template_id', '')
         logger.info(f"🏦 Using bank-specific prompt: {bank_name} (template: {template_id}) for {masked_sender}")
+    elif category is None:
+        logger.info("Using classification prompt for %s", masked_sender)
     else:
-        logger.info(f"📝 Using fallback prompt for {masked_sender}")
+        logger.info("Using generic receipt extraction prompt for %s", masked_sender)
     
     if category is None:
         system_prompt = prompt_data.get('system', '')

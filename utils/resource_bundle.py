@@ -17,7 +17,7 @@ from utils.license import _public_key_hex, b64d, b64e
 BANK_TEMPLATE_IDS = ("100", "200", "300", "400", "500", "600", "700")
 RESOURCE_NAMES = (
     *(f"{template_id}.json" for template_id in BANK_TEMPLATE_IDS),
-    "categories.yaml", "fallback.txt", "lookup.json", "prompt_template.txt",
+    "categories.yaml", "classification_prompt.txt", "lookup.json", "prompt_template.txt",
 )
 MANIFEST_NAME = "manifest.json"
 FORMAT_VERSION = 3

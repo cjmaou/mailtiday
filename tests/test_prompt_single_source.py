@@ -50,8 +50,8 @@ def test_prompt_loader_has_no_builtin_prompt():
 
 def test_registry_order_and_keys(enc_mod):
     keys = [t.key for t in enc_mod.TARGETS]
-    assert keys.index("prompt_template") < keys.index("fallback")
-    assert {"categories", "fallback", "prompt_template", "bank_templates", "lookup"} <= set(keys)
+    assert keys.index("prompt_template") < keys.index("classification")
+    assert {"categories", "classification", "prompt_template", "bank_templates", "lookup"} <= set(keys)
 
 
 def test_build_all_creates_every_output(enc_mod, workspace):
@@ -64,10 +64,40 @@ def test_build_all_creates_every_output(enc_mod, workspace):
             assert (ctx.config_dir / out).exists(), out
     tpl = (ctx.config_dir / "prompt_template.txt").read_text()
     assert "{{CATEGORIES}}" in tpl
-    fallback = (ctx.config_dir / "fallback.txt").read_text()
+    fallback = (ctx.config_dir / "classification_prompt.txt").read_text()
     assert "{{CATEGORIES}}" not in fallback
     assert "FINANCE_ALERT" in fallback
+    assert not (ctx.config_dir / "fallback.txt").exists()
     print("RESULT: All eleven plaintext outputs were generated; category placeholders were expanded.")
+
+
+def test_classification_prompt_loader_and_logs_use_the_new_name(enc_mod, workspace, monkeypatch):
+    from unittest.mock import Mock
+    import gmail.prompt_manager as prompt_manager
+
+    print("TEST: A new classification prompt exists beside an obsolete fallback file.")
+    print("EXPECTED: Load the new file, expose classification metadata, and log the real category count.")
+    _, ctx = workspace
+    _build_all(enc_mod, ctx)
+    expected = (ctx.config_dir / "classification_prompt.txt").read_text()
+    (ctx.config_dir / "fallback.txt").write_text("OBSOLETE PROMPT MUST NOT BE USED")
+    info = Mock()
+    monkeypatch.setattr(prompt_manager.logger, "info", info)
+
+    manager = PromptManager(str(ctx.config_dir))
+    prompt = manager.compose_prompt("sender@example.invalid", "Current email", "Subject")
+
+    assert manager.get_classification_prompt() == expected
+    assert prompt["source"] == "classification"
+    assert "OBSOLETE PROMPT" not in prompt["system"]
+    stats = manager.get_stats()
+    assert stats["has_classification_prompt"]
+    assert stats["classification_prompt_chars"] == len(expected)
+    messages = [call.args[0] % call.args[1:] for call in info.call_args_list]
+    assert any("Loading classification prompt from:" in message for message in messages)
+    assert any(f"Categories: {len(manager.get_categories())} loaded" in message for message in messages)
+    assert not any("fallback" in message.lower() for message in messages)
+    print("RESULT: The renamed resource and accurate category diagnostics are used; legacy content is ignored.")
 
 
 def test_plaintext_prompt_management_round_trip_without_vault(enc_mod, workspace, monkeypatch):
@@ -90,7 +120,7 @@ def test_plaintext_prompt_management_round_trip_without_vault(enc_mod, workspace
     assert manager.template_for_sender("person@bank.example") is None
     assert save_to_config({"system_prompt": "Classify current email only."}, ctx.config_dir)
     assert PromptSecure(str(ctx.config_dir)).get_prompt() == "Classify current email only."
-    assert (ctx.config_dir / "fallback.txt").read_text() == "Classify current email only."
+    assert (ctx.config_dir / "classification_prompt.txt").read_text() == "Classify current email only."
     assert not list(ctx.config_dir.glob("*.enc"))
     print("RESULT: Keyless management persisted readable resources and routing changes correctly.")
 
@@ -117,9 +147,9 @@ def test_existing_plaintext_template_is_kept_without_authoring_source(enc_mod, w
     _build_all(enc_mod, ctx, only=["prompt_template"])
     before = (ctx.config_dir / "prompt_template.txt").read_bytes()
     (tmp / "secret" / "prompt_template.txt").unlink()
-    _build_all(enc_mod, ctx, only=["prompt_template", "fallback"])
+    _build_all(enc_mod, ctx, only=["prompt_template", "classification"])
     assert (ctx.config_dir / "prompt_template.txt").read_bytes() == before
-    assert (ctx.config_dir / "fallback.txt").exists()
+    assert (ctx.config_dir / "classification_prompt.txt").exists()
 
 
 def test_missing_template_everywhere_fails(enc_mod, workspace):
@@ -152,9 +182,9 @@ def test_bank_template_scan_skips_non_numeric_json(enc_mod, workspace):
 def test_compiled_prompt_prioritizes_promotional_intent(enc_mod, workspace):
     tmp, ctx = workspace
     shutil.copy(ROOT / "secret" / "prompt_template.txt", tmp / "secret" / "prompt_template.txt")
-    _build_all(enc_mod, ctx, only=["prompt_template", "categories", "fallback"])
+    _build_all(enc_mod, ctx, only=["prompt_template", "categories", "classification"])
     manager = PromptManager.__new__(PromptManager)
-    manager._fallback_prompt = (ctx.config_dir / "fallback.txt").read_text()
+    manager._classification_prompt = (ctx.config_dir / "classification_prompt.txt").read_text()
     manager._lookup_table = {}
     manager._bank_prompt_cache = {}
     prompt = manager.compose_prompt(
@@ -162,7 +192,7 @@ def test_compiled_prompt_prioritizes_promotional_intent(enc_mod, workspace):
         "Earn 3% patronage on prescriptions, even the portion covered by insurance.",
         "Earn 3% on your prescriptions",
     )
-    assert prompt["source"] == "fallback"
+    assert prompt["source"] == "classification"
     assert "Classify by the email's purpose, not by isolated topic words" in prompt["system"]
     assert "patronage" in prompt["system"] and "not completed payments" in prompt["system"]
     assert "Purchase confirmation with merchant, date, and masked card number all present" not in prompt["system"]
@@ -176,8 +206,8 @@ def test_compiled_prompt_prioritizes_promotional_intent(enc_mod, workspace):
 def test_compiled_classification_schema_has_no_receipt_fields(enc_mod, workspace):
     tmp, ctx = workspace
     shutil.copy(ROOT / "secret" / "prompt_template.txt", tmp / "secret" / "prompt_template.txt")
-    _build_all(enc_mod, ctx, only=["prompt_template", "categories", "fallback"])
-    prompt = (ctx.config_dir / "fallback.txt").read_text()
+    _build_all(enc_mod, ctx, only=["prompt_template", "categories", "classification"])
+    prompt = (ctx.config_dir / "classification_prompt.txt").read_text()
     assert '"category": "CATEGORY_NAME"' in prompt
     assert '"confidence": 0.0' in prompt
     assert '"reason":' in prompt
@@ -185,11 +215,11 @@ def test_compiled_classification_schema_has_no_receipt_fields(enc_mod, workspace
         assert f'"{field}":' not in prompt
 
 
-@pytest.mark.parametrize("fallback", [None, "Old template: extract all transaction fields.\n{body}"])
-def test_runtime_fallback_enforces_evidence_even_for_older_prompts(fallback):
+@pytest.mark.parametrize("classification_prompt", [None, "Old template: extract all transaction fields.\n{body}"])
+def test_runtime_classification_enforces_evidence_even_for_older_prompts(classification_prompt):
     manager = PromptManager.__new__(PromptManager)
-    manager._fallback_prompt = fallback
-    system, _ = manager._build_fallback_prompt(
+    manager._classification_prompt = classification_prompt
+    system, _ = manager._build_classification_prompt(
         "Calgary Co-op <no-reply@links.mycalgarycoop.com>",
         "Earn 3% on your prescriptions",
         "Earn 3% patronage on prescriptions.",
@@ -201,13 +231,13 @@ def test_runtime_fallback_enforces_evidence_even_for_older_prompts(fallback):
 
 def test_older_fallback_examples_are_removed_without_removing_category_rules():
     manager = PromptManager.__new__(PromptManager)
-    manager._fallback_prompt = (
+    manager._classification_prompt = (
         "Classify intent.\n# 1. FINANCE_TRANSACTION\nPurpose:\nCompleted payments only.\n"
         'Examples:\n- Sample purchase with amount=44.10.\nDefault Action:\nGENERATE\n'
         "Worked example with invented values.\n"
         "--------------------------------------------------\nACTION DEFINITIONS\nKEEP\n"
     )
-    system, _ = manager._build_fallback_prompt("sender", "subject", "body")
+    system, _ = manager._build_classification_prompt("sender", "subject", "body")
     assert "Completed payments only." in system and "GENERATE" in system
     assert "Sample purchase" not in system and "invented values" not in system
     assert "ACTION DEFINITIONS" in system
@@ -227,14 +257,14 @@ def test_invalid_category_policy_is_rejected_before_writing(enc_mod, workspace):
 def test_requested_insurance_quote_guidance_is_in_compiled_prompt(enc_mod, workspace):
     tmp, ctx = workspace
     shutil.copy(ROOT / "secret" / "prompt_template.txt", tmp / "secret" / "prompt_template.txt")
-    _build_all(enc_mod, ctx, only=["prompt_template", "categories", "fallback"])
+    _build_all(enc_mod, ctx, only=["prompt_template", "categories", "classification"])
     policy = yaml.safe_load(ctx.categories_yaml_path.read_text())["categories"]
     assert policy["HOME_SERVICES"]["default_action"] == "KEEP"
     assert policy["HOME_SERVICES"]["is_purchase"] is False
     assert "requested home insurance quotes belong to HOME_SERVICES" in policy["MARKETING"]["description"]
     assert "requested home insurance quotes" in policy["HOME_SERVICES"]["description"]
     manager = PromptManager.__new__(PromptManager)
-    manager._fallback_prompt = (ctx.config_dir / "fallback.txt").read_text()
+    manager._classification_prompt = (ctx.config_dir / "classification_prompt.txt").read_text()
     manager._lookup_table = {}
     manager._bank_prompt_cache = {}
     prompt = manager.compose_prompt(
@@ -245,7 +275,7 @@ def test_requested_insurance_quote_guidance_is_in_compiled_prompt(enc_mod, works
         "Quote number: UCKX60D6. Quote date: 2026-11-09.",
         "Your property insurance quote UCKX60D6",
     )
-    assert prompt["source"] == "fallback"
+    assert prompt["source"] == "classification"
     assert "Home services and requested home insurance quotes" in prompt["system"]
     assert "Unsolicited insurance sales offers remain MARKETING" in prompt["system"]
     assert "a quote validity period alone is not an urgent" in prompt["system"]
@@ -258,7 +288,7 @@ def test_requested_insurance_quote_guidance_is_in_compiled_prompt(enc_mod, works
         "Retrieve quote. Let's get you insured! Lock in one of the most competitive rates.",
         "Your home insurance quote BH15009785",
     )
-    assert intact_prompt["source"] == "fallback"
+    assert intact_prompt["source"] == "classification"
     assert "home quote number" in intact_prompt["system"]
     assert "retrieve/resume-quote step" in intact_prompt["system"]
     assert "Let's get you insured" in intact_prompt["system"]
@@ -267,11 +297,11 @@ def test_requested_insurance_quote_guidance_is_in_compiled_prompt(enc_mod, works
 def test_job_board_matches_are_distinct_from_direct_job_correspondence(enc_mod, workspace):
     tmp, ctx = workspace
     shutil.copy(ROOT / "secret" / "prompt_template.txt", tmp / "secret" / "prompt_template.txt")
-    _build_all(enc_mod, ctx, only=["prompt_template", "categories", "fallback"])
+    _build_all(enc_mod, ctx, only=["prompt_template", "categories", "classification"])
     policy = yaml.safe_load(ctx.categories_yaml_path.read_text())["categories"]
     assert policy["JOB_SEARCH"]["default_action"] == "READ"
     assert policy["JOB"]["default_action"] == "KEEP"
-    prompt = (ctx.config_dir / "fallback.txt").read_text()
+    prompt = (ctx.config_dir / "classification_prompt.txt").read_text()
     assert "JOB_SEARCH" in prompt
     assert "strong match" in prompt
     assert "a platform recommends an advertised opening at ANOTHER" in prompt
@@ -287,13 +317,13 @@ def test_optional_classification_guidance_is_yaml_driven(enc_mod, workspace):
     data = yaml.safe_load(ctx.categories_yaml_path.read_text())
     data["classification_guidance"] = "Custom guidance from the author's YAML policy."
     ctx.categories_yaml_path.write_text(yaml.safe_dump(data))
-    _build_all(enc_mod, ctx, only=["prompt_template", "categories", "fallback"])
-    prompt = (ctx.config_dir / "fallback.txt").read_text()
+    _build_all(enc_mod, ctx, only=["prompt_template", "categories", "classification"])
+    prompt = (ctx.config_dir / "classification_prompt.txt").read_text()
     assert prompt.count(data["classification_guidance"]) == 1
     del data["classification_guidance"]
     ctx.categories_yaml_path.write_text(yaml.safe_dump(data))
-    _build_all(enc_mod, ctx, only=["categories", "fallback"])
-    prompt = (ctx.config_dir / "fallback.txt").read_text()
+    _build_all(enc_mod, ctx, only=["categories", "classification"])
+    prompt = (ctx.config_dir / "classification_prompt.txt").read_text()
     assert "Custom guidance" not in prompt
 
 
@@ -329,7 +359,7 @@ def test_yaml_only_category_update_reaches_prompt_classifier_and_picker(
     }
     ctx.categories_yaml_path.write_text(yaml.safe_dump(data))
     shutil.copy(ROOT / "secret" / "prompt_template.txt", tmp / "secret" / "prompt_template.txt")
-    _build_all(enc_mod, ctx, only=["prompt_template", "categories", "fallback"])
+    _build_all(enc_mod, ctx, only=["prompt_template", "categories", "classification"])
     config = CategoryConfig(str(ctx.config_dir))
     assert config.get_loaded_from() == str(ctx.config_dir / "categories.yaml")
     assert normalize_category("EVENT_NOTICE", config) == ("NEW_CATEGORY", "alias")
@@ -338,9 +368,9 @@ def test_yaml_only_category_update_reaches_prompt_classifier_and_picker(
     manager._categories = config.config
     manager._lookup_table = {}
     manager._bank_prompt_cache = {}
-    manager._fallback_prompt = (ctx.config_dir / "fallback.txt").read_text()
-    assert data["classification_guidance"] in manager._fallback_prompt
-    assert category["description"] in manager._fallback_prompt
+    manager._classification_prompt = (ctx.config_dir / "classification_prompt.txt").read_text()
+    assert data["classification_guidance"] in manager._classification_prompt
+    assert category["description"] in manager._classification_prompt
     monkeypatch.setattr(classify, "get_category_config", lambda: config)
     monkeypatch.setattr("gmail.category_config.get_category_config", lambda: config)
     monkeypatch.setattr(classify, "get_prompt_manager", lambda: manager)
@@ -386,12 +416,12 @@ def test_invalid_classification_guidance_is_rejected(enc_mod, workspace):
 def test_insurance_cancellation_guidance_is_in_compiled_category_prompt(enc_mod, workspace):
     tmp, ctx = workspace
     shutil.copy(ROOT / "secret" / "prompt_template.txt", tmp / "secret" / "prompt_template.txt")
-    _build_all(enc_mod, ctx, only=["prompt_template", "categories", "fallback"])
+    _build_all(enc_mod, ctx, only=["prompt_template", "categories", "classification"])
     policy = yaml.safe_load(ctx.categories_yaml_path.read_text())
     for name in ("FINANCE_BILL", "URGENT_ACTION_REQUIRED", "LIBRARY_ACCOUNT"):
         assert policy["categories"][name]["default_action"] == "KEEP"
         assert name in policy["overrides"]["force_keep"]
-    prompt = (ctx.config_dir / "fallback.txt").read_text()
+    prompt = (ctx.config_dir / "classification_prompt.txt").read_text()
     assert "Insurance policy cancellation letters" in prompt
     assert "takes priority over FINANCE_BILL" in prompt
     assert "A demand for money already owed is NOT a discount" in prompt
@@ -407,7 +437,7 @@ def test_insurance_cancellation_guidance_is_in_compiled_category_prompt(enc_mod,
 def test_compiled_prompt_preserves_every_yaml_description_once(enc_mod, workspace):
     tmp, ctx = workspace
     shutil.copy(ROOT / "secret" / "prompt_template.txt", tmp / "secret" / "prompt_template.txt")
-    _build_all(enc_mod, ctx, only=["prompt_template", "categories", "fallback"])
-    prompt = (ctx.config_dir / "fallback.txt").read_text()
+    _build_all(enc_mod, ctx, only=["prompt_template", "categories", "classification"])
+    prompt = (ctx.config_dir / "classification_prompt.txt").read_text()
     for metadata in yaml.safe_load(ctx.categories_yaml_path.read_text())["categories"].values():
         assert prompt.count(metadata["description"].strip()) == 1

@@ -47,25 +47,7 @@ class MasterOrchestrator:
         self.handlers = self._build_handlers()
         self.processing_history: list = []
 
-        account_count = 0
-
-        if (
-            self.gmail_manager
-            and hasattr(
-                self.gmail_manager,
-                "list_accounts",
-            )
-        ):
-            try:
-                account_count = len(
-                    self.gmail_manager.list_accounts()
-                )
-            except Exception:
-                logger.warning(
-                    "Unable to list Gmail accounts "
-                    "during startup",
-                    exc_info=True,
-                )
+        account_count = len(self.gmail_manager.clients) if self.gmail_manager is not None else 0
 
         logger.info("Master Agent initialised")
         logger.info(
@@ -89,25 +71,10 @@ class MasterOrchestrator:
             )
 
             if self.gmail_manager:
-                account_count = 0
-
-                if hasattr(
-                    self.gmail_manager,
-                    "list_accounts",
-                ):
-                    try:
-                        account_count = len(
-                            self.gmail_manager.clients
-                        )
-                    except (AttributeError, TypeError):
-                        logger.debug(
-                            "Gmail account count is unavailable"
-                        )
-
                 logger.info(
                     "GmailAccountManager initialised "
-                    "(%d active accounts)",
-                    account_count,
+                    "(%d configured accounts)",
+                    len(self.gmail_manager.clients),
                 )
             else:
                 logger.warning(

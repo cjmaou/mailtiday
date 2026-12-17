@@ -393,6 +393,56 @@ def test_windows_single_instance_lock(monkeypatch, tmp_path):
             agent._lock_file_handle.close()
 
 
+@pytest.mark.parametrize("status,message", [
+    ("success", ""),
+    ("trial_unavailable", "No signed license found."),
+    ("trial_daily_limit_reached", "Free limit reached: 50 emails per day."),
+    ("invalid_result", ""),
+])
+def test_startup_scan_only_reports_success_for_a_successful_scan(monkeypatch, tmp_path, status, message):
+    import main as agent
+    import master_orchestrator
+    from utils import env_loader, profile_lifecycle, runtime_paths, secrets_vault
+    from gmail import settings as gmail_settings
+
+    print("TEST: Startup receives a successful or license/quota-blocked scan result.")
+    print("EXPECTED: Only success gets a success message; blocked scans expose their reason.")
+    manager = Mock()
+    manager.process_all.return_value = (
+        None if status == "invalid_result" else {"status": status, "message": message, "scanned": 0}
+    )
+    monkeypatch.setattr(master_orchestrator, "MasterOrchestrator",
+                        Mock(return_value=SimpleNamespace(gmail_manager=manager)))
+    monkeypatch.setattr(agent, "_master_orchestrator", None)
+    monkeypatch.setattr(env_loader, "load_project_env", Mock())
+    monkeypatch.setattr(runtime_paths, "resolve_data_dir", lambda: tmp_path)
+    monkeypatch.setattr(profile_lifecycle, "ensure_profile_access", Mock())
+    monkeypatch.setattr(gmail_settings, "get_settings", lambda: SimpleNamespace())
+    monkeypatch.setattr(agent, "_configure_logging", Mock())
+    monkeypatch.setattr(agent, "_acquire_single_instance_lock", Mock())
+    monkeypatch.setattr(licensing, "get_license", lambda: License(True, "pro", ""))
+    monkeypatch.setattr(secrets_vault, "get_secret", Mock(return_value=None))
+    monkeypatch.setattr(agent.signal, "signal", Mock())
+    monkeypatch.setattr(agent.time, "sleep", Mock(side_effect=KeyboardInterrupt))
+    log = agent.logging.getLogger("main")
+    info, warning, error = Mock(), Mock(), Mock()
+    monkeypatch.setattr(log, "info", info)
+    monkeypatch.setattr(log, "warning", warning)
+    monkeypatch.setattr(log, "error", error)
+
+    agent.main()
+
+    success_messages = [call for call in info.call_args_list if "completed successfully" in call.args[0]]
+    assert bool(success_messages) == (status == "success")
+    if status == "invalid_result":
+        error.assert_called_once()
+    elif status != "success":
+        assert any(status in str(call.args) and message in str(call.args)
+                   for call in warning.call_args_list)
+    manager.start_polling.assert_called_once()
+    print("RESULT: Startup reporting matches the scan outcome; polling can retry.")
+
+
 def test_build_command_only_includes_allowlisted_resources(tmp_path):
     from scripts.build_release import build_command, RESOURCE_NAMES, DOCUMENT_NAMES, SETUP_NAMES
 
@@ -448,7 +498,7 @@ def test_release_audit_allows_only_authenticated_plaintext_resources(tmp_path, s
     resource_bundle.install_resource_bundle(bundle, distribution / "config", require_complete=True)
     (distribution / "mailtiday").write_bytes(b"binary")
     audit_distribution(distribution)
-    (distribution / "config" / "fallback.txt").write_text("tampered")
+    (distribution / "config" / "classification_prompt.txt").write_text("tampered")
     with pytest.raises(ValueError, match="checksum mismatch"):
         audit_distribution(distribution)
 

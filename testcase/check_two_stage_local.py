@@ -38,7 +38,7 @@ def validate_deployed_sources(deployed: dict[str, str], expected: dict[str, str]
     if stale:
         raise RuntimeError(
             f"Stale deployed files: {', '.join(stale)}. Rebuild prompt_template, categories, "
-            "fallback, bank_templates and lookup with scripts/build_prompts.py, "
+            "classification, bank_templates and lookup with scripts/build_prompts.py, "
             "then restart the agent."
         )
 
@@ -74,12 +74,12 @@ def main() -> None:
             Path(name).stem: json.loads(text) for name, text in source_resources.items()
             if Path(name).stem.isdecimal()
         }
-        manager._fallback_prompt = source_resources["fallback.txt"]
-    fallback = manager.get_fallback_prompt()
-    if not fallback:
-        raise RuntimeError("No fallback prompt was loaded")
+        manager._classification_prompt = source_resources["classification_prompt.txt"]
+    classification_prompt = manager.get_classification_prompt()
+    if not classification_prompt:
+        raise RuntimeError("No classification prompt was loaded")
     print(f"Prompt mode: {'DEPLOYED PLAINTEXT FILES' if args.deployed else 'AUTHORING SOURCES'}; "
-          f"loaded fallback SHA256: {hashlib.sha256(fallback.encode()).hexdigest()}", flush=True)
+          f"loaded classification prompt SHA256: {hashlib.sha256(classification_prompt.encode()).hexdigest()}", flush=True)
     client = LocalLLamaClient(Settings())
     if not client.is_available():
         raise RuntimeError("The configured llama.cpp model could not be loaded")

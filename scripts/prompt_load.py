@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Load a development fallback prompt; signed deployments must use signed bundles."""
+"""Load a development classification prompt; signed deployments must use signed bundles."""
 from __future__ import annotations
 
 import argparse
@@ -44,7 +44,7 @@ def main() -> None:
     restored = PromptSecure(str(args.config_dir)).get_prompt()
     if restored != data["system_prompt"]:
         raise RuntimeError("Prompt read-back verification failed")
-    print(f"RESULT: Saved and verified plaintext prompt at {args.config_dir / 'fallback.txt'}")
+    print(f"RESULT: Saved and verified plaintext prompt at {args.config_dir / 'classification_prompt.txt'}")
 
 
 if __name__ == "__main__":

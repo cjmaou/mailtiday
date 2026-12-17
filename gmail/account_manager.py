@@ -177,6 +177,8 @@ class GmailAccountManager:
         if not lic.processing_allowed:
             combined_summary["status"] = "trial_unavailable"
             combined_summary["message"] = lic.reason
+            logger.warning("Gmail scan blocked (%s): %s",
+                           combined_summary["status"], combined_summary["message"])
             return combined_summary
         if lic.daily_email_limit is not None:
             try:
@@ -191,6 +193,8 @@ class GmailAccountManager:
                 combined_summary["message"] = (
                     f"{lic.display_name} limit reached: {lic.trial_daily_limit} emails per day."
                 )
+                logger.warning("Gmail scan blocked (%s): %s",
+                               combined_summary["status"], combined_summary["message"])
                 return combined_summary
 
         for email, client in self.clients.items():
@@ -204,6 +208,8 @@ class GmailAccountManager:
             if not lic.processing_allowed:
                 combined_summary["status"] = "trial_unavailable"
                 combined_summary["message"] = lic.reason
+                logger.warning("Gmail scan blocked (%s): %s",
+                               combined_summary["status"], combined_summary["message"])
                 return combined_summary
             try:
                 trial_remaining = (
@@ -219,6 +225,9 @@ class GmailAccountManager:
                     combined_summary["message"] = (
                         f"{lic.display_name} limit reached: {lic.trial_daily_limit} emails per day."
                     )
+                    logger.warning("Gmail scan quota reached (%s): %s; scanned: %d",
+                                   combined_summary["status"], combined_summary["message"],
+                                   combined_summary["scanned"])
                     break
                 account_limit = min(max_emails, trial_remaining)
             else:

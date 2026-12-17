@@ -84,10 +84,29 @@ for the local LLM and packaging dependencies. Copy `.env.example` to
 `.env` when configuration overrides are needed; never include private
 configuration or vault data in release archives.
 
+Source mailbox processing also requires a valid signed entitlement. Obtain the
+reusable `free.lic` from the existing Free issuer and place it in this repository's
+root, then verify it as shown below. An existing valid Pro or signed trial license
+is also accepted. A source checkout does not issue Free automatically; without a
+valid entitlement, scans stop before mailbox fetching or AI inference. Do not
+create new signing keys or copy issuer private keys into the app.
+`mailtiday-infra` provisions the key. In the `mailtiday-free` checkout on the
+trusted issuer machine, create the reusable entitlement once (replace the
+example with a non-personal issuer address):
+
+```sh
+.venv/bin/python scripts/license_tool.py issue-free --email free@example.invalid --out free.lic
+```
+
+Transfer only the signed output to this app checkout. The command refuses
+overwrites; reuse an existing static Free license instead of reissuing it for
+each build.
+
 ```sh
 python3.12 -m venv .venv
 .venv/bin/python -m pip install -r requirements-release.txt
 cp .env.example .env
+.venv/bin/python scripts/license_tool.py verify free.lic
 .venv/bin/python scripts/build_prompts.py --config secret/categories.yaml
 .venv/bin/python -m utils.secrets_vault setup
 .venv/bin/python main.py
@@ -260,6 +279,21 @@ Run focused memory and rule checks with scenario/result output:
 
 ## Local AI Diagnostics and Guardrails
 
+The general classification prompt is `config/classification_prompt.txt`,
+generated from `secret/categories.yaml` and the base prompt template. It is
+the normal category prompt, not an error fallback. Bank-specific templates
+remain separate receipt-extraction resources. Rebuild source resources with:
+
+```sh
+.venv/bin/python scripts/build_prompts.py --config secret/categories.yaml
+```
+
+For a partial build, use `--only classification` for this output. Runtime
+loaders, inspection tools and signed bundles use the new filename exclusively.
+Previously signed bundles using the old name must be rebuilt and re-signed;
+do not rename files or edit manifests inside a signed deployment. An already
+running agent keeps its in-memory prompt until its next normal restart.
+
 Source developers may set `GMAIL_AI_DEBUG_TRACE=1` to print correlated AI system
 prompts, actual submitted inputs, raw output, guarded output and MCP tool
 invocation/consumption events to local stderr. This is off by default, is not
@@ -268,6 +302,17 @@ Credential-shaped fields are redacted; never enable it on sensitive mail.
 Compiled releases ignore the flag and suppress Python DEBUG-level logging,
 including MCP children, using a compile-controlled gate rather than environment
 detection. Operational messages, warnings, errors and MCP protocol traffic remain.
+
+For a source run, prefix your normal launch command with
+`GMAIL_AI_DEBUG_TRACE=1` (for example,
+`GMAIL_AI_DEBUG_TRACE=1 .venv/bin/python main.py`). `LOG_LEVEL=DEBUG` alone
+does not enable these traces. Look at terminal stderr, not just the log file.
+Startup reports whether source tracing is enabled. Requests appear only if a
+scan reaches the LLM: a license/quota block, no unread mail, or a cache/rule
+decision produces no AI request. Scanning uses unread (`UNSEEN`) INBOX messages,
+not every message visible in Gmail. A blocked scan reports its reason rather
+than a successful zero-message scan. The configured-account count is not proof
+that a connection or authentication has succeeded.
 
 Both llama.cpp and the source-only Ollama backend buffer responses before
 checking distinctive internal-prompt anchors and recognizable encoded copies.
@@ -318,7 +363,7 @@ before changing issuance or verification.
 
 The eleven resources in `config/` are generated from `secret/categories.yaml`
 and `secret/prompt_template.txt`: seven numeric JSON bank profiles, category
-YAML, sender-lookup JSON, and fallback/template text. Use
+YAML, sender-lookup JSON, and classification-prompt/template text. Use
 `scripts/build_prompts.py` to rebuild them; no key or vault access is required.
 Learned templates remain in the shared SQLite database, not these packaged files.
 

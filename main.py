@@ -9,7 +9,7 @@ import threading
 import time
 import asyncio  
 from utils.privacy import install_privacy_filter, mask_email
-from utils.runtime_mode import enforce_release_logging
+from utils.runtime_mode import enforce_release_logging, is_compiled_release, source_trace_enabled
 logger = logging.getLogger(__name__)
 
 
@@ -149,6 +149,11 @@ def main():
     _acquire_single_instance_lock(settings)
     logger = logging.getLogger("main")
     logger.info("Starting MailTiday - local AI email assistant...")
+    if not is_compiled_release():
+        if source_trace_enabled():
+            logger.warning("Source AI tracing is enabled on stderr; prompts and email inputs may contain private data.")
+        else:
+            logger.info("Source AI tracing is off; set GMAIL_AI_DEBUG_TRACE=1 before launch to print AI requests locally.")
 
     from utils.license import get_license
     lic = get_license()
@@ -208,15 +213,22 @@ def main():
     try:
         result = gmail_manager.process_all(50)
         if isinstance(result, dict):
-            logger.info(
-                f"✅ Initial processing cycle completed successfully.\n"
-                f"   Scanned: {result.get('scanned', 0)} | "
-                f"Receipts Saved: {result.get('receipts_saved', 0)} | "
-                f"Expenses Total: ${result.get('expenses_total', 0.0):.2f}"
-            )
+            if result.get("status") == "success":
+                logger.info(
+                    f"✅ Initial processing cycle completed successfully.\n"
+                    f"   Scanned: {result.get('scanned', 0)} | "
+                    f"Receipts Saved: {result.get('receipts_saved', 0)} | "
+                    f"Expenses Total: ${result.get('expenses_total', 0.0):.2f}"
+                )
+            else:
+                logger.warning(
+                    "Initial mailbox scan did not complete (%s): %s | Scanned: %s",
+                    result.get("status"), result.get("message") or "See account errors above.",
+                    result.get("scanned", 0),
+                )
             logger.debug(f"Initial processing cycle completed: {result}")
         else:
-            logger.info(f"✅ Initial processing cycle completed: {result}")
+            logger.error("Initial mailbox scan returned an invalid result; no successful scan was confirmed.")
 
     except Exception as e:
         logger.error(f"Startup execution thread fault: {e}")

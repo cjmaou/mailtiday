@@ -11,11 +11,11 @@ logger = logging.getLogger(__name__)
 
 
 class PromptSecure:
-    """Compatibility facade for the plaintext fallback prompt, not encryption."""
+    """Compatibility facade for the plaintext classification prompt, not encryption."""
 
     def __init__(self, config_dir: str = "config"):
         self.config_dir = Path(config_dir)
-        self.cache_file = self.config_dir / "fallback.txt"
+        self.cache_file = self.config_dir / "classification_prompt.txt"
         self._cache: dict = {}
         self._load_cache()
 

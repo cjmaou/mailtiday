@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 from types import SimpleNamespace
+from unittest.mock import Mock
 
 import pytest
 
@@ -33,6 +34,27 @@ class FakeGmail:
 
 
 GMAIL_OK = {"status": "success", "scanned": 3, "accounts": {"a@x": {"marked_read": 2}}}
+
+
+def test_startup_counts_configured_clients_without_a_list_accounts_method(monkeypatch):
+    print("TEST: A Gmail manager has one configured client and no list_accounts method.")
+    print("EXPECTED: Both startup summaries report one configured account, not zero active accounts.")
+    manager = SimpleNamespace(clients={"test@example.test": Mock()})
+    monkeypatch.setattr(mo, "GmailAccountManager", Mock(return_value=manager))
+    monkeypatch.setattr(mo, "LLMClient", Mock())
+    monkeypatch.setattr(mo, "CreditCardAgent", None)
+    monkeypatch.setattr(mo, "AgentScheduler", Mock())
+    monkeypatch.setattr(MasterOrchestrator, "_setup_scheduled_tasks", Mock())
+    log = Mock()
+    monkeypatch.setattr(mo, "logger", log)
+
+    orchestrator = MasterOrchestrator(SimpleNamespace())
+
+    assert orchestrator.gmail_manager is manager
+    messages = [call.args[0] % call.args[1:] for call in log.info.call_args_list]
+    assert any("(1 configured accounts)" in message for message in messages)
+    assert "gmail_manager: True (1 accounts)" in messages
+    print("RESULT: Startup counts match the configured clients without implying a connection.")
 
 
 @pytest.mark.parametrize("command,action", [

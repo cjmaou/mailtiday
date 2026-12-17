@@ -112,7 +112,7 @@ def make_manager(template):
     pm = PromptManager.__new__(PromptManager)
     pm._lookup_table = {"td.com": "100"}
     pm._bank_prompt_cache = {"100": template}
-    pm._build_fallback_prompt = lambda sender, subject, body: ("fallback-system", "fallback-user")
+    pm._build_classification_prompt = lambda sender, subject, body: ("fallback-system", "fallback-user")
     return pm
 
 
@@ -127,7 +127,7 @@ def test_template_skipped_for_other_categories(category):
     tpl = {**TEMPLATE, "categories": ["FINANCE_TRANSACTION"]}
     assert not PromptManager.template_applies(tpl, category)
     pm = make_manager(tpl)
-    assert pm.compose_prompt("alerts@td.com", "body", "s", category=category)["source"] == "fallback"
+    assert pm.compose_prompt("alerts@td.com", "body", "s", category=category)["source"] == "classification"
     assert pm.compose_prompt("alerts@td.com", "body", "s", category="FINANCE_EXPENSE")["source"] == "bank"
 
 
@@ -137,7 +137,7 @@ def test_missing_categories_defaults_to_yaml_receipt_categories():
     assert not PromptManager.template_applies({**TEMPLATE, "categories": []}, "SHIPPING_UPDATE")
     pm = make_manager(TEMPLATE)
     assert pm.compose_prompt("alerts@td.com", "b", category="FINANCE_EXPENSE")["source"] == "bank"
-    assert pm.compose_prompt("alerts@td.com", "b", category="SHIPPING_UPDATE")["source"] == "fallback"
+    assert pm.compose_prompt("alerts@td.com", "b", category="SHIPPING_UPDATE")["source"] == "classification"
 
 
 def test_categories_list_can_be_extended():
@@ -147,7 +147,7 @@ def test_categories_list_can_be_extended():
 
 
 def test_unclassified_first_pass_never_uses_extraction_template():
-    assert make_manager(TEMPLATE).compose_prompt("alerts@td.com", "b")["source"] == "fallback"
+    assert make_manager(TEMPLATE).compose_prompt("alerts@td.com", "b")["source"] == "classification"
 
 
 def test_template_for_sender():
@@ -158,7 +158,7 @@ def test_template_for_sender():
 
 def test_disabled_template_uses_generic_extraction():
     pm = make_manager({**TEMPLATE, "enabled": False})
-    assert pm.compose_prompt("notice@td.com", "body", category="FINANCE_EXPENSE")["source"] == "fallback"
+    assert pm.compose_prompt("notice@td.com", "body", category="FINANCE_EXPENSE")["source"] == "classification"
 
 
 def test_bank_prompt_has_no_invented_receipt_examples():

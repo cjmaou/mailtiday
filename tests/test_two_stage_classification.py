@@ -19,7 +19,7 @@ def environment(tmp_path, monkeypatch):
     manager = PromptManager.__new__(PromptManager)
     manager.config_dir = tmp_path
     manager._categories = config.config
-    manager._fallback_prompt = (
+    manager._classification_prompt = (
         'Classify the current email. Return {"category": "", "confidence": 0.0, "reason": ""}.'
     )
     manager._lookup_table = {"alerts.rbc.com": "rbc"}

@@ -38,6 +38,21 @@ def public(key):
     return key.public_key().public_bytes(serialization.Encoding.Raw, serialization.PublicFormat.Raw).hex()
 
 
+@pytest.mark.parametrize("empty", [False, True])
+def test_missing_or_empty_static_free_identifies_the_free_file(tmp_path, empty):
+    print("TEST: The default static Free license is missing or empty.")
+    print("EXPECTED: The error identifies free.lic, not a missing or empty Pro license.")
+    path = tmp_path / "free.lic"
+    if empty:
+        path.write_text("", encoding="utf-8")
+    with pytest.raises(licensing.LicenseError) as error:
+        licensing.load_free_license(path)
+    assert str(path) in str(error.value)
+    assert ("free.lic is empty" if empty else "no free.lic found") in str(error.value)
+    assert "pro.lic" not in str(error.value)
+    print("RESULT: The rejected Free input is named correctly; verification is not bypassed.")
+
+
 def test_license_keys_are_restricted_to_their_editions(monkeypatch):
     pro_key, old_pro_key, free_key, unknown_key = [Ed25519PrivateKey.generate() for _ in range(4)]
     monkeypatch.setattr(licensing, "_public_key_hex", lambda: public(pro_key))
@@ -149,8 +164,8 @@ def test_free_bundle_and_compiled_loaders_need_no_vault_or_license_key(issuance,
     assert categories.get_categories() == canonical.get_categories()
     manager = PromptManager(str(target))
     cache = PromptSecure(str(target))
-    assert manager.get_fallback_prompt() == cache.get_prompt()
-    assert not manager.set_fallback_prompt("unsigned change")
+    assert manager.get_classification_prompt() == cache.get_prompt()
+    assert not manager.set_classification_prompt("unsigned change")
     assert not manager.add_template("100", {"name": "unsigned change"})
     assert not manager.delete_template("100")
     with pytest.raises(RuntimeError, match="read-only"):
@@ -166,7 +181,7 @@ def test_pro_builder_signs_reusable_plaintext_without_customer_license(issuance,
     builder.main(["--edition", "pro", "--source-dir", str(source),
                   "--output", str(bundle), "--version", "1"])
     with ZipFile(bundle) as archive:
-        assert archive.read("fallback.txt") == b"contents of fallback.txt"
+        assert archive.read("classification_prompt.txt") == b"contents of classification_prompt.txt"
     bundles.install_resource_bundle(bundle, tmp_path / "config", require_complete=True)
     bundles.validate_resource_directory(tmp_path / "config")
 

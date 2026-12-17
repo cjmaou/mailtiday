@@ -65,7 +65,7 @@ def isolated_cache_dir(monkeypatch):
     from gmail.category_config import CategoryConfig
     config = CategoryConfig(config_dir=str(Path(tmp) / "config"))
     prompt_manager = SimpleNamespace(
-        compose_prompt=lambda **kw: {"source": "fallback", "system": "s", "user": "u"},
+        compose_prompt=lambda **kw: {"source": "classification", "system": "s", "user": "u"},
         get_default_action=config.get_default_action,
         get_requires_action=config.get_requires_action,
         get_stats=lambda: {"lookup_size": 0, "template_cache_size": 0},

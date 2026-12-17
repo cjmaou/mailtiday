@@ -22,7 +22,7 @@ def main() -> None:
     data = manager.get_stats() if args.summary else {
         "categories": manager.get_categories(),
         "templates": manager.get_all_templates(),
-        "fallback": manager.get_fallback_prompt(),
+        "classification": manager.get_classification_prompt(),
     }
     print(json.dumps(data, indent=2))
 

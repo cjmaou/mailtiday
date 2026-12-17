@@ -5,7 +5,7 @@ Small file helpers for prompts.
 
 There is intentionally NO built-in prompt text here. The single source of truth for the LLM
 prompt is config/prompt_template.txt, whose {{CATEGORIES}} section is compiled from
-secret/categories.yaml by scripts/build_prompts.py into config/fallback.txt.
+secret/categories.yaml by scripts/build_prompts.py into config/classification_prompt.txt.
 """
 
 import json

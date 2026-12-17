@@ -45,14 +45,14 @@ def build_source_resources() -> dict[str, str]:
         return resources
 
 
-def build_source_fallback() -> str:
-    """Return the raw compiled fallback, before runtime policy is appended."""
-    return build_source_resources()["fallback.txt"]
+def build_source_classification_prompt() -> str:
+    """Return the raw compiled classification prompt, before runtime policy is appended."""
+    return build_source_resources()["classification_prompt.txt"]
 
 
 def main() -> None:
     manager = PromptManager.__new__(PromptManager)
-    manager._fallback_prompt = build_source_fallback()
+    manager._classification_prompt = build_source_classification_prompt()
     manager._lookup_table = {}
     with patch("gmail.classify.get_prompt_manager", return_value=manager):
         for name, category in (

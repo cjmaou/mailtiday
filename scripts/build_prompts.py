@@ -60,7 +60,7 @@ def build_categories(config_dir: Path, categories_yaml_path: Path) -> bool:
         return False
 
 
-def build_fallback(config_dir: Path, categories_yaml_path: Path) -> bool:
+def build_classification_prompt(config_dir: Path, categories_yaml_path: Path) -> bool:
     try:
         policy = yaml.safe_load(categories_yaml_path.read_text(encoding="utf-8"))
         categories = policy["categories"]
@@ -80,12 +80,12 @@ def build_fallback(config_dir: Path, categories_yaml_path: Path) -> bool:
         template = (config_dir / PROMPT_TEMPLATE_NAME).read_text(encoding="utf-8")
         if "{{CATEGORIES}}" not in template:
             raise ValueError("prompt_template.txt must contain {{CATEGORIES}}")
-        (config_dir / "fallback.txt").write_text(
+        (config_dir / "classification_prompt.txt").write_text(
             template.replace("{{CATEGORIES}}", block.strip()), encoding="utf-8",
         )
         return True
     except (OSError, KeyError, TypeError, ValueError, yaml.YAMLError) as exc:
-        print(f"ERROR: Cannot compile fallback prompt: {exc}")
+        print(f"ERROR: Cannot compile classification prompt: {exc}")
         return False
 
 
@@ -189,8 +189,8 @@ TARGETS = [
                      "canonical prompt template", validate_extraction_guidance),
     Target("categories", ["categories.yaml"], "validated category policy",
            lambda ctx: build_categories(ctx.config_dir, ctx.categories_yaml_path)),
-    Target("fallback", ["fallback.txt"], "template and compiled category descriptions",
-           lambda ctx: build_fallback(ctx.config_dir, ctx.categories_yaml_path)),
+    Target("classification", ["classification_prompt.txt"], "template and compiled category descriptions",
+           lambda ctx: build_classification_prompt(ctx.config_dir, ctx.categories_yaml_path)),
     Target("bank_templates", [f"{tid}.json" for tid in BANK_TEMPLATE_IDS], "bank extraction profiles",
            lambda ctx: create_default_templates(ctx.config_dir, ctx.categories_yaml_path)),
     Target("lookup", ["lookup.json"], "sender domain routing", _build_lookup),

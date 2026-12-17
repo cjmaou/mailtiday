@@ -62,7 +62,9 @@ require separate builds and testing.
    verification public key.
 2. Verify the category and prompt changes with representative classification
    tests, then run `scripts/build_prompts.py --config secret/categories.yaml`.
-   Category-only changes may select `--only categories --only fallback`.
+   Category-only changes may select `--only categories --only classification`.
+   The generated category prompt is `classification_prompt.txt`; rebuild and
+   re-sign older bundles that used the previous prompt filename.
 3. Confirm all 11 plaintext resources in `config/` exist. No prompt key, vault,
    license token or decryption step is required to build them.
 4. Arrange secure access to the existing release signing key on each trusted
@@ -199,7 +201,7 @@ There are five named application/data files at the root, plus platform-dependent
 Nuitka/runtime/dependency files. Application Python modules (including the retained
 MCP transport) are compiled, not shipped as `.py` files. Each separately delivered
 bundle contains 11 plaintext resources (7 bank profiles plus categories,
-fallback, lookup and prompt template) and one signed manifest. Archives also have
+classification prompt, lookup and prompt template) and one signed manifest. Archives also have
 a separate SHA-256 sidecar.
 
 Do not publish a guessed total: each native build prints `file_count`,
