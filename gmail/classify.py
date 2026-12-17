@@ -31,6 +31,7 @@ from learning.graph_integration import check_user_rules
 from .safety import coerce_confidence, enforce_read_policy, evaluate_read, government_sender_reason
 from .promo_guard import promo_reason
 from .category_normalizer import normalize_category
+from utils.prompt_guard import escape_model_tokens
 
 logger = logging.getLogger(__name__)
 
@@ -115,7 +116,9 @@ def _build_classification_prompt(sender: str, subject: str, body: str, category:
             if source == "bank" else ""
         ) + RECEIPT_EXTRACTION_POLICY
         user_prompt = "Extract receipt fields from the current email only."
-    context_data = f"{user_prompt}\n\nFrom: {sender}\nSubject: {subject}\nBody: {body[:1500]}"
+    context_data = escape_model_tokens(
+        f"{user_prompt}\n\nFrom: {sender}\nSubject: {subject}\nBody: {body[:1500]}"
+    )
     
     return (
         f"<|im_start|>system\n{system_prompt}\nYou must respond with a single, valid JSON object and nothing else.<|im_end|>\n"
@@ -373,7 +376,7 @@ def create_classify_node(llm_client):
                     elif response.strip().startswith("```"):
                         response = response.split("```")[1].split("```")[0].strip()
                 
-                logger.info(f"llm response: {response}")
+                logger.debug("Classification response received (%d characters).", len(str(response)))
                 
                 if isinstance(response, dict):
                     data = response

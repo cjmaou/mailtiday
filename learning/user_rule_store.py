@@ -5,7 +5,7 @@ User-assisted self-learning: explicit rules taught by the user (Telegram /review
 corrections or the Learning UI), as opposed to patterns/senders auto-learned from
 LLM output (cache_pattern.py / cache_sender.py).
 
-Stored in:  ~/.gmail_agent/cache/user_rules.json
+Stored through MemoryStore in ~/.gmail_agent/learning/memory.db.
 
 How a rule matches (sender + subject + body keywords)
 -----------------------------------------------------
@@ -22,37 +22,25 @@ dates and months are dropped) and a handful of distinctive BODY keywords.
 
 Most specific / highest-scoring rule wins; on a tie the MOST RECENT correction wins.
 
-Robustness: rules are reloaded automatically when the file changes (other process /
-another Telegram session), writes are atomic and merged, and usage statistics are
-flushed lazily instead of rewriting the file on every match.
+Rules and usage counters are updated in serialized SQLite transactions so other
+processes and Telegram sessions see committed corrections without restarting.
 """
 
-import atexit
 import hashlib
-import json
 import logging
-import os
 import re
 import threading
 import time
+from contextlib import contextmanager
 from collections import Counter
-from datetime import datetime
-from pathlib import Path
-from typing import Any, Dict, Iterable, List, NamedTuple, Optional, Set
+from datetime import datetime, timezone
+from typing import Any, Dict, Iterable, Iterator, List, NamedTuple, Optional, Set
+
+from learning.memory_store import MemoryStore
 
 logger = logging.getLogger(__name__)
 
 PROMOTE_AFTER = 3          # consistent distinct corrections before a sender-wide rule is created
-_FLUSH_INTERVAL = 30.0     # seconds between lazy usage-stat flushes
-
-
-def get_cache_dir() -> Path:
-    """Same cache dir used by cache_pattern.py / cache_sender.py."""
-    cache_dir = Path.home() / ".gmail_agent" / "cache"
-    cache_dir.mkdir(parents=True, exist_ok=True)
-    return cache_dir
-
-
 class RuleMatch(NamedTuple):
     rule_id: str
     category: str
@@ -200,89 +188,38 @@ class _Ctx(NamedTuple):
 class UserRuleStore:
     """Stores and matches user-taught rules: "emails like this one are <category>, do <action>"."""
 
-    def __init__(self):
+    def __init__(self, *, account_id: str = "profile"):
         self._lock = threading.RLock()
-        self.cache_file = get_cache_dir() / "user_rules.json"
+        self._memory = MemoryStore(account_id=account_id)
+        self.cache_file = self._memory.path
         self.rules: List[Dict[str, Any]] = []
         self._stats = {"hits": 0, "misses": 0, "rules_created": 0}
-        self._deleted_ids: Set[str] = set()
-        self._loaded_mtime = 0.0
-        self._dirty = False
-        self._last_flush = time.time()
+        self._feedback: Dict[str, Dict[str, Any]] = {}
         self._load()
 
     # ------------------------------------------------------------------ persistence
 
     def _load(self):
         with self._lock:
-            if not self.cache_file.exists():
-                logger.info("No user rule store found, starting fresh")
-                self.rules, self._loaded_mtime = [], 0.0
-                return
-            try:
-                with open(self.cache_file, "r", encoding="utf-8") as f:
-                    data = json.load(f)
-                self.rules = data.get("rules", [])
-                self._stats = data.get("stats", self._stats)
-                self._loaded_mtime = self.cache_file.stat().st_mtime
-                logger.info(f"📚 Loaded {len(self.rules)} user rule(s) from {self.cache_file}")
-            except Exception as e:
-                logger.warning(f"Failed to load user rule store: {e}")
-                self.rules = []
+            self.rules = list(self._memory.read("rules").values())
 
     def _maybe_reload(self):
-        """Pick up rules written by another process / session since we last looked."""
-        try:
-            mtime = self.cache_file.stat().st_mtime
-        except FileNotFoundError:
-            return
-        if mtime != self._loaded_mtime:
-            logger.info("🔄 user_rules.json changed on disk - reloading")
-            self._load()
-
-    def _save(self):
-        with self._lock:
-            try:
-                # Merge rules another process may have added since we loaded (never resurrect deletions)
-                if self.cache_file.exists():
-                    try:
-                        with open(self.cache_file, "r", encoding="utf-8") as f:
-                            disk_rules = json.load(f).get("rules", [])
-                    except Exception:
-                        disk_rules = []
-                    mem_ids = {r.get("rule_id") for r in self.rules}
-                    for r in disk_rules:
-                        rid = r.get("rule_id")
-                        if rid and rid not in mem_ids and rid not in self._deleted_ids:
-                            self.rules.append(r)
-
-                data = {
-                    "version": "2.0",
-                    "updated": datetime.now().isoformat(),
-                    "rules": self.rules,
-                    "stats": self._stats,
-                }
-                tmp = self.cache_file.with_suffix(".json.tmp")
-                with open(tmp, "w", encoding="utf-8") as f:
-                    json.dump(data, f, indent=2, ensure_ascii=False)
-                os.replace(tmp, self.cache_file)  # atomic: a crash can't leave a half-written file
-                self._loaded_mtime = self.cache_file.stat().st_mtime
-                self._dirty = False
-            except Exception as e:
-                logger.warning(f"Failed to save user rule store: {e}")
+        self._load()
 
     def flush(self):
-        """Persist lazily-updated usage stats (no-op if nothing changed or the file changed under us)."""
-        with self._lock:
-            if not self._dirty:
-                return
-            try:
-                if self.cache_file.stat().st_mtime != self._loaded_mtime:
-                    self._dirty = False   # someone else wrote; their rules matter more than our counters
-                    return
-            except FileNotFoundError:
-                pass
-            self._save()
+        """Compatibility hook: writes now commit before each operation returns."""
+
+    @contextmanager
+    def _edit(self) -> Iterator[None]:
+        with self._lock, self._memory.edit("rules", "rule_stats", "feedback") as groups:
+            self.rules = list(groups["rules"].values())
+            self._stats = groups["rule_stats"].get(
+                "counts", {"hits": 0, "misses": 0, "rules_created": 0},
+            )
+            self._feedback = groups["feedback"]
+            yield
+            groups["rules"] = {rule["rule_id"]: rule for rule in self.rules}
+            groups["rule_stats"]["counts"] = self._stats
 
     # ------------------------------------------------------------------ writing rules
 
@@ -319,8 +256,7 @@ class UserRuleStore:
         Register a rule, or strengthen/replace an equivalent one (same sender + same/similar subject).
         match_scope: "exact_sender" | "sender_domain"
         """
-        with self._lock:
-            self._maybe_reload()
+        with self._edit():
             sender_pattern = _normalise_sender(sender_pattern)
             alias = _normalise_sender(sender_alias) if sender_alias else None
             if alias == sender_pattern:
@@ -330,6 +266,12 @@ class UserRuleStore:
             now = datetime.now().isoformat()
 
             existing = self._find_existing(sender_pattern, match_scope, subject_pattern, tokens)
+            feedback_key = source_email_hash
+            prior = self._feedback.get(feedback_key) if feedback_key else None
+            if (prior and existing is not None
+                    and prior["category"] == category and prior["action"] == action
+                    and existing["category"] == category and existing["action"] == action):
+                return existing["rule_id"]
             if existing is not None:
                 rule = existing
                 rule["category"], rule["action"] = category, action
@@ -340,7 +282,7 @@ class UserRuleStore:
                 rule["subject_pattern"] = rule.get("subject_pattern") or subject_pattern
                 if alias:
                     rule["sender_alias"] = alias
-                rule["confirmations"] = rule.get("confirmations", 0) + 1
+                rule["confirmations"] = rule.get("confirmations", 0) + (0 if prior else 1)
                 rule["last_updated"] = now
                 rule_id = rule["rule_id"]
                 logger.info(f"📚 Updated existing user rule: {rule_id}")
@@ -366,13 +308,18 @@ class UserRuleStore:
                     "last_updated": now,
                     "confirmations": 1,
                     "uses": 0,
+                    "source": "user",
                 })
                 self._stats["rules_created"] = self._stats.get("rules_created", 0) + 1
                 logger.info(f"📚 New user rule learned: {sender_pattern} → {category}/{action} ({rule_id})")
 
             self._demote_conflicting_promotions(sender_pattern, category)
             self._maybe_promote(sender_pattern)
-            self._save()
+            if feedback_key:
+                self._feedback[feedback_key] = {
+                    "rule_id": rule_id, "category": category, "action": action,
+                    "updated_utc": datetime.now(timezone.utc).isoformat(),
+                }
             return rule_id
 
     def _find_existing(self, sender: str, scope: str, subject_pattern: Optional[str], tokens: List[str]):
@@ -421,21 +368,17 @@ class UserRuleStore:
         for r in self.rules:
             if (r.get("auto_promoted") and r.get("sender_pattern") == sender
                     and str(r.get("category", "")).upper() != str(category).upper()):
-                self._deleted_ids.add(r.get("rule_id", ""))
                 logger.info(f"↩️ Demoted sender-wide rule {r.get('rule_id')} after a conflicting correction")
             else:
                 keep.append(r)
         self.rules = keep
 
     def delete_rule(self, rule_id: str) -> bool:
-        with self._lock:
-            self._maybe_reload()
+        with self._edit():
             before = len(self.rules)
             self.rules = [r for r in self.rules if r.get("rule_id") != rule_id]
             changed = len(self.rules) != before
             if changed:
-                self._deleted_ids.add(rule_id)
-                self._save()
                 logger.info(f"🗑️ Deleted user rule: {rule_id}")
             return changed
 
@@ -450,8 +393,7 @@ class UserRuleStore:
         raw_sender  - the raw From header, when available (gives the real address/domain)
         record_usage=False - peek without touching hit/miss/usage counters (used by /review)
         """
-        with self._lock:
-            self._maybe_reload()
+        with self._edit():
             forms = _sender_forms(raw_sender, sender)
             ctx = _Ctx(
                 forms=forms,
@@ -481,10 +423,6 @@ class UserRuleStore:
                 rule["uses"] = rule.get("uses", 0) + 1
                 rule["last_used"] = datetime.now().isoformat()
                 self._stats["hits"] = self._stats.get("hits", 0) + 1
-                self._dirty = True
-                if time.time() - self._last_flush > _FLUSH_INTERVAL:
-                    self._last_flush = time.time()
-                    self.flush()
             return RuleMatch(rule["rule_id"], rule["category"], rule["action"], label, label, round(score, 3))
 
     @staticmethod
@@ -558,10 +496,12 @@ class UserRuleStore:
 
     def list_rules(self) -> List[Dict[str, Any]]:
         with self._lock:
-            return list(self.rules)
+            self._maybe_reload()
+            return [dict(rule) for rule in self.rules]
 
     def get_rule(self, rule_id: str) -> Optional[Dict[str, Any]]:
         with self._lock:
+            self._maybe_reload()
             for r in self.rules:
                 if r.get("rule_id") == rule_id:
                     return dict(r)
@@ -582,6 +522,10 @@ class UserRuleStore:
         return f"{prefix}{' · '.join(parts)} → {rule.get('category')} ({rule.get('action')})"
 
     def get_stats(self) -> Dict[str, Any]:
+        with self._edit():
+            return self._get_stats()
+
+    def _get_stats(self) -> Dict[str, Any]:
         total = self._stats.get("hits", 0) + self._stats.get("misses", 0)
         hit_rate = round(self._stats.get("hits", 0) / (total + 1) * 100, 1)
         return {
@@ -596,17 +540,15 @@ class UserRuleStore:
     def clear(self):
         """Clear all user rules."""
         with self._lock:
-            self._deleted_ids.update(r.get("rule_id", "") for r in self.rules)
+            self._memory.clear("rules", "rule_stats", "feedback")
             self.rules = []
             self._stats = {"hits": 0, "misses": 0, "rules_created": 0}
-            if self.cache_file.exists():
-                self.cache_file.unlink()
             logger.info("User rule store cleared")
 
     def get_default_action_for_category(self, category: str) -> Optional[str]:
         """Most recent user-confirmed action for a category, or None."""
         category_upper = category.strip().upper()
-        matching = [r for r in self.rules if not r.get("auto_promoted")
+        matching = [r for r in self.list_rules() if not r.get("auto_promoted")
                     and r.get("category", "").strip().upper() == category_upper]
         if not matching:
             return None
@@ -632,24 +574,7 @@ def get_user_rule_store() -> UserRuleStore:
 
 
 def invalidate_user_rule_store() -> None:
-    """Discard the in-memory singleton so the next get_user_rule_store() reloads from disk.
-    (The store also auto-reloads when the file changes, so this is now belt-and-braces.)"""
+    """Discard the compatibility facade; committed memory remains in SQLite."""
     global _user_rule_store
-    if _user_rule_store is not None:
-        try:
-            _user_rule_store.flush()
-        except Exception:
-            pass
     _user_rule_store = None
     logger.debug("🔄 UserRuleStore singleton invalidated - will reload on next access")
-
-
-def _flush_at_exit():
-    if _user_rule_store is not None:
-        try:
-            _user_rule_store.flush()
-        except Exception:
-            pass
-
-
-atexit.register(_flush_at_exit)

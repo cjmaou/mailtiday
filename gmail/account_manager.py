@@ -7,13 +7,13 @@ import os
 import tempfile
 import threading
 from pathlib import Path
-from typing import Dict, Any, Iterable, Optional, List, Set
+from typing import Callable, Dict, Any, Iterable, Optional, List, Set
 from typing import TYPE_CHECKING
 from .client_factory import get_gmail_clients, reset_gmail_clients   # in-process IMAP or MCP, see GMAIL_AGENT_TRANSPORT
 from .gmail_orchestrator import UnifiedGmailAPI
 from .review_queue import ReviewQueue
 from .settings import get_settings
-from utils.license import License, LicenseError, get_license
+from utils.license import License, LicenseError, get_license, limit_accounts
 from utils.trial_usage import remaining_trial_emails, reserve_trial_emails
 
 if TYPE_CHECKING:                       # only for annotations: keeps imap_client/keyring out of the agent process in MCP mode
@@ -39,11 +39,25 @@ class _SingleAccountView:
     """Thin per-account adapter. The mailbox's UNSEEN flag is the only source of truth."""
 
     def __init__(self, manager: "GmailAccountManager", client: GmailIMAPClient,
-                 trial_license: Optional[License] = None, trial_limit: int = 0):
+                 trial_license: Optional[License] = None, trial_limit: int = 0,
+                 *, license_provider: Optional[Callable[[], License]] = None,
+                 account_id: Optional[str] = None):
         self._manager = manager
         self._client = client
         self._trial_license = trial_license
         self._trial_limit = trial_limit
+        self._license_provider = license_provider
+        self._account_id = account_id
+
+    def _current_license(self) -> Optional[License]:
+        lic = self._license_provider() if self._license_provider is not None else self._trial_license
+        if lic is not None and not lic.processing_allowed:
+            raise LicenseError(lic.reason or "A valid signed Free, trial or Pro license is required.")
+        if lic is not None and self._account_id is not None and self._account_id not in limit_accounts(
+            list(self._manager.clients), lic,
+        ):
+            raise LicenseError("Capped Free processes only the first configured mailbox; other account data is preserved.")
+        return lic
 
     @property
     def service(self):
@@ -53,22 +67,26 @@ class _SingleAccountView:
         return None  # no local tracking: the mailbox flag is the state
 
     def fetch_all_unread(self) -> List[Dict]:
+        lic = self._current_license()
         messages = self._client.fetch_all_unread() or []
-        if self._trial_license is not None:
+        if lic is not None and lic.daily_email_limit is not None:
             from .fetch import sort_newest_first
             messages = sort_newest_first([m for m in messages if m.get("id")])[:self._trial_limit]
         return messages
 
     def authorize_fetched_messages(self, messages: List[Dict]) -> List[Dict]:
-        if self._trial_license is None:
+        lic = self._current_license()
+        if lic is None or lic.daily_email_limit is None:
             return messages
-        reserved = reserve_trial_emails(self._trial_license, len(messages))
+        reserved = reserve_trial_emails(lic, len(messages))
         return messages[:reserved]
 
     def mark_as_read(self, msg_id):
+        self._current_license()
         return self._client.mark_as_read(msg_id)
 
     def mark_as_unread(self, msg_id):
+        self._current_license()
         return self._client.mark_as_unread(msg_id)
 
     def __getattr__(self, name: str) -> Any:
@@ -107,7 +125,7 @@ class GmailAccountManager:
         try:
             base_data_path = Path.home() / ".gmail_agent" / "cache"
             base_data_path.mkdir(parents=True, exist_ok=True)
-            tracker_files = ["processed_emails.json", "history.json", "sender_cache.json"]
+            tracker_files = ["processed_emails.json", "history.json"]
 
             for file_name in tracker_files:
                 target_file = base_data_path / file_name
@@ -156,7 +174,11 @@ class GmailAccountManager:
         any_success = False
         lic = get_license()
         trial_remaining = None
-        if not lic.licensed:
+        if not lic.processing_allowed:
+            combined_summary["status"] = "trial_unavailable"
+            combined_summary["message"] = lic.reason
+            return combined_summary
+        if lic.daily_email_limit is not None:
             try:
                 trial_remaining = remaining_trial_emails(lic)
             except LicenseError as exc:
@@ -167,16 +189,35 @@ class GmailAccountManager:
             if trial_remaining <= 0:
                 combined_summary["status"] = "trial_daily_limit_reached"
                 combined_summary["message"] = (
-                    f"Trial limit reached: {lic.trial_daily_limit} emails per day."
+                    f"{lic.display_name} limit reached: {lic.trial_daily_limit} emails per day."
                 )
                 return combined_summary
 
         for email, client in self.clients.items():
+            lic = get_license()
+            if email not in limit_accounts(list(self.clients), lic):
+                combined_summary["accounts"][email] = {
+                    "status": "free_account_limit",
+                    "message": "Capped Free retains the first configured mailbox; this account's data is preserved.",
+                }
+                continue
+            if not lic.processing_allowed:
+                combined_summary["status"] = "trial_unavailable"
+                combined_summary["message"] = lic.reason
+                return combined_summary
+            try:
+                trial_remaining = (
+                    remaining_trial_emails(lic) if lic.daily_email_limit is not None else None
+                )
+            except LicenseError as exc:
+                logger.warning("Email quota unavailable: %s", exc)
+                combined_summary.update(status="trial_unavailable", message=str(exc))
+                return combined_summary
             if trial_remaining is not None:
                 if trial_remaining <= 0:
                     combined_summary["status"] = "trial_daily_limit_reached"
                     combined_summary["message"] = (
-                        f"Trial limit reached: {lic.trial_daily_limit} emails per day."
+                        f"{lic.display_name} limit reached: {lic.trial_daily_limit} emails per day."
                     )
                     break
                 account_limit = min(max_emails, trial_remaining)
@@ -192,7 +233,8 @@ class GmailAccountManager:
                 orchestrator = UnifiedGmailAPI(
                     settings=self.settings,
                     gmail_agent=_SingleAccountView(
-                        self, client, None if lic.licensed else lic, account_limit,
+                        self, client, lic, account_limit,
+                        license_provider=get_license, account_id=email,
                     ),
                     expenses_agent=self.expenses_agent,
                     llm_client=self.llm_client,
@@ -209,8 +251,6 @@ class GmailAccountManager:
                         ReviewQueue.record_decisions(email, result.get("processed_emails") or [])
                     except Exception as exc:
                         logger.warning(f"Could not write decision log: {exc}")
-                    if trial_remaining is not None:
-                        trial_remaining = remaining_trial_emails(lic)
                 logger.debug(f"🏁 [{masked}] Orchestrator process complete: {result['status']}")
                 
 
@@ -226,6 +266,15 @@ class GmailAccountManager:
                             item["account"] = masked
                         combined_summary["processed_emails"].extend(result["processed_emails"])
 
+                lic = get_license()
+                trial_remaining = (
+                    remaining_trial_emails(lic) if lic.daily_email_limit is not None else None
+                )
+            except LicenseError as exc:
+                logger.warning("Email processing entitlement or quota unavailable for %s: %s", masked, exc)
+                combined_summary["accounts"][email] = {"status": "trial_unavailable", "message": str(exc)}
+                combined_summary.update(status="trial_unavailable", message=str(exc))
+                return combined_summary
             except Exception as e:
                 logger.error(f"Error executing unified graph process for {masked}: {e}", exc_info=True)
                 combined_summary["accounts"][email] = {"status": "error", "message": str(e)}
@@ -237,7 +286,7 @@ class GmailAccountManager:
         if trial_remaining is not None and trial_remaining <= 0:
             combined_summary["status"] = "trial_daily_limit_reached"
             combined_summary["message"] = (
-                f"Trial limit reached: {lic.trial_daily_limit} emails per day."
+                f"{lic.display_name} limit reached: {lic.trial_daily_limit} emails per day."
             )
         else:
             combined_summary["status"] = "success" if any_success else "error"

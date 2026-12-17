@@ -235,7 +235,7 @@ This update prioritizes Canada and USA classification scenarios:
 
 - **Backward Compatible**: Existing categories unchanged (except MARKETING and GOVERNMENT descriptions)
 - **No Schema Changes**: All new content fits existing category structure
-- **Encryption**: When deployed to production, rebuild `config/categories.enc` with new YAML
+- **Resources**: Rebuild plaintext policy with `scripts/build_prompts.py`; sign a format-3 bundle for production
 - **Testing**: Review any previously misclassified emails in these scenarios:
   - Cloud provider policy emails (now have dedicated category)
   - Shopping centre promotions (should be MARKETING)

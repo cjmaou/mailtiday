@@ -1,45 +1,10 @@
-from __future__ import annotations
-# scripts/prompt_quick_update.py
-"""
-Quick update prompts from a text file.
-Usage: python scripts/prompt_quick_update.py prompt_new.txt
-"""
-
-import sys
+"""Compatibility launcher for the single development prompt loader."""
 from pathlib import Path
-from datetime import datetime
+import sys
 
-# Add project root to path
-sys.path.insert(0, str(Path(__file__).parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from ai_agent.gmail.prompt_secure_cache import PromptSecureCache
-
-
-def main():
-    if len(sys.argv) < 2:
-        print("Usage: python prompt_quick_update.py <prompt_file.txt>")
-        sys.exit(1)
-    
-    prompt_file = Path(sys.argv[1])
-    if not prompt_file.exists():
-        print(f"Error: File not found: {prompt_file}")
-        sys.exit(1)
-    
-    with open(prompt_file, 'r', encoding='utf-8') as f:
-        prompt_content = f.read()
-    
-    cache = PromptSecureCache()
-    cache.load_prompts({
-        "system_prompt": prompt_content,
-        "version": "3.0",
-        "last_updated": datetime.now().isoformat()
-    })
-    
-    print(f"✅ Prompts updated from: {prompt_file}")
-    print(f"   Version: {cache.get_version()}")
-    print(f"   Last Updated: {cache.get_last_updated()}")
-    print(f"   Prompt Length: {len(prompt_content)} characters")
-
+from scripts.prompt_load import main
 
 if __name__ == "__main__":
     main()

@@ -2,27 +2,19 @@ from __future__ import annotations
 # ai_agent/gmail/cache_pattern.py
 """
 Pattern cache for email classification.
-Stored in ~/.gmail_agent/cache/
+Stored through the shared learning MemoryStore.
 """
 
-import os
-import json
 import re
 import logging
-from pathlib import Path
-from typing import Dict, Optional, List, Any, NamedTuple, Tuple
+import threading
+from contextlib import contextmanager
+from typing import Dict, Iterator, Optional, List, NamedTuple, Tuple
 from datetime import datetime
 from utils.env_loader import load_project_env  # noqa: F401
+from learning.memory_store import MemoryStore
 
 logger = logging.getLogger(__name__)
-
-
-def get_cache_dir() -> Path:
-    """Get the cache directory (~/.gmail_agent/cache/)."""
-    home = Path.home()
-    cache_dir = home / ".gmail_agent" / "cache"
-    cache_dir.mkdir(parents=True, exist_ok=True)
-    return cache_dir
 
 
 class ExtractionResult(NamedTuple):
@@ -49,46 +41,34 @@ class PatternCache:
     Stores patterns learned from LLM extractions.
     """
     
-    def __init__(self):
-        # ✅ Store in ~/.gmail_agent/cache/
-        cache_dir = get_cache_dir()
-        self.cache_file = cache_dir / "patterns.json"
+    def __init__(self, *, account_id: str = "profile"):
+        self._lock = threading.RLock()
+        self._memory = MemoryStore(account_id=account_id)
+        self.cache_file = self._memory.path
         self.patterns: List[Dict] = []
         self._stats = {"hits": 0, "misses": 0, "learned": 0}
         self._load()
     
     def _load(self):
         """Load patterns from cache."""
-        if not self.cache_file.exists():
-            logger.info("No pattern cache found, starting fresh")
-            return
-        
-        try:
-            with open(self.cache_file, 'r') as f:
-                data = json.load(f)
-            self.patterns = data.get("patterns", [])
-            self._stats = data.get("stats", {"hits": 0, "misses": 0, "learned": 0})
-            logger.info(f"📚 Loaded {len(self.patterns)} patterns from {self.cache_file}")
-        except Exception as e:
-            logger.warning(f"Failed to load pattern cache: {e}")
-            self.patterns = []
-    
-    def _save(self):
-        """Save patterns to cache."""
-        try:
-            data = {
-                "version": "2.0",
-                "updated": datetime.now().isoformat(),
-                "patterns": self.patterns,
-                "stats": self._stats
-            }
-            with open(self.cache_file, 'w') as f:
-                json.dump(data, f, indent=2)
-            logger.debug(f"Pattern cache saved to {self.cache_file}")
-        except Exception as e:
-            logger.warning(f"Failed to save pattern cache: {e}")
+        self.patterns = list(self._memory.read("patterns").values())
+
+    @contextmanager
+    def _edit(self) -> Iterator[None]:
+        with self._lock, self._memory.edit("patterns", "pattern_stats") as groups:
+            self.patterns = list(groups["patterns"].values())
+            self._stats = groups["pattern_stats"].get(
+                "counts", {"hits": 0, "misses": 0, "learned": 0},
+            )
+            yield
+            groups["patterns"] = {pattern["sender"].lower(): pattern for pattern in self.patterns}
+            groups["pattern_stats"]["counts"] = self._stats
     
     def get(self, sender: str, subject: str, body: str) -> Tuple[Optional[PatternInfo], ExtractionResult]:
+        with self._edit():
+            return self._get(sender, subject, body)
+
+    def _get(self, sender: str, subject: str, body: str) -> Tuple[Optional[PatternInfo], ExtractionResult]:
         """Check if this email matches a cached pattern."""
         for pattern in self.patterns:
             if pattern.get("sender", "").lower() == sender.lower():
@@ -164,6 +144,12 @@ class PatternCache:
     def learn_pattern(self, sender: str, subject: str, body: str, 
                      amount_pattern: str, vendor_pattern: str,
                      date_pattern: str = "", card_pattern: str = ""):
+        with self._edit():
+            self._learn_pattern(sender, subject, body, amount_pattern, vendor_pattern, date_pattern, card_pattern)
+
+    def _learn_pattern(self, sender: str, subject: str, body: str,
+                       amount_pattern: str, vendor_pattern: str,
+                       date_pattern: str, card_pattern: str):
         """Learn a new pattern from successful extraction."""
         for pattern in self.patterns:
             if pattern.get("sender", "").lower() == sender.lower():
@@ -175,7 +161,6 @@ class PatternCache:
                 pattern["last_updated"] = datetime.now().isoformat()
                 pattern["uses"] = pattern.get("uses", 0) + 1
                 self._stats["learned"] += 1
-                self._save()
                 logger.info(f"📚 Updated pattern for: {sender}")
                 return
         
@@ -190,15 +175,22 @@ class PatternCache:
             "card_pattern": card_pattern or "",
             "created": datetime.now().isoformat(),
             "last_updated": datetime.now().isoformat(),
-            "uses": 1
+            "uses": 1,
+            "source": "model_observation",
         }
         
         self.patterns.append(new_pattern)
         self._stats["learned"] += 1
-        self._save()
         logger.info(f"📚 Learned new pattern: {sender} (ID: {pattern_id})")
     
     def get_stats(self) -> Dict:
+        with self._edit():
+            return self._get_stats()
+
+    def export_patterns(self) -> List[Dict]:
+        return list(self._memory.read("patterns").values())
+
+    def _get_stats(self) -> Dict:
         """Get cache statistics."""
         total = self._stats.get("hits", 0) + self._stats.get("misses", 0)
         hit_rate = round(self._stats.get("hits", 0) / (total + 1) * 100, 1)
@@ -214,10 +206,10 @@ class PatternCache:
     
     def clear(self):
         """Clear all patterns."""
-        self.patterns = []
-        self._stats = {"hits": 0, "misses": 0, "learned": 0}
-        if self.cache_file.exists():
-            self.cache_file.unlink()
+        with self._lock:
+            self._memory.clear("patterns", "pattern_stats")
+            self.patterns = []
+            self._stats = {"hits": 0, "misses": 0, "learned": 0}
         logger.info("Pattern cache cleared")
 
 

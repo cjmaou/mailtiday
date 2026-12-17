@@ -1,151 +1,67 @@
 from __future__ import annotations
-# gmail/prompt_secure.py
 
-import os
-import json
+from datetime import datetime
 import logging
+import os
 from pathlib import Path
-from typing import Optional, Dict, Any
-from cryptography.fernet import Fernet
-from utils.content_key import resource_key
-from utils.env_loader import load_project_env  # noqa: F401
+
+from gmail.prompt_loader import ensure_prompt_writable
+
 logger = logging.getLogger(__name__)
 
 
 class PromptSecure:
-    """
-    Secure prompt storage and retrieval.
-    Stores encrypted prompt in config/fallback.enc
-    """
-    
+    """Compatibility facade for the plaintext fallback prompt, not encryption."""
+
     def __init__(self, config_dir: str = "config"):
-        """
-        Initialize prompt secure with config directory.
-        
-        Args:
-            config_dir: Path to config directory (default: "config")
-        """
-        # ✅ Use config/ directory only
         self.config_dir = Path(config_dir)
-        self.cache_file = self.config_dir / "fallback.enc"
-        
-        # Ensure config directory exists
-        self.config_dir.mkdir(parents=True, exist_ok=True)
-        
-        self._cache: Optional[Dict[str, Any]] = None
+        self.cache_file = self.config_dir / "fallback.txt"
+        self._cache: dict = {}
         self._load_cache()
-        
-        logger.debug(f"PromptSecure initialized with: {self.cache_file}")
-    
+
     def _load_cache(self):
-        """Load and decrypt the prompt cache from config/fallback.enc."""
+        if os.getenv("GMAIL_AGENT_COMPILED") == "1":
+            from utils.resource_bundle import validate_resource_directory
+            validate_resource_directory(self.config_dir)
         if not self.cache_file.exists():
-            logger.debug(f"Prompt cache not found: {self.cache_file}")
+            logger.warning("Prompt file not found: %s", self.cache_file)
             self._cache = {}
             return
-        
-        try:
-            cipher = Fernet(resource_key())
-            
-            with open(self.cache_file, 'rb') as f:
-                encrypted_data = f.read()
-            
-            decrypted = cipher.decrypt(encrypted_data)
-            content = decrypted.decode('utf-8')
-            
-            # Store as a simple dict with the prompt
-            self._cache = {
-                "system_prompt": content,
-                "version": "3.0",
-                "last_updated": self._get_file_timestamp()
-            }
-            logger.info(f"✅ Loaded prompt from: {self.cache_file}")
-            logger.info(f"   Length: {len(content)} characters")
-            
-        except Exception as e:
-            if os.getenv("GMAIL_AGENT_COMPILED") == "1":
-                raise
-            logger.warning(f"Failed to load prompt cache: {e}")
-            self._cache = {}
-    
+        self._cache = {
+            "system_prompt": self.cache_file.read_text(encoding="utf-8"),
+            "version": "3.0",
+            "last_updated": self._get_file_timestamp(),
+        }
+
     def _get_file_timestamp(self) -> str:
-        """Get the file modification timestamp."""
         if self.cache_file.exists():
-            import datetime
-            return datetime.datetime.fromtimestamp(self.cache_file.stat().st_mtime).isoformat()
+            return datetime.fromtimestamp(self.cache_file.stat().st_mtime).isoformat()
         return "unknown"
-    
+
     def load_prompts(self, prompt_data: dict):
-        """
-        Load prompts into cache and save to config/fallback.enc.
-        
-        Args:
-            prompt_data: Dict with 'system_prompt' key
-        """
-        self._cache = prompt_data
-        self._save_cache()
-    
-    def _save_cache(self) -> bool:
-        """Encrypt and save the cache to config/fallback.enc."""
-        if self._cache is None:
-            return False
-        
-        try:
-            cipher = Fernet(resource_key())
-            
-            # Ensure directory exists
-            self.config_dir.mkdir(parents=True, exist_ok=True)
-            
-            # Get the prompt content
-            content = self._cache.get('system_prompt', '')
-            
-            # Encrypt and save
-            encrypted = cipher.encrypt(content.encode('utf-8'))
-            
-            with open(self.cache_file, 'wb') as f:
-                f.write(encrypted)
-            
-            logger.info(f"✅ Saved prompt to: {self.cache_file}")
-            logger.info(f"   Size: {len(encrypted)} bytes")
-            logger.info(f"   Prompt length: {len(content)} characters")
-            return True
-            
-        except Exception as e:
-            logger.warning(f"Failed to save prompt cache: {e}")
-            if os.getenv("GMAIL_AGENT_COMPILED") == "1":
-                raise
-            return False
-    
-    def get_prompt(self) -> Optional[str]:
-        """Get the system prompt from cache."""
-        if self._cache is None:
-            self._load_cache()
-        return self._cache.get('system_prompt') if self._cache else None
-    
+        prompt = prompt_data.get("system_prompt")
+        if not isinstance(prompt, str) or not prompt.strip():
+            raise ValueError("system_prompt must be nonempty text")
+        ensure_prompt_writable(self.config_dir)
+        self.config_dir.mkdir(parents=True, exist_ok=True)
+        self.cache_file.write_text(prompt, encoding="utf-8")
+        self._cache = dict(prompt_data)
+
+    def get_prompt(self) -> str | None:
+        return self._cache.get("system_prompt")
+
     def get_version(self) -> str:
-        """Get the prompt version."""
-        if self._cache is None:
-            self._load_cache()
-        return self._cache.get('version', 'unknown') if self._cache else 'unknown'
-    
+        return self._cache.get("version", "unknown")
+
     def get_last_updated(self) -> str:
-        """Get the last updated timestamp."""
-        if self._cache is None:
-            self._load_cache()
-        return self._cache.get('last_updated', 'unknown') if self._cache else 'unknown'
-    
+        return self._cache.get("last_updated", "unknown")
+
     def clear(self):
-        """Clear the cache and delete the file."""
+        ensure_prompt_writable(self.config_dir)
+        self.cache_file.unlink(missing_ok=True)
         self._cache = {}
-        if self.cache_file.exists():
-            try:
-                self.cache_file.unlink()
-                logger.info(f"Cleared prompt cache: {self.cache_file}")
-            except Exception as e:
-                logger.warning(f"Failed to delete cache file: {e}")
-    
+
     def get_stats(self) -> dict:
-        """Get cache statistics."""
         prompt = self.get_prompt()
         return {
             "cache_file": str(self.cache_file),
@@ -159,16 +75,11 @@ class PromptSecure:
         }
 
 
-# ─── SINGLETON ──────────────────────────────────────────────────────────────
-
 _prompt_cache = None
 
 
 def get_prompt_cache(config_dir: str = "config") -> PromptSecure:
-    """Get or create the global PromptSecure instance."""
     global _prompt_cache
-    
     if _prompt_cache is None:
         _prompt_cache = PromptSecure(config_dir=config_dir)
-    
     return _prompt_cache

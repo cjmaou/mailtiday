@@ -3,7 +3,6 @@ from pathlib import Path
 
 import pytest
 import yaml
-from cryptography.fernet import Fernet
 
 from gmail.category_config import CategoryConfig
 from gmail.category_normalizer import normalize_category
@@ -19,12 +18,11 @@ def policy_from(data):
     return policy
 
 
-def test_encrypted_policy_preserves_yaml_actions(tmp_path, monkeypatch):
-    key = Fernet.generate_key()
-    monkeypatch.setenv("ENCRYPTION_KEY", key.decode())
-    (tmp_path / "categories.enc").write_bytes(Fernet(key).encrypt(SOURCE.read_bytes()))
+def test_plaintext_policy_preserves_yaml_actions(tmp_path, monkeypatch):
+    monkeypatch.setenv("GMAIL_PROJ_CONFIG_CATEGORIES", "categories.yaml")
+    (tmp_path / "categories.yaml").write_bytes(SOURCE.read_bytes())
     policy = CategoryConfig(str(tmp_path))
-    assert policy.get_loaded_from() == str(tmp_path / "categories.enc")
+    assert policy.get_loaded_from() == str(tmp_path / "categories.yaml")
     assert policy.get_default_action("marketing") == "READ"
     assert policy.get_generate_categories() == ["FINANCE_EXPENSE"]
     assert policy.get_default_action("RETURNS_REFUNDS") == "KEEP"
@@ -90,12 +88,11 @@ def test_invalid_yaml_normalization_rules_are_rejected(rules):
         policy_from(data)
 
 
-def test_invalid_encrypted_policy_is_not_replaced_by_defaults(tmp_path, monkeypatch):
-    key = Fernet.generate_key()
-    monkeypatch.setenv("ENCRYPTION_KEY", key.decode())
+def test_invalid_plaintext_policy_is_not_replaced_by_defaults(tmp_path, monkeypatch):
+    monkeypatch.setenv("GMAIL_PROJ_CONFIG_CATEGORIES", "categories.yaml")
     data = yaml.safe_load(SOURCE.read_text())
     data["overrides"]["force_keep"].append("MARKETING")
-    (tmp_path / "categories.enc").write_bytes(Fernet(key).encrypt(yaml.safe_dump(data).encode()))
+    (tmp_path / "categories.yaml").write_text(yaml.safe_dump(data), encoding="utf-8")
     with pytest.raises(ValueError, match="Conflicting"):
         CategoryConfig(str(tmp_path))
 

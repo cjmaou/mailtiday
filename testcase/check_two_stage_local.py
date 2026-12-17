@@ -20,17 +20,16 @@ from gmail.prompt_manager import PromptManager
 from gmail.settings import Settings
 from llm.local_llama_client import LocalLLamaClient
 from utils.env_loader import load_project_env
-from utils.secrets_vault import get_secret
 
 
-def validate_deployed_sources(decrypted: dict[str, str], expected: dict[str, str]) -> None:
+def validate_deployed_sources(deployed: dict[str, str], expected: dict[str, str]) -> None:
     """Reject stale deployment artifacts rather than passing source-only tests."""
     stale = []
     for name, source in expected.items():
-        actual = decrypted[name]
-        if name == "categories.enc":
+        actual = deployed[name]
+        if name == "categories.yaml":
             matches = yaml.safe_load(actual) == yaml.safe_load(source)
-        elif name == "lookup.enc" or name[:-4].isdigit():
+        elif name == "lookup.json" or Path(name).stem.isdecimal():
             matches = json.loads(actual) == json.loads(source)
         else:
             matches = actual == source
@@ -39,7 +38,7 @@ def validate_deployed_sources(decrypted: dict[str, str], expected: dict[str, str
     if stale:
         raise RuntimeError(
             f"Stale deployed files: {', '.join(stale)}. Rebuild prompt_template, categories, "
-            "fallback, bank_templates and lookup with scripts/encrypt_category.py, "
+            "fallback, bank_templates and lookup with scripts/build_prompts.py, "
             "then restart the agent."
         )
 
@@ -50,7 +49,7 @@ def main() -> None:
     parser.add_argument("--senders-only", action="store_true", help="Run promotion/security sender controls only")
     parser.add_argument(
         "--deployed", action="store_true",
-        help="Test actual config/*.enc with the vault key instead of freshly compiled authoring sources",
+        help="Test deployed plaintext config resources instead of freshly compiled authoring sources",
     )
     args = parser.parse_args()
     load_project_env()
@@ -59,33 +58,27 @@ def main() -> None:
     source_resources = build_source_resources()
     if args.deployed:
         config_dir = ROOT / "config"
-        key = get_secret("ENCRYPTION_KEY")
-        if not key:
-            raise RuntimeError("The vault encryption key is required to verify deployed prompts")
-        from cryptography.fernet import Fernet
-
-        cipher = Fernet(key.encode())
-        decrypted = {}
+        deployed = {}
         for name in source_resources:
             path = config_dir / name
-            decrypted[name] = cipher.decrypt(path.read_bytes()).decode()
+            deployed[name] = path.read_text(encoding="utf-8")
             print(f"Deployed file: {path} (modified "
                   f"{datetime.fromtimestamp(path.stat().st_mtime).isoformat()})", flush=True)
-        validate_deployed_sources(decrypted, source_resources)
-        manager = PromptManager(str(config_dir), encryption_key=key.encode())
-        deployed_policy = yaml.safe_load(decrypted["categories.enc"])
+        validate_deployed_sources(deployed, source_resources)
+        manager = PromptManager(str(config_dir))
+        deployed_policy = yaml.safe_load(deployed["categories.yaml"])
     else:
         manager = PromptManager.__new__(PromptManager)
-        manager._lookup_table = json.loads(source_resources["lookup.enc"])
+        manager._lookup_table = json.loads(source_resources["lookup.json"])
         manager._bank_prompt_cache = {
-            name[:-4]: json.loads(text) for name, text in source_resources.items()
-            if name[:-4].isdigit()
+            Path(name).stem: json.loads(text) for name, text in source_resources.items()
+            if Path(name).stem.isdecimal()
         }
-        manager._fallback_prompt = source_resources["fallback.enc"]
+        manager._fallback_prompt = source_resources["fallback.txt"]
     fallback = manager.get_fallback_prompt()
     if not fallback:
         raise RuntimeError("No fallback prompt was loaded")
-    print(f"Prompt mode: {'DEPLOYED ENCRYPTED FILES' if args.deployed else 'AUTHORING SOURCES'}; "
+    print(f"Prompt mode: {'DEPLOYED PLAINTEXT FILES' if args.deployed else 'AUTHORING SOURCES'}; "
           f"loaded fallback SHA256: {hashlib.sha256(fallback.encode()).hexdigest()}", flush=True)
     client = LocalLLamaClient(Settings())
     if not client.is_available():
@@ -147,7 +140,7 @@ def main() -> None:
             config = CategoryConfig.__new__(CategoryConfig)
             config.config_dir = ROOT / "config"
             config.config = deployed_policy
-            config._loaded_from = str(config.config_dir / "categories.enc")
+            config._loaded_from = str(config.config_dir / "categories.yaml")
             config.validate()
         else:
             config = CategoryConfig(temporary)

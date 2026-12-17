@@ -6,7 +6,7 @@ import os
 from pathlib import Path
 from typing import Optional
 from utils.env_loader import load_project_env, ENV_FILE_PATH
-from utils.runtime_paths import resolve_data_dir
+from utils.runtime_paths import resolve_data_dir, resolve_memory_path
 from pydantic_settings import BaseSettings
 from pydantic import ConfigDict, Field
 
@@ -137,15 +137,15 @@ class Settings(BaseSettings):
     
     @property
     def prompt_cache(self) -> Path:
-        return self.cache_dir / 'gmail_prompt.enc'
+        return resolve_memory_path()
     
     @property
     def pattern_cache(self) -> Path:
-        return self.cache_dir / 'patterns.json'
+        return resolve_memory_path()
     
     @property
     def sender_cache(self) -> Path:
-        return self.cache_dir / 'sender_cache.json'
+        return resolve_memory_path()
     
     @property
     def processed_emails(self) -> Path:

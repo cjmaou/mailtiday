@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Optional, Any
 
 from utils.env_loader import load_project_env
+from utils.runtime_mode import enforce_release_logging
 
 from gmail.settings import get_settings
 from gmail.imap_client import get_imap_client
@@ -30,6 +31,7 @@ _shutting_down = False
 
 def configure_logging(settings) -> None:
     """Configure root logging using settings."""
+    enforce_release_logging()
     level_name = os.getenv("LOG_LEVEL", "INFO").strip().upper()
     level = getattr(logging, level_name, None)
 

@@ -3,13 +3,13 @@ from __future__ import annotations
 import os
 import json
 import logging
-import re
 from typing import List, Dict, Optional, Any
 from pathlib import Path
 from datetime import datetime
 
 
 from .safety import evaluate_read, protection_reason, enforce_read_policy
+from .cache_sender import SenderCache
 
 logger = logging.getLogger(__name__)
 
@@ -18,93 +18,6 @@ logger = logging.getLogger(__name__)
 # NOTE: "other" was removed - its configured default action is KEEP
 # (uncategorised mail should be reviewed by the user, not silently read).
 NON_IMPORTANT_CATEGORIES = {"marketing"}
-
-
-class SenderImportanceCache:
-    """
-    Persistent self-learning cache: remembers whether a sender
-    is important or not so we never call the LLM twice for the same address.
-
-    Storage format (JSON):
-    {
-        "sender@example.com": {
-            "is_important": false,
-            "category": "marketing",
-            "seen": 12,
-            "last_seen": "2026-06-16T17:31:59"
-        },
-        ...
-    }
-    """
-
-    def __init__(self, cache_path: Path):
-        self._path = cache_path
-        self._data: Dict[str, Dict] = {}
-        self._load()
-
-    # ------------------------------------------------------------------ #
-    # Public API                                                           #
-    # ------------------------------------------------------------------ #
-
-    def get(self, sender: str) -> Optional[bool]:
-        """Return cached is_important for sender, or None if unknown."""
-        key = self._normalise(sender)
-        entry = self._data.get(key)
-        if entry is None:
-            return None
-        return entry["is_important"]
-
-    def learn(self, sender: str, is_important: bool, category: str = "") -> None:
-        """Record what the classify node decided for this sender."""
-        key = self._normalise(sender)
-        existing = self._data.get(key, {})
-        self._data[key] = {
-            "is_important": is_important,
-            "category": category,
-            "seen": existing.get("seen", 0) + 1,
-            "last_seen": datetime.now().isoformat(timespec="seconds"),
-        }
-        self._save()
-        logger.debug(f"📘 SenderCache learned: {key} → is_important={is_important} ({category})")
-
-    def stats(self) -> Dict[str, int]:
-        total = len(self._data)
-        important = sum(1 for v in self._data.values() if v["is_important"])
-        return {
-            "total_senders": total,
-            "important_senders": important,
-            "non_important_senders": total - important,
-        }
-
-    # ------------------------------------------------------------------ #
-    # Private helpers                                                      #
-    # ------------------------------------------------------------------ #
-
-    @staticmethod
-    def _normalise(sender: str) -> str:
-        """Lower-case and strip display name, keep only email address."""
-        match = re.search(r'[\w.+-]+@[\w.-]+', sender.lower())
-        return match.group() if match else sender.lower().strip()
-
-    def _load(self) -> None:
-        if self._path.exists():
-            try:
-                with open(self._path, "r") as f:
-                    self._data = json.load(f)
-                logger.info(f"📘 SenderImportanceCache loaded: {len(self._data)} senders from {self._path.name}")
-            except Exception as e:
-                logger.warning(f"Could not load sender cache: {e} — starting fresh")
-                self._data = {}
-        else:
-            logger.info(f"📘 SenderImportanceCache: no existing file at {self._path.name}, starting fresh")
-
-    def _save(self) -> None:
-        try:
-            self._path.parent.mkdir(parents=True, exist_ok=True)
-            with open(self._path, "w") as f:
-                json.dump(self._data, f, indent=2)
-        except Exception as e:
-            logger.warning(f"Could not save sender cache: {e}")
 
 
 class GmailAPI:
@@ -119,9 +32,9 @@ class GmailAPI:
 
     Flow per email
     ──────────────
-    1. Check SenderImportanceCache  →  known sender? use cached verdict.
+    1. Check shared SenderCache     →  known sender? use cached verdict.
     2. Unknown sender               →  classify node runs (LLM or pattern cache).
-    3. Learn result into SenderImportanceCache for next time.
+    3. Learn result into the shared SenderCache for next time.
     4. Mark email READ in Gmail only if not important.
     """
 
@@ -137,13 +50,7 @@ class GmailAPI:
         self.gmail_client = gmail_client
         self.service = gmail_client  # For backward compatibility
 
-        # Self-learning sender cache — path comes from settings if available,
-        # otherwise defaults to a sensible location
-        cache_path = Path(
-            getattr(settings, "gmail_sender_cache", None)
-            or Path.home() / ".gmail_agent" / "sender_importance_cache.json"
-        )
-        self._sender_cache = SenderImportanceCache(cache_path)
+        self._sender_cache = SenderCache()
 
         # Receipts drop folder — read from Settings (.env-driven via
         # AI_AGENT_DATA_DIR / base_dir), never hardcoded. This is where

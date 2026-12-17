@@ -1,4 +1,4 @@
-"""Rebuild RBC prompt examples from source without touching production .enc files."""
+"""Rebuild RBC prompt examples without touching deployed prompt resources."""
 from __future__ import annotations
 
 import runpy
@@ -9,8 +9,6 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-
-from cryptography.fernet import Fernet
 
 from gmail.classify import _build_classification_prompt
 from gmail.prompt_manager import PromptManager
@@ -33,34 +31,23 @@ Thank you!"""
 
 def build_source_resources() -> dict[str, str]:
     """Compile source resources without touching production files or the vault."""
-    compiler = runpy.run_path(str(ROOT / "scripts" / "encrypt_category.py"))
-    cipher = Fernet(Fernet.generate_key())
+    compiler = runpy.run_path(str(ROOT / "scripts" / "build_prompts.py"))
     with tempfile.TemporaryDirectory() as temporary:
         config_dir = Path(temporary)
-        (config_dir / "prompt_template.enc").write_bytes(
-            cipher.encrypt((ROOT / "secret" / "prompt_template.txt").read_bytes())
-        )
-        if not compiler["encrypt_fallback_prompt"](
-            cipher, config_dir, ROOT / "secret" / "categories.yaml",
-        ):
-            raise RuntimeError("Failed to compile category prompt")
-        if not compiler["create_default_templates"](
-            cipher, config_dir, ROOT / "secret" / "categories.yaml",
-        ) or not compiler["_build_lookup"](
-            cipher, compiler["BuildContext"](config_dir, ROOT / "secret" / "categories.yaml"),
-        ):
-            raise RuntimeError("Failed to compile bank templates and sender routing")
+        ctx = compiler["BuildContext"](config_dir, ROOT / "secret" / "categories.yaml")
+        for target in compiler["TARGETS"]:
+            if not target.build(ctx):
+                raise RuntimeError(f"Failed to compile prompt resource: {target.key}")
         resources = {
-            path.name: cipher.decrypt(path.read_bytes()).decode("utf-8")
-            for path in config_dir.glob("*.enc")
+            path.name: path.read_text(encoding="utf-8")
+            for path in config_dir.iterdir()
         }
-        resources["categories.enc"] = (ROOT / "secret" / "categories.yaml").read_text(encoding="utf-8")
         return resources
 
 
 def build_source_fallback() -> str:
     """Return the raw compiled fallback, before runtime policy is appended."""
-    return build_source_resources()["fallback.enc"]
+    return build_source_resources()["fallback.txt"]
 
 
 def main() -> None:

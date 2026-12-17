@@ -2,15 +2,14 @@
 """
 scripts/show_legacy_vault.py — READ-ONLY viewer for the "other" vault.
 
-The previous rotatekeyring.py never applied the WSL/Windows keyring path (it was
+The retired prompt-key rotation tool never applied the WSL/Windows keyring path (it was
 missing `import subprocess`), so it read/wrote the keyring backend's DEFAULT file
 instead of the one utils.secrets_vault uses. This script opens exactly that default
 backend, without any of secrets_vault's path overrides, and shows what is stored in
 gmail_agent/credentials.
 
-  - Encryption keys are printed in full; every other secret is masked.
+  - All secret values are masked.
   - Nothing is ever written, created or deleted.
-  - If config/*.enc exists, it reports which of those files the legacy key decrypts.
 
 Usage:
     python scripts/show_legacy_vault.py
@@ -29,8 +28,6 @@ except ImportError:
     sys.exit("❌ Missing: pip install keyring")
 
 SERVICE, ENTRY = "gmail_agent", "credentials"
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
-CONFIG_DIR = PROJECT_ROOT / "config"
 
 
 def mask(value: str) -> str:
@@ -82,26 +79,7 @@ def main() -> None:
 
     print(f"🔐 {SERVICE}/{ENTRY}")
     for name, value in blob.items():
-        print(f"   {name} = {value if 'ENCRYPTION_KEY' in name else mask(str(value))}")
-
-    key = blob.get("ENCRYPTION_KEY")
-    enc_files = sorted(CONFIG_DIR.glob("*.enc")) if CONFIG_DIR.exists() else []
-    if key and enc_files:
-        try:
-            from cryptography.fernet import Fernet, InvalidToken
-            fernet = Fernet(key.encode())
-        except Exception:
-            print("\n⚠️  Legacy ENCRYPTION_KEY isn't a valid Fernet key; skipping the file check.")
-            fernet = None
-        if fernet:
-            print("\n📂 Does the legacy ENCRYPTION_KEY decrypt your config files?")
-            for f in enc_files:
-                try:
-                    fernet.decrypt(f.read_bytes())
-                    print(f"   ✅ yes  {f.name}")
-                except InvalidToken:
-                    print(f"   ❌ no   {f.name}")
-    print("\n⚠️  Keys are printed in full - keep them out of logs, chat and screenshots.")
+        print(f"   {name} = {mask(str(value))}")
     print("=" * 60)
 
 

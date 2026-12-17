@@ -56,7 +56,7 @@ from typing import Any, Iterable, Optional, Set, Tuple
 logger = logging.getLogger(__name__)
 
 # ─── 1. CATEGORIES ─────────────────────────────────────────────────────────
-# Names match config/categories.yaml / categories.enc. Unknown names are harmless.
+# Names match config/categories.yaml. Unknown names are harmless.
 # ─── 2. GOVERNMENT SENDER DOMAINS (regex on the domain) ────────────────────
 _GOV_DOMAIN_PATTERNS = [
     r"(^|\.)gov$",            # irs.gov, idfpr.illinois.gov

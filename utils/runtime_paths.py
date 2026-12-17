@@ -29,3 +29,7 @@ def resolve_model_path(base_dir: Path) -> Path:
     if not path.is_absolute():
         path = base_dir / path
     return path.resolve()
+
+
+def resolve_memory_path() -> Path:
+    return resolve_data_dir() / "learning" / "memory.db"

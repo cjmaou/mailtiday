@@ -42,8 +42,12 @@ def isolated(fn):
     @functools.wraps(fn)
     def wrapper():
         tmp = tempfile.mkdtemp(prefix="rules_test_")
-        saved = {k: os.environ.get(k) for k in ("HOME", "USERPROFILE")}
+        saved = {k: os.environ.get(k) for k in (
+            "HOME", "USERPROFILE", "GMAIL_AGENT_DATA_DIR", "AGENT_DATA_DIR",
+        )}
         os.environ["HOME"] = os.environ["USERPROFILE"] = tmp
+        os.environ.pop("GMAIL_AGENT_DATA_DIR", None)
+        os.environ.pop("AGENT_DATA_DIR", None)
         invalidate_user_rule_store()
         try:
             return fn()
@@ -179,12 +183,13 @@ def test_explicit_sender_wide_confirmation_activates_rule():
 
 
 @isolated
-def test_legacy_unconfirmed_promotion_cannot_set_category_default():
+def test_unconfirmed_promotion_cannot_set_category_default():
     store = get_user_rule_store()
-    store.rules.append({
-        "rule_id": "old-suggestion", "sender_pattern": "newsletter@example.com",
-        "category": "MARKETING", "action": "DELETE", "auto_promoted": True,
-    })
+    with store._memory.edit("rules") as groups:
+        groups["rules"]["suggestion"] = {
+            "rule_id": "suggestion", "sender_pattern": "newsletter@example.com",
+            "category": "MARKETING", "action": "DELETE", "auto_promoted": True,
+        }
     assert store.get_default_action_for_category("MARKETING") is None
 
 
@@ -276,7 +281,9 @@ def test_specific_rule_beats_bare_sender_rule():
 
 
 @isolated
-def test_legacy_rule_format_still_matches():
+def test_legacy_learning_file_is_ignored_and_preserved():
+    print("TEST: Legacy learning files are not imported")
+    print("EXPECTED: No rule matches and the old file remains unchanged")
     legacy = {"rules": [{
         "rule_id": "rule_old", "sender_pattern": "no-reply@shopsphere.example", "match_scope": "exact_sender",
         "subject_pattern": r"Your\ order\ \#\d+\ has\ shipped", "keywords": ["order", "shipped"],
@@ -285,8 +292,9 @@ def test_legacy_rule_format_still_matches():
     rules_file().parent.mkdir(parents=True, exist_ok=True)
     rules_file().write_text(json.dumps(legacy))
     invalidate_user_rule_store()
-    assert apply_to(S["shop_ship_2"])["category"] == "SHIPPING_UPDATE"       # same template, new order number
-    assert apply_to(dict(S["shop_ship_2"], subject="Good news: order shipped!"))["category"] == "SHIPPING_UPDATE"
+    assert apply_to(S["shop_ship_2"]) is None
+    assert json.loads(rules_file().read_text()) == legacy
+    print("RESULT: No imported rule; legacy JSON preserved")
 
 
 @isolated
@@ -313,9 +321,8 @@ def test_external_write_is_picked_up_without_restart():
 def test_stale_flush_cannot_erase_new_rule():
     a = get_user_rule_store()
     UserRuleStore().add_rule("news@paper.example", "MARKETING", "READ", subject_tokens=["daily"])
-    a._dirty = True
     a.flush()                                                   # A's stale view must not overwrite B's rule
-    assert any(r["sender_pattern"] == "news@paper.example" for r in json.loads(rules_file().read_text())["rules"])
+    assert any(r["sender_pattern"] == "news@paper.example" for r in UserRuleStore().list_rules())
 
 
 # ══════════════════════════════════════════════════════════════════════════════

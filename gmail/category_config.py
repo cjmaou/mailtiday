@@ -11,11 +11,7 @@ logger = logging.getLogger(__name__)
 
 
 class CategoryConfig:
-    """Category policy compiled from YAML into categories.enc.
-
-    Plaintext YAML is used only for development/bootstrap when encrypted policy
-    cannot be loaded. There is no separate Python category catalog.
-    """
+    """Validated plaintext YAML policy; there is no separate Python catalog."""
 
     def __init__(self, config_dir: str = "config"):
         self.config_dir = Path(config_dir)
@@ -24,30 +20,20 @@ class CategoryConfig:
         self._load_config()
 
     def _load_config(self):
-        encrypted_path = self.config_dir / os.getenv("GMAIL_PROJ_CONFIG_CATEGORIES", "categories.enc")
-        content = None
-        source = None
-        if encrypted_path.exists():
-            from cryptography.fernet import Fernet, InvalidToken
-            from utils.env_loader import load_project_env
-            from utils.content_key import resource_key
-
-            load_project_env()
-            try:
-                content = Fernet(resource_key()).decrypt(encrypted_path.read_bytes()).decode("utf-8")
-                source = encrypted_path
-            except (InvalidToken, RuntimeError) as exc:
-                if os.getenv("GMAIL_AGENT_COMPILED") == "1":
-                    raise RuntimeError(f"Cannot decrypt required category policy: {encrypted_path}") from exc
-                logger.warning("Cannot decrypt %s; trying authoring YAML for bootstrap.", encrypted_path)
-        if content is None:
-            if os.getenv("GMAIL_AGENT_COMPILED") == "1":
-                raise RuntimeError(f"Missing encrypted category policy: {encrypted_path}")
-            source = self.config_dir / "categories.yaml"
-            if not source.exists():
-                source = Path(__file__).resolve().parents[1] / "secret" / "categories.yaml"
-            logger.warning("Loading authoring policy from %s; rebuild categories.enc for production.", source)
-            content = source.read_text(encoding="utf-8")
+        filename = os.getenv("GMAIL_PROJ_CONFIG_CATEGORIES", "categories.yaml")
+        if filename == "categories.enc":
+            logger.warning("Update GMAIL_PROJ_CONFIG_CATEGORIES to categories.yaml; prompt encryption was removed.")
+            filename = "categories.yaml"
+        source = self.config_dir / filename
+        if os.getenv("GMAIL_AGENT_COMPILED") == "1":
+            from utils.resource_bundle import validate_resource_directory
+            validate_resource_directory(self.config_dir)
+            if filename != "categories.yaml":
+                raise ValueError("Compiled releases require the signed categories.yaml policy")
+        elif not source.exists() and filename == "categories.yaml":
+            source = Path(__file__).resolve().parents[1] / "secret" / "categories.yaml"
+            logger.warning("Loading authoring policy from %s; run scripts/build_prompts.py to deploy it.", source)
+        content = source.read_text(encoding="utf-8")
         parsed = yaml.safe_load(content)
         if not isinstance(parsed, dict):
             raise ValueError(f"Category policy at {source} must be a mapping")

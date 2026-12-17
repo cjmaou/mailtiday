@@ -49,7 +49,7 @@ class CacheManager:
                 cache_obj=pattern_cache,
                 stats_fn=lambda: pattern_cache.get_stats() if hasattr(pattern_cache, 'get_stats') else {"total": 0},
                 clear_fn=lambda: pattern_cache.clear() if hasattr(pattern_cache, 'clear') else None,
-                export_fn=lambda: pattern_cache.patterns if hasattr(pattern_cache, 'patterns') else {},
+                export_fn=pattern_cache.export_patterns,
                 import_fn=lambda data: pattern_cache.learn_pattern(
                     data.get('sender', ''),
                     data.get('subject', ''),
@@ -74,7 +74,7 @@ class CacheManager:
                 stats_fn=lambda: sender_cache.stats() if hasattr(sender_cache, 'stats') else {"total": 0},
                 clear_fn=lambda: sender_cache.clear() if hasattr(sender_cache, 'clear') else None,
                 export_fn=lambda: sender_cache.get_all() if hasattr(sender_cache, 'get_all') else {},
-                import_fn=lambda data: None  # SenderCache doesn't have import_data
+                import_fn=None
             )
         except ImportError as e:
             logger.warning(f"Could not register sender cache: {e}")
@@ -91,13 +91,25 @@ class CacheManager:
                 cache_obj=rule_store,
                 stats_fn=lambda: rule_store.get_stats() if hasattr(rule_store, 'get_stats') else {"total": 0},
                 clear_fn=lambda: rule_store.clear() if hasattr(rule_store, 'clear') else None,
-                export_fn=lambda: rule_store.rules if hasattr(rule_store, 'rules') else {},
-                import_fn=lambda data: None
+                export_fn=rule_store.list_rules,
+                import_fn=None
             )
         except ImportError as e:
             logger.warning(f"Could not register user rules cache: {e}")
         except Exception as e:
             logger.warning(f"Error registering user rules cache: {e}")
+
+        from gmail.prompt_learner import get_prompt_learner
+        learner = get_prompt_learner()
+        self.register(
+            name="learning",
+            description="Model observations and learned prompt templates",
+            cache_obj=learner,
+            stats_fn=learner.get_stats,
+            clear_fn=learner.clear_learning_data,
+            export_fn=learner.export_data,
+            import_fn=None,
+        )
         
     def register(
         self,
@@ -107,7 +119,7 @@ class CacheManager:
         stats_fn: Callable,
         clear_fn: Callable,
         export_fn: Callable,
-        import_fn: Callable
+        import_fn: Optional[Callable]
     ):
         """Register a cache with the manager."""
         self._caches[name] = {
@@ -146,7 +158,9 @@ class CacheManager:
             path = cache["object"].path
         
         # Get size (number of entries)
-        size = stats.get("total", 0) or stats.get("total_senders", 0) or stats.get("processed_count", 0)
+        size = (stats.get("total", 0) or stats.get("total_senders", 0)
+                or stats.get("total_patterns", 0) or stats.get("total_rules", 0)
+                or stats.get("total_domains", 0) or stats.get("processed_count", 0))
         
         return CacheInfo(
             name=name,

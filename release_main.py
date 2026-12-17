@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+import contextlib
 import importlib
 import json
 import os
@@ -9,17 +10,18 @@ import tempfile
 from http.client import HTTPException
 from pathlib import Path
 import shutil
+import sys
 import webbrowser
 from urllib.parse import quote, urlencode
 import uuid
 
-from cryptography.fernet import Fernet, InvalidToken
-from utils.content_key import current_content_key
-from utils.resource_bundle import RESOURCE_NAMES, install_resource_bundle
+from utils.resource_bundle import install_resource_bundle, validate_resource_directory
 from utils.runtime_paths import resolve_data_dir, resolve_env_file
+from utils.runtime_mode import enforce_release_logging
 
 
 def configure_runtime(*, install: bool = False) -> Path:
+    enforce_release_logging()
     config_path = resolve_env_file(resolve_data_dir()).resolve()
     if install and not config_path.exists():
         config_path.parent.mkdir(parents=True, exist_ok=True)
@@ -44,36 +46,23 @@ def configure_runtime(*, install: bool = False) -> Path:
 def stage_prompts(data_dir: Path) -> None:
     target = data_dir / "config"
     target.mkdir(parents=True, exist_ok=True)
-    if os.getenv("GMAIL_AGENT_COMPILED") == "1":
-        return
     bundle = Path(__file__).resolve().parent / "resources.bundle"
     if bundle.is_file():
-        install_resource_bundle(bundle, target, only_missing=True)
-        return
-
-    # Keep compatibility with older standalone distributions.
-    resources = Path(__file__).resolve().parent / "resources" / "config"
-    for source in resources.glob("*.enc"):
-        destination = target / source.name
-        if not destination.exists():
-            shutil.copy2(source, destination)
+        install_resource_bundle(bundle, target, only_missing=True, require_complete=True)
+    if os.getenv("GMAIL_AGENT_COMPILED") == "1":
+        validate_release_resources(data_dir)
 
 
 def validate_release_resources(data_dir: Path) -> None:
-    cipher = Fernet(current_content_key())
-    for name in RESOURCE_NAMES:
-        path = data_dir / "config" / name
-        if not path.is_file():
-            raise RuntimeError(f"Missing licensed resource {path}; install the signed resource bundle.")
-        try:
-            cipher.decrypt(path.read_bytes())
-        except InvalidToken as exc:
-            raise RuntimeError(f"Resource does not match the installed license: {path}") from exc
+    try:
+        validate_resource_directory(data_dir / "config")
+    except (OSError, ValueError) as exc:
+        raise RuntimeError(f"Invalid prompt resources; install a complete signed resource bundle: {exc}") from exc
 
 
 def license_destination(data_dir: Path) -> Path:
     configured = os.getenv("GMAIL_LICENSE_FILE")
-    return Path(configured).expanduser().resolve() if configured else data_dir / "license.lic"
+    return Path(configured).expanduser().resolve() if configured else data_dir / "pro.lic"
 
 
 def install_license_file(source: Path, data_dir: Path) -> Path:
@@ -87,6 +76,8 @@ def install_license_file(source: Path, data_dir: Path) -> Path:
         raise ValueError(f"License is invalid for this build or device: {license_.reason}")
 
     destination = license_destination(data_dir)
+    if license_.edition == "trial" and not os.getenv("GMAIL_LICENSE_FILE"):
+        destination = data_dir / "license.lic"
     if source == destination:
         return destination
 
@@ -120,12 +111,19 @@ def license_request_url(customer_email: str, device_id: str) -> str:
 
 
 def setup_license(data_dir: Path) -> None:
-    from utils.license import LicenseError, current_device_id, load_license
+    from utils.license import LicenseError, current_device_id, load_license, load_free_license
 
     destination = license_destination(data_dir)
-    existing = load_license(destination)
+    existing = load_license(data_dir=data_dir)
     if existing.licensed or existing.trial_valid:
-        print(f"A valid license is already installed: {destination}")
+        print(f"A valid license is already installed ({existing.display_name}).")
+        return
+    try:
+        load_free_license()
+    except LicenseError:
+        pass
+    else:
+        print("Signed Free license is available. The 30-day Pro-feature trial starts when you launch MailTiday.")
         return
 
     print(f"No valid license found at {destination}.")
@@ -170,7 +168,7 @@ def setup_license(data_dir: Path) -> None:
         except EOFError:
             source_text = ""
         if not source_text:
-            print(f"To install it later, run: mailtiday --install-license /path/to/license.lic")
+            print(f"To install it later, run: mailtiday --install-license /path/to/pro.lic")
             return
         try:
             installed = install_license_file(Path(source_text), data_dir)
@@ -196,7 +194,7 @@ def main() -> None:
     mode.add_argument("--smoke-test", action="store_true", help="Check packaged dependencies without credentials")
     mode.add_argument("--mcp-server", action="store_true", help=argparse.SUPPRESS)
     mode.add_argument("--install-resource-bundle", type=Path, metavar="FILE",
-                      help="Install encrypted prompt resources from a bundle")
+                      help="Install signature-verified plaintext prompt resources")
     args, remaining = parser.parse_known_args()
     if remaining and not args.mcp_server:
         parser.error("unrecognized arguments: " + " ".join(remaining))
@@ -248,16 +246,19 @@ def main() -> None:
                 or any(len(key) != 32 for key in legacy_keys)
                 or free_key in (pro_key, *legacy_keys)):
             raise RuntimeError("Distinct Free and Pro Ed25519 verification keys must be included")
+        if "__compiled__" in globals():
+            from utils.license import load_free_license
+            load_free_license()
         print(json.dumps({
             "status": "ok", "backend": "local",
-            "resource_bundle": "delivered separately",
+            "resource_bundle": "signed plaintext",
         }))
         return
     if args.install_resource_bundle:
         backup_dir = data_dir / "resource-backups" / uuid.uuid4().hex
         version, installed = install_resource_bundle(
             args.install_resource_bundle, data_dir / "config",
-            content_key=current_content_key(), require_complete=True, backup_dir=backup_dir,
+            require_complete=True, backup_dir=backup_dir,
         )
         print(f"Installed resource bundle {version}: {', '.join(installed) or 'no changes'}")
         if backup_dir.exists():
@@ -266,6 +267,19 @@ def main() -> None:
     stage_prompts(data_dir)
     if os.getenv("GMAIL_AGENT_COMPILED") == "1" and not args.setup:
         validate_release_resources(data_dir)
+        from utils.license import LicenseError, get_license, load_free_license
+        try:
+            load_free_license()
+        except LicenseError as exc:
+            parser.exit(1, f"Bundled Free license validation failed: {exc}\n")
+        with contextlib.redirect_stdout(sys.stderr) if args.mcp_server else contextlib.nullcontext():
+            license_ = get_license()
+        if not license_.processing_allowed:
+            parser.exit(1, f"No valid license entitlement: {license_.reason}\n")
+        if not args.mcp_server:
+            print(f"License: {license_.display_name}")
+            if license_.local_trial:
+                print(f"Trial: {license_.trial_days_remaining} day(s) remaining; ends {license_.trial_ends_utc}")
     os.chdir(data_dir)
     if args.setup:
         from utils.secrets_vault import setup_vault

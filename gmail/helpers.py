@@ -119,7 +119,7 @@ def parse_json_response(response: str) -> Dict:
                 return json.loads(match.group())
             except json.JSONDecodeError:
                 pass
-        logger.warning(f"Failed to parse JSON from: {response[:200]}...")
+        logger.warning("Failed to parse model JSON response (%d characters).", len(response))
         return {}
 
 

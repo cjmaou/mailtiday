@@ -9,7 +9,6 @@ from types import SimpleNamespace
 
 import pytest
 import yaml
-from cryptography.fernet import Fernet
 
 import gmail.prompt_loader as prompt_loader
 from gmail.prompt_manager import PromptManager
@@ -19,7 +18,7 @@ ROOT = Path(__file__).resolve().parent.parent
 
 @pytest.fixture(scope="module")
 def enc_mod():
-    spec = importlib.util.spec_from_file_location("encrypt_category_under_test", ROOT / "scripts" / "encrypt_category.py")
+    spec = importlib.util.spec_from_file_location("build_prompts_under_test", ROOT / "scripts" / "build_prompts.py")
     mod = importlib.util.module_from_spec(spec)
     sys.modules[spec.name] = mod
     spec.loader.exec_module(mod)
@@ -36,12 +35,12 @@ def workspace(enc_mod, tmp_path, monkeypatch):
     )
     monkeypatch.setattr(enc_mod, "project_root", tmp_path)
     ctx = enc_mod.BuildContext(config_dir=tmp_path / "config", categories_yaml_path=tmp_path / "secret" / "categories.yaml")
-    return tmp_path, ctx, Fernet(Fernet.generate_key())
+    return tmp_path, ctx
 
 
-def _build_all(enc_mod, cipher, ctx, only=None):
+def _build_all(enc_mod, ctx, only=None):
     for t in enc_mod.select_targets(only):
-        assert t.build(cipher, ctx), t.key
+        assert t.build(ctx), t.key
 
 
 def test_prompt_loader_has_no_builtin_prompt():
@@ -56,33 +55,78 @@ def test_registry_order_and_keys(enc_mod):
 
 
 def test_build_all_creates_every_output(enc_mod, workspace):
-    tmp, ctx, cipher = workspace
-    _build_all(enc_mod, cipher, ctx)
+    print("TEST: Build every plaintext resource from the authoritative YAML and template.")
+    print("EXPECTED: Classification guidance is compiled into readable text without encryption.")
+    tmp, ctx = workspace
+    _build_all(enc_mod, ctx)
     for t in enc_mod.TARGETS:
         for out in t.outputs:
             assert (ctx.config_dir / out).exists(), out
-    tpl = cipher.decrypt((ctx.config_dir / "prompt_template.enc").read_bytes()).decode()
+    tpl = (ctx.config_dir / "prompt_template.txt").read_text()
     assert "{{CATEGORIES}}" in tpl
-    fallback = cipher.decrypt((ctx.config_dir / "fallback.enc").read_bytes()).decode()
+    fallback = (ctx.config_dir / "fallback.txt").read_text()
     assert "{{CATEGORIES}}" not in fallback
     assert "FINANCE_ALERT" in fallback
+    print("RESULT: All eleven plaintext outputs were generated; category placeholders were expanded.")
 
 
-def test_existing_enc_is_kept_without_plaintext_source(enc_mod, workspace):
-    tmp, ctx, cipher = workspace
-    _build_all(enc_mod, cipher, ctx, only=["prompt_template"])
-    before = (ctx.config_dir / "prompt_template.enc").read_bytes()
+def test_plaintext_prompt_management_round_trip_without_vault(enc_mod, workspace, monkeypatch):
+    from gmail.prompt_secure import PromptSecure
+    from scripts.prompt_load import save_to_config
+
+    print("TEST: Source prompt-management helpers read and write plaintext without a vault key.")
+    print("EXPECTED: Templates, routing and text survive reload; no encrypted files appear.")
+    monkeypatch.setattr("utils.secrets_vault.get_secret", lambda *args: pytest.fail("No prompt key is needed"))
+    _, ctx = workspace
+    _build_all(enc_mod, ctx)
+    manager = PromptManager(str(ctx.config_dir))
+    template = {"name": "Custom bank", "targets": ["amount", "vendor", "date", "card_last4"]}
+    assert manager.add_template("800", template)
+    assert manager.add_mapping("bank.example", "800")
+    manager.reload()
+    assert manager.template_for_sender("person@bank.example") == template
+    assert manager.delete_template("800")
+    manager.reload()
+    assert manager.template_for_sender("person@bank.example") is None
+    assert save_to_config({"system_prompt": "Classify current email only."}, ctx.config_dir)
+    assert PromptSecure(str(ctx.config_dir)).get_prompt() == "Classify current email only."
+    assert (ctx.config_dir / "fallback.txt").read_text() == "Classify current email only."
+    assert not list(ctx.config_dir.glob("*.enc"))
+    print("RESULT: Keyless management persisted readable resources and routing changes correctly.")
+
+
+def test_late_build_failure_preserves_the_entire_previous_deployment(enc_mod, workspace):
+    print("TEST: A bank-policy failure occurs after other resources have compiled successfully.")
+    print("EXPECTED: None of the previous deployment is replaced with partially built output.")
+    _, ctx = workspace
+    _build_all(enc_mod, ctx)
+    before = {path.name: path.read_bytes() for path in ctx.config_dir.iterdir()}
+    policy = yaml.safe_load(ctx.categories_yaml_path.read_text())
+    policy["classification_guidance"] = "New guidance that must not be partially deployed."
+    policy["bank_templates"]["100"]["enabled"] = "invalid"
+    ctx.categories_yaml_path.write_text(yaml.safe_dump(policy))
+    with pytest.raises(SystemExit) as result:
+        enc_mod.setup(str(ctx.categories_yaml_path))
+    assert result.value.code == 1
+    assert {path.name: path.read_bytes() for path in ctx.config_dir.iterdir()} == before
+    print("RESULT: Late validation failure preserved all previous resource bytes.")
+
+
+def test_existing_plaintext_template_is_kept_without_authoring_source(enc_mod, workspace):
+    tmp, ctx = workspace
+    _build_all(enc_mod, ctx, only=["prompt_template"])
+    before = (ctx.config_dir / "prompt_template.txt").read_bytes()
     (tmp / "secret" / "prompt_template.txt").unlink()
-    _build_all(enc_mod, cipher, ctx, only=["prompt_template", "fallback"])
-    assert (ctx.config_dir / "prompt_template.enc").read_bytes() == before
-    assert (ctx.config_dir / "fallback.enc").exists()
+    _build_all(enc_mod, ctx, only=["prompt_template", "fallback"])
+    assert (ctx.config_dir / "prompt_template.txt").read_bytes() == before
+    assert (ctx.config_dir / "fallback.txt").exists()
 
 
 def test_missing_template_everywhere_fails(enc_mod, workspace):
-    tmp, ctx, cipher = workspace
+    tmp, ctx = workspace
     (tmp / "secret" / "prompt_template.txt").unlink()
     target = enc_mod.select_targets(["prompt_template"])[0]
-    assert target.build(cipher, ctx) is False
+    assert target.build(ctx) is False
 
 
 def test_only_selects_subset(enc_mod):
@@ -90,24 +134,27 @@ def test_only_selects_subset(enc_mod):
 
 
 def test_new_text_target_is_one_line(enc_mod, workspace):
-    tmp, ctx, cipher = workspace
+    tmp, ctx = workspace
     (tmp / "secret" / "extra.txt").write_text("hello", encoding="utf-8")
-    t = enc_mod.make_text_target("extra", "extra.enc", ["secret/extra.txt"], "extra file")
-    assert t.build(cipher, ctx)
-    assert cipher.decrypt((ctx.config_dir / "extra.enc").read_bytes()) == b"hello"
+    t = enc_mod.make_text_target("extra", "extra.txt", ["secret/extra.txt"], "extra file")
+    assert t.build(ctx)
+    assert (ctx.config_dir / "extra.txt").read_text() == "hello"
 
 
-def test_bank_template_scan_skips_prompt_template_enc():
-    src = (ROOT / "gmail" / "prompt_manager.py").read_text(encoding="utf-8")
-    assert '"prompt_template.enc"' in src
+def test_bank_template_scan_skips_non_numeric_json(enc_mod, workspace):
+    _, ctx = workspace
+    _build_all(enc_mod, ctx)
+    (ctx.config_dir / "notes.json").write_text('{"not_a_bank": true}')
+    manager = PromptManager(str(ctx.config_dir))
+    assert set(manager.get_all_templates()) == set(enc_mod.BANK_TEMPLATE_IDS)
 
 
 def test_compiled_prompt_prioritizes_promotional_intent(enc_mod, workspace):
-    tmp, ctx, cipher = workspace
+    tmp, ctx = workspace
     shutil.copy(ROOT / "secret" / "prompt_template.txt", tmp / "secret" / "prompt_template.txt")
-    _build_all(enc_mod, cipher, ctx, only=["prompt_template", "categories", "fallback"])
+    _build_all(enc_mod, ctx, only=["prompt_template", "categories", "fallback"])
     manager = PromptManager.__new__(PromptManager)
-    manager._fallback_prompt = cipher.decrypt((ctx.config_dir / "fallback.enc").read_bytes()).decode()
+    manager._fallback_prompt = (ctx.config_dir / "fallback.txt").read_text()
     manager._lookup_table = {}
     manager._bank_prompt_cache = {}
     prompt = manager.compose_prompt(
@@ -127,10 +174,10 @@ def test_compiled_prompt_prioritizes_promotional_intent(enc_mod, workspace):
 
 
 def test_compiled_classification_schema_has_no_receipt_fields(enc_mod, workspace):
-    tmp, ctx, cipher = workspace
+    tmp, ctx = workspace
     shutil.copy(ROOT / "secret" / "prompt_template.txt", tmp / "secret" / "prompt_template.txt")
-    _build_all(enc_mod, cipher, ctx, only=["prompt_template", "categories", "fallback"])
-    prompt = cipher.decrypt((ctx.config_dir / "fallback.enc").read_bytes()).decode()
+    _build_all(enc_mod, ctx, only=["prompt_template", "categories", "fallback"])
+    prompt = (ctx.config_dir / "fallback.txt").read_text()
     assert '"category": "CATEGORY_NAME"' in prompt
     assert '"confidence": 0.0' in prompt
     assert '"reason":' in prompt
@@ -139,7 +186,7 @@ def test_compiled_classification_schema_has_no_receipt_fields(enc_mod, workspace
 
 
 @pytest.mark.parametrize("fallback", [None, "Old template: extract all transaction fields.\n{body}"])
-def test_runtime_fallback_enforces_evidence_even_for_older_encrypted_prompts(fallback):
+def test_runtime_fallback_enforces_evidence_even_for_older_prompts(fallback):
     manager = PromptManager.__new__(PromptManager)
     manager._fallback_prompt = fallback
     system, _ = manager._build_fallback_prompt(
@@ -166,28 +213,28 @@ def test_older_fallback_examples_are_removed_without_removing_category_rules():
     assert "ACTION DEFINITIONS" in system
 
 
-def test_invalid_category_policy_is_rejected_before_encryption(enc_mod, workspace):
-    _, ctx, cipher = workspace
+def test_invalid_category_policy_is_rejected_before_writing(enc_mod, workspace):
+    _, ctx = workspace
     data = yaml.safe_load(ctx.categories_yaml_path.read_text())
     data["overrides"]["force_keep"].append("MARKETING")
     ctx.categories_yaml_path.write_text(yaml.safe_dump(data))
-    output = ctx.config_dir / "categories.enc"
+    output = ctx.config_dir / "categories.yaml"
     output.write_bytes(b"existing-policy")
-    assert not enc_mod.encrypt_categories_yaml(cipher, ctx.config_dir, ctx.categories_yaml_path)
+    assert not enc_mod.build_categories(ctx.config_dir, ctx.categories_yaml_path)
     assert output.read_bytes() == b"existing-policy"
 
 
 def test_requested_insurance_quote_guidance_is_in_compiled_prompt(enc_mod, workspace):
-    tmp, ctx, cipher = workspace
+    tmp, ctx = workspace
     shutil.copy(ROOT / "secret" / "prompt_template.txt", tmp / "secret" / "prompt_template.txt")
-    _build_all(enc_mod, cipher, ctx, only=["prompt_template", "categories", "fallback"])
+    _build_all(enc_mod, ctx, only=["prompt_template", "categories", "fallback"])
     policy = yaml.safe_load(ctx.categories_yaml_path.read_text())["categories"]
     assert policy["HOME_SERVICES"]["default_action"] == "KEEP"
     assert policy["HOME_SERVICES"]["is_purchase"] is False
     assert "requested home insurance quotes belong to HOME_SERVICES" in policy["MARKETING"]["description"]
     assert "requested home insurance quotes" in policy["HOME_SERVICES"]["description"]
     manager = PromptManager.__new__(PromptManager)
-    manager._fallback_prompt = cipher.decrypt((ctx.config_dir / "fallback.enc").read_bytes()).decode()
+    manager._fallback_prompt = (ctx.config_dir / "fallback.txt").read_text()
     manager._lookup_table = {}
     manager._bank_prompt_cache = {}
     prompt = manager.compose_prompt(
@@ -218,13 +265,13 @@ def test_requested_insurance_quote_guidance_is_in_compiled_prompt(enc_mod, works
 
 
 def test_job_board_matches_are_distinct_from_direct_job_correspondence(enc_mod, workspace):
-    tmp, ctx, cipher = workspace
+    tmp, ctx = workspace
     shutil.copy(ROOT / "secret" / "prompt_template.txt", tmp / "secret" / "prompt_template.txt")
-    _build_all(enc_mod, cipher, ctx, only=["prompt_template", "categories", "fallback"])
+    _build_all(enc_mod, ctx, only=["prompt_template", "categories", "fallback"])
     policy = yaml.safe_load(ctx.categories_yaml_path.read_text())["categories"]
     assert policy["JOB_SEARCH"]["default_action"] == "READ"
     assert policy["JOB"]["default_action"] == "KEEP"
-    prompt = cipher.decrypt((ctx.config_dir / "fallback.enc").read_bytes()).decode()
+    prompt = (ctx.config_dir / "fallback.txt").read_text()
     assert "JOB_SEARCH" in prompt
     assert "strong match" in prompt
     assert "a platform recommends an advertised opening at ANOTHER" in prompt
@@ -236,17 +283,17 @@ def test_job_board_matches_are_distinct_from_direct_job_correspondence(enc_mod, 
 
 
 def test_optional_classification_guidance_is_yaml_driven(enc_mod, workspace):
-    _, ctx, cipher = workspace
+    _, ctx = workspace
     data = yaml.safe_load(ctx.categories_yaml_path.read_text())
     data["classification_guidance"] = "Custom guidance from the author's YAML policy."
     ctx.categories_yaml_path.write_text(yaml.safe_dump(data))
-    _build_all(enc_mod, cipher, ctx, only=["prompt_template", "categories", "fallback"])
-    prompt = cipher.decrypt((ctx.config_dir / "fallback.enc").read_bytes()).decode()
+    _build_all(enc_mod, ctx, only=["prompt_template", "categories", "fallback"])
+    prompt = (ctx.config_dir / "fallback.txt").read_text()
     assert prompt.count(data["classification_guidance"]) == 1
     del data["classification_guidance"]
     ctx.categories_yaml_path.write_text(yaml.safe_dump(data))
-    _build_all(enc_mod, cipher, ctx, only=["categories", "fallback"])
-    prompt = cipher.decrypt((ctx.config_dir / "fallback.enc").read_bytes()).decode()
+    _build_all(enc_mod, ctx, only=["categories", "fallback"])
+    prompt = (ctx.config_dir / "fallback.txt").read_text()
     assert "Custom guidance" not in prompt
 
 
@@ -259,9 +306,7 @@ def test_yaml_only_category_update_reaches_prompt_classifier_and_picker(
     from gmail.category_normalizer import normalize_category
     from telegram_agent import TelegramAgent
 
-    tmp, ctx, _ = workspace
-    key = Fernet.generate_key()
-    cipher = Fernet(key)
+    tmp, ctx = workspace
     category = {
         "description": "A newly configured event notification.",
         "default_action": action, "requires_action": action == "KEEP",
@@ -284,17 +329,16 @@ def test_yaml_only_category_update_reaches_prompt_classifier_and_picker(
     }
     ctx.categories_yaml_path.write_text(yaml.safe_dump(data))
     shutil.copy(ROOT / "secret" / "prompt_template.txt", tmp / "secret" / "prompt_template.txt")
-    _build_all(enc_mod, cipher, ctx, only=["prompt_template", "categories", "fallback"])
-    monkeypatch.setattr("utils.secrets_vault.get_secret", lambda _: key.decode())
+    _build_all(enc_mod, ctx, only=["prompt_template", "categories", "fallback"])
     config = CategoryConfig(str(ctx.config_dir))
-    assert config.get_loaded_from() == str(ctx.config_dir / "categories.enc")
+    assert config.get_loaded_from() == str(ctx.config_dir / "categories.yaml")
     assert normalize_category("EVENT_NOTICE", config) == ("NEW_CATEGORY", "alias")
     manager = PromptManager.__new__(PromptManager)
     manager.config_dir = ctx.config_dir
     manager._categories = config.config
     manager._lookup_table = {}
     manager._bank_prompt_cache = {}
-    manager._fallback_prompt = cipher.decrypt((ctx.config_dir / "fallback.enc").read_bytes()).decode()
+    manager._fallback_prompt = (ctx.config_dir / "fallback.txt").read_text()
     assert data["classification_guidance"] in manager._fallback_prompt
     assert category["description"] in manager._fallback_prompt
     monkeypatch.setattr(classify, "get_category_config", lambda: config)
@@ -332,22 +376,22 @@ def test_yaml_only_category_update_reaches_prompt_classifier_and_picker(
 
 
 def test_invalid_classification_guidance_is_rejected(enc_mod, workspace):
-    _, ctx, cipher = workspace
+    _, ctx = workspace
     data = yaml.safe_load(ctx.categories_yaml_path.read_text())
     data["classification_guidance"] = ["Not text"]
     ctx.categories_yaml_path.write_text(yaml.safe_dump(data))
-    assert not enc_mod.encrypt_categories_yaml(cipher, ctx.config_dir, ctx.categories_yaml_path)
+    assert not enc_mod.build_categories(ctx.config_dir, ctx.categories_yaml_path)
 
 
 def test_insurance_cancellation_guidance_is_in_compiled_category_prompt(enc_mod, workspace):
-    tmp, ctx, cipher = workspace
+    tmp, ctx = workspace
     shutil.copy(ROOT / "secret" / "prompt_template.txt", tmp / "secret" / "prompt_template.txt")
-    _build_all(enc_mod, cipher, ctx, only=["prompt_template", "categories", "fallback"])
+    _build_all(enc_mod, ctx, only=["prompt_template", "categories", "fallback"])
     policy = yaml.safe_load(ctx.categories_yaml_path.read_text())
     for name in ("FINANCE_BILL", "URGENT_ACTION_REQUIRED", "LIBRARY_ACCOUNT"):
         assert policy["categories"][name]["default_action"] == "KEEP"
         assert name in policy["overrides"]["force_keep"]
-    prompt = cipher.decrypt((ctx.config_dir / "fallback.enc").read_bytes()).decode()
+    prompt = (ctx.config_dir / "fallback.txt").read_text()
     assert "Insurance policy cancellation letters" in prompt
     assert "takes priority over FINANCE_BILL" in prompt
     assert "A demand for money already owed is NOT a discount" in prompt
@@ -361,9 +405,9 @@ def test_insurance_cancellation_guidance_is_in_compiled_category_prompt(enc_mod,
 
 
 def test_compiled_prompt_preserves_every_yaml_description_once(enc_mod, workspace):
-    tmp, ctx, cipher = workspace
+    tmp, ctx = workspace
     shutil.copy(ROOT / "secret" / "prompt_template.txt", tmp / "secret" / "prompt_template.txt")
-    _build_all(enc_mod, cipher, ctx, only=["prompt_template", "categories", "fallback"])
-    prompt = cipher.decrypt((ctx.config_dir / "fallback.enc").read_bytes()).decode()
+    _build_all(enc_mod, ctx, only=["prompt_template", "categories", "fallback"])
+    prompt = (ctx.config_dir / "fallback.txt").read_text()
     for metadata in yaml.safe_load(ctx.categories_yaml_path.read_text())["categories"].values():
         assert prompt.count(metadata["description"].strip()) == 1

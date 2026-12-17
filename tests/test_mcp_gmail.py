@@ -265,6 +265,36 @@ def test_message_payload_with_hostile_header_values_cannot_inject_headers():
     assert "\n" not in str(msg["Subject"])
 
 
+def test_source_trace_proves_real_tool_invocation_and_result_consumption():
+    import io
+    from unittest.mock import patch
+
+    print("TEST: Source tracing of real stdio MCP fetch and read-flag operations.")
+    print("EXPECTED: Initialization, discovery, invocation and consuming steps are distinct and correlated.")
+    stream = io.StringIO()
+    with patch.dict(os.environ, {"GMAIL_AI_DEBUG_TRACE": "1"}), contextlib.redirect_stderr(stream):
+        with fake_server() as connection:
+            client = McpGmailClient(connection, A)
+            assert len(client.fetch_all_unread()) == 3
+            assert client.mark_as_read("101")
+            assert len(client.fetch_all_unread()) == 2
+    records = [
+        json.loads(line.removeprefix("MAILTIDAY TRACE "))
+        for line in stream.getvalue().splitlines() if line.startswith("MAILTIDAY TRACE ")
+    ]
+    assert any(record["event"] == "MCP INITIALIZED" for record in records)
+    assert any(record["event"] == "MCP TOOL DISCOVERY" for record in records)
+    consumed = [record for record in records if record["event"] == "MCP RESULT CONSUMED"]
+    assert [record.get("messages") for record in consumed if record["model"] == "fetch_unread"] == [3, 2]
+    assert all(any(
+        invocation["event"] == "MCP TOOL INVOCATION"
+        and invocation["request_id"] == result["request_id"]
+        for invocation in records
+    ) for result in consumed)
+    assert "Statement balance" not in stream.getvalue()
+    print("RESULT: PASS - MCP results drive mailbox behavior; the trace never claims initialization alone is tool use.")
+
+
 # ══════════════ runner ══════════════
 
 if __name__ == "__main__":

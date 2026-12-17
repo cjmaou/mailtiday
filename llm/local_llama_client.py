@@ -7,6 +7,9 @@ import time
 from pathlib import Path
 from typing import Optional, Dict, Any
 from utils.runtime_paths import resolve_model_path
+from utils.prompt_guard import guarded_generate
+from utils.ai_trace import trace_event, trace_failure
+from utils.runtime_mode import is_compiled_release
 
 logger = logging.getLogger(__name__)
 
@@ -85,7 +88,7 @@ class LocalLLamaClient:
             logger.error("   Download a GGUF model from Hugging Face and set LLAMA_MODEL_PATH")
             return False
 
-        if os.getenv("GMAIL_AGENT_COMPILED") == "1":
+        if is_compiled_release() or os.getenv("GMAIL_AGENT_COMPILED") == "1":
             from utils.model_setup import RELEASE_MODEL_SHA256, validate_model_file
             validate_model_file(Path(self._model_path), RELEASE_MODEL_SHA256)
         
@@ -126,6 +129,7 @@ class LocalLLamaClient:
     def _run_completion(self, prompt_text: str, *, max_tokens: int, temperature: float,
                          stop, repeat_penalty: float, top_p: float) -> str:
         """Run a single completion call and return the (stripped) text, or '' if empty."""
+        trace_event("LLM INPUT", prompt=prompt_text, max_tokens=max_tokens, stream=False)
         response = self.model(
             prompt_text,
             max_tokens=max_tokens,
@@ -138,17 +142,23 @@ class LocalLLamaClient:
             top_k=40,
         )
         choices = response.get("choices", [{}])
+        trace_event("LLM OUTPUT RAW", text=choices[0].get("text", "") if choices else "")
         text = choices[0].get("text", "").strip()
         if not text:
             finish_reason = choices[0].get("finish_reason") if choices else None
             logger.warning(
                 f"⚠️ Empty completion (finish_reason={finish_reason!r}, "
-                f"temperature={temperature}, repeat_penalty={repeat_penalty}). "
-                f"Raw response: {response}"
+                f"temperature={temperature}, repeat_penalty={repeat_penalty})."
             )
         return text
 
     def generate(self, prompt: str, **kwargs) -> str:
+        return guarded_generate(
+            prompt, lambda prepared: self._generate(prepared, **kwargs),
+            backend="llama.cpp", model=str(self._model_path or "unavailable"),
+        )
+
+    def _generate(self, prompt: str, **kwargs) -> str:
         """Generate a response from the LLM with anti-repetition and prompt sanitization."""
         if not self._initialized:
             if not self._initialize():
@@ -217,12 +227,14 @@ class LocalLLamaClient:
             return text
             
         except Exception as e:
-            logger.error(f"❌ LLM generation error: {e}")
+            logger.error("LLM generation error (%s); enable source tracing for diagnostics.", type(e).__name__)
+            trace_failure("error", error_type=type(e).__name__, detail=str(e))
             return self._fallback_response(prompt)
     
     def _fallback_response(self, prompt: str) -> str:
         """Return a fallback response when LLM is unavailable."""
         logger.warning("⚠️ Using fallback response (LLM unavailable)")
+        trace_failure("fallback", reason="LLM unavailable or empty completion")
         return '{\"category\": \"OTHER\", \"action\": \"KEEP\", \"reason\": \"LLM unavailable, defaulting to keep\"}'
     
     def is_available(self) -> bool:

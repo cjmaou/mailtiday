@@ -14,7 +14,10 @@ of past decisions for the user to browse and correct; it never decides what to p
 ## Category policy source
 
 `secret/categories.yaml` is the sole category/action catalog. Production reads its
-compiled `config/categories.enc`; plaintext YAML is only a logged bootstrap fallback.
+generated plaintext `config/categories.yaml`; authoring YAML is a logged source-only
+bootstrap fallback. Compiled releases authenticate the full resource set against
+its installed Ed25519-signed manifest before loading it. Resource installation
+and startup check SHA-256 hashes; no prompt encryption key is needed.
 `CategoryConfig` validates policy at load/build time. `force_read` bypasses read
 heuristics and learned KEEP actions; `force_keep` and `never_read` enforce KEEP.
 Overlapping or unknown override entries are rejected. No category name is a special
@@ -31,6 +34,37 @@ Routine statements, shipments and subscription updates are separated from bills,
 delivery exceptions and expiration/deactivation notices requiring action.
 
 ## Components
+
+### Learning persistence
+
+All learning persistence is owned by
+[`MemoryStore`](../learning/memory_store.py). Existing rule, sender, pattern,
+and prompt-learner interfaces delegate to it; the cache-management facade
+exposes current committed records for statistics, export, and clearing.
+The duplicate sender store formerly inside `gmail_agent.py` now uses the shared
+sender adapter rather than maintaining another JSON file.
+
+The shared runtime path resolver selects
+`<data-root>/learning/memory.db`. One versioned SQLite schema stores records
+indexed by `(account_id, kind, record_id)` with JSON object payloads for existing
+matching fields. `BEGIN IMMEDIATE` serializes read/modify/write transactions;
+WAL mode permits concurrent readers. Connections are short-lived and owned
+only by MemoryStore. Explicit account scopes are isolated; current compatibility
+callers continue using the shared `profile` scope.
+
+Rules, correction feedback, sender observations, extraction patterns, domain
+observations, learned templates, and counters are separate logical record groups.
+User corrections do not become model observations, and model observations do not
+automatically create approved user rules. Repeated feedback for the same source
+email does not add another confirmation. Learned templates persist as database
+records, separate from the signed packaged prompt resources.
+
+New database/backup files are created with owner-only permissions on POSIX.
+Use the SQLite backup API through `MemoryStore.backup()` for consistent copies.
+The database contains no license state, credential vault, or trial HMAC secret.
+Invalid storage/schema errors propagate explicitly; there is no silent empty
+replacement. Before the first production release, legacy learning files are
+ignored and left intact, with no legacy import path.
 
 ```mermaid
 flowchart TD

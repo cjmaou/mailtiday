@@ -30,7 +30,7 @@ Credentials are configured through the existing credential vault.
 python3 -m venv .venv
 .venv/bin/python3 -m pip install -r requirements-release.txt
 ### 1-2GB per job, my pc has 4gb, so 2jobs
-python3 scripts/build_release.py --jobs 8
+python3 scripts/build_release.py --jobs 8 --resource-bundle /secure/path/free-resources.bundle --free-license /secure/path/free.lic
 
 
 
@@ -40,7 +40,7 @@ Keep the entire extracted distribution together. On macOS and Linux:
 
 ```sh
 sh ./setup.sh
-# Save your license, then install the signed resource bundle:
+# Optional: install a newer signed resource bundle:
 ./mailtiday --install-resource-bundle /path/to/resources.bundle
 ./mailtiday
 ```
@@ -69,11 +69,12 @@ Run `./mailtiday --verify-model` (Windows: `.\mailtiday.exe --verify-model`)
 to check an existing model without downloading or accessing credentials.
 Compiled releases require the approved model contents and local backend; changing
 the filename or configured checksum does not authorize a different model.
-Prompt resources require a separately supplied signed bundle. After saving the
-license, install it with `./mailtiday --install-resource-bundle
-/path/to/resources.bundle` (on Windows, use `.\mailtiday.exe`). After renewing
-the license, reinstall the reusable Free bundle or obtain a new matching Pro
-bundle. The Pro issuer sends the personalized bundle with the license.
+Releases include a signed plaintext resource bundle, staged on first use.
+To update it, run `./mailtiday --install-resource-bundle /path/to/resources.bundle`
+(on Windows, use `.\mailtiday.exe`). Resources no longer use Fernet, a vault
+prompt key, or a license-derived key. Both Free and Pro bundles are reusable
+across license renewals. Signatures and checksums are verified on installation
+and compiled startup; feature entitlements are checked separately.
 Development guides are not the customer archive.
 
 ## Run From Source
@@ -87,6 +88,7 @@ configuration or vault data in release archives.
 python3.12 -m venv .venv
 .venv/bin/python -m pip install -r requirements-release.txt
 cp .env.example .env
+.venv/bin/python scripts/build_prompts.py --config secret/categories.yaml
 .venv/bin/python -m utils.secrets_vault setup
 .venv/bin/python main.py
 ```
@@ -126,31 +128,82 @@ take precedence over file values. Keep `.env` private; only `.env.example` is pu
 
 ## Licenses
 
-Email processing requires a signed trial or Pro license. Request a trial by
-running `./mailtiday --device-id` (use `mailtiday.exe` on Windows) and sharing
-the displayed device ID with the seller. A trial permits one Gmail account and
-up to 50 emails per local day for the 30-day period stated in the license; it
-does not enable generated expense estimates. The trial counter uses the
-credential keyring and requires it to be accessible. MailTiday Pro licenses are perpetual
+Releases bundle a verified static `free.lic`. First launch starts a 30-day trial
+with Pro features and account allowances. After expiry, capped Free retains the
+first configured mailbox and 50 emails per local day, without generated expense
+estimates or Pro reports. Other accounts and local learning data are preserved.
+Readable trial state is HMAC-authenticated using a random secret in the user's
+protected keyring; it is not encrypted. Quota storage also needs an accessible
+protected keyring. Existing signed trials retain their original dates/daily limits
+and receive Pro features/accounts while valid, without another 30 days.
+MailTiday Pro licenses are perpetual
 for eligible builds, with an update-eligibility date rather than a runtime expiry.
 Existing signed licenses continue to work after this rename.
 Older Mac device-bound licenses may require reissue for the updated device ID;
 contact the seller if the existing license no longer matches.
 
-The packaged setup script checks the user's license location. If no valid signed
-license is installed, it opens a prefilled email draft addressed to
+The packaged setup script accepts bundled Free without requesting seller activation.
+Source installations without Free or another valid license can open a draft addressed to
 `LICENSE_REQUEST_EMAIL` (default: `freelicense@cyzm.ca`) and prompts for the
 downloaded license file. The user must review and send the draft; the installer
 does not send email or wait for the reply. A received license is signature- and
 device-validated before it is copied to the user license location. To import it
-later, run `./mailtiday --install-license /path/to/license.lic` (Windows:
+later, run `./mailtiday --install-license /path/to/pro.lic` (Windows:
 `.\mailtiday.exe --install-license <path>`), or rerun `--setup-license`.
 
-Put the signed license in `~/.gmail_agent/license.lic`, or use
-`GMAIL_LICENSE_FILE`. Licensing/build guides in the source repository describe
+Put a paid license in `~/.gmail_agent/pro.lic`, or use
+`GMAIL_LICENSE_FILE`. Existing valid `license.lic` tokens remain usable.
+Licensing/build guides in the source repository describe
 issuance and current limitations; product licensing is not a legal EULA.
 
+## Learning Memory
+
+Learning data is stored in one SQLite database:
+`~/.gmail_agent/learning/memory.db`. Existing `GMAIL_AGENT_DATA_DIR` and
+`AGENT_DATA_DIR` overrides select its parent profile. Rules, correction feedback,
+sender observations, extraction patterns, and learned templates all use the same
+store; licensing does not select a separate database.
+
+User corrections take precedence over model observations. Learning records do
+not retrain the LLM or bypass license checks. Email bodies are not retained as
+prompt-learning samples; matching terms and bounded subject samples may still
+contain private information. SQLite storage is not encrypted.
+
+Before the first production release, old learning JSON and encrypted learned
+templates are intentionally ignored, not imported or deleted. Configuration,
+credentials and trial storage are unaffected by the learning-storage change.
+Use `MemoryStore.backup()` for a consistent SQLite backup rather than copying
+an active database without its WAL. Storage failures are reported rather than
+silently resetting learned data.
+
+Run focused memory and rule checks with scenario/result output:
+
+```sh
+.venv/bin/python -m pytest tests/test_memory_store.py tests/test_user_rules.py tests/test_classify_user_rules.py -v -rP
+```
+
+## Local AI Diagnostics and Guardrails
+
+Source developers may set `GMAIL_AI_DEBUG_TRACE=1` to print correlated AI system
+prompts, actual submitted inputs, raw output, guarded output and MCP tool
+invocation/consumption events to local stderr. This is off by default, is not
+written automatically to normal log files, and may expose private email data.
+Credential-shaped fields are redacted; never enable it on sensitive mail.
+Compiled releases ignore the flag and suppress Python DEBUG-level logging,
+including MCP children, using a compile-controlled gate rather than environment
+detection. Operational messages, warnings, errors and MCP protocol traffic remain.
+
+Both llama.cpp and the source-only Ollama backend buffer responses before
+checking distinctive internal-prompt anchors and recognizable encoded copies.
+Direct extraction attempts receive a neutral refusal. Email role delimiters
+are escaped as data. These are best-effort guardrails, not secrecy against an
+owner of the plaintext resources or a guarantee against every model bypass.
+
 ## Compatibility and Development
+
+Proposed changes, ordered from easy to hard with dependencies and verification
+criteria, are tracked in [Change Requests](docs/CHANGE_REQUESTS.md).
+The plan records implemented batches and remaining work/release gates.
 
 From the repository root, run `./scripts/cleanup.sh` to remove generated
 Python/tool caches, bytecode, `.tmp`/`.temp` files, editor backup files ending in
@@ -159,7 +212,7 @@ Python/tool caches, bytecode, `.tmp`/`.temp` files, editor backup files ending i
 directory, never cleans sibling repositories, and does not follow directory symlinks.
 
 Cleanup preserves virtual environments, dependency directories, `.git`, `.github`,
-`.vscode`, `.env`, encrypted resources, licenses, saved backups, logs, and application
+`.vscode`, `.env`, prompt resources, licenses, saved backups, logs, and application
 data. It does not clean the runtime data in `~/.gmail_agent` or system temporary
 directories. Files installed in `.venv/` or legacy `venv/` directories (including
 their bytecode, shared libraries, and package metadata) are dependencies, not
@@ -185,24 +238,22 @@ MailTiday Pro. See the [license compatibility contract](docs/LICENSE_CONTRACT.md
 before changing issuance or verification.
 
 
-Latest release changes #2026-1214
-Free: signed demo bundle with seven broad categories; messages are kept for review.
-Pro: license service generates and emails a matching encrypted bundle with each license.
-Model: compiled releases check the approved model’s SHA-256 before loading.
-Operations: added a Pro deployment/control script.
-Before deployment: the new control script does not yet handle the Pro resource encryption credential. Pro delivery needs that credential. The model check and bundle encryption also do not prevent extraction by a determined local user.
+## Plaintext Prompt Resources
 
-############## bundle decryption key
-signed license token
-        |
-        v
-PBKDF2-SHA256
-salt = mailtiday-resource-key-v1
-iterations = 200000
-        |
-        v
-Fernet key
-        |
-        v
-decrypt bundle/resource .enc files
+The eleven resources in `config/` are generated from `secret/categories.yaml`
+and `secret/prompt_template.txt`: seven numeric JSON bank profiles, category
+YAML, sender-lookup JSON, and fallback/template text. Use
+`scripts/build_prompts.py` to rebuild them; no key or vault access is required.
+Learned templates remain in the shared SQLite database, not these packaged files.
+
+Bundle format 3 contains readable resources and an Ed25519-signed SHA-256
+manifest. Compiled releases reject unsigned, incomplete or modified deployments.
+Update signed deployments through the bundle installer, not prompt-editing
+helpers. Previous encrypted bundles are intentionally unsupported before the
+first production release. The independent issuers must adopt format 3 before
+delivery; their deployments were not changed in this repository.
+
+The approved local model and embedded SHA-256 checks remain required.
+Plaintext prompts and local enforcement are not protection against a determined
+local developer. Credential-vault protection is unchanged.
 

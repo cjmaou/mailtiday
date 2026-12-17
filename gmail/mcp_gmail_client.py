@@ -21,11 +21,14 @@ import logging
 import os
 import sys
 import threading
+import uuid
 from email.message import EmailMessage
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
 
 from mcp import Client, StdioServerParameters
+from utils.ai_trace import trace_event, traced_request
+from utils.runtime_mode import source_trace_enabled
 
 logger = logging.getLogger(__name__)
 
@@ -75,9 +78,12 @@ class GmailMcpConnection:
         self._finished = threading.Event()
         self._broken = False        # set when a transport-level failure shows the server is gone/hung
         self._error: Optional[BaseException] = None
+        self._trace_id = uuid.uuid4().hex
+        self._trace_calls = threading.local()
 
     # ---- lifecycle -------------------------------------------------------
     def start(self) -> "GmailMcpConnection":
+        trace_event("MCP CONNECTION START", connection_id=self._trace_id)
         self._thread = threading.Thread(target=self._thread_main, name="gmail-mcp-loop", daemon=True)
         self._thread.start()
         if not self._ready.wait(self._startup_timeout):
@@ -100,6 +106,13 @@ class GmailMcpConnection:
         try:
             async with Client(self._params, read_timeout_seconds=self._call_timeout) as client:
                 self._client = client
+                trace_event("MCP INITIALIZED", connection_id=self._trace_id)
+                if source_trace_enabled():
+                    tools = await client.list_tools()
+                    trace_event(
+                        "MCP TOOL DISCOVERY", connection_id=self._trace_id,
+                        tools=[tool.name for tool in tools.tools],
+                    )
                 self._ready.set()
                 await self._stop.wait()
         except BaseException as exc:     # noqa: BLE001 - surfaced to start() or to the next call()
@@ -152,6 +165,27 @@ class GmailMcpConnection:
         return payload
 
     def call(self, tool: str, **arguments: Any) -> Dict[str, Any]:
+        with traced_request("mcp", tool) as request:
+            self._trace_calls.request = request
+            trace_event("MCP TOOL INVOCATION", tool=tool, connection_id=self._trace_id)
+            payload = self._call(tool, **arguments)
+            trace_event(
+                "MCP TOOL RETURNED", tool=tool, connection_id=self._trace_id,
+                result_fields=sorted(payload),
+            )
+            return payload
+
+    def trace_consumed(self, consumer: str, **counts: Any) -> None:
+        if not source_trace_enabled():
+            return
+        request = self._trace_calls.request
+        trace_event(
+            "MCP RESULT CONSUMED", request_id=request.request_id,
+            backend=request.backend, model=request.model, consumer=consumer,
+            connection_id=self._trace_id, **counts,
+        )
+
+    def _call(self, tool: str, **arguments: Any) -> Dict[str, Any]:
         if not self.alive or self._loop is None:
             raise McpGmailError("Gmail MCP connection is not running")
         future = asyncio.run_coroutine_threadsafe(self._acall(tool, arguments), self._loop)
@@ -198,7 +232,9 @@ class McpGmailClient:
 
     def ensure_connected(self) -> bool:
         try:
-            return bool(self._conn.call("ping", account=self.email).get("connected"))
+            connected = bool(self._conn.call("ping", account=self.email).get("connected"))
+            self._conn.trace_consumed("McpGmailClient.ensure_connected", connected=connected)
+            return connected
         except McpGmailError as exc:
             logger.error("ping failed for %s: %s", self.email, exc)
             return False
@@ -207,19 +243,27 @@ class McpGmailClient:
         payload = self._conn.call("fetch_unread", account=self.email, max_results=self._fetch_limit)
         if payload.get("total_unread", 0) > payload.get("count", 0):
             logger.info("%s: %d unread, returning the newest %d", self.email, payload["total_unread"], payload["count"])
-        return [message_from_payload(m, self.email) for m in payload["messages"]]
+        messages = [message_from_payload(m, self.email) for m in payload["messages"]]
+        self._conn.trace_consumed("McpGmailClient.fetch_all_unread -> gmail.fetch", messages=len(messages))
+        return messages
 
     def mark_as_read(self, msg_id: str) -> bool:
-        return bool(self._conn.call("mark_as_read", account=self.email, message_id=str(msg_id)).get("done"))
+        done = bool(self._conn.call("mark_as_read", account=self.email, message_id=str(msg_id)).get("done"))
+        self._conn.trace_consumed("McpGmailClient.mark_as_read", done=done)
+        return done
 
     def mark_as_unread(self, msg_id: str) -> bool:
-        return bool(self._conn.call("mark_as_unread", account=self.email, message_id=str(msg_id)).get("done"))
+        done = bool(self._conn.call("mark_as_unread", account=self.email, message_id=str(msg_id)).get("done"))
+        self._conn.trace_consumed("McpGmailClient.mark_as_unread", done=done)
+        return done
 
     def get_attachment(self, msg_id: str, index: int) -> Dict[str, Any]:
         """{"filename", "content_type", "size", "data": bytes} for one attachment of a recently fetched message."""
         p = self._conn.call("get_attachment", account=self.email, message_id=str(msg_id), index=int(index))
-        return {"filename": p["filename"], "content_type": p["content_type"], "size": p["size"],
-                "data": base64.b64decode(p["data_b64"])}
+        attachment = {"filename": p["filename"], "content_type": p["content_type"], "size": p["size"],
+                      "data": base64.b64decode(p["data_b64"])}
+        self._conn.trace_consumed("McpGmailClient.get_attachment -> gmail.download", size=p["size"])
+        return attachment
 
     def set_message_callback(self, callback: Optional[Callable[[Dict[str, Any]], None]]) -> None:
         self._callback = callback
@@ -229,6 +273,7 @@ class McpGmailClient:
         try:
             n = int(self._conn.call("wait_for_new_mail", account=self.email, timeout_seconds=window_seconds)
                     .get("new_mail", 0))
+            self._conn.trace_consumed("McpGmailClient.idle_once", arrivals=n)
         except McpGmailError as exc:
             logger.warning("wait_for_new_mail failed for %s: %s", self.email, exc)
             return 0

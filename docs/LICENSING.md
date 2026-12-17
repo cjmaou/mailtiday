@@ -5,12 +5,18 @@ software copyright license, an EULA, or a grant of rights to redistribute the
 source code. Seller-approved commercial terms must be provided separately before
 public sale.
 
-## Trial and Pro
+## Free, Trial and Pro
 
-Email processing requires a signed Pro or trial license. A seller-issued trial
-is bound to one device and permits one Gmail account and up to 50 emails per
-local calendar day, for 30 days starting on the license's signed start date.
-The end date is exclusive. Existing unsigned trials require a new signed trial.
+Releases include one reusable, issuer-signed `free.lic`. First local Free launch
+starts a 30-day trial with Pro features, unlimited accounts and no Free daily
+email cap. The interface shows **Free (30-day trial)** and its remaining days.
+At exactly 30 elapsed UTC days, Free remains usable with the first configured
+mailbox, 50 emails per local day, and no generated expense estimates or Pro reports.
+Other account data and learning history are preserved.
+
+Existing seller-issued trials remain device-bound and retain their original
+signed dates and daily limit (at most 50), with full Pro features/accounts while
+valid. The signed end date is exclusive. They never start a replacement local trial.
 Generating estimated expense records requires the `receipts` entitlement.
 Downloading existing receipt attachments is a separate, currently available feature.
 
@@ -25,7 +31,7 @@ A Pro license permits perpetual use of eligible builds. Its `updates_until`
 field limits the build dates it unlocks, not how long an eligible build can run.
 For example, a license covering updates through 2027-11-08 remains valid for an
 eligible older build after that date. A later build requires a renewed license;
-an existing Pro license does not automatically grant a trial. An update window
+an existing Pro license does not reset a previously started trial. An update window
 is not a subscription expiry.
 
 Existing license tokens remain valid after the MailTiday rename. Their signed
@@ -51,12 +57,13 @@ License validation should remain local: the application verifies a signed licens
 file with its embedded public key and does not require a seller server or
 continuous internet connection.
 
-Trial licenses require a device ID; Pro licenses may optionally be bound to one.
+Seller-issued trial licenses require a device ID; Pro licenses may optionally be
+bound to one. The bundled static Free license is never device-bound.
 The ID is a hash derived from machine information, not a raw machine identifier.
-Resources are installed from separate signed bundles. Free uses a reusable
-nonconfidential demo bundle; Pro uses a bundle personalized for its license.
-Trial recovery requires reinstalling the Free bundle; renewal or reissue of a
-Pro license requires a newly personalized bundle. See the
+Resources use signed plaintext bundles, with a default bundle included at build
+time. Both Free and Pro bundles contain the full canonical resources and are reusable; trial recovery and license
+renewal do not change resource keys or require re-encryption. Resource signatures
+and feature entitlements are verified separately. See the
 [bundle issuance and installation instructions](RELEASES.md#prompt-resource-updates).
 On macOS, the ID is derived from the platform UUID and does not change with the
 hostname, processor architecture reported by the runtime, or unrelated registry
@@ -68,14 +75,27 @@ remain valid when that legacy ID still matches, but changing registry output can
 make them fail. For a lasting fix, install an updated build and obtain its new
 `--device-id` output, then have the seller reissue the license for that ID.
 
-Trial usage is kept in the configured credential keyring, with an activation
-marker in the user data directory. Missing or invalid state blocks processing and
-requires seller-assisted recovery. The keyring must be accessible and protected;
+The local trial's readable `~/.gmail_agent/.trial_state` contains immutable
+`first_run_utc`, non-decreasing `last_seen_utc`, schema/disable flags and an HMAC.
+Its random 32-byte secret exists only in the protected user keyring, scoped to
+the resolved profile path. Writes are atomic and owner-only; a shared OS file
+lock serializes updates. Clock corrections up to five minutes are tolerated
+without moving last-seen backwards. Larger rollback permanently disables the
+trial. Missing established state/key or failed HMAC never initializes a new trial.
+
+Capped Free quota is stored separately in the protected keyring with
+`.free_usage` as its profile marker. This keeps Free usable when trial JSON is
+damaged; rollback never refills quota. Existing signed-trial usage retains its
+original protected counter and activation marker. Missing/invalid quota state
+requires recovery rather than silently refilling email slots.
+The keyring must be accessible and protected;
 supported backends are Secret Service, macOS Keychain, Windows Credential Locker,
 and keyrings.alt's encrypted file backend. Plaintext and unsupported backends are
 rejected. Email slots are reserved before classification,
 so a failed processing run may still consume its reserved slots. A detected
-clock rollback blocks processing.
+clock rollback blocks existing signed-trial processing. If the keyring is
+unavailable, the Free UI/local data remain accessible but metered email
+processing reports an unlock/recovery error. Eligible Pro needs no trial keyring.
 
 This is not tamper-proof: a local user can remove both state and marker, restore
 old state, change the clock, or patch the application. An offline client cannot
@@ -98,23 +118,27 @@ local signed-license workflow.
 
 ## Customer Installation
 
-Save the supplied file as `~/.gmail_agent/license.lic`, or place it in
+Save a paid license as `~/.gmail_agent/pro.lic`, or place it in
 `GMAIL_AGENT_DATA_DIR`. `GMAIL_LICENSE_FILE` can select an explicit file path.
 Compiled releases do not read a developer license from the installation directory.
-Source runs retain a project-root fallback. Restart the application after replacing
-the license file. The legacy `GMAIL_LICENSE=.../license.json` configuration does not
+Source runs retain a project-root fallback. Valid legacy `license.lic` tokens are
+still read without rewriting their signatures; eligible `pro.lic` takes precedence.
+Entitlements are rechecked during processing, including already-connected mailbox
+limits and protected feature operations. The legacy `GMAIL_LICENSE=.../license.json` configuration does not
 control this signed licensing system.
 
 The packaged `setup.sh` / `setup.cmd` flow runs `--setup-license` after app
-installation. If no usable license is found in the configured user license
-location, MailTiday opens a prefilled request draft addressed to
+installation. A verified bundled Free license skips seller activation; the trial
+starts on application launch, not setup or smoke testing. Source installations
+without bundled Free or another usable license can open a request draft addressed to
 `LICENSE_REQUEST_EMAIL` (default: `freelicense@cyzm.ca`). The user must review
 and send it. After receiving the signed license, enter its downloaded path when
 prompted; MailTiday verifies its signature and device binding before installing
-it as `license.lic` in the user's data directory (or at `GMAIL_LICENSE_FILE`).
+it as `pro.lic` in the user's data directory (or at `GMAIL_LICENSE_FILE`).
+Legacy seller-issued trial imports retain the `license.lic` filename.
 
 If the license arrives later, run `./mailtiday --install-license
-/path/to/license.lic` (Windows: `.\mailtiday.exe --install-license <path>`).
+/path/to/pro.lic` (Windows: `.\mailtiday.exe --install-license <path>`).
 `./mailtiday --setup-license` can also be rerun; it skips the email request when
 a usable license is already installed. `--device-id` remains available for
 manual support requests. Unlock the credential keyring when prompted. Trial

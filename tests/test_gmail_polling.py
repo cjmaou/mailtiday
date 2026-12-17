@@ -63,7 +63,8 @@ def test_polling_processes_all_accounts_without_callbacks(manager, monkeypatch):
     manager.clients[second_client.email] = second_client
     manager.llm_client = Mock()
     monkeypatch.setattr(manager, "_heal_corrupted_trackers", Mock())
-    monkeypatch.setattr(account_manager, "get_license", lambda: SimpleNamespace(licensed=True))
+    from utils.license import License
+    monkeypatch.setattr(account_manager, "get_license", lambda: License(True, "pro", "", max_accounts=None))
     monkeypatch.setattr(account_manager.ReviewQueue, "record_decisions", Mock())
     orchestrator = Mock()
     orchestrator.run.return_value = {"status": "success", "scanned": 1}

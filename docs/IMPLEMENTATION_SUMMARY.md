@@ -219,7 +219,7 @@ Three documentation files created for different audiences:
 - [ ] Review changes in `secret/categories.yaml`
 - [ ] Run test suite: `pytest tests/test_category_updates_2026.py -v`
 - [ ] Run full category validation test suite if available
-- [ ] Encrypt updated YAML: rebuild `config/categories.enc` with new YAML
+- [ ] Rebuild plaintext resources with `scripts/build_prompts.py`, then sign a format-3 release bundle
 - [ ] Update LLM classification prompts if needed (reference CATEGORIES_UPDATE.md)
 - [ ] Deploy and monitor for 1-2 weeks
 - [ ] Review misclassified emails in these categories:

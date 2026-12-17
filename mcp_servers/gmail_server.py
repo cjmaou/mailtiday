@@ -34,7 +34,9 @@ from email.header import decode_header, make_header
 from email.message import EmailMessage, Message
 from email.utils import parsedate_to_datetime
 from typing import Any, Dict, List, Optional, Protocol
+from utils.runtime_mode import enforce_release_logging
 
+enforce_release_logging()
 logging.basicConfig(
     stream=sys.stderr,
     level=os.getenv("GMAIL_MCP_LOG_LEVEL", "INFO").upper(),

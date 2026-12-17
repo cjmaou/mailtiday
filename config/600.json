@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "name": "Bank of America",
+  "enabled": false,
+  "targets": [
+    "amount",
+    "vendor",
+    "date",
+    "card_last4"
+  ],
+  "guardrail": "Extract only completed-purchase details stated in the current email. Never infer missing values, fraud, unusual activity or duplicate charges.\n",
+  "categories": [
+    "FINANCE_EXPENSE"
+  ]
+}

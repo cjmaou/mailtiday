@@ -1,13 +1,7 @@
-"""Bank templates config/100.enc .. 700.enc.
-
-Structural checks need no key and no decryption. Content checks (category target) run only when
-ENCRYPTION_KEY is available in the environment.
-"""
+"""All seven plaintext bank templates must match the YAML-owned extraction policy."""
 from __future__ import annotations
 
-import base64
 import json
-import os
 from pathlib import Path
 import runpy
 
@@ -19,73 +13,52 @@ CONFIG = ROOT / "config"
 TEMPLATE_IDS = [100, 200, 300, 400, 500, 600, 700]
 
 
-def fernet_token_problems(raw: bytes) -> list:
-    """Decrypt-free structural validation of a Fernet token."""
-    problems = []
-    try:
-        data = base64.urlsafe_b64decode(raw.strip() + b"=" * (-len(raw.strip()) % 4))
-    except Exception:
-        return ["not urlsafe base64"]
-    if data[:1] != b"\x80":
-        problems.append("bad Fernet version byte")
-    if len(data) < 73 or (len(data) - 57) % 16 != 0:
-        problems.append("bad ciphertext length")
-    return problems
-
-
 @pytest.mark.parametrize("number", TEMPLATE_IDS)
-def test_template_file_is_a_well_formed_fernet_token(number):
-    path = CONFIG / f"{number}.enc"
+def test_template_file_is_plaintext_json_matching_authoring_policy(number):
+    path = CONFIG / f"{number}.json"
     assert path.is_file(), path
-    assert fernet_token_problems(path.read_bytes()) == []
+    policy = yaml.safe_load((ROOT / "secret" / "categories.yaml").read_text())
+    assert json.loads(path.read_text()) == {
+        **policy["bank_templates"][str(number)],
+        "categories": policy["overrides"]["generate_categories"],
+    }
 
 
 def test_all_seven_templates_exist_and_nothing_else_numbered():
-    found = sorted(int(p.stem) for p in CONFIG.glob("[0-9]*.enc"))
+    found = sorted(int(p.stem) for p in CONFIG.glob("[0-9]*.json"))
     assert found == TEMPLATE_IDS
-
-
-def test_structural_helper_rejects_garbage():
-    assert fernet_token_problems(b"plain text, not a token!")
-    assert fernet_token_problems(base64.urlsafe_b64encode(b"\x00" * 80))
-    assert fernet_token_problems(base64.urlsafe_b64encode(b"\x80" + b"\x00" * 10))
+    assert not list(CONFIG.glob("*.enc"))
 
 
 @pytest.fixture
 def compiler():
-    return runpy.run_path(str(ROOT / "scripts" / "encrypt_category.py"))
+    return runpy.run_path(str(ROOT / "scripts" / "build_prompts.py"))
 
 
 def test_templates_and_sender_routing_are_yaml_owned(compiler, tmp_path):
-    from cryptography.fernet import Fernet
-
     templates, lookup = compiler["load_bank_template_policy"](ROOT / "secret" / "categories.yaml")
     assert len(templates) == 7
     assert lookup == {"td.com": "100"}
-    cipher = Fernet(Fernet.generate_key())
-    assert compiler["create_default_templates"](cipher, tmp_path, ROOT / "secret" / "categories.yaml")
+    assert compiler["create_default_templates"](tmp_path, ROOT / "secret" / "categories.yaml")
     for template_id, tpl in templates.items():
         assert "categories" not in tpl
         assert tpl["targets"] == ["amount", "vendor", "date", "card_last4"]
-        encrypted = json.loads(cipher.decrypt((tmp_path / f"{template_id}.enc").read_bytes()))
-        assert encrypted == {**tpl, "categories": ["FINANCE_EXPENSE"]}
+        actual = json.loads((tmp_path / f"{template_id}.json").read_text())
+        assert actual == {**tpl, "categories": ["FINANCE_EXPENSE"]}
 
 
 def test_sender_profile_can_be_updated_in_yaml_only(compiler, tmp_path):
-    from cryptography.fernet import Fernet
-
     policy = yaml.safe_load((ROOT / "secret" / "categories.yaml").read_text())
     policy["bank_templates"]["200"]["enabled"] = True
     policy["bank_templates"]["200"]["guardrail"] = "Use the merchant label in this reviewed format."
     policy["bank_template_lookup"]["alerts.chase.com"] = "200"
     source = tmp_path / "categories.yaml"
     source.write_text(yaml.safe_dump(policy))
-    cipher = Fernet(Fernet.generate_key())
-    assert compiler["create_default_templates"](cipher, tmp_path, source)
-    assert compiler["_build_lookup"](cipher, compiler["BuildContext"](tmp_path, source))
-    lookup = json.loads(cipher.decrypt((tmp_path / "lookup.enc").read_bytes()))
+    assert compiler["create_default_templates"](tmp_path, source)
+    assert compiler["_build_lookup"](compiler["BuildContext"](tmp_path, source))
+    lookup = json.loads((tmp_path / "lookup.json").read_text())
     assert lookup["alerts.chase.com"] == "200"
-    template = json.loads(cipher.decrypt((tmp_path / "200.enc").read_bytes()))
+    template = json.loads((tmp_path / "200.json").read_text())
     assert template["guardrail"] == policy["bank_templates"]["200"]["guardrail"]
 
 
@@ -105,31 +78,25 @@ def test_invalid_bank_policy_is_rejected(compiler, tmp_path, mutation):
 
 
 def test_invalid_bank_policy_does_not_delete_existing_resources(compiler, tmp_path, monkeypatch):
-    from cryptography.fernet import Fernet
-
     policy = yaml.safe_load((ROOT / "secret" / "categories.yaml").read_text())
     policy["bank_templates"]["100"]["enabled"] = "true"
     source = tmp_path / "categories.yaml"
     source.write_text(yaml.safe_dump(policy))
     config_dir = tmp_path / "config"
     config_dir.mkdir()
-    existing = config_dir / "100.enc"
-    existing.write_bytes(b"existing encrypted resource")
+    existing = config_dir / "100.json"
+    existing.write_bytes(b"existing resource")
     setup = compiler["setup"]
     monkeypatch.setitem(setup.__globals__, "project_root", tmp_path)
     with pytest.raises(SystemExit) as result:
-        setup(str(source), cli_key=Fernet.generate_key().decode(), only=["bank_templates"])
+        setup(str(source), only=["bank_templates"])
     assert result.value.code == 1
-    assert existing.read_bytes() == b"existing encrypted resource"
+    assert existing.read_bytes() == b"existing resource"
 
 
-@pytest.mark.skipif(not os.environ.get("ENCRYPTION_KEY"), reason="ENCRYPTION_KEY not available")
 @pytest.mark.parametrize("number", TEMPLATE_IDS)
-def test_decrypted_template_is_scoped_and_has_no_category_target(number):
-    from cryptography.fernet import Fernet
-
-    cipher = Fernet(os.environ["ENCRYPTION_KEY"].strip().encode())
-    tpl = json.loads(cipher.decrypt((CONFIG / f"{number}.enc").read_bytes()))
+def test_plaintext_template_is_scoped_and_has_no_category_target(number):
+    tpl = json.loads((CONFIG / f"{number}.json").read_text())
     assert tpl["targets"] == ["amount", "vendor", "date", "card_last4"]
     assert tpl["categories"] == ["FINANCE_EXPENSE"]
 

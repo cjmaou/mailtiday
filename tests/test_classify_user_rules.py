@@ -39,6 +39,8 @@ def isolated_cache_dir(monkeypatch):
     """
     tmp = tempfile.mkdtemp()
     monkeypatch.setenv("HOME", tmp)
+    monkeypatch.delenv("GMAIL_AGENT_DATA_DIR", raising=False)
+    monkeypatch.delenv("AGENT_DATA_DIR", raising=False)
 
     import learning.user_rule_store as urs
     urs._user_rule_store = None

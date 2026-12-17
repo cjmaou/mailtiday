@@ -11,6 +11,7 @@ from types import ModuleType
 from typing import Generator
 
 from utils.license import License, LicenseError
+from utils.runtime_paths import resolve_data_dir
 
 _lock = threading.RLock()
 _SERVICE = "gmail_agent_trial"
@@ -40,16 +41,15 @@ def _keyring():
 
 
 def _marker(license_id: str) -> Path:
-    data_dir = Path(os.getenv("GMAIL_AGENT_DATA_DIR", "~/.gmail_agent")).expanduser()
-    return data_dir / "trial-activation" / license_id
+    return resolve_data_dir() / "trial-activation" / license_id
 
 
 @contextmanager
 def _usage_lock() -> Generator[None, None, None]:
     with _lock:
-        lock_path = Path.home() / ".gmail_agent" / "trial-usage.lock"
+        lock_path = resolve_data_dir() / "trial-usage.lock"
         try:
-            lock_path.parent.mkdir(parents=True, exist_ok=True)
+            lock_path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
             with lock_path.open("a+b") as lock_file:
                 lock_file.seek(0)
                 if os.name == "nt":
@@ -120,6 +120,9 @@ def _read_state(lic: License, today: date) -> tuple[ModuleType, dict]:
 
 
 def remaining_trial_emails(lic: License, *, today: date | None = None) -> int:
+    if lic.free_valid and not lic.trial_valid:
+        from utils.trial_state import free_usage
+        return free_usage(today=today)
     today = today or date.today()
     _validate_trial(lic, today)
     with _usage_lock():
@@ -129,6 +132,9 @@ def remaining_trial_emails(lic: License, *, today: date | None = None) -> int:
 
 def reserve_trial_emails(lic: License, count: int, *, today: date | None = None) -> int:
     """Reserve usage before processing, so failures do not allow quota bypass."""
+    if lic.free_valid and not lic.trial_valid:
+        from utils.trial_state import free_usage
+        return free_usage(count, today=today)
     if count < 0:
         raise ValueError("count cannot be negative")
     today = today or date.today()

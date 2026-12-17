@@ -4,8 +4,9 @@
 
 MailTiday's release launcher is `release_main.py`. Nuitka standalone mode packages the
 Python runtime, compiled application modules, dependencies, and native llama.cpp
-libraries. Free and Pro prompt resources are delivered in separate signed
-bundles, so resource-only updates do not require recompiling the app. A customer
+libraries. A complete signed plaintext resource bundle is a required build input
+and is included in the distribution; later signed updates do not require
+recompiling the app. A customer
 does not need Python or Ollama. Keep the entire extracted distribution together,
 not just the executable. The public root README, sanitized configuration template
 and platform setup launcher are included; private `.env` is never packaged.
@@ -14,7 +15,7 @@ rejected by the distribution audit, including empty directories. Build/developme
 and architecture documentation remains in the source repository.
 
 Nuitka increases reverse-engineering effort; it is not DRM or a guarantee of
-confidentiality. Locally decrypted prompts and locally enforced licensing remain
+confidentiality. Plaintext prompts and locally enforced licensing remain
 recoverable or patchable by a determined user.
 Release builds enable link-time optimization and omit Python docstrings. These
 reduce unused metadata and may improve optimization, but are not encryption or
@@ -60,16 +61,17 @@ require separate builds and testing.
    in `utils/license.py` for the release, without changing the existing license
    verification public key.
 2. Verify the category and prompt changes with representative classification
-   tests, then rebuild the affected encrypted resources. For category-only
-   changes, use the existing `scripts/encrypt_category.py` targets `categories`
-   and `fallback`. Do not rotate the encryption key merely to rebuild resources.
-3. Confirm that all 11 encrypted inputs in `config/` exist and can be decrypted
-   using the seller's `ENCRYPTION_KEY` in the vault or environment.
+   tests, then run `scripts/build_prompts.py --config secret/categories.yaml`.
+   Category-only changes may select `--only categories --only fallback`.
+3. Confirm all 11 plaintext resources in `config/` exist. No prompt key, vault,
+   license token or decryption step is required to build them.
 4. Arrange secure access to the existing release signing key on each trusted
    issuance machine. The separate bundle builder uses `~/.mailtiday/`
    by default; its `--key-dir` selects another directory.
    The signing key must match the application's verification key. Never put
-   private keys, vaults, credentials or plaintext prompts in an artifact.
+   private keys, vaults or credentials in an artifact. Sign a format-3 bundle on
+   the trusted issuance machine and pass only that bundle to the release builder.
+   The build validates the copied input against the application's public key.
 5. Install Python 3.12 and the native C/C++ toolchain for the target. Use a fresh
    virtual environment and a fresh `--output-dir` for every build. Before public
    delivery, review and freeze the dependency versions actually tested.
@@ -87,7 +89,7 @@ python3.12 -m venv .venv
 .venv/bin/python -m pip install -r requirements-release.txt
 .venv/bin/python -m pytest tests/test_release.py -q
 .venv/bin/python scripts/build_release.py --dry-run
-.venv/bin/python scripts/build_release.py --output-dir build/nuitka-linux
+.venv/bin/python scripts/build_release.py --output-dir build/nuitka-linux --resource-bundle /secure/path/free-resources.bundle --free-license /secure/path/free.lic
 .venv/bin/python scripts/build_release.py --audit-dir build/nuitka-linux/release_main.dist
 ```
 
@@ -117,7 +119,7 @@ py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements-release.txt
 .\.venv\Scripts\python.exe -m pytest tests/test_release.py -q
 .\.venv\Scripts\python.exe scripts/build_release.py --dry-run
-.\.venv\Scripts\python.exe scripts/build_release.py --output-dir build/nuitka-windows
+.\.venv\Scripts\python.exe scripts/build_release.py --output-dir build/nuitka-windows --resource-bundle C:/secure/free-resources.bundle --free-license C:/secure/free.lic
 .\.venv\Scripts\python.exe scripts/build_release.py --audit-dir build/nuitka-windows/release_main.dist
 ```
 
@@ -137,7 +139,7 @@ python3.12 -m venv .venv
 .venv/bin/python -m pip install -r requirements-release.txt
 .venv/bin/python -m pytest tests/test_release.py -q
 .venv/bin/python scripts/build_release.py --dry-run
-.venv/bin/python scripts/build_release.py --output-dir build/nuitka-macos
+.venv/bin/python scripts/build_release.py --output-dir build/nuitka-macos --resource-bundle /secure/path/free-resources.bundle --free-license /secure/path/free.lic
 .venv/bin/python scripts/build_release.py --audit-dir build/nuitka-macos/release_main.dist
 ```
 
@@ -158,7 +160,7 @@ build is not a complete customer test. On each target, check the following:
   checksum validation and real inference; run `--verify-model` again on restart.
 - [ ] Test interrupted download, invalid model, insufficient RAM/disk, paths
   containing spaces, and an upgrade preserving user config and existing models.
-- [ ] Install the Free and personalized Pro bundles and test setup, vault access, license and trial
+- [ ] Install the reusable Free and Pro bundles and test setup, vault access, license and trial
   activation, renewal, and recovery.
 - [ ] Test real model inference, Gmail processing, classification, MCP startup,
   resource updates and an upgrade with existing customer data.
@@ -175,7 +177,10 @@ Outputs are under `dist/`; C sources and the compiler report stay under `build/`
 and must not be distributed. A repeated local build requires a fresh
 `--output-dir`, preventing stale distribution files from entering the archive.
 The archive audit rejects Python source/bytecode, named credential/config files,
-licenses, private-key file extensions, plaintext authoring prompts, and models.
+customer licenses, private-key file extensions, encrypted resources, stray authoring
+prompts, and models. Intended plaintext resources are allowed only under `config/`
+with a valid complete signed manifest; the packaged `resources.bundle` is also
+authenticated by the audit.
 This is a filename safeguard, not a content scanner or proof of secrecy.
 
 ### Distribution structure and file counts
@@ -186,13 +191,14 @@ mailtiday-<os>-<architecture>/
   README.md
   .env.example
   setup.sh                  setup.cmd on Windows
+  resources.bundle          signed plaintext prompts plus manifest
   <native runtime libraries and dependency data>
 ```
 
-There are four named application/data files at the root, plus platform-dependent
+There are five named application/data files at the root, plus platform-dependent
 Nuitka/runtime/dependency files. Application Python modules (including the retained
 MCP transport) are compiled, not shipped as `.py` files. Each separately delivered
-bundle contains 11 encrypted resources (7 bank profiles plus categories,
+bundle contains 11 plaintext resources (7 bank profiles plus categories,
 fallback, lookup and prompt template) and one signed manifest. Archives also have
 a separate SHA-256 sidecar.
 
@@ -242,58 +248,62 @@ Build one reusable Free bundle per resource version from the reviewed
   --output /secure/path/free-resources.bundle
 ```
 
-For Pro, the issuer builds and emails a personalized bundle together with each
-license. Provision its encrypted Pro resources and source encryption key as
-described in the independent Pro issuer deployment guide. To build a bundle
-manually, on a trusted machine with the developer vault's `ENCRYPTION_KEY`:
+For Pro, build one signed bundle per reviewed resource version, reusable across
+licenses. First rebuild the plaintext `config/` resources, then sign on a trusted
+issuance machine:
 
 ```sh
 .venv/bin/python scripts/build_resource_bundle.py \
   --edition pro --version 2026.11.09.1 \
-  --license-file /secure/path/customer-license.lic \
-  --output /secure/path/customer-resources.bundle
+  --source-dir config \
+  --output /secure/path/pro-resources.bundle
 ```
 
-The Pro builder decrypts source resources in memory and re-encrypts them using
-the customer's license-derived key. Keep the source key and customer license
-private.
+No prompt encryption key or customer license is an input. Resource signing is
+separate from license verification; readable Pro prompts are not a DRM boundary.
 
 The builder loads the Ed25519 private key from `~/.mailtiday/` by
 default and prompts for its passphrase if protected. Keep that private key off
 customer machines and out of all archives. The same key currently signs licenses
 and resource manifests, so it must be handled as a release-critical secret.
 
-Deliver the Free bundle with trial licenses; deliver each Pro bundle only with
-its matching license. The customer saves the license, then installs the bundle:
+The release builder requires `--resource-bundle FILE` and `--free-license FILE`,
+validates their signatures/claims, and includes validated copies in the distribution.
+Obtain the reusable static Free token once from the independent Free issuer.
+Never invoke license issuance on each build or supply production private keys
+to the native build machine. Compiled smoke/startup checks authenticate `free.lic`.
+First startup or setup stages it without overwriting an existing deployment.
+Free bundle generation now compiles the full canonical prompt resources for the
+local Pro trial. Free restrictions are enforced by live runtime entitlements,
+not placeholder bank templates or a reduced seven-category policy.
+For a resource update, the customer runs:
 
 ```sh
 ./mailtiday --install-resource-bundle /path/to/resources.bundle
 ```
 
-Use `mailtiday.exe` on Windows. The installer validates the license, signature,
-checksums and decryption of every required resource, then encrypts the resources
-with the installed license's key before replacing files. It backs up replaced
-files under `resource-backups/` and restores them if replacement fails. The
-application requires all 11 resources at startup. Partial bundles are not accepted.
-When a trial license changes, reinstall the Free bundle. A changed Pro token
-requires a new personalized bundle. Backups encrypted with an old
-license require that old token to decrypt; keep it securely if needed.
-Custom encrypted files are not migrated automatically and can become unreadable
-after a token change; back them up and plan their migration before renewal.
+Use `mailtiday.exe` on Windows. Installation verifies the Ed25519 signature and
+SHA-256 of every resource before writing anything. It backs up replaced resources
+and their manifest under `resource-backups/` and restores them if replacement
+fails. Compiled startup rechecks the installed signed manifest and all 11 hashes.
+Partial bundles are not accepted. Prompt editing helpers cannot modify signed
+deployments. Feature entitlements still require a separately verified license.
 
-The Free bundle's shared encryption key is public: anyone with it can recover
-the Free resources. A Pro customer can derive the Pro bundle key from their
-license and recover its plaintext. Signatures provide authenticity, not DRM.
-Old vault-key-encrypted development files are not migrated
-automatically. Source runs retain the development `ENCRYPTION_KEY` workflow.
+Renewal does not change resource bytes or require reinstalling a bundle.
+Encrypted formats 1 and 2 are intentionally unsupported before the first
+production release. Existing user files and old vault entries are not deleted.
+The independent issuers must adopt [format 3](LICENSE_CONTRACT.md#resource-bundle-format-3)
+before deployment; their server code was not changed here.
 
 ```text
 ~/.gmail_agent/
-  license.lic
+  pro.lic                    optional paid license; legacy license.lic still accepted
+  .trial_state               readable HMAC-authenticated local trial state
+  .free_usage                protected quota activation marker (not a secret)
   .env                 optional user overrides
   llm/Qwen2.5-7B-Instruct-Q4_K_M.gguf
-  config/                    staged encrypted prompt resources
-  resource-backups/          encrypted files replaced by bundle installs
+  config/                    plaintext resources and signed manifest.json
+  resource-backups/          plaintext resources and manifests replaced by updates
   data/
   cache/
   logs/
@@ -412,8 +422,8 @@ python scripts/license_tool.py init
 
 # Step 2: Now you can build the release
 python scripts/build_release.py --dry-run
-python scripts/build_release.py
-python scripts/build_release.py --output-dir ./custom-build --artifact-dir ./custom-dist
+python scripts/build_release.py --resource-bundle /secure/path/resources.bundle --free-license /secure/path/free.lic
+python scripts/build_release.py --output-dir ./custom-build --artifact-dir ./custom-dist --resource-bundle /secure/path/resources.bundle --free-license /secure/path/free.lic
 
 install: 
 
@@ -429,15 +439,25 @@ Replace the path with the directory containing private_key.pem. The command prom
 
 Before release
 
-1. On each target machine, run the packaged app with --device-id. Issue a real free license for that ID through the free issuer and a Pro license through the Pro issuer.
-2.From the application repository root, verify both against their edition-specific source keys:
-$ python scripts/license_tool.py verify /path/to/free.lic --device-id DEVICE_ID
+1. Obtain one reusable static `edition: "free"` token from the Free issuer, with
+   no device ID or customer trial dates, following `LICENSE_CONTRACT.md`.
+   Obtain a Pro test license separately. Do not issue Free again on every build.
+2. From the application repository root, verify both against their edition-specific source keys:
+$ python scripts/license_tool.py verify /path/to/free.lic
 $ python scripts/license_tool.py verify /path/to/pro.lic
 
 Add --device-id DEVICE_ID for a device-bound Pro license.
 
-3.Build separately on Ubuntu, Windows, and macOS, using the same source revision. On a clean machine for each OS and architecture, run the packaged app’s --smoke-test, then --install-license with each actual issuer-produced license. Test rejection of a modified license and a free license for another device. The smoke test checks both key formats and that they differ, not that they match the issuers.
-4. Install the Free bundle for a trial and a matching personalized Pro bundle for each Pro license, then exercise the application. Follow the platform checklist in RELEASES.md, including signing and macOS notarization.
+3. Build separately on Ubuntu, Windows, and macOS, using the same source revision
+   and explicit signed resource/Free inputs. On a clean profile for each target,
+   run `--smoke-test`, then launch with bundled Free and verify the full local
+   trial. Install Pro with `--install-license`. Test tampered signatures, wrong
+   edition keys, and an incompatible major version. Device rejection applies to
+   optional device-bound Pro and legacy signed trials, not reusable static Free.
+   The compiled smoke test authenticates the bundled Free token as well as key formats.
+4. Both Free and Pro use full signed canonical resources, not personalized
+   bundles. Verify Day-31 caps, Pro feature gates and preserved local learning.
+   Follow the platform checklist, including signing and macOS notarization.
 
 #update public key after generated in free-issuer
 On Windows, set `FREE_PUBLIC_KEY_HEX` in `utils/license_pubkey.py` to the verified 64-character public key derived from the Linux free issuer's existing private key. From the application repository root, check the result with:

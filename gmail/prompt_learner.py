@@ -5,34 +5,15 @@ Self-learning prompt builder.
 Learns from classified emails and builds bank-specific prompts.
 """
 
-import os
-import json
 import re
 import logging
-from pathlib import Path
+import threading
+from contextlib import contextmanager
 from datetime import datetime
-from typing import Dict, Optional, List, Any
-from collections import defaultdict
-from cryptography.fernet import Fernet
-from pathlib import Path
+from typing import Dict, Iterator, Optional
+from learning.memory_store import MemoryStore
 
 logger = logging.getLogger(__name__)
-
-
-def get_template_dir() -> Path:
-    """Get the template directory (~/.gmail_agent/templates/)."""
-    home = Path.home()
-    template_dir = home / ".gmail_agent" / "templates"
-    template_dir.mkdir(parents=True, exist_ok=True)
-    return template_dir
-
-
-def get_backup_dir() -> Path:
-    """Get the backup directory (~/.gmail_agent/backups/)."""
-    home = Path.home()
-    backup_dir = home / ".gmail_agent" / "backups"
-    backup_dir.mkdir(parents=True, exist_ok=True)
-    return backup_dir
 
 
 class PromptLearner:
@@ -41,73 +22,40 @@ class PromptLearner:
     Learns from classified emails and builds bank-specific prompts.
     """
     
-    def __init__(self, encryption_key: Optional[bytes] = None):
-        self.template_dir = get_template_dir()
-        self.backup_dir = get_backup_dir()
-        
-        # Encryption
-        if encryption_key is None:
-            from cryptography.fernet import Fernet
-            encryption_key = Fernet.generate_key()
-        self.cipher = Fernet(encryption_key)
-        
-        # Learning data
-        self.learning_data: Dict[str, Dict] = {}
-        self._load_learning_data()
+    def __init__(self, *, account_id: str = "profile"):
+        self._lock = threading.RLock()
+        self._memory = MemoryStore(account_id=account_id)
+        self.cache_file = self._memory.path
+        self.learning_data = self._memory.read("observations")
+        self._templates: Dict[str, Dict] = {}
         
         # Stats
-        self._stats = {
+        self._stats = self._memory.read("learner_stats").get("counts", {
             "total_learned": 0,
             "last_learning": None,
             "templates_created": 0,
-        }
+        })
     
-    def _load_learning_data(self):
-        """Load learning data from cache."""
-        
-        _cache_dir = Path.home() / ".gmail_agent" / "cache"
-        _cache_dir.mkdir(parents=True, exist_ok=True)
-        learning_file = _cache_dir / os.getenv("GMAIL_LEARN_JSON", "learning_data.json")
-        if learning_file.exists():
-            try:
-                with open(learning_file, 'r') as f:
-                    self.learning_data = json.load(f)
-                logger.info(f"📚 Loaded learning data for {len(self.learning_data)} senders")
-            except Exception as e:
-                logger.warning(f"Failed to load learning data: {e}")
-                self.learning_data = {}
-    
-    def _save_learning_data(self):
-        """Save learning data to cache."""
-        learning_file = self.template_dir / os.getenv("GMAIL_LEARN_JSON", "learning_data.json")
-        try:
-            with open(learning_file, 'w') as f:
-                json.dump(self.learning_data, f, indent=2)
-        except Exception as e:
-            logger.warning(f"Failed to save learning data: {e}")
-    
-    def _create_backup(self, file_path: Path) -> Path:
-        """Create a backup of a file."""
-        backup_path = self.backup_dir / f"{file_path.name}_{datetime.now().strftime('%Y%m%d_%H%M%S')}.backup"
-        if file_path.exists():
-            import shutil
-            shutil.copy2(file_path, backup_path)
-            logger.debug(f"📦 Backup created: {backup_path}")
-        return backup_path
-    
-    def _restore_from_backup(self, file_path: Path) -> bool:
-        """Restore a file from the latest backup."""
-        backups = sorted(self.backup_dir.glob(f"{file_path.name}_*.backup"), reverse=True)
-        if backups:
-            import shutil
-            shutil.copy2(backups[0], file_path)
-            logger.info(f"🔄 Restored {file_path.name} from backup: {backups[0]}")
-            return True
-        return False
+    @contextmanager
+    def _edit(self) -> Iterator[None]:
+        with self._lock, self._memory.edit("observations", "templates", "learner_stats") as groups:
+            self.learning_data = groups["observations"]
+            self._templates = groups["templates"]
+            self._stats = groups["learner_stats"].get(
+                "counts", {"total_learned": 0, "last_learning": None, "templates_created": 0},
+            )
+            yield
+            groups["learner_stats"]["counts"] = self._stats
     
     def learn_from_email(self, sender: str, category: str, action: str, 
                          amount: float, vendor: str, date: str,
                          subject: str, body: str) -> None:
+        with self._edit():
+            self._learn_from_email(sender, category, action, amount, vendor, date, subject, body)
+
+    def _learn_from_email(self, sender: str, category: str, action: str,
+                          amount: float, vendor: str, date: str,
+                          subject: str, body: str) -> None:
         """
         Learn from a classified email.
         Builds bank-specific patterns and prompts.
@@ -116,7 +64,7 @@ class PromptLearner:
         action_key = str(action).strip().upper()
         category_key = str(category).strip().upper()
 
-        # 🛡️ DEFENSIVE CACHE GUARDRAIL: Do not generate patterns or .enc templates for Generate actions
+        # Generate actions must continue through the pure LLM pipeline.
         if action_key == "GENERATE":
             logger.info(f"🔮 Bypassing pattern/template compilation for {domain} (Forcing pure LLM pipeline for GENERATE actions).")
             return
@@ -135,8 +83,8 @@ class PromptLearner:
                     "card_last4": [],
                 },
                 "sample_subjects": [],
-                "sample_bodies": [],
                 "last_updated": datetime.now().isoformat(),
+                "source": "model_observation",
             }
         
         data = self.learning_data[domain]
@@ -161,13 +109,8 @@ class PromptLearner:
         # Store samples (limit to last 10)
         if "sample_subjects" not in data or data["sample_subjects"] is None:
             data["sample_subjects"] = []
-        if "sample_bodies" not in data or data["sample_bodies"] is None:
-            data["sample_bodies"] = []
-
         if len(data["sample_subjects"]) < 10:
             data["sample_subjects"].append(subject)
-        if len(data["sample_bodies"]) < 10:
-            data["sample_bodies"].append(body[:500])
         
         if "patterns" not in data or not isinstance(data["patterns"], dict):
             data["patterns"] = {"amount": [], "vendor": [], "date": [], "card_last4": []}
@@ -190,9 +133,6 @@ class PromptLearner:
             pattern = self._extract_date_pattern(body, date)
             if pattern and pattern not in data["patterns"]["date"]:
                 data["patterns"]["date"].append(pattern)
-        
-        # Save learning data
-        self._save_learning_data()
         
         # Check if we should build a template
         if data["total_emails"] >= 3 and len(data["patterns"]["amount"]) > 0:
@@ -308,39 +248,17 @@ class PromptLearner:
             if count > 1 and cat != primary_category:
                 template["override_rules"].append(f"If {cat} detected → use {cat} instead of {primary_category}")
         
-        # Save template
-        template_id = f"{domain.replace('.', '_')}_{datetime.now().strftime('%Y%m%d')}"
-        template_file = self.template_dir / f"{template_id}.enc"
-        
-        # Create backup of existing template
-        if template_file.exists():
-            self._create_backup(template_file)
-        
-        # Encrypt and save
-        encrypted = self.cipher.encrypt(json.dumps(template).encode())
-        template_file.write_bytes(encrypted)
+        self._templates[domain] = template
         
         self._stats["templates_created"] += 1
         self._stats["last_learning"] = datetime.now().isoformat()
         
-        logger.info(f"✅ Template created for {domain}: {template_file.name}")
+        logger.info("Learning template saved for %s", domain)
         return True
     
     def get_template(self, domain: str) -> Optional[Dict]:
         """Get template for a domain."""
-        # Try to find by domain
-        for template_file in self.template_dir.glob("*.enc"):
-            if template_file.name.startswith(domain.replace('.', '_')):
-                try:
-                    encrypted = template_file.read_bytes()
-                    decrypted = self.cipher.decrypt(encrypted)
-                    return json.loads(decrypted.decode())
-                except Exception as e:
-                    logger.warning(f"Failed to decrypt template {template_file}: {e}")
-                    # Try to restore from backup
-                    if self._restore_from_backup(template_file):
-                        continue
-        return None
+        return self._memory.read("templates").get(domain)
     
     def get_or_create_template(self, domain: str, sender: str, body: str = "") -> Dict:
         """Get or create a template for a domain."""
@@ -364,35 +282,34 @@ class PromptLearner:
             "last_updated": datetime.now().isoformat(),
         }
         
-        # Save default template
-        template_id = f"{domain.replace('.', '_')}_{datetime.now().strftime('%Y%m%d')}"
-        template_file = self.template_dir / f"{template_id}.enc"
-        encrypted = self.cipher.encrypt(json.dumps(default_template).encode())
-        template_file.write_bytes(encrypted)
+        with self._edit():
+            default_template = self._templates.setdefault(domain, default_template)
         
         logger.info(f"📝 Created default template for {domain}")
         return default_template
     
     def get_stats(self) -> Dict:
         """Get learning statistics."""
+        data = self._memory.read("observations")
+        stats = self._memory.read("learner_stats").get("counts", {})
         return {
-            "total_domains": len(self.learning_data),
-            "total_emails_learned": sum(d.get("total_emails", 0) for d in self.learning_data.values()) if self.learning_data else 0,
-            "templates_created": self._stats["templates_created"],
-            "last_learning": self._stats["last_learning"],
-            "template_dir": str(self.template_dir),
-            "backup_dir": str(self.backup_dir),
+            "total_domains": len(data),
+            "total_emails_learned": sum(d.get("total_emails", 0) for d in data.values()),
+            "templates_created": stats.get("templates_created", 0),
+            "last_learning": stats.get("last_learning"),
+            "memory_file": str(self._memory.path),
         }
+
+    def export_data(self) -> Dict:
+        with self._edit():
+            return {"observations": self.learning_data, "templates": self._templates}
     
     def clear_learning_data(self):
         """Clear all learning data and templates."""
-        self.learning_data = {}
-        self._save_learning_data()
-        
-        # Clear templates
-        for f in self.template_dir.glob("*.enc"):
-            self._create_backup(f)
-            f.unlink()
+        with self._lock:
+            self._memory.clear("observations", "templates", "learner_stats")
+            self.learning_data = {}
+            self._templates = {}
         
         logger.info("🗑️ Cleared all learning data and templates")
 
@@ -402,9 +319,9 @@ class PromptLearner:
 _prompt_learner = None
 
 
-def get_prompt_learner(encryption_key: Optional[bytes] = None) -> PromptLearner:
+def get_prompt_learner() -> PromptLearner:
     """Get the global prompt learner instance."""
     global _prompt_learner
     if _prompt_learner is None:
-        _prompt_learner = PromptLearner(encryption_key)
+        _prompt_learner = PromptLearner()
     return _prompt_learner

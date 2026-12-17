@@ -225,7 +225,7 @@ def cmd_issue(args: argparse.Namespace) -> None:
         f"# Perpetual use of eligible builds; updates included through {updates_until}.\n"
         f"# Major versions: {', '.join(str(value) for value in major_versions)}.\n"
         f"# Device binding: {'enabled' if device_id else 'disabled'}.\n"
-        f"# Save as license.lic in ~/.gmail_agent (or GMAIL_AGENT_DATA_DIR). Do not share it.\n"
+        f"# Save as pro.lic in ~/.gmail_agent (or GMAIL_AGENT_DATA_DIR). Do not share it.\n"
         f"# Generated expense records are estimates, not merchant-issued receipts.\n{token}\n",
         encoding="utf-8")
 
@@ -306,7 +306,9 @@ def cmd_verify(args: argparse.Namespace) -> None:
     lines = [ln.strip() for ln in args.file.read_text(encoding="utf-8").splitlines()]
     token = next((ln for ln in lines if ln and not ln.startswith("#")), "")
     lic = evaluate_token(token, expected_device_id=args.device_id)
-    if lic.trial_valid:
+    if lic.free_valid:
+        print(f"VALID static Free {lic.license_id}; the 30-day trial is initialized locally on launch.")
+    elif lic.trial_valid:
         if not lic.trial_start <= date.today() < lic.trial_until:
             sys.exit(f"❌ Trial is outside its valid period: {lic.trial_start} to {lic.trial_until} (exclusive)")
         print(f"✅ VALID trial {lic.license_id} until {lic.trial_until} (exclusive)")

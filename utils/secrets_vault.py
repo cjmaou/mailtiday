@@ -321,12 +321,6 @@ def setup_vault():
             "TELEGRAM_USER_ID",
             False,
         ),
-        (
-            "Fernet encryption key "
-            "(blank to auto-generate)",
-            "ENCRYPTION_KEY",
-            True,
-        ),
     ]
 
     for label, key, hidden in prompts:
@@ -348,31 +342,6 @@ def setup_vault():
 
         if value:
             blob[key] = value
-
-    if not blob.get("ENCRYPTION_KEY"):
-        from cryptography.fernet import Fernet
-
-        blob["ENCRYPTION_KEY"] = (
-            Fernet.generate_key().decode()
-        )
-        print("Generated a new ENCRYPTION_KEY.")
-
-    if "PROMPT_ENCRYPTION_KEY" in blob:
-        differed = (
-            blob["PROMPT_ENCRYPTION_KEY"]
-            != blob["ENCRYPTION_KEY"]
-        )
-        del blob["PROMPT_ENCRYPTION_KEY"]
-
-        print(
-            "Removed the retired PROMPT_ENCRYPTION_KEY"
-            + (
-                " (it differed from ENCRYPTION_KEY "
-                "but was never read)."
-                if differed
-                else "."
-            )
-        )
 
     try:
         keyring.set_password(
@@ -456,14 +425,6 @@ def remove_secret(
         or not _ensure_usable_backend()
     ):
         print("No usable keyring backend.")
-        return
-
-    if name == "ENCRYPTION_KEY" and not force:
-        print(
-            "Refusing to remove ENCRYPTION_KEY; "
-            "encrypted files depend on it. "
-            "Use --force only if intended."
-        )
         return
 
     blob = dict(

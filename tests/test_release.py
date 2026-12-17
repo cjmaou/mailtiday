@@ -1,6 +1,8 @@
 from types import SimpleNamespace
 from unittest.mock import Mock
 
+import pytest
+
 from gmail import generate
 from utils.license import License
 from utils import license as licensing
@@ -297,23 +299,8 @@ def test_release_runtime_uses_writable_user_directory(monkeypatch, tmp_path):
     assert os.environ["LLM_BACKEND"] == "local"
 
 
-def test_prompt_staging_does_not_replace_customer_files(monkeypatch, tmp_path):
-    monkeypatch.setattr(release_main, "__file__", str(tmp_path / "release_main.py"))
-    resources = tmp_path / "resources" / "config"
-    resources.mkdir(parents=True)
-    (resources / "categories.enc").write_bytes(b"packaged")
-    data_dir = tmp_path / "user"
-    release_main.stage_prompts(data_dir)
-    target = data_dir / "config" / "categories.enc"
-    assert target.read_bytes() == b"packaged"
-    target.write_bytes(b"customer")
-    release_main.stage_prompts(data_dir)
-    assert target.read_bytes() == b"customer"
-
-
-def test_external_bundle_staging_and_explicit_update(monkeypatch, tmp_path, capsys):
-    import sys
-    from cryptography.fernet import Fernet
+@pytest.fixture
+def signed_resources(monkeypatch, tmp_path):
     from cryptography.hazmat.primitives import serialization
     from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
     import utils.resource_bundle as resource_bundle
@@ -323,37 +310,67 @@ def test_external_bundle_staging_and_explicit_update(monkeypatch, tmp_path, caps
         serialization.Encoding.Raw, serialization.PublicFormat.Raw,
     ).hex()
     monkeypatch.setattr(resource_bundle, "_public_key_hex", lambda: public_key_hex)
-
-    release_dir = tmp_path / "release"
-    release_dir.mkdir()
-    monkeypatch.setattr(release_main, "__file__", str(release_dir / "mailtiday"))
-    source = tmp_path / "source"
+    source = tmp_path / "resource-source"
     source.mkdir()
-    packaged = Fernet(Fernet.generate_key()).encrypt(b"categories")
-    (source / "categories.enc").write_bytes(packaged)
-    bundle = release_dir / "resources.bundle"
-    resource_bundle.build_resource_bundle(source, bundle, "2026.11.09.1", signing_key, ["categories.enc"])
+    for name in resource_bundle.RESOURCE_NAMES:
+        (source / name).write_bytes(b"packaged")
+    bundle = tmp_path / "resources.bundle"
+    resource_bundle.build_resource_bundle(source, bundle, "2026.11.09.1", signing_key)
+    import json
+    free_key = Ed25519PrivateKey.generate()
+    monkeypatch.setattr(licensing, "_free_public_key_hex", lambda: free_key.public_key().public_bytes(
+        serialization.Encoding.Raw, serialization.PublicFormat.Raw,
+    ).hex())
+    payload = json.dumps({
+        "v": 1, "edition": "free", "lic": "FREE-TEST",
+        "email": "free@example.test", "major_versions": [1],
+    }).encode()
+    (tmp_path / "free.lic").write_text(
+        licensing.b64e(payload) + "." + licensing.b64e(free_key.sign(payload)), encoding="utf-8",
+    )
+    return source, bundle, signing_key
+
+
+def test_prompt_staging_does_not_replace_customer_files(monkeypatch, tmp_path, signed_resources):
+    monkeypatch.setattr(release_main, "__file__", str(tmp_path / "release_main.py"))
+    monkeypatch.setenv("GMAIL_AGENT_COMPILED", "1")
+    data_dir = tmp_path / "user"
+    release_main.stage_prompts(data_dir)
+    release_main.validate_release_resources(data_dir)
+    target = data_dir / "config" / "categories.yaml"
+    assert target.read_bytes() == b"packaged"
+    target.write_bytes(b"customer")
+    with pytest.raises(RuntimeError, match="checksum mismatch"):
+        release_main.stage_prompts(data_dir)
+    assert target.read_bytes() == b"customer"
+
+
+def test_external_bundle_staging_and_explicit_update(monkeypatch, tmp_path, capsys, signed_resources):
+    import sys
+    import utils.resource_bundle as resource_bundle
+
+    source, bundle, signing_key = signed_resources
+    monkeypatch.setattr(release_main, "__file__", str(tmp_path / "mailtiday"))
 
     data_dir = tmp_path / "user"
     config_dir = data_dir / "config"
     config_dir.mkdir(parents=True)
-    (config_dir / "categories.enc").write_bytes(b"customer-version")
+    (config_dir / "categories.yaml").write_bytes(b"customer-version")
     release_main.stage_prompts(data_dir)
-    assert (config_dir / "categories.enc").read_bytes() == b"customer-version"
+    assert (config_dir / "categories.yaml").read_bytes() == b"customer-version"
 
     update_bundle = tmp_path / "update.bundle"
-    key = Fernet.generate_key()
-    updated = Fernet(key).encrypt(b"updated categories")
+    updated = b"updated categories"
     for name in resource_bundle.RESOURCE_NAMES:
         (source / name).write_bytes(updated)
     resource_bundle.build_resource_bundle(source, update_bundle, "2026.11.09.2", signing_key)
-    monkeypatch.setattr(release_main, "current_content_key", lambda: key)
     monkeypatch.setenv("GMAIL_AGENT_DATA_DIR", str(data_dir))
     monkeypatch.setattr(sys, "argv", ["mailtiday", "--install-resource-bundle", str(update_bundle)])
     release_main.main()
 
-    assert (config_dir / "categories.enc").read_bytes() == updated
-    backups = list((data_dir / "resource-backups").glob("*/categories.enc"))
+    assert (config_dir / "categories.yaml").read_bytes() == updated
+    release_main.validate_release_resources(data_dir)
+    backups = list((data_dir / "resource-backups").glob("*/categories.yaml"))
     assert len(backups) == 1
     assert backups[0].read_bytes() == b"customer-version"
     assert "Installed resource bundle 2026.11.09.2" in capsys.readouterr().out
@@ -381,7 +398,8 @@ def test_build_command_only_includes_allowlisted_resources(tmp_path):
 
     command = build_command(tmp_path, 2)
     data_options = [option for option in command if option.startswith("--include-data-files=")]
-    assert len(data_options) == len(DOCUMENT_NAMES) + len(SETUP_NAMES)
+    assert len(data_options) == len(DOCUMENT_NAMES) + len(SETUP_NAMES) + 2
+    assert any(option.endswith("=free.lic") for option in data_options)
     assert not any(option.endswith("=.env") or "config.env" in option or "license.lic" in option or "/secret/" in option for option in command)
     assert not any("/config/" in option for option in data_options)
     assert "--include-package=llama_cpp" in command
@@ -391,6 +409,7 @@ def test_build_command_only_includes_allowlisted_resources(tmp_path):
     assert "--python-flag=no_docstrings" in command
     assert any(option in command for option in ("--output-filename=mailtiday", "--output-filename=mailtiday.exe"))
     assert any(option.endswith("=README.md") for option in data_options)
+    assert any(option.endswith("=resources.bundle") for option in data_options)
     assert not any("=docs/" in option or "=doc/" in option for option in data_options)
     assert "--nofollow-import-to=tests,testcase,pytest,scripts,secret,doc,docs" in command
     assert not any("readme-agent.txt" in option for option in data_options)
@@ -410,12 +429,27 @@ def test_release_audit_rejects_sensitive_files(tmp_path):
         audit_distribution(tmp_path)
 
 
-def test_release_audit_allows_encrypted_resources_and_binary(tmp_path):
+def test_release_audit_rejects_encrypted_resources(tmp_path):
     from scripts.build_release import audit_distribution
 
     (tmp_path / "mailtiday").write_bytes(b"executable")
     (tmp_path / "categories.enc").write_bytes(b"encrypted")
-    audit_distribution(tmp_path)
+    with pytest.raises(RuntimeError, match="categories.enc"):
+        audit_distribution(tmp_path)
+
+
+def test_release_audit_allows_only_authenticated_plaintext_resources(tmp_path, signed_resources):
+    from scripts.build_release import audit_distribution
+    import utils.resource_bundle as resource_bundle
+
+    _, bundle, _ = signed_resources
+    distribution = tmp_path / "distribution"
+    resource_bundle.install_resource_bundle(bundle, distribution / "config", require_complete=True)
+    (distribution / "mailtiday").write_bytes(b"binary")
+    audit_distribution(distribution)
+    (distribution / "config" / "fallback.txt").write_text("tampered")
+    with pytest.raises(ValueError, match="checksum mismatch"):
+        audit_distribution(distribution)
 
 
 def test_release_audit_rejects_development_directories_even_without_source_files(tmp_path):
@@ -466,17 +500,22 @@ def test_release_audit_cli_requires_packaged_resources(tmp_path):
     assert result.value.code == 2
 
 
-def test_release_audit_cli_prints_actual_inventory(tmp_path, capsys):
+def test_release_audit_cli_prints_actual_inventory(tmp_path, capsys, signed_resources):
     import json
     from scripts.build_release import main
     from scripts.build_release import DOCUMENT_NAMES, SETUP_NAMES
     import sys
 
+    distribution = tmp_path / "distribution"
+    distribution.mkdir()
+    _, bundle, _ = signed_resources
+    (distribution / "resources.bundle").write_bytes(bundle.read_bytes())
+    (distribution / "free.lic").write_bytes((tmp_path / "free.lic").read_bytes())
     for name in ("mailtiday.exe" if sys.platform == "win32" else "mailtiday",
-                 *DOCUMENT_NAMES, *SETUP_NAMES, "resources.bundle"):
-        (tmp_path / name).write_bytes(b"file")
-    main(["--audit-dir", str(tmp_path)])
-    assert json.loads(capsys.readouterr().out)["file_count"] == 2 + len(DOCUMENT_NAMES) + len(SETUP_NAMES)
+                 *DOCUMENT_NAMES, *SETUP_NAMES):
+        (distribution / name).write_bytes(b"file")
+    main(["--audit-dir", str(distribution)])
+    assert json.loads(capsys.readouterr().out)["file_count"] == 3 + len(DOCUMENT_NAMES) + len(SETUP_NAMES)
 
 
 def test_release_audit_allows_only_certifi_public_bundle(monkeypatch, tmp_path):
@@ -790,7 +829,7 @@ def test_install_failure_does_not_setup_vault_or_report_success(monkeypatch, tmp
     vault.assert_not_called()
 
 
-def test_build_creates_zip_with_setup_and_no_private_config(monkeypatch, tmp_path):
+def test_build_creates_zip_with_setup_and_no_private_config(monkeypatch, tmp_path, signed_resources):
     from zipfile import ZipFile
     from scripts import build_release
 
@@ -815,18 +854,72 @@ def test_build_creates_zip_with_setup_and_no_private_config(monkeypatch, tmp_pat
             (distribution / name).write_bytes((build_release.ROOT / name).read_bytes())
         for name in build_release.SETUP_NAMES:
             (distribution / name).write_bytes((build_release.ROOT / "release" / name).read_bytes())
+        (distribution / "resources.bundle").write_bytes((staged / "resources.bundle").read_bytes())
+        (distribution / "free.lic").write_bytes((staged / "free.lic").read_bytes())
 
     monkeypatch.setattr(build_release.subprocess, "run", compile_or_smoke)
-    build_release.main(["--output-dir", str(output), "--artifact-dir", str(artifacts)])
+    _, bundle, _ = signed_resources
+    build_release.main(["--output-dir", str(output), "--artifact-dir", str(artifacts),
+                        "--resource-bundle", str(bundle), "--free-license", str(tmp_path / "free.lic")])
     archives = list(artifacts.glob("*.zip"))
     assert len(archives) == 1
     with ZipFile(archives[0]) as archive:
         assert set(build_release.SETUP_NAMES).issubset(archive.namelist())
         assert ".env.example" in archive.namelist()
-        assert "resources.bundle" not in archive.namelist()
+        assert archive.read("resources.bundle") == bundle.read_bytes()
+        assert archive.read("free.lic") == (tmp_path / "free.lic").read_bytes()
         assert "config.env" not in archive.namelist()
         assert ".env" not in archive.namelist()
     assert archives[0].with_name(archives[0].name + ".sha256").is_file()
+
+
+def test_build_rejects_missing_or_invalid_static_free_before_compiling(monkeypatch, tmp_path, signed_resources):
+    from scripts import build_release
+
+    print("TEST: Release build without valid issuer-signed static Free.")
+    print("EXPECTED: No compilation or artifact creation, and no infrastructure issuance call.")
+    _, bundle, _ = signed_resources
+    compile_ = Mock()
+    monkeypatch.setattr(build_release.subprocess, "run", compile_)
+    args = ["--output-dir", str(tmp_path / "output"), "--resource-bundle", str(bundle)]
+    with pytest.raises(SystemExit):
+        build_release.main(args)
+    invalid = tmp_path / "invalid-free.lic"
+    invalid.write_text("invalid")
+    with pytest.raises(licensing.LicenseError, match="Invalid static Free"):
+        build_release.main([*args, "--free-license", str(invalid)])
+    compile_.assert_not_called()
+    assert not (tmp_path / "output").exists()
+    print("RESULT: PASS - invalid build inputs cannot reach compilation or release publication.")
+
+
+def test_mcp_release_startup_keeps_vault_diagnostics_off_protocol_stdout(monkeypatch, tmp_path, capsys):
+    import sys
+    from mcp_servers import gmail_server
+
+    print("TEST: A compiled MCP launch emits a vault diagnostic during trial-state access.")
+    print("EXPECTED: Only protocol output reaches stdout; diagnostics go to stderr.")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("GMAIL_AGENT_COMPILED", "1")
+    monkeypatch.setattr(release_main, "configure_runtime", lambda **kwargs: tmp_path)
+    monkeypatch.setattr(release_main, "stage_prompts", Mock())
+    monkeypatch.setattr(release_main, "validate_release_resources", Mock())
+    free = License(False, "free", "", free_valid=True)
+    monkeypatch.setattr(licensing, "load_free_license", lambda: free)
+
+    def get_license():
+        print("vault diagnostic")
+        return free
+
+    monkeypatch.setattr(licensing, "get_license", get_license)
+    monkeypatch.setattr(gmail_server, "main", lambda args: print("protocol-only"))
+    monkeypatch.setattr(sys, "argv", ["mailtiday", "--mcp-server", "--backend", "fake"])
+    capsys.readouterr()
+    release_main.main()
+    captured = capsys.readouterr()
+    assert captured.out == "protocol-only\n"
+    assert "vault diagnostic" in captured.err
+    print("RESULT: PASS - trial initialization cannot corrupt MCP protocol stdout.")
 
 
 def test_install_sets_up_user_environment_before_vault(monkeypatch, tmp_path, capsys):

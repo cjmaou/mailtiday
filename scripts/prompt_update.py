@@ -1,12 +1,11 @@
 from __future__ import annotations
 # scripts/prompt_update.py
 """
-Manually update encrypted prompts and examples.
-Usage: python scripts/prompt_update.py [--prompt-file PATH] [--examples-file PATH]
+Manually update development plaintext prompts.
+Usage: python scripts/prompt_update.py [--prompt-file PATH]
 """
 
 import sys
-import json
 import logging
 import argparse
 from pathlib import Path
@@ -15,22 +14,21 @@ from datetime import datetime
 # Add project root to path
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from ai_agent.gmail.prompt_secure_cache import PromptSecureCache
+from gmail.prompt_secure import PromptSecure
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Update encrypted prompts")
+    parser = argparse.ArgumentParser(description="Update development plaintext prompts")
     parser.add_argument("--prompt-file", help="Path to prompt text file")
-    parser.add_argument("--examples-file", help="Path to examples JSON file")
     parser.add_argument("--version", default="3.0", help="Version string")
     parser.add_argument("--interactive", action="store_true", help="Interactive mode")
     
     args = parser.parse_args()
     
-    cache = PromptSecureCache()
+    cache = PromptSecure(str(Path(__file__).resolve().parents[1] / "config"))
     
     # Interactive mode
     if args.interactive:
@@ -81,24 +79,8 @@ def main():
         })
         logger.info(f"✅ Prompt updated from: {prompt_path}")
     
-    if args.examples_file:
-        examples_path = Path(args.examples_file)
-        if not examples_path.exists():
-            logger.error(f"Examples file not found: {examples_path}")
-            sys.exit(1)
-        
-        with open(examples_path, 'r', encoding='utf-8') as f:
-            examples = json.load(f)
-        
-        cache._save_examples({
-            "examples": examples,
-            "last_updated": datetime.now().isoformat(),
-            "count": len(examples)
-        })
-        logger.info(f"✅ Examples updated from: {examples_path}")
-    
-    if not args.prompt_file and not args.examples_file and not args.interactive:
-        logger.warning("No updates provided. Use --prompt-file, --examples-file, or --interactive")
+    if not args.prompt_file and not args.interactive:
+        logger.warning("No updates provided. Use --prompt-file or --interactive")
         sys.exit(1)
     
     # Show stats

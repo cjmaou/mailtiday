@@ -17,7 +17,8 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from utils.resource_bundle import RESOURCE_NAMES
+from utils.resource_bundle import MANIFEST_NAME, RESOURCE_NAMES, install_resource_bundle, validate_resource_directory
+from utils.license import FREE_LICENSE_FILENAME, load_free_license
 from scripts.build_prepare import prepare_source
 
 
@@ -25,9 +26,12 @@ DOCUMENT_NAMES = ("README.md", ".env.example")
 SETUP_NAMES = ("setup.cmd",) if sys.platform == "win32" else ("setup.sh",)
 PACKAGES = ("gmail", "utils", "learning", "llm", "service", "mcp_servers", "llama_cpp",
             "keyring.backends", "keyrings.alt")
-FORBIDDEN_NAMES = frozenset({".env", "config.env", "license.lic", "license.json", "credentials.json",
-                             "token.json", "secret-dump.txt", "categories.yaml", "prompt_template.txt"})
-FORBIDDEN_SUFFIXES = frozenset({".py", ".pyc", ".pyo", ".gguf", ".pem", ".key"})
+FORBIDDEN_NAMES = frozenset({
+    ".env", "config.env", "license.lic", "pro.lic", "license.json", "credentials.json",
+    "token.json", "secret-dump.txt", "vault.json", "crypted_pass.cfg", "keyring_pass.cfg", FREE_LICENSE_FILENAME,
+    *RESOURCE_NAMES,
+})
+FORBIDDEN_SUFFIXES = frozenset({".py", ".pyc", ".pyo", ".gguf", ".pem", ".key", ".enc"})
 FORBIDDEN_DIRECTORIES = frozenset({"tests", "testcase", "scripts", "secret", "doc", "docs"})
 
 RELEASE_METADATA = {
@@ -53,6 +57,8 @@ def build_command(output_dir: Path, jobs: int, source_dir: Path = ROOT, lto: boo
     command.extend(f"--include-package={package}" for package in PACKAGES)
     command.extend(f"--include-data-files={ROOT / name}={name}" for name in DOCUMENT_NAMES)
     command.extend(f"--include-data-files={ROOT / 'release' / name}={name}" for name in SETUP_NAMES)
+    command.append(f"--include-data-files={source_dir / 'resources.bundle'}=resources.bundle")
+    command.append(f"--include-data-files={source_dir / FREE_LICENSE_FILENAME}={FREE_LICENSE_FILENAME}")
     command.append(str(source_dir / "release_main.py"))
     return command
 
@@ -68,10 +74,21 @@ def audit_distribution(directory: Path) -> None:
             continue
         if path.relative_to(directory).parts[-2:] == ("certifi", "cacert.pem"):
             continue
-        if path.is_file() and (path.name.lower() in FORBIDDEN_NAMES or path.suffix.lower() in FORBIDDEN_SUFFIXES):
+        intended_resource = relative.parent == Path("config") and path.name in (*RESOURCE_NAMES, MANIFEST_NAME)
+        intended_resource = intended_resource or relative == Path(FREE_LICENSE_FILENAME)
+        if path.is_file() and not intended_resource and (
+            path.name.lower() in FORBIDDEN_NAMES or path.suffix.lower() in FORBIDDEN_SUFFIXES
+        ):
             forbidden.append(str(relative))
     if forbidden:
         raise RuntimeError("Refusing to package sensitive/source files: " + ", ".join(sorted(forbidden)))
+    if (directory / "config").exists():
+        validate_resource_directory(directory / "config")
+    if (directory / FREE_LICENSE_FILENAME).exists():
+        load_free_license(directory / FREE_LICENSE_FILENAME)
+    if (directory / "resources.bundle").is_file():
+        with tempfile.TemporaryDirectory(prefix="mailtiday-audit-resources-") as temporary:
+            install_resource_bundle(directory / "resources.bundle", Path(temporary), require_complete=True)
 
 
 def distribution_inventory(directory: Path) -> dict:
@@ -122,6 +139,10 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--no-lto", action="store_true",
                         help="Disable link-time optimization (much lower RAM use and faster link)")
+    parser.add_argument("--resource-bundle", type=Path,
+                        help="Complete signed plaintext resource bundle to include in the release")
+    parser.add_argument("--free-license", type=Path,
+                        help="Existing issuer-signed static free.lic; issuance is never called during builds")
     parser.add_argument("--clean", action="store_true",
                         help="Remove the build output directory and exit (no build)")
     parser.add_argument("--clean-artifacts", action="store_true",
@@ -142,7 +163,7 @@ def main(argv: list[str] | None = None) -> None:
         executable = directory / ("mailtiday.exe" if sys.platform == "win32" else "mailtiday")
         if not executable.is_file() or executable.stat().st_size == 0:
             parser.error(f"Not a completed standalone distribution: missing/empty {executable}")
-        missing = [name for name in (*DOCUMENT_NAMES, *SETUP_NAMES)
+        missing = [name for name in (*DOCUMENT_NAMES, *SETUP_NAMES, "resources.bundle", FREE_LICENSE_FILENAME)
                    if not (directory / name).is_file()]
         if missing:
             parser.error("Incomplete standalone distribution: missing " + ", ".join(missing))
@@ -159,12 +180,22 @@ def main(argv: list[str] | None = None) -> None:
             "command": build_command(output_dir, args.jobs, output_dir / "staged-source", not args.no_lto),
         }, indent=2))
         return
+    if args.resource_bundle is None or not args.resource_bundle.is_file():
+        parser.error("--resource-bundle must name a complete signed plaintext resource bundle")
+    if args.free_license is None or not args.free_license.is_file():
+        parser.error("--free-license must name an issuer-signed static Free license")
+    load_free_license(args.free_license)
     if (output_dir / "release_main.dist").exists():
         parser.error("Output already exists; choose a fresh --output-dir to avoid stale release files")
     output_dir.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="mailtiday-build-") as temporary:
         source_dir = Path(temporary) / "source"
         prepare_source(ROOT, source_dir)
+        shutil.copyfile(args.resource_bundle, source_dir / "resources.bundle")
+        shutil.copyfile(args.free_license, source_dir / FREE_LICENSE_FILENAME)
+        load_free_license(source_dir / FREE_LICENSE_FILENAME)
+        install_resource_bundle(source_dir / "resources.bundle", Path(temporary) / "verified-resources",
+                                require_complete=True)
         command = build_command(output_dir, args.jobs, source_dir, not args.no_lto)
         env = dict(os.environ)
         env["PYTHONPATH"] = os.pathsep.join(

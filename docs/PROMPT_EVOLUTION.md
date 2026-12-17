@@ -2,7 +2,7 @@
 
 ## Configuration-only category maintenance
 
-Normal category updates change `secret/categories.yaml` and its rebuilt encrypted
+Normal category updates change `secret/categories.yaml` and its rebuilt plaintext
 outputs, not Python. This includes category names/descriptions, existing actions,
 receipt eligibility/types already supported by the generator, aliases, ordered
 `category_keyword_rules`, and optional `classification_guidance`.
@@ -10,13 +10,13 @@ All normalization catalogs and aliases are YAML-backed; removing a name from YAM
 does not leave it active in a Python fallback. Telegram reports configuration
 failures instead of inventing a stale picker catalog.
 
-The additions to CategoryConfig and the encryption script introduced generic YAML
+The additions to CategoryConfig and the resource compiler introduced generic YAML
 field support once. No further code changes are needed to edit those fields.
 New execution actions or receipt formats remain separate implementation features.
 Category overrides, aliases and legacy mappings must reference existing categories.
 
 Regression tests add arbitrary READ, KEEP and GENERATE categories solely through
-temporary YAML, rebuild with an ephemeral key, load categories.enc, and verify
+temporary YAML, rebuild without a key, load categories.yaml, and verify
 normalization, composed prompts, classifier action/call counts and Telegram buttons.
 They also verify removed categories stay removed and malformed policy is rejected:
 
@@ -39,7 +39,7 @@ The deterministic government-domain safeguard and downstream read policy remain.
 Extraction failures are logged and keep the message unread for review; they do
 not produce a receipt. Receipt schema and monthly cost calculations are unchanged.
 
-Rebuild `prompt_template`, `categories`, and `fallback` with the existing key,
+Rebuild `prompt_template`, `categories`, and `fallback` with `scripts/build_prompts.py`,
 then restart the agent. Regression tests:
 
 ```bash
@@ -47,7 +47,7 @@ then restart the agent. Regression tests:
 ```
 
 To regenerate the two readable RBC prompt examples from source, without changing
-production encrypted files:
+deployed resource files:
 
 ```bash
 .venv/bin/python testcase/generate_prompt_examples.py
@@ -61,7 +61,7 @@ For an opt-in live check using the agent's `LocalLLamaClient` directly through
 ```
 
 The check loads the configured GGUF model and `LLAMA_*` settings from `.env`.
-It compiles authoring sources into temporary encrypted files, not production
+It compiles authoring sources into temporary plaintext files, not production
 configuration, and fails explicitly if the library model cannot be loaded.
 
 The RBC regression was reproduced with the real library client: the model described
@@ -146,27 +146,23 @@ corrected checker through the configured Qwen 2.5 1.5B Q4_K_M library client at
 
 ### Verify the deployed policy, not just authoring sources
 
-The default checker tests authoring sources, not the running agent's encrypted
-configuration. On November 10, the encrypted files on this machine had modification
-times of 15:32, before the job-policy source updates at 16:32-16:53. This suggests
-stale deployment, but timestamps do not prove decrypted contents or what an already
-running process has cached. Vault access was unavailable in the non-interactive
-verification session, so deployed contents could not be verified there.
-
-From a local terminal with access to the existing vault, rebuild and verify:
+The default checker tests authoring sources, not the running agent's deployed
+configuration. Historical encrypted deployments could be stale even when the
+source-only tests passed. Plaintext resources now allow direct comparison without
+vault access. Rebuild and verify from a local terminal:
 
 ```bash
-.venv/bin/python scripts/encrypt_category.py --config secret/categories.yaml --only prompt_template --only categories --only fallback --only bank_templates --only lookup
+.venv/bin/python scripts/build_prompts.py --config secret/categories.yaml
 .venv/bin/python -m testcase.check_two_stage_local --jobs-only --deployed
 ```
 
-The deployed check decrypts all eleven production resources with the existing key,
+The deployed check reads all eleven plaintext resources without a key,
 compares category YAML and bank-template/lookup JSON semantically and
 template/fallback text exactly with current sources, and fails before inference
-if any are stale. It then tests the encrypted
+if any are stale. It then tests the deployed
 configuration through the library client and reports a fallback SHA256 fingerprint.
 It does not replace production files, access mailboxes or write learned rules.
-Unlock the vault locally; do not share its password or encryption key.
+For compiled releases, install a newly signed bundle instead of editing resources.
 
 Restart the agent after rebuilding, then run `/check_email` again: its in-memory
 prompt/category caches do not reload automatically. A successful deployed check
@@ -177,11 +173,11 @@ path instead; a subsequent "Learned" entry records the result, not its cause.
 
 ## Sender-reviewed extraction profiles and confirmation boundaries
 
-Keep `100.enc` through `700.enc` as backward-compatible extraction resources, not
+Keep `100.json` through `700.json` as extraction resources, not
 category prompts. Only the second LLM call can select one, after YAML has identified
 a receipt-eligible category. Classification always uses the general fallback.
-The encrypted files' Fernet structure passes tests; production plaintext still
-requires local vault access to verify. Rebuilding is required to activate changes.
+The plaintext JSON and YAML-owned content are checked on every test run, without
+a vault or skipped encryption-key tests. Rebuilding is required to activate changes.
 
 The template format is now authored in YAML `bank_templates` with `schema_version`,
 `name`, `enabled`, `targets` and `guardrail`. Exact sender-domain routing comes from
@@ -292,30 +288,30 @@ Current changes:
 - Preserve personal medical notices, bank activity alerts, statements, investment
   trades and shipping updates as their respective categories.
 - PromptManager appends the evidence policy to every fallback prompt, including
-  older encrypted copies. This is an intentional runtime guard so a code update
-  protects machines whose encrypted prompt has not yet been rebuilt.
+  older text copies. This is an intentional runtime guard so a code update
+  protects machines whose prompt has not yet been rebuilt.
 - The compiled prompt retains category descriptions/exclusions but omits their
   worked examples, which remain available in the category YAML. Older compiled
   example sections are also removed at runtime. The shorter prompt reduces
   example-copying and context-window pressure on small local models.
 
-Sources are `secret/prompt_template.txt` and `secret/categories.yaml`. With the
-machine's existing vault unlocked, rebuild only the affected encrypted files:
+Sources are `secret/prompt_template.txt` and `secret/categories.yaml`. Use the
+source compiler to rebuild only the affected plaintext files:
 
 ```sh
-python scripts/encrypt_category.py --config secret/categories.yaml \
+python scripts/build_prompts.py --config secret/categories.yaml \
   --only prompt_template --only categories --only fallback
 ```
 
-Restart the agent on each machine after updating. Do not generate a new encryption
-key or copy another machine's encrypted files unless their keys are known to match.
+Restart the agent on each machine after updating. No prompt encryption key is used.
+Compiled deployments must be updated through a signed format-3 resource bundle.
 The runtime guard needs only the code update and restart; rebuilding also removes
-the misleading example from the encrypted prompt itself.
+the misleading example from the prompt itself.
 
 An existing user-rule hit bypasses the LLM. To assess the prompt, test the composed
 fallback prompt directly rather than treating a MARKETING user-rule hit as proof.
-The tests in `tests/test_prompt_single_source.py` compile/decrypt the real sources
-with a temporary key and check both rebuilt and older/default fallback paths.
+The tests in `tests/test_prompt_single_source.py` compile the real sources
+without a key and check both rebuilt and older/default fallback paths.
 
 Validation: local Qwen 2.5 1.5B, using the real classifier with an empty rule store
 and a 4096-token context, returned MARKETING for the reported Co-op email with

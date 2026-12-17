@@ -13,6 +13,9 @@ import sys
 import requests
 
 from utils.env_loader import load_project_env  # noqa: F401
+from utils.prompt_guard import guarded_generate
+from utils.ai_trace import trace_event
+from utils.runtime_mode import is_compiled_release
 
 logger = logging.getLogger(__name__)
 
@@ -28,7 +31,7 @@ class LLMClient:
         self.model     = settings.llm_model or "qwen2.5:1.5b"
         self.backend   = os.getenv("LLM_BACKEND", "ollama").lower()
 
-        if os.getenv("GMAIL_AGENT_COMPILED") == "1" and self.backend not in ("local", "llama", "llamacpp"):
+        if (is_compiled_release() or os.getenv("GMAIL_AGENT_COMPILED") == "1") and self.backend not in ("local", "llama", "llamacpp"):
             raise RuntimeError("The release requires the approved local LLM backend.")
         if self.backend in ("local", "llama", "llamacpp"):
             self._init_local()
@@ -74,7 +77,10 @@ class LLMClient:
     def generate(self, prompt: str, **kwargs) -> str:
         if self._local_client is not None:
             return self._local_client.generate(prompt, **kwargs)
-        return self._generate_ollama(prompt, **kwargs)
+        return guarded_generate(
+            prompt, lambda prepared: self._generate_ollama(prepared, **kwargs),
+            backend="ollama", model=self.model,
+        )
 
     def is_available(self) -> bool:
         if self._local_client is not None:
@@ -99,9 +105,12 @@ class LLMClient:
                 "num_ctx":     4096,
             },
         }
+        trace_event("LLM INPUT", request=data)
         response = requests.post(url, json=data, timeout=120)
         response.raise_for_status()
-        return response.json().get("response", "")
+        text = response.json().get("response", "")
+        trace_event("LLM OUTPUT RAW", text=text)
+        return text
 
 
 def get_llm_client(settings) -> LLMClient:

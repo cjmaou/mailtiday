@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "name": "TD Bank",
+  "enabled": true,
+  "targets": [
+    "amount",
+    "vendor",
+    "date",
+    "card_last4"
+  ],
+  "guardrail": "Extract the completed payment's merchant, not TD Bank or notification boilerplate. Use a labeled transaction/posting date and the card suffix tied to that payment; do not substitute a statement date or deposit-account suffix. Missing fields stay empty; never infer a purchase from ACH wording.\n",
+  "categories": [
+    "FINANCE_EXPENSE"
+  ]
+}

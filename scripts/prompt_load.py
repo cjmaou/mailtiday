@@ -1,138 +1,50 @@
+#!/usr/bin/env python3
+"""Load a development fallback prompt; signed deployments must use signed bundles."""
 from __future__ import annotations
-# scripts/prompt_load.py
-"""
-Load new prompts into encrypted cache.
-Usage: python scripts/prompt_load.py
-"""
 
-import os
-import sys
-import json
+import argparse
+from datetime import datetime
 import logging
 from pathlib import Path
-from datetime import datetime
-from dotenv import load_dotenv
+import sys
 
-# Load .env (still used for base system configurations, but not credentials)
-load_dotenv()
-
-# Add project root to path
-project_root = Path(__file__).parent.parent
+project_root = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(project_root))
 
-# ✅ Import from gmail.prompt_secure and the local secrets_vault helper
-from gmail.prompt_secure import get_prompt_cache
+from gmail.prompt_secure import PromptSecure
 
-# Dynamically resolve import names from utils/secrets_vault.py
-try:
-    from utils.secrets_vault import SecretsVault as Vault
-except ImportError:
-    try:
-        from utils.secrets_vault import Vault
-    except ImportError:
-        try:
-            from utils.secrets_vault import get_secret
-            class Vault:
-                def get(self, key: str) -> str:
-                    return get_secret(key)
-        except ImportError:
-            raise ImportError(
-                "❌ Could not import SecretsVault, Vault, or get_secret from utils.secrets_vault"
-            )
-
-logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
 
 def load_prompts_from_file(prompt_file_path: Path) -> dict:
-    """Load prompts from a text file."""
-    if not prompt_file_path.exists():
-        raise FileNotFoundError(f"Prompt file not found: {prompt_file_path}")
-    
-    with open(prompt_file_path, 'r', encoding='utf-8') as f:
-        content = f.read()
-    
     return {
-        "system_prompt": content,
+        "system_prompt": prompt_file_path.read_text(encoding="utf-8"),
         "version": "3.0",
-        "last_updated": datetime.now().isoformat()
+        "last_updated": datetime.now().isoformat(),
     }
 
 
 def save_to_config(prompt_data: dict, config_dir: Path) -> bool:
-    """Save prompt to config/fallback.enc using key retrieved from Secrets Vault."""
     try:
-        from cryptography.fernet import Fernet
-        
-        # Instantiate the vault client
-        vault = Vault()
-        
-        # Resilient secret extraction logic matching standard dict or client method designs
-        key_str = None
-        if hasattr(vault, "get"):
-            key_str = vault.get("ENCRYPTION_KEY")
-        elif hasattr(vault, "get_secret"):
-            key_str = vault.get_secret("ENCRYPTION_KEY")
-        else:
-            try:
-                key_str = vault["ENCRYPTION_KEY"]
-            except Exception:
-                pass
-        
-        if not key_str:
-            logger.error("❌ Encryption key not found in secrets vault.")
-            return False
-            
-        # Ensure the key is in bytes format
-        key_bytes = key_str.encode() if isinstance(key_str, str) else key_str
-        fernet = Fernet(key_bytes)
-        
-        raw_data = json.dumps(prompt_data).encode('utf-8')
-        encrypted_data = fernet.encrypt(raw_data)
-        
-        fallback_file = config_dir / "fallback.enc"
-        with open(fallback_file, 'wb') as f:
-            f.write(encrypted_data)
-            
+        PromptSecure(str(config_dir)).load_prompts(prompt_data)
         return True
-    except Exception as e:
-        logger.error(f"❌ Failed to encrypt and save prompts: {e}")
+    except (OSError, ValueError, RuntimeError) as exc:
+        logger.error("Failed to save development prompt: %s", exc)
         return False
 
 
-def main():
-    # ✅ Only use config/ directory
-    config_dir = project_root / "config"
-    prompt_file = config_dir / "prompt_new.txt"
-    
-    # ✅ Ensure config directory exists
-    config_dir.mkdir(parents=True, exist_ok=True)
-    
-    print(f"📁 Config directory: {config_dir}")
-    print(f"📄 Prompt file: {prompt_file}")
-    
-    if not prompt_file.exists():
-        logger.error(
-            f"❌ Prompt file not found: {prompt_file}. There is no built-in default prompt; "
-            "build config/fallback.enc with scripts/encrypt_category.py instead."
-        )
-        sys.exit(1)
-    else:
-        logger.info(f"📝 Loading prompts from: {prompt_file}")
-        prompt_data = load_prompts_from_file(prompt_file)
-        logger.info(f"   Prompt size: {len(prompt_data['system_prompt'])} characters")
-    
-    # ✅ Save ONLY to config/fallback.enc (not to home directory)
-    if save_to_config(prompt_data, config_dir):
-        print("\n" + "=" * 60)
-        print("    ✅ PROMPT LOAD COMPLETE")
-        print("=" * 60)
-        print(f"\n📁 Prompt saved to: {config_dir / 'fallback.enc'}")
-        print(f"📊 Version: {prompt_data.get('version', 'unknown')}")
-        print(f"⏰ Updated: {prompt_data.get('last_updated', 'unknown')}\n")
-    else:
-        print("\n❌ FAILED TO WRITE PROMPT TO CACHE\n")
-        sys.exit(1)
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("prompt_file", type=Path, nargs="?", default=project_root / "config" / "prompt_new.txt")
+    parser.add_argument("--config-dir", type=Path, default=project_root / "config")
+    args = parser.parse_args()
+    data = load_prompts_from_file(args.prompt_file)
+    if not save_to_config(data, args.config_dir):
+        raise SystemExit(1)
+    restored = PromptSecure(str(args.config_dir)).get_prompt()
+    if restored != data["system_prompt"]:
+        raise RuntimeError("Prompt read-back verification failed")
+    print(f"RESULT: Saved and verified plaintext prompt at {args.config_dir / 'fallback.txt'}")
 
 
 if __name__ == "__main__":

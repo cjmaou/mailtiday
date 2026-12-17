@@ -9,6 +9,7 @@ import threading
 import time
 import asyncio  
 from utils.privacy import install_privacy_filter, mask_email
+from utils.runtime_mode import enforce_release_logging
 logger = logging.getLogger(__name__)
 
 
@@ -17,6 +18,7 @@ _telegram_agent = None
 
 
 def _configure_logging(settings=None, service_mode: bool = False):
+    enforce_release_logging()
     if settings is None:
         from gmail.settings import get_settings
         settings = get_settings()
@@ -148,15 +150,17 @@ def main():
     if lic.licensed:
         logger.info(f"🔑 Licensed to {mask_email(lic.email or '')} ({lic.license_id}), "
                     f"updates until {lic.updates_until}")
+    elif lic.local_trial:
+        logger.info("%s: %s day(s) remaining, ends %s; full Pro features and account allowances.",
+                    lic.display_name, lic.trial_days_remaining, lic.trial_ends_utc)
+    elif lic.trial_valid:
+        logger.info("Signed trial: Pro features/accounts, up to %d emails per day, before %s.",
+                    lic.trial_daily_limit, lic.trial_until)
+    elif lic.free_valid:
+        logger.warning("Free: first configured mailbox, up to %d emails per day; %s",
+                       lic.trial_daily_limit, lic.reason)
     else:
-        if lic.trial_valid:
-            logger.info(
-                "Trial: one mailbox, up to %d emails per day, before %s; "
-                "estimated expense records require Pro.",
-                lic.trial_daily_limit, lic.trial_until,
-            )
-        else:
-            logger.warning("No usable license: %s. Contact the seller for a signed trial.", lic.reason)
+        logger.warning("No usable signed Free, trial or Pro license: %s", lic.reason)
 
     from utils.secrets_vault import get_secret
     from master_orchestrator import MasterOrchestrator

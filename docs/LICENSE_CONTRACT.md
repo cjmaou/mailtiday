@@ -13,12 +13,29 @@ not over the base64 text or a reserialized payload.
 The payload is an object containing `v: 1`, `lic` (license identifier) and `email`.
 Issuers currently serialize JSON with sorted keys and compact separators.
 The customer application verifies Pro licenses with `PUBLIC_KEY_HEX` or
-`LEGACY_PRO_PUBLIC_KEY_HEXES`, and trial licenses with `FREE_PUBLIC_KEY_HEX`,
+`LEGACY_PRO_PUBLIC_KEY_HEXES`, and static Free/trial licenses with `FREE_PUBLIC_KEY_HEX`,
 in `utils/license_pubkey.py`. A signature from the wrong edition's key is
 rejected. The active Pro key remains the trust anchor for resource bundle
-signatures. Nonconfidential Free bundles are reusable; Pro bundles are encrypted
-for one license. Private keys remain seller-side.
+signatures. Both Free and Pro bundles contain plaintext resources and are reusable
+across licenses; no license-derived content key exists. Private keys remain seller-side.
 Never generate replacement production keys just to split repositories.
+
+## Resource bundle format 3
+
+The ZIP contains exactly `100.json` through `700.json`, `categories.yaml`,
+`fallback.txt`, `lookup.json`, `prompt_template.txt`, and `manifest.json`.
+The manifest has exactly `format_version: 3`, a nonempty `version`, `files`
+(resource filenames mapped to lowercase SHA-256 hex), and `signature`.
+Sign sorted compact UTF-8 JSON of the manifest without `signature` using the
+active Pro Ed25519 key. Encode the signature with the existing unpadded base64url
+helper. Resource bytes are UTF-8 plaintext, not Fernet tokens.
+
+The application verifies the signature and every hash before installation,
+keeps the manifest alongside the installed files, and rechecks the complete set
+at compiled startup. Renewal does not alter resource bytes. Encrypted formats
+1 and 2 are unsupported; there is no production-data migration. Independent
+Free/Pro issuers must update their bundle delivery to this contract before
+shipping; this repository does not change those external deployments.
 
 ## Entitlements
 
@@ -26,12 +43,24 @@ Never generate replacement production keys just to split repositories.
   coverage (`major_versions`, with legacy `major` accepted). Optional `device_id`
   binds a license to a device. Coverage limits eligible builds, not the lifetime
   of an already eligible build.
+- Static Free tokens use `edition: "free"` and nonempty string `lic` and `email`
+  claims identifying the reusable issuance, not an individual customer.
+  `major_versions` selects supported majors (legacy omitted coverage defaults
+  to 1). Do not include `device_id`, `trial_start`, `trial_until`, or
+  `updates_until`: these would personalize or date-limit a reusable entitlement.
+  The Free issuer supplies this signed file once as an explicit build input;
+  builds never invoke issuance. Both trusted edition keys must be distinct.
+  First local use starts the HMAC-authenticated 30-day Pro-feature trial.
 - Trials use `edition: "trial"`, `device_id`, ISO `trial_start` and `trial_until`
   dates, and a positive `daily_limit` not exceeding the application's ceiling.
   Optional `initial_used` must be between zero and that limit.
-- Current application policy caps trials at one mailbox and 50 emails per local
-  day; the signed token can impose a smaller daily limit. Paid features and
-  account limits are evaluated by the existing verifier.
+- Existing signed trials retain their signed start/end dates, daily limits and
+  initial usage, with full Pro features and unlimited accounts while valid.
+  They do not receive another local 30 days.
+- The new local trial has Pro features/accounts and no Free daily cap. Expiry,
+  rollback beyond five minutes, or invalid trial state selects capped Free:
+  the first configured mailbox, 50 emails/local day, no `receipts` or `reports`.
+  Eligible Pro overrides trial-state/keyring failures.
 
 The executable implementation is `utils/license.py`; the source repository's
 licensing tests exercise signature validation, devices, dates and entitlements.

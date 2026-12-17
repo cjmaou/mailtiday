@@ -193,7 +193,7 @@ pytest tests/test_category_updates_2026.py -v
 
 1. **Review** - Read IMPLEMENTATION_SUMMARY.md
 2. **Validate** - Run test suite: `pytest tests/test_category_updates_2026.py -v`
-3. **Prepare** - Encrypt updated YAML → config/categories.enc
+3. **Prepare** - Run `scripts/build_prompts.py` to rebuild plaintext resources; sign the release bundle
 4. **Deploy** - Deploy to production
 5. **Monitor** - Track classifications for 1-2 weeks
 6. **Adjust** - Fine-tune keyword rules based on real-world patterns
