@@ -331,10 +331,10 @@ def prepare_profile_secret_removal(root: Path) -> Callable[[], None]:
 
     entries = profile_storage_entries(root)
     if (root / "accounts.json").is_symlink():
-        raise VaultError("Refusing redirected Gmail account metadata during full wipe.")
+        raise VaultError("Refusing redirected account metadata during full wipe.")
     if (root / "accounts.json").exists():
-        from gmail.account_auth import AccountAuthStore
-        entries.extend(AccountAuthStore(root).credential_entries())
+        from utils.credential_store import CredentialStore
+        entries.extend(CredentialStore(root).credential_entries())
     try:
         backend = protected_keyring()
         for service, name in entries:
@@ -353,7 +353,7 @@ def prepare_profile_secret_removal(root: Path) -> Callable[[], None]:
     return remove
 
 
-def setup_vault():
+def setup_vault(*, install: bool = False):
     import getpass
     from utils.profile_lifecycle import ensure_profile_access
     from utils.runtime_paths import resolve_data_dir
@@ -378,6 +378,15 @@ def setup_vault():
     blob = dict(
         _load_vault_blob(force_reload=True, strict=True)
     )
+
+    if install:
+        from gmail.account_auth import AccountAuthError, AccountAuthStore, setup_account
+        if not AccountAuthStore().accounts() and not blob.get("GMAIL_EMAIL") and not os.getenv("GMAIL_EMAIL"):
+            try:
+                setup_account(method="oauth")
+            except (AccountAuthError, KeyboardInterrupt, EOFError) as exc:
+                print(f"Gmail is not connected: {exc or 'setup canceled'}. Run --connect-gmail to retry.")
+        return
 
     prompts = [
         (

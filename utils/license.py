@@ -1,9 +1,4 @@
-"""Signed Free/Pro entitlements and the local full-Pro trial.
-
-Pro is perpetual for eligible builds. Static Free licenses activate a locally
-tracked 30-day trial, then capped Free. Existing signed trials retain their
-original dates and signed daily limit. No private signing keys ship with the app.
-"""
+"""Perpetual Pro entitlements and the locally tracked full-featured trial."""
 from __future__ import annotations
 
 import base64
@@ -17,8 +12,8 @@ import subprocess
 import hashlib
 import re
 import uuid
-from datetime import date, datetime, timezone
-from dataclasses import dataclass, field, replace
+from datetime import date, datetime
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Optional, Sequence, TypeVar
 
@@ -65,7 +60,7 @@ class License:
     email: Optional[str] = None
     license_id: Optional[str] = None
     updates_until: Optional[date] = None
-    max_accounts: Optional[int] = TRIAL_MAX_ACCOUNTS   # None = unlimited
+    max_accounts: Optional[int] = None
     features: frozenset[str] = field(default_factory=frozenset)
     major_versions: frozenset[int] = field(default_factory=lambda: frozenset({1}))
     device_id: Optional[str] = None
@@ -84,19 +79,17 @@ class License:
 
     @property
     def processing_allowed(self) -> bool:
-        return self.licensed or self.trial_valid or self.free_valid
+        return self.licensed or self.trial_valid
 
     @property
     def daily_email_limit(self) -> Optional[int]:
-        return None if self.licensed or self.local_trial else self.trial_daily_limit
+        return None
 
     @property
     def display_name(self) -> str:
         if self.licensed:
             return "Pro"
-        if self.local_trial and self.trial_valid:
-            return "Free (30-day trial)"
-        return "Trial" if self.trial_valid else "Free"
+        return "Trial" if self.trial_valid else "Trial expired"
 
 
 def _trial(reason: str) -> License:
@@ -190,25 +183,14 @@ def verify_token(token: str, public_key_hex: Optional[str] = None) -> dict[str, 
         payload = json.loads(payload_bytes)
         if not isinstance(payload, dict):
             raise LicenseError("payload is not an object")
-        # The unverified edition selects a key; it is trusted only after verification.
         edition = payload.get("edition", "pro")
-        if edition not in ("pro", "trial", "free"):
-            raise LicenseError(f"unknown license edition '{edition}'")
+        if edition != "pro":
+            raise LicenseError("only Pro licenses are accepted; trials start locally")
         pro_key = _public_key_hex()
-        free_key = _free_public_key_hex()
         pro_keys = (bytes.fromhex(pro_key), *(bytes.fromhex(key) for key in _legacy_pro_public_key_hexes()))
-        free_bytes = bytes.fromhex(free_key)
         if any(len(key) != 32 for key in pro_keys[1:]):
             raise LicenseError("invalid legacy Pro verification keys")
-        if free_bytes and free_bytes in pro_keys:
-            raise LicenseError("Free and Pro verification keys must be distinct")
-        keys = (bytes.fromhex(public_key_hex),) if public_key_hex is not None else (
-            (free_bytes,) if edition in ("trial", "free") else pro_keys
-        )
-        if (edition in ("trial", "free") and any(key in pro_keys for key in keys)) or (
-            edition == "pro" and free_bytes and free_bytes in keys
-        ):
-            raise InvalidSignature
+        keys = (bytes.fromhex(public_key_hex),) if public_key_hex is not None else pro_keys
         for key in keys:
             try:
                 Ed25519PublicKey.from_public_bytes(key).verify(signature, payload_bytes)
@@ -242,16 +224,6 @@ def evaluate_token(
         license_id = str(payload["lic"])
         edition = str(payload.get("edition", "pro"))
         device_id = payload.get("device_id")
-        if device_id is not None:
-            device_id = str(device_id)
-            if expected_device_id is not None:
-                valid_device_ids = (expected_device_id,)
-            elif platform.system() == "Darwin":
-                valid_device_ids = _mac_device_ids()
-            else:
-                valid_device_ids = (current_device_id(),)
-            if device_id not in valid_device_ids:
-                raise LicenseError("license is not valid for this device")
         major_values = payload.get("major_versions")
         if major_values is None:
             major_values = [payload.get("major", 1)]
@@ -264,38 +236,8 @@ def evaluate_token(
             raise LicenseError(
                 f"license does not cover major version {build_major}"
             )
-        if edition == "free":
-            if (not isinstance(payload.get("email"), str) or not email.strip()
-                    or not isinstance(payload.get("lic"), str) or not license_id.strip()
-                    or any(name in payload for name in (
-                        "device_id", "trial_start", "trial_until", "updates_until",
-                    ))):
-                raise LicenseError("static Free licenses must be reusable and have nonempty identity claims")
-            return License(
-                False, "free", "", email=email, license_id=license_id,
-                major_versions=major_versions, free_valid=True,
-            )
-        if edition == "trial":
-            if not isinstance(device_id, str) or not device_id:
-                raise LicenseError("trial license must be device-bound")
-            if not re.fullmatch(r"[A-Za-z0-9-]{1,80}", license_id):
-                raise LicenseError("invalid trial license identifier")
-            start = date.fromisoformat(str(payload["trial_start"]))
-            end = date.fromisoformat(str(payload["trial_until"]))
-            daily_limit = payload["daily_limit"]
-            initial_used = payload.get("initial_used", 0)
-            if (end <= start or type(daily_limit) is not int
-                    or not 1 <= daily_limit <= TRIAL_DAILY_EMAIL_LIMIT
-                    or type(initial_used) is not int or not 0 <= initial_used <= daily_limit):
-                raise LicenseError("invalid trial period or daily limit")
-            return License(
-                licensed=False, edition="trial", reason="", email=email,
-                license_id=license_id, device_id=device_id,
-                major_versions=major_versions, trial_start=start, trial_until=end,
-                trial_daily_limit=daily_limit, trial_valid=True,
-                trial_initial_used=initial_used,
-                max_accounts=None, features=PAID_FEATURES,
-            )
+        if device_id is not None:
+            raise LicenseError("Pro licenses must not contain a device ID")
         updates_until = date.fromisoformat(str(payload["updates_until"]))
     except (LicenseError, KeyError, ValueError, TypeError) as exc:
         return _trial(f"invalid license ({exc})")
@@ -375,56 +317,23 @@ def get_license(force_reload: bool = False) -> License:
     """Recheck entitlement and time at each protected operation, not just startup."""
     global _cached
     paid = load_license()
-    signed_active = (
-        paid.trial_valid and paid.trial_start is not None and paid.trial_until is not None
-        and paid.trial_start <= date.today() < paid.trial_until
-    )
-    trial_failure = None
-    state = None
-    if signed_active and paid.trial_start is not None:
-        from utils.trial_state import local_trial
-        try:
-            state = local_trial(
-                disable_trial=True,
-                first_run=datetime.combine(paid.trial_start, datetime.min.time(), timezone.utc),
-            )
-            signed_active = (
-                not state.rollback_detected and paid.trial_until is not None
-                and state.last_seen_utc.astimezone().date() < paid.trial_until
-            )
-        except LicenseError as exc:
-            signed_active = False
-            trial_failure = exc
-    if paid.licensed or signed_active:
+    if paid.licensed:
         result = paid
     else:
+        from utils.trial_state import local_trial
         try:
-            free = paid if paid.free_valid else load_free_license()
+            state = local_trial()
         except LicenseError as exc:
-            result = _trial(f"{paid.reason}; {exc}" if paid.reason else str(exc))
+            result = _trial(str(exc))
         else:
-            from utils.trial_state import local_trial
-            legacy_start = (
-                datetime.combine(paid.trial_start, datetime.min.time(), timezone.utc)
-                if paid.trial_valid and paid.trial_start is not None else None
+            result = License(
+                licensed=False, edition="trial", reason=state.reason,
+                max_accounts=None, features=PAID_FEATURES if state.active else frozenset(),
+                trial_valid=state.active, local_trial=state.active,
+                trial_start=state.first_run_utc.date(),
+                trial_until=state.ends_utc.date(), trial_ends_utc=state.ends_utc,
+                trial_days_remaining=state.days_remaining,
             )
-            try:
-                if trial_failure is not None:
-                    raise trial_failure
-                state = state or local_trial(disable_trial=paid.trial_valid, first_run=legacy_start)
-            except LicenseError as exc:
-                result = replace(free, reason=str(exc))
-            else:
-                result = replace(
-                    free, edition="trial" if state.active else "free",
-                    max_accounts=None if state.active else TRIAL_MAX_ACCOUNTS,
-                    features=PAID_FEATURES if state.active else frozenset(),
-                    trial_valid=state.active, local_trial=state.active,
-                    trial_start=state.first_run_utc.date(),
-                    trial_until=state.ends_utc.date(), trial_ends_utc=state.ends_utc,
-                    trial_days_remaining=state.days_remaining,
-                    reason=state.reason,
-                )
     if result.reason and (_cached is None or (_cached.edition, _cached.reason) != (result.edition, result.reason)):
         logger.warning("License status (%s): %s", result.display_name, result.reason)
     _cached = result
@@ -444,6 +353,6 @@ def limit_accounts(items: Sequence[T], lic: Optional[License] = None) -> list[T]
 
 
 def upgrade_text(feature: str) -> str:
-    """Telegram-ready (Markdown) message for a feature capped Free doesn't include."""
+    """Telegram-ready (Markdown) message for an unavailable feature."""
     label = _FEATURE_LABELS.get(feature, feature)
-    return f"🔒 *{label}* is not available in capped Free mode.\n\n{PURCHASE_INFO}"
+    return f"🔒 *{label}* is not available without an active Trial or Pro license.\n\n{PURCHASE_INFO}"

@@ -110,7 +110,7 @@ def test_trial_usage_requires_intact_protected_state(monkeypatch, tmp_path):
         trial_usage.remaining_trial_emails(trial, today=date(2026, 11, 29))
 
 
-def test_signed_trial_validation_and_device_binding(monkeypatch, tmp_path):
+def test_signed_trials_are_not_accepted(monkeypatch, tmp_path):
     from datetime import date
     import json
     from cryptography.hazmat.primitives import serialization
@@ -127,13 +127,12 @@ def test_signed_trial_validation_and_device_binding(monkeypatch, tmp_path):
     }).encode()
     token = licensing.b64e(payload) + "." + licensing.b64e(private_key.sign(payload))
     valid = licensing.evaluate_token(token, public_key_hex=public_key, expected_device_id="DEV-123")
-    assert valid.trial_valid and not valid.licensed
-    assert valid.trial_until == date(2026, 12, 28)
+    assert not valid.trial_valid and "start locally" in valid.reason
     wrong = licensing.evaluate_token(token, public_key_hex=public_key, expected_device_id="DEV-OTHER")
-    assert not wrong.trial_valid and "device" in wrong.reason
+    assert not wrong.trial_valid
 
 
-def test_trial_reserves_before_processing_and_missing_state_blocks(monkeypatch, tmp_path):
+def test_trial_has_no_daily_processing_quota(monkeypatch, tmp_path):
     from datetime import date, timedelta
     import pytest
     from gmail.account_manager import _SingleAccountView
@@ -157,14 +156,10 @@ def test_trial_reserves_before_processing_and_missing_state_blocks(monkeypatch, 
     monkeypatch.setenv("GMAIL_MAX_FETCH", "override")
     selected = fetch({"max_results": 50, "override": 10})["raw_messages"]
     assert len(selected) == 10
-    assert trial_usage.remaining_trial_emails(trial) == 40
     selected = fetch({"max_results": 50, "override": 60})["raw_messages"]
-    assert len(selected) == 40
-    assert trial_usage.remaining_trial_emails(trial) == 0
-    assert fetch({"max_results": 50})["raw_messages"] == []
-    (tmp_path / "trial-activation" / "T-123").unlink()
-    with pytest.raises(licensing.LicenseError, match="missing"):
-        fetch({"max_results": 50})
+    assert len(selected) == 60
+    assert len(fetch({"max_results": 50})["raw_messages"]) == 50
+    assert not store
 
 
 def test_trial_storage_failure_and_concurrent_reservations(monkeypatch, tmp_path):
@@ -208,38 +203,19 @@ def test_missing_trial_license_blocks_processing(monkeypatch):
     client.ensure_connected.assert_not_called()
 
 
-def test_seller_trial_issuance_and_recovery(monkeypatch, tmp_path):
-    import pytest
-    from datetime import date
+def test_seller_issues_portable_pro(monkeypatch, tmp_path):
     from cryptography.hazmat.primitives import serialization
     from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
     from scripts import license_tool
 
     private_key = Ed25519PrivateKey.generate()
     monkeypatch.setattr(license_tool, "load_private_key", lambda directory: private_key)
-    device_id = "DEV-" + "A" * 20
-    args = SimpleNamespace(email="customer@example.com", device_id=device_id,
-                           start="2026-11-28", out=tmp_path / "first.lic",
-                           key_dir=tmp_path, recovery=False)
-    license_tool.cmd_issue_trial(args)
+    issued = license_tool.create_pro_license("customer@example.com", tmp_path)
     public_key = private_key.public_key().public_bytes(
         serialization.Encoding.Raw, serialization.PublicFormat.Raw,
     ).hex()
-    trial = licensing.evaluate_token(
-        licensing._read_token(args.out), public_key_hex=public_key, expected_device_id=device_id,
-    )
-    assert trial.trial_valid and trial.trial_until == date(2026, 12, 28)
-    with pytest.raises(SystemExit, match="already issued"):
-        license_tool.cmd_issue_trial(args)
-    args.recovery = True
-    args.start = None
-    args.out = tmp_path / "recovery.lic"
-    license_tool.cmd_issue_trial(args)
-    recovery = licensing.evaluate_token(
-        licensing._read_token(args.out), public_key_hex=public_key, expected_device_id=device_id,
-    )
-    assert recovery.trial_until == trial.trial_until
-    assert recovery.trial_initial_used == 50
+    assert licensing.evaluate_token(issued.token, public_key_hex=public_key).licensed
+    assert "device_id" not in licensing.verify_token(issued.token, public_key_hex=public_key)
 
 
 def test_major_version_binding_rejects_ineligible_build():
@@ -277,7 +253,7 @@ def test_major_version_binding_rejects_ineligible_build():
     ).licensed
 
 
-def test_trial_account_cap_ignores_environment_tier(monkeypatch):
+def test_trial_allows_multiple_accounts(monkeypatch):
     from gmail import imap_client
 
     monkeypatch.setenv("LICENSE_TIER", "enterprise")
@@ -286,7 +262,9 @@ def test_trial_account_cap_ignores_environment_tier(monkeypatch):
         "GMAIL_EMAIL": "first@example.com,second@example.com",
         "GMAIL_APP_PASSWORD": "first-password,second-password",
     }.get(name, default))
-    assert [item["email"] for item in imap_client.get_all_imap_credentials()] == ["first@example.com"]
+    assert [item["email"] for item in imap_client.get_all_imap_credentials()] == [
+        "first@example.com", "second@example.com",
+    ]
 
 
 def test_release_runtime_uses_writable_user_directory(monkeypatch, tmp_path):
@@ -448,8 +426,8 @@ def test_build_command_only_includes_allowlisted_resources(tmp_path):
 
     command = build_command(tmp_path, 2)
     data_options = [option for option in command if option.startswith("--include-data-files=")]
-    assert len(data_options) == len(DOCUMENT_NAMES) + len(SETUP_NAMES) + 3
-    assert any(option.endswith("=free.lic") for option in data_options)
+    assert len(data_options) == len(DOCUMENT_NAMES) + len(SETUP_NAMES) + 2
+    assert not any(option.endswith("=free.lic") for option in data_options)
     assert any(option.endswith("=google-oauth-client.json") for option in data_options)
     assert not any(option.endswith("=.env") or "config.env" in option or "license.lic" in option or "/secret/" in option for option in command)
     assert not any("/config/" in option for option in data_options)
@@ -460,10 +438,23 @@ def test_build_command_only_includes_allowlisted_resources(tmp_path):
     assert "--python-flag=no_docstrings" in command
     assert any(option in command for option in ("--output-filename=mailtiday", "--output-filename=mailtiday.exe"))
     assert any(option.endswith("=README.md") for option in data_options)
+    assert any(option.endswith("=INSTALL.md") for option in data_options)
     assert any(option.endswith("=resources.bundle") for option in data_options)
     assert not any("=docs/" in option or "=doc/" in option for option in data_options)
     assert "--nofollow-import-to=tests,testcase,pytest,scripts,secret,doc,docs" in command
     assert not any("readme-agent.txt" in option for option in data_options)
+
+
+@pytest.mark.parametrize("version", ["invalid", "2.0.0"])
+def test_build_rejects_invalid_or_mismatched_application_version(monkeypatch, capsys, version):
+    from scripts import build_release
+
+    monkeypatch.setattr(build_release, "APP_VERSION", version)
+    monkeypatch.setattr(build_release, "APP_MAJOR_VERSION", 1)
+    with pytest.raises(SystemExit) as result:
+        build_release.main(["--dry-run"])
+    assert result.value.code == 2
+    assert "version" in capsys.readouterr().err
 
 
 def test_release_audit_rejects_sensitive_files(tmp_path):
@@ -551,6 +542,21 @@ def test_release_audit_cli_requires_packaged_resources(tmp_path):
     assert result.value.code == 2
 
 
+@pytest.mark.parametrize("empty", [False, True])
+def test_release_audit_cli_requires_nonempty_installation_guide(tmp_path, capsys, empty):
+    from scripts.build_release import DOCUMENT_NAMES, SETUP_NAMES, main
+    import sys
+
+    (tmp_path / ("mailtiday.exe" if sys.platform == "win32" else "mailtiday")).write_bytes(b"binary")
+    for name in (*DOCUMENT_NAMES, *SETUP_NAMES, "resources.bundle", "google-oauth-client.json"):
+        if name != "INSTALL.md" or empty:
+            (tmp_path / name).write_bytes(b"" if name == "INSTALL.md" else b"file")
+    with pytest.raises(SystemExit) as result:
+        main(["--audit-dir", str(tmp_path)])
+    assert result.value.code == 2
+    assert "INSTALL.md" in capsys.readouterr().err
+
+
 def test_release_audit_cli_prints_actual_inventory(tmp_path, capsys, signed_resources, oauth_client_file):
     import json
     from scripts.build_release import main
@@ -561,13 +567,12 @@ def test_release_audit_cli_prints_actual_inventory(tmp_path, capsys, signed_reso
     distribution.mkdir()
     _, bundle, _ = signed_resources
     (distribution / "resources.bundle").write_bytes(bundle.read_bytes())
-    (distribution / "free.lic").write_bytes((tmp_path / "free.lic").read_bytes())
     (distribution / "google-oauth-client.json").write_bytes(oauth_client_file.read_bytes())
     for name in ("mailtiday.exe" if sys.platform == "win32" else "mailtiday",
                  *DOCUMENT_NAMES, *SETUP_NAMES):
         (distribution / name).write_bytes(b"file")
     main(["--audit-dir", str(distribution)])
-    assert json.loads(capsys.readouterr().out)["file_count"] == 4 + len(DOCUMENT_NAMES) + len(SETUP_NAMES)
+    assert json.loads(capsys.readouterr().out)["file_count"] == 3 + len(DOCUMENT_NAMES) + len(SETUP_NAMES)
 
 
 def test_release_audit_allows_only_certifi_public_bundle(monkeypatch, tmp_path):
@@ -881,15 +886,18 @@ def test_install_failure_does_not_setup_vault_or_report_success(monkeypatch, tmp
     vault.assert_not_called()
 
 
-def test_build_creates_zip_with_setup_and_no_private_config(monkeypatch, tmp_path, signed_resources, oauth_client_file):
+@pytest.mark.parametrize("omitted", [None, "INSTALL.md", "resources.bundle", "google-oauth-client.json"])
+def test_build_creates_zip_with_setup_and_no_private_config(monkeypatch, tmp_path, signed_resources, oauth_client_file, omitted):
     from zipfile import ZipFile
     from scripts import build_release
 
     output = tmp_path / "build"
     artifacts = tmp_path / "artifacts"
+    smoke = Mock()
 
     def compile_or_smoke(command, **kwargs):
         if "--smoke-test" in command:
+            smoke()
             assert kwargs["env"]["GMAIL_AGENT_DATA_DIR"] == kwargs["cwd"]
             return
         staged = kwargs["cwd"]
@@ -903,32 +911,41 @@ def test_build_creates_zip_with_setup_and_no_private_config(monkeypatch, tmp_pat
         executable = "mailtiday.exe" if build_release.sys.platform == "win32" else "mailtiday"
         (distribution / executable).write_bytes(b"native executable")
         for name in build_release.DOCUMENT_NAMES:
-            (distribution / name).write_bytes((build_release.ROOT / name).read_bytes())
+            if name != omitted:
+                (distribution / name).write_bytes((build_release.ROOT / name).read_bytes())
         for name in build_release.SETUP_NAMES:
             (distribution / name).write_bytes((build_release.ROOT / "release" / name).read_bytes())
-        (distribution / "resources.bundle").write_bytes((staged / "resources.bundle").read_bytes())
-        (distribution / "free.lic").write_bytes((staged / "free.lic").read_bytes())
-        (distribution / "google-oauth-client.json").write_bytes((staged / "google-oauth-client.json").read_bytes())
+        for name in ("resources.bundle", "google-oauth-client.json"):
+            if name != omitted:
+                (distribution / name).write_bytes((staged / name).read_bytes())
 
     monkeypatch.setattr(build_release.subprocess, "run", compile_or_smoke)
     _, bundle, _ = signed_resources
-    build_release.main(["--output-dir", str(output), "--artifact-dir", str(artifacts),
-                        "--resource-bundle", str(bundle), "--free-license", str(tmp_path / "free.lic"),
-                        "--oauth-client", str(oauth_client_file)])
+    args = ["--output-dir", str(output), "--artifact-dir", str(artifacts),
+            "--resource-bundle", str(bundle), "--oauth-client", str(oauth_client_file)]
+    if omitted is not None:
+        with pytest.raises(ValueError, match=omitted.replace(".", r"\.")):
+            build_release.main(args)
+        smoke.assert_not_called()
+        assert not artifacts.exists()
+        return
+    build_release.main(args)
+    smoke.assert_called_once()
     archives = list(artifacts.glob("*.zip"))
     assert len(archives) == 1
     with ZipFile(archives[0]) as archive:
         assert set(build_release.SETUP_NAMES).issubset(archive.namelist())
         assert ".env.example" in archive.namelist()
+        assert archive.read("INSTALL.md") == (build_release.ROOT / "INSTALL.md").read_bytes()
         assert archive.read("resources.bundle") == bundle.read_bytes()
-        assert archive.read("free.lic") == (tmp_path / "free.lic").read_bytes()
+        assert "free.lic" not in archive.namelist()
         assert archive.read("google-oauth-client.json") == oauth_client_file.read_bytes()
         assert "config.env" not in archive.namelist()
         assert ".env" not in archive.namelist()
     assert archives[0].with_name(archives[0].name + ".sha256").is_file()
 
 
-def test_build_rejects_missing_or_invalid_static_free_before_compiling(monkeypatch, tmp_path, signed_resources):
+def test_build_rejects_missing_oauth_before_compiling(monkeypatch, tmp_path, signed_resources):
     from scripts import build_release
 
     print("TEST: Release build without valid issuer-signed static Free.")
@@ -939,10 +956,6 @@ def test_build_rejects_missing_or_invalid_static_free_before_compiling(monkeypat
     args = ["--output-dir", str(tmp_path / "output"), "--resource-bundle", str(bundle)]
     with pytest.raises(SystemExit):
         build_release.main(args)
-    invalid = tmp_path / "invalid-free.lic"
-    invalid.write_text("invalid")
-    with pytest.raises(licensing.LicenseError, match="Invalid static Free"):
-        build_release.main([*args, "--free-license", str(invalid)])
     compile_.assert_not_called()
     assert not (tmp_path / "output").exists()
     print("RESULT: PASS - invalid build inputs cannot reach compilation or release publication.")
@@ -963,7 +976,6 @@ def test_build_rejects_missing_or_private_oauth_before_compiling(
     monkeypatch.setattr(build_release.subprocess, "run", compile_)
     args = [
         "--output-dir", str(tmp_path / "output"), "--resource-bundle", str(bundle),
-        "--free-license", str(tmp_path / "free.lic"),
     ]
     if private_fields:
         document = json.loads(oauth_client_file.read_text())
@@ -990,12 +1002,11 @@ def test_mcp_release_startup_keeps_vault_diagnostics_off_protocol_stdout(monkeyp
     monkeypatch.setattr(release_main, "configure_runtime", lambda **kwargs: tmp_path)
     monkeypatch.setattr(release_main, "stage_prompts", Mock())
     monkeypatch.setattr(release_main, "validate_release_resources", Mock())
-    free = License(False, "free", "", free_valid=True)
-    monkeypatch.setattr(licensing, "load_free_license", lambda: free)
+    trial = License(False, "trial", "", trial_valid=True, local_trial=True)
 
     def get_license():
         print("vault diagnostic")
-        return free
+        return trial
 
     monkeypatch.setattr(licensing, "get_license", get_license)
     monkeypatch.setattr(gmail_server, "main", lambda args: print("protocol-only"))
@@ -1021,7 +1032,8 @@ def test_install_sets_up_user_environment_before_vault(monkeypatch, tmp_path, ca
     verify = Mock(return_value={"status": "ok"})
     monkeypatch.setattr(model_setup, "verify_model", verify)
 
-    def setup_vault():
+    def setup_vault(*, install=False):
+        assert install
         assert (tmp_path / ".env").is_file()
         assert all((tmp_path / name).is_dir() for name in ("data", "cache", "logs", "llm"))
         stage.assert_called_once_with(tmp_path)

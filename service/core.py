@@ -120,6 +120,10 @@ class AgentService:
         from gmail.account_manager import GmailAccountManager
         self.settings = get_settings()
         configure_logging(self.settings)
+        from utils.runtime_mode import is_compiled_release
+        if is_compiled_release():
+            from utils.update_check import start_update_checks
+            start_update_checks()
         
         logger.info(f"📁 App name: {self.settings.app_name}")
         logger.info(f"📁 Base directory: {self.settings.base_dir}")

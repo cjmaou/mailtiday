@@ -1,0 +1,103 @@
+# Install MailTiday
+
+MailTiday supports Gmail and Google Workspace mailboxes. Outlook is not yet
+supported. You do not need to install Python or Ollama.
+
+## Before you start
+
+- Download the ZIP for your operating system and processor from the publisher.
+  Keep the entire extracted folder; the executable cannot run on its own.
+- Choose a permanent location before setup. On Windows, setup registers an
+  update-notification task and shortcut that point to the executable there.
+- Have internet access, a browser, a Gmail account, and a supported, unlocked
+  system keyring. Setup downloads an approximately 4.7 GB model if it is not
+  already present and verifies it by running a short inference. Allow enough
+  disk space and time for the download.
+- If provided, compare the ZIP's SHA-256 checksum with the publisher's checksum
+  obtained through a trusted channel. A checksum alone does not establish
+  who published the file.
+
+For example, in the download folder, replace `archive.zip` with the actual
+filename and run `sha256sum -c archive.zip.sha256` on Linux or
+`shasum -a 256 -c archive.zip.sha256` on macOS. In Windows PowerShell, compare
+the hash from `Get-FileHash .\archive.zip -Algorithm SHA256` with
+`Get-Content .\archive.zip.sha256`.
+
+## Setup and start
+
+Extract the ZIP, open a terminal in the extracted folder, and run:
+
+**Linux or macOS**
+
+```sh
+sh ./setup.sh
+./mailtiday
+```
+
+**Windows PowerShell**
+
+```powershell
+.\setup.cmd
+.\mailtiday.exe
+```
+
+Setup checks the packaged dependencies, prepares the user profile, installs
+the signed resources already included in the ZIP, verifies the model, and
+starts browser sign-in if no Gmail connection exists. There is no separate
+resource-bundle download or license file required for the Trial.
+
+Sign in and approve access in Google's browser flow. MailTiday does not ask
+you to type your Gmail address or password into the installer. Your system
+keyring may separately ask you to unlock or create its local password. Refresh
+credentials are stored in the protected keyring; existing Gmail credentials
+are retained. Google may display an unverified-app warning or limit sign-in
+to approved test users.
+
+If sign-in is canceled or fails, setup reports that Gmail is not connected;
+installation can still finish. Reconnect later from the extracted folder:
+
+```sh
+./mailtiday --connect-gmail --gmail-auth oauth
+```
+
+On Windows, use `.\mailtiday.exe` instead of `./mailtiday`. An explicitly
+chosen Google app password remains available with `--gmail-auth app_password`
+and an email address. Never put passwords or tokens in `.env`.
+
+## Trial and Pro
+
+The full-featured Trial begins on first application launch and lasts 30
+elapsed days. No license file is needed. After it ends, mail processing stops
+until an eligible Pro license is installed; your configuration and data remain.
+
+To install a purchased Pro license, run from the extracted folder:
+
+```sh
+./mailtiday --install-license /path/to/pro.lic
+```
+
+On Windows, use `.\mailtiday.exe --install-license C:\path\to\pro.lic`.
+Pro permits perpetual use of eligible builds. The purchase includes 12 months
+of updates and support; an update outside the license's coverage may require
+an extension, but eligible older versions remain usable.
+
+## Data, updates, and troubleshooting
+
+By default, configuration, model, license, and user data live under
+`~/.gmail_agent` (on Windows, under your user home directory). Trial state is
+also kept under `~/.mailtiday/trials` and in protected storage. Reinstalling
+the application does not reset an intact Trial. Do not delete these locations
+or your keyring if you want to retain the associated state and credentials.
+
+MailTiday checks `https://www.cyzm.ca/mailagent/updates.json` in the
+background and may show update or end-of-life notices. It does not automatically
+download or install updates, and it does not send license, device, mailbox, or
+email data in that check. The server may receive ordinary network information
+such as your IP address. Linux notifications require a working desktop
+notification service and `notify-send`.
+
+To check the installed model without downloading it, run
+`./mailtiday --verify-model` (Windows: `.\mailtiday.exe --verify-model`).
+If setup fails, read the reported error, correct the model, network, browser,
+or keyring issue, and rerun the setup script. Existing user data and credentials
+are not intentionally removed by setup.

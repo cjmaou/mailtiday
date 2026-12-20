@@ -76,7 +76,7 @@ through encryption, prompt composition, classification and the Telegram picker):
 $ .venv/bin/python -m pytest tests/test_prompt_single_source.py tests/test_category_policy.py tests/test_telegram_category_picker.py -q
 
 Release exclusions: tests/, testcase/, scripts/, secret/, doc/ and docs/ are not
-customer distribution folders. Only the root public README is included as a document.
+customer distribution folders. The public README and INSTALL.md are included.
 The builder rejects prohibited directories (even empty ones), source/secrets/models,
 and missing/empty executables, and prints actual file counts after each build.
 $ .venv/bin/python scripts/build_release.py --dry-run
@@ -410,5 +410,10 @@ GMAIL_AI_DEBUG_TRACE=1 .venv/bin/python3 main.py
 From the app repository:
 .venv/bin/python scripts/build_prompts.py --config secret/categories.yaml
 
-
+###  Sign a release bundle
+.venv/bin/python scripts/build_resource_bundle.py \
+  --edition free \
+  --version 2026.12.16.1 \
+  --key-dir /path/to/existing/signing-key-directory \
+  --output dist/resources-2026.12.16.1.bundle
 

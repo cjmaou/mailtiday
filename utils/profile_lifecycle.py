@@ -208,9 +208,9 @@ def confirm_full_wipe(path: Path) -> bool:
     _read_marker(root)
     print(f"PERMANENT FULL WIPE: {root}")
     print("Back up/export learning and save any Pro license before continuing.")
-    print("This deletes ALL files inside this profile, including learning, configuration, cached models and trial state.")
-    print("It also removes this profile's trial HMAC/Free quota keys and active managed Gmail credentials.")
-    print("A subsequent clean launch can start a new 30-day trial. This is not offline anti-reset protection.")
+    print("This deletes ALL files inside this profile, including learning, configuration and cached models.")
+    print("It also removes this profile's managed Gmail credentials and legacy quota keys.")
+    print("The device-associated trial state and key remain outside the profile; wiping does not restart the trial.")
     print("External configured files, legacy/shared vault entries and other profiles are NOT deleted.")
     expected = f"DELETE {root}"
     try:

@@ -18,12 +18,13 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from utils.resource_bundle import MANIFEST_NAME, RESOURCE_NAMES, install_resource_bundle, validate_resource_directory
-from utils.license import FREE_LICENSE_FILENAME, load_free_license
+from utils.license import APP_MAJOR_VERSION, FREE_LICENSE_FILENAME
+from utils.update_check import APP_VERSION, _version
 from gmail.account_auth import CLIENT_FILENAME, load_client_config
 from scripts.build_prepare import prepare_source
 
 
-DOCUMENT_NAMES = ("README.md", ".env.example")
+DOCUMENT_NAMES = ("README.md", "INSTALL.md", ".env.example")
 SETUP_NAMES = ("setup.cmd",) if sys.platform == "win32" else ("setup.sh",)
 PACKAGES = ("gmail", "utils", "learning", "llm", "service", "mcp_servers", "llama_cpp",
             "keyring.backends", "keyrings.alt", "google_auth_oauthlib", "google.auth", "google.oauth2")
@@ -40,8 +41,8 @@ RELEASE_METADATA = {
     "product_name": "cyzm.ca",
     "app_name": "mailtiday",
     "description": "cyzm.ca Application",
-    "version": "1.0.0.0",
-    "target_os": "ubuntu-26",
+    "version": APP_VERSION,
+    "target_os": platform.system().lower(),
 }
 
 
@@ -59,7 +60,6 @@ def build_command(output_dir: Path, jobs: int, source_dir: Path = ROOT, lto: boo
     command.extend(f"--include-data-files={ROOT / name}={name}" for name in DOCUMENT_NAMES)
     command.extend(f"--include-data-files={ROOT / 'release' / name}={name}" for name in SETUP_NAMES)
     command.append(f"--include-data-files={source_dir / 'resources.bundle'}=resources.bundle")
-    command.append(f"--include-data-files={source_dir / FREE_LICENSE_FILENAME}={FREE_LICENSE_FILENAME}")
     command.append(f"--include-data-files={source_dir / CLIENT_FILENAME}={CLIENT_FILENAME}")
     command.append(str(source_dir / "release_main.py"))
     return command
@@ -77,7 +77,6 @@ def audit_distribution(directory: Path) -> None:
         if path.relative_to(directory).parts[-2:] == ("certifi", "cacert.pem"):
             continue
         intended_resource = relative.parent == Path("config") and path.name in (*RESOURCE_NAMES, MANIFEST_NAME)
-        intended_resource = intended_resource or relative == Path(FREE_LICENSE_FILENAME)
         if path.is_file() and not intended_resource and (
             path.name.lower() in FORBIDDEN_NAMES or path.suffix.lower() in FORBIDDEN_SUFFIXES
         ):
@@ -86,13 +85,24 @@ def audit_distribution(directory: Path) -> None:
         raise RuntimeError("Refusing to package sensitive/source files: " + ", ".join(sorted(forbidden)))
     if (directory / "config").exists():
         validate_resource_directory(directory / "config")
-    if (directory / FREE_LICENSE_FILENAME).exists():
-        load_free_license(directory / FREE_LICENSE_FILENAME)
     if (directory / CLIENT_FILENAME).exists():
         load_client_config(directory / CLIENT_FILENAME)
     if (directory / "resources.bundle").is_file():
         with tempfile.TemporaryDirectory(prefix="mailtiday-audit-resources-") as temporary:
             install_resource_bundle(directory / "resources.bundle", Path(temporary), require_complete=True)
+
+
+def validate_distribution(directory: Path) -> None:
+    if not directory.is_dir():
+        raise ValueError(f"Distribution directory does not exist: {directory}")
+    executable = directory / ("mailtiday.exe" if sys.platform == "win32" else "mailtiday")
+    if not executable.is_file() or executable.stat().st_size == 0:
+        raise ValueError(f"Not a completed standalone distribution: missing/empty {executable}")
+    missing = [name for name in (*DOCUMENT_NAMES, *SETUP_NAMES, "resources.bundle", CLIENT_FILENAME)
+               if not (directory / name).is_file() or (directory / name).stat().st_size == 0]
+    if missing:
+        raise ValueError("Incomplete standalone distribution: missing/empty " + ", ".join(missing))
+    audit_distribution(directory)
 
 
 def distribution_inventory(directory: Path) -> dict:
@@ -136,7 +146,7 @@ def clean(output_dir: Path, artifact_dir: Path, include_artifacts: bool = False,
 
 
 def main(argv: list[str] | None = None) -> None:
-    parser = argparse.ArgumentParser(description="Build a native MailTiday Nuitka standalone release on Ubuntu 26")
+    parser = argparse.ArgumentParser(description="Build a native MailTiday Nuitka standalone release")
     parser.add_argument("--output-dir", type=Path, default=ROOT / "build" / "nuitka")
     parser.add_argument("--artifact-dir", type=Path, default=ROOT / "dist")
     parser.add_argument("--jobs", type=int, default=min(os.cpu_count() or 2, 4))
@@ -145,8 +155,6 @@ def main(argv: list[str] | None = None) -> None:
                         help="Disable link-time optimization (much lower RAM use and faster link)")
     parser.add_argument("--resource-bundle", type=Path,
                         help="Complete signed plaintext resource bundle to include in the release")
-    parser.add_argument("--free-license", type=Path,
-                        help="Existing issuer-signed static free.lic; issuance is never called during builds")
     parser.add_argument("--oauth-client", type=Path,
                         help="Publisher-owned Google Desktop public-client JSON (never user tokens)")
     parser.add_argument("--clean", action="store_true",
@@ -165,16 +173,18 @@ def main(argv: list[str] | None = None) -> None:
         return
     if args.audit_dir:
         directory = args.audit_dir.resolve()
-        audit_distribution(directory)
-        executable = directory / ("mailtiday.exe" if sys.platform == "win32" else "mailtiday")
-        if not executable.is_file() or executable.stat().st_size == 0:
-            parser.error(f"Not a completed standalone distribution: missing/empty {executable}")
-        missing = [name for name in (*DOCUMENT_NAMES, *SETUP_NAMES, "resources.bundle", FREE_LICENSE_FILENAME, CLIENT_FILENAME)
-                   if not (directory / name).is_file()]
-        if missing:
-            parser.error("Incomplete standalone distribution: missing " + ", ".join(missing))
+        try:
+            validate_distribution(directory)
+        except ValueError as exc:
+            parser.error(str(exc))
         print(json.dumps(distribution_inventory(directory), indent=2))
         return
+    try:
+        version_major = _version(APP_VERSION)[0]
+    except ValueError as exc:
+        parser.error(f"Invalid application update version: {exc}")
+    if version_major != APP_MAJOR_VERSION:
+        parser.error("Application update and license major versions must match")
     output_dir = args.output_dir.resolve()
     missing = [name for name in DOCUMENT_NAMES if not (ROOT / name).is_file()]
     missing.extend(name for name in SETUP_NAMES if not (ROOT / "release" / name).is_file())
@@ -188,9 +198,6 @@ def main(argv: list[str] | None = None) -> None:
         return
     if args.resource_bundle is None or not args.resource_bundle.is_file():
         parser.error("--resource-bundle must name a complete signed plaintext resource bundle")
-    if args.free_license is None or not args.free_license.is_file():
-        parser.error("--free-license must name an issuer-signed static Free license")
-    load_free_license(args.free_license)
     if args.oauth_client is None or not args.oauth_client.is_file():
         parser.error("--oauth-client must name the publisher's Google Desktop public-client JSON")
     load_client_config(args.oauth_client)
@@ -201,9 +208,7 @@ def main(argv: list[str] | None = None) -> None:
         source_dir = Path(temporary) / "source"
         prepare_source(ROOT, source_dir)
         shutil.copyfile(args.resource_bundle, source_dir / "resources.bundle")
-        shutil.copyfile(args.free_license, source_dir / FREE_LICENSE_FILENAME)
         shutil.copyfile(args.oauth_client, source_dir / CLIENT_FILENAME)
-        load_free_license(source_dir / FREE_LICENSE_FILENAME)
         install_resource_bundle(source_dir / "resources.bundle", Path(temporary) / "verified-resources",
                                 require_complete=True)
         command = build_command(output_dir, args.jobs, source_dir, not args.no_lto)
@@ -220,9 +225,7 @@ def main(argv: list[str] | None = None) -> None:
         subprocess.run(command, cwd=source_dir, env=env, check=True)
     distribution = output_dir / "release_main.dist"
     executable = distribution / ("mailtiday.exe" if sys.platform == "win32" else "mailtiday")
-    if not executable.is_file() or executable.stat().st_size == 0:
-        raise RuntimeError(f"Nuitka did not produce the expected executable: {executable}")
-    audit_distribution(distribution)
+    validate_distribution(distribution)
     print(json.dumps(distribution_inventory(distribution), indent=2))
     with tempfile.TemporaryDirectory(prefix="mailtiday-release-smoke-") as temporary:
         env = dict(os.environ)

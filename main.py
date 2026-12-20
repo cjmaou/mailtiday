@@ -149,6 +149,9 @@ def main():
     _acquire_single_instance_lock(settings)
     logger = logging.getLogger("main")
     logger.info("Starting MailTiday - local AI email assistant...")
+    if is_compiled_release():
+        from utils.update_check import start_update_checks
+        start_update_checks()
     if not is_compiled_release():
         if source_trace_enabled():
             logger.warning("Source AI tracing is enabled on stderr; prompts and email inputs may contain private data.")
@@ -163,14 +166,8 @@ def main():
     elif lic.local_trial:
         logger.info("%s: %s day(s) remaining, ends %s; full Pro features and account allowances.",
                     lic.display_name, lic.trial_days_remaining, lic.trial_ends_utc)
-    elif lic.trial_valid:
-        logger.info("Signed trial: Pro features/accounts, up to %d emails per day, before %s.",
-                    lic.trial_daily_limit, lic.trial_until)
-    elif lic.free_valid:
-        logger.warning("Free: first configured mailbox, up to %d emails per day; %s",
-                       lic.trial_daily_limit, lic.reason)
     else:
-        logger.warning("No usable signed Free, trial or Pro license: %s", lic.reason)
+        logger.warning("Mail processing unavailable: %s", lic.reason)
 
     from utils.secrets_vault import get_secret
     from master_orchestrator import MasterOrchestrator
