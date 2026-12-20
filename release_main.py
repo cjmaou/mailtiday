@@ -5,14 +5,12 @@ import contextlib
 import importlib
 import json
 import os
-import re
 import tempfile
 from http.client import HTTPException
 from pathlib import Path
 import shutil
+import subprocess
 import sys
-import webbrowser
-from urllib.parse import quote, urlencode
 import uuid
 
 from utils.resource_bundle import install_resource_bundle, validate_resource_directory
@@ -75,12 +73,10 @@ def install_license_file(source: Path, data_dir: Path) -> Path:
     if not source.is_file():
         raise FileNotFoundError(f"License file not found: {source}")
     license_ = load_license(source)
-    if not license_.licensed and not license_.trial_valid:
-        raise ValueError(f"License is invalid for this build or device: {license_.reason}")
+    if not license_.licensed:
+        raise ValueError(f"Pro license is invalid for this build: {license_.reason}")
 
     destination = license_destination(data_dir)
-    if license_.edition == "trial" and not os.getenv("GMAIL_LICENSE_FILE"):
-        destination = data_dir / "license.lic"
     if source == destination:
         return destination
 
@@ -101,85 +97,14 @@ def install_license_file(source: Path, data_dir: Path) -> Path:
     return destination
 
 
-def license_request_url(customer_email: str, device_id: str) -> str:
-    recipient = os.getenv("LICENSE_REQUEST_EMAIL", "freelicense@cyzm.ca").strip()
-    if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", recipient):
-        raise ValueError("LICENSE_REQUEST_EMAIL is not a valid email address.")
-    body = (
-        "Please issue a MailTiday license for this installation.\n\n"
-        f"Customer email: {customer_email}\n"
-        f"Device ID: {device_id}\n"
-    )
-    return f"mailto:{recipient}?{urlencode({'subject': 'MailTiday license request', 'body': body}, quote_via=quote)}"
-
-
 def setup_license(data_dir: Path) -> None:
-    from utils.license import LicenseError, current_device_id, load_license, load_free_license
-
-    destination = license_destination(data_dir)
+    from utils.license import load_license
     existing = load_license(data_dir=data_dir)
-    if existing.licensed or existing.trial_valid:
+    if existing.licensed:
         print(f"A valid license is already installed ({existing.display_name}).")
         return
-    try:
-        load_free_license()
-    except LicenseError:
-        pass
-    else:
-        print("Signed Free license is available. The 30-day Pro-feature trial starts when you launch MailTiday.")
-        return
-
-    print(f"No valid license found at {destination}.")
-    try:
-        device_id = current_device_id()
-    except LicenseError as exc:
-        raise RuntimeError(f"Cannot create a license request: {exc}") from exc
-
-    while True:
-        try:
-            customer_email = input("Email address for your license request (or Enter to skip): ").strip()
-        except EOFError:
-            print("No interactive input available. Run --setup-license later to request a license.")
-            return
-        if not customer_email:
-            print("Skipping the license request. Run --setup-license later to request one.")
-            return
-        if re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", customer_email):
-            break
-        print("Please enter a valid email address.")
-
-    request_url = license_request_url(customer_email, device_id)
-    try:
-        opened = webbrowser.open(request_url)
-    except (OSError, webbrowser.Error) as exc:
-        opened = False
-        print(f"Could not open an email draft: {exc}")
-    if opened:
-        print("A license request draft was opened. Review it and press Send in your email app.")
-    else:
-        recipient = os.getenv("LICENSE_REQUEST_EMAIL", "freelicense@cyzm.ca").strip()
-        print(f"Could not open an email app. Send a request to {recipient} with:")
-        print(f"Email: {customer_email}")
-        print(f"Device ID: {device_id}")
-
-    while True:
-        try:
-            source_text = input(
-                "After downloading the signed license, enter its file path now "
-                "(or press Enter to finish installation): "
-            ).strip()
-        except EOFError:
-            source_text = ""
-        if not source_text:
-            print(f"To install it later, run: mailtiday --install-license /path/to/pro.lic")
-            return
-        try:
-            installed = install_license_file(Path(source_text), data_dir)
-        except (OSError, ValueError) as exc:
-            print(f"License was not installed: {exc}")
-            continue
-        print(f"Installed license: {installed}")
-        return
+    print("The 30-day Trial starts on first launch. To install Pro later, run:")
+    print("mailtiday --install-license /path/to/pro.lic")
 
 
 def main() -> None:
@@ -195,11 +120,13 @@ def main() -> None:
     mode.add_argument("--install", action="store_true",
                       help="Initialize user data/config, download a missing model, verify inference and set up the vault")
     mode.add_argument("--setup-license", action="store_true",
-                      help="Request a license and install the signed file you receive")
+                      help="Show Trial and Pro license setup information")
     mode.add_argument("--install-license", type=Path, metavar="FILE",
                       help="Validate and install a received signed license file")
     mode.add_argument("--verify-model", action="store_true", help="Check the configured GGUF and run real inference")
-    mode.add_argument("--device-id", action="store_true", help="Show the device ID for requesting a trial")
+    mode.add_argument("--check-updates", action="store_true", help="Check for updates and deliver pending notifications")
+    parser.add_argument("--update-data-dir", type=Path, help=argparse.SUPPRESS)
+    parser.add_argument("--update-license-file", type=Path, help=argparse.SUPPRESS)
     mode.add_argument("--smoke-test", action="store_true", help="Check packaged dependencies without credentials")
     mode.add_argument("--mcp-server", action="store_true", help=argparse.SUPPRESS)
     mode.add_argument("--install-resource-bundle", type=Path, metavar="FILE",
@@ -207,6 +134,8 @@ def main() -> None:
     args, remaining = parser.parse_known_args()
     if args.gmail_auth and args.connect_gmail is None:
         parser.error("--gmail-auth requires --connect-gmail")
+    if (args.update_data_dir or args.update_license_file) and not args.check_updates:
+        parser.error("Update task paths require --check-updates")
     if remaining and not args.mcp_server:
         parser.error("unrecognized arguments: " + " ".join(remaining))
     if args.full_wipe is not None:
@@ -216,7 +145,15 @@ def main() -> None:
         except (ProfileError, OSError, RuntimeError) as exc:
             parser.exit(1, f"Full wipe refused or incomplete: {exc}\n")
         return
+    if args.update_data_dir:
+        os.environ["GMAIL_AGENT_DATA_DIR"] = str(args.update_data_dir.expanduser().resolve())
+    if args.update_license_file:
+        os.environ["GMAIL_LICENSE_FILE"] = str(args.update_license_file.expanduser().resolve())
     data_dir = configure_runtime(install=args.install or args.setup_license or args.install_license is not None)
+    if args.check_updates:
+        from utils.update_check import check_updates
+        check_updates()
+        return
     if args.connect_gmail is not None:
         from gmail.account_auth import AccountAuthError, setup_account
         try:
@@ -250,37 +187,35 @@ def main() -> None:
         if args.install:
             from utils.secrets_vault import VaultError, setup_vault
             try:
-                setup_vault()
+                setup_vault(install=True)
             except VaultError as exc:
                 parser.exit(1, f"Credential setup failed: {exc}\n")
+            if sys.platform == "win32" and "__compiled__" in globals():
+                from utils.update_check import register_windows_user_task
+                import pywintypes
+                task_args = ["--check-updates", "--update-data-dir", str(data_dir)]
+                if os.getenv("GMAIL_LICENSE_FILE"):
+                    task_args.extend(["--update-license-file", os.environ["GMAIL_LICENSE_FILE"]])
+                try:
+                    register_windows_user_task(sys.executable, subprocess.list2cmdline(task_args))
+                except (ImportError, OSError, RuntimeError, pywintypes.com_error) as exc:
+                    parser.exit(1, f"Could not register the update notification task: {exc}\n")
             print(f"Installation complete. User data: {data_dir}")
-        return
-    if args.device_id:
-        from utils.license import LicenseError, current_device_id
-        try:
-            print(current_device_id())
-        except LicenseError as exc:
-            parser.exit(1, f"Cannot determine device ID: {exc}\n")
         return
     if args.smoke_test:
         for module in ("llama_cpp", "keyring", "keyrings.alt.file", "imapclient", "telegram", "mcp",
                        "google_auth_oauthlib.flow", "google.auth.transport.requests"):
             importlib.import_module(module)
-        from utils.license import _free_public_key_hex, _legacy_pro_public_key_hexes, _public_key_hex
+        from utils.license import _legacy_pro_public_key_hexes, _public_key_hex
         try:
             pro_key = bytes.fromhex(_public_key_hex())
-            free_key = bytes.fromhex(_free_public_key_hex())
             legacy_keys = tuple(bytes.fromhex(key) for key in _legacy_pro_public_key_hexes())
         except ValueError as exc:
-            raise RuntimeError("Valid Free and Pro Ed25519 verification keys must be included") from exc
-        if (len(pro_key) != 32 or len(free_key) != 32
-                or any(len(key) != 32 for key in legacy_keys)
-                or free_key in (pro_key, *legacy_keys)):
-            raise RuntimeError("Distinct Free and Pro Ed25519 verification keys must be included")
+            raise RuntimeError("Valid Pro verification keys must be included") from exc
+        if len(pro_key) != 32 or any(len(key) != 32 for key in legacy_keys):
+            raise RuntimeError("Valid Pro verification keys must be included")
         if "__compiled__" in globals():
-            from utils.license import load_free_license
             from gmail.account_auth import load_client_config
-            load_free_license()
             load_client_config()
         print(json.dumps({
             "status": "ok", "backend": "local",
@@ -300,17 +235,15 @@ def main() -> None:
     stage_prompts(data_dir)
     if os.getenv("GMAIL_AGENT_COMPILED") == "1" and not args.setup:
         validate_release_resources(data_dir)
-        from utils.license import LicenseError, get_license, load_free_license
-        try:
-            load_free_license()
-        except LicenseError as exc:
-            parser.exit(1, f"Bundled Free license validation failed: {exc}\n")
+        from utils.license import get_license
         with contextlib.redirect_stdout(sys.stderr) if args.mcp_server else contextlib.nullcontext():
             license_ = get_license()
-        if not license_.processing_allowed:
+        if args.mcp_server and not license_.processing_allowed:
             parser.exit(1, f"No valid license entitlement: {license_.reason}\n")
         if not args.mcp_server:
             print(f"License: {license_.display_name}")
+            if not license_.processing_allowed:
+                print(f"Processing unavailable: {license_.reason}")
             if license_.local_trial:
                 print(f"Trial: {license_.trial_days_remaining} day(s) remaining; ends {license_.trial_ends_utc}")
     os.chdir(data_dir)

@@ -1,4 +1,5 @@
 import json
+import subprocess
 import sys
 from datetime import date, timedelta
 from zipfile import ZipFile
@@ -38,6 +39,42 @@ def public(key):
     return key.public_key().public_bytes(serialization.Encoding.Raw, serialization.PublicFormat.Raw).hex()
 
 
+def test_license_tool_without_arguments_displays_help():
+    result = subprocess.run(
+        [sys.executable, "scripts/license_tool.py"],
+        capture_output=True, text=True, check=True,
+    )
+    assert "usage:" in result.stdout
+    assert "display the unverified license payload" in result.stdout
+    assert "check a license file" in result.stdout
+    assert not result.stderr
+
+
+def test_inspect_displays_unverified_license_payload(tmp_path):
+    payload = {"edition": "pro", "email": "buyer@example.test", "lic": "L-123"}
+    license_file = tmp_path / "license.lic"
+    license_file.write_text(f"  # comment\n\n{b64e(json.dumps(payload).encode())}.c2ln\n", encoding="utf-8")
+    result = subprocess.run(
+        [sys.executable, "scripts/license_tool.py", "inspect", str(license_file)],
+        capture_output=True, text=True, check=True,
+    )
+    assert json.loads(result.stdout) == payload
+    assert "unverified" in result.stderr
+
+
+@pytest.mark.parametrize("token", ["", "not-a-token", "e30.", "!!!!.c2ln", "W10.c2ln", "eA.c2ln"])
+def test_inspect_rejects_malformed_license(tmp_path, token):
+    license_file = tmp_path / "license.lic"
+    license_file.write_text(token, encoding="utf-8")
+    result = subprocess.run(
+        [sys.executable, "scripts/license_tool.py", "inspect", str(license_file)],
+        capture_output=True, text=True,
+    )
+    assert result.returncode != 0
+    assert "Cannot inspect license:" in result.stderr
+    assert not result.stdout
+
+
 @pytest.mark.parametrize("empty", [False, True])
 def test_missing_or_empty_static_free_identifies_the_free_file(tmp_path, empty):
     print("TEST: The default static Free license is missing or empty.")
@@ -61,21 +98,20 @@ def test_license_keys_are_restricted_to_their_editions(monkeypatch):
     monkeypatch.setattr(licensing, "current_device_id", lambda: "DEV-123")
     assert licensing.evaluate_token(signed_token(pro_key, "pro")).licensed
     assert licensing.evaluate_token(signed_token(old_pro_key, "old-pro")).licensed
-    assert licensing.evaluate_token(signed_trial_token(free_key)).trial_valid
+    assert not licensing.evaluate_token(signed_trial_token(free_key)).trial_valid
     for token in (signed_token(free_key, "forged-pro"), signed_trial_token(pro_key), signed_trial_token(old_pro_key),
                   signed_token(unknown_key, "unknown"), signed_trial_token(unknown_key)):
         result = licensing.evaluate_token(token)
         assert not result.licensed and not result.trial_valid
-    assert not licensing.evaluate_token(signed_token(free_key, "forged-pro"), public_key_hex=public(free_key)).licensed
     assert not licensing.evaluate_token(signed_trial_token(pro_key), public_key_hex=public(pro_key)).trial_valid
     assert not licensing.evaluate_token(signed_trial_token(old_pro_key), public_key_hex=public(old_pro_key)).trial_valid
     legacy = json.dumps({"v": 1, "lic": "legacy", "email": "buyer@example.test",
                          "updates_until": "2099-12-31"}).encode()
     assert not licensing.evaluate_token(f"{b64e(legacy)}.{b64e(free_key.sign(legacy))}").licensed
     monkeypatch.setattr(license_pubkey, "FREE_PUBLIC_KEY_HEX", public(pro_key))
-    assert not licensing.evaluate_token(signed_token(pro_key, "same-key")).licensed
+    assert licensing.evaluate_token(signed_token(pro_key, "same-key")).licensed
     monkeypatch.setattr(license_pubkey, "FREE_PUBLIC_KEY_HEX", public(old_pro_key))
-    assert not licensing.evaluate_token(signed_token(pro_key, "shared-legacy-key")).licensed
+    assert licensing.evaluate_token(signed_token(pro_key, "shared-legacy-key")).licensed
 
 
 def test_pro_key_init_preserves_free_public_key(monkeypatch, tmp_path):
@@ -94,16 +130,15 @@ def test_pro_key_init_preserves_free_public_key(monkeypatch, tmp_path):
     assert f'LEGACY_PRO_PUBLIC_KEY_HEXES = ({repr("34" * 32)},)' in public_key.read_text()
 
 
-def test_smoke_test_rejects_missing_or_shared_edition_keys(monkeypatch, tmp_path, capsys):
+def test_smoke_test_requires_pro_verification_key(monkeypatch, tmp_path, capsys):
     monkeypatch.setattr(release_main, "configure_runtime", lambda **kwargs: tmp_path)
     monkeypatch.setattr(release_main.importlib, "import_module", lambda name: None)
     monkeypatch.setattr(sys, "argv", ["mailtiday", "--smoke-test"])
-    monkeypatch.setattr(licensing, "_public_key_hex", lambda: "11" * 32)
-    for free in ("", "11" * 32, "not-hex"):
-        monkeypatch.setattr(licensing, "_free_public_key_hex", lambda: free)
-        with pytest.raises(RuntimeError, match="Free and Pro"):
+    for pro in ("", "not-hex"):
+        monkeypatch.setattr(licensing, "_public_key_hex", lambda: pro)
+        with pytest.raises(RuntimeError, match="Pro"):
             release_main.main()
-    monkeypatch.setattr(licensing, "_free_public_key_hex", lambda: "22" * 32)
+    monkeypatch.setattr(licensing, "_public_key_hex", lambda: "11" * 32)
     release_main.main()
     assert '"status": "ok"' in capsys.readouterr().out
 

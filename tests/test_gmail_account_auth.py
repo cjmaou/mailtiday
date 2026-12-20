@@ -85,7 +85,8 @@ def native_imap(monkeypatch):
 
 
 @pytest.mark.parametrize("outcome", ["success", "denied", "invalid-then-success", "missing-refresh"])
-def test_browser_loopback_pkce_and_state(monkeypatch, oauth_client_file, caplog, outcome):
+@pytest.mark.parametrize("with_email", [True, False])
+def test_browser_loopback_pkce_and_state(monkeypatch, oauth_client_file, caplog, outcome, with_email):
     print("TEST: Real loopback callback with Google OAuth/PKCE protocol construction, without contacting Google.")
     print("EXPECTED: Only the correct state/path/host can exchange a code; denied consent saves nothing; no callback codes in logs.")
     monkeypatch.setenv("GMAIL_OAUTH_CLIENT_FILE", str(oauth_client_file))
@@ -101,7 +102,7 @@ def test_browser_loopback_pkce_and_state(monkeypatch, oauth_client_file, caplog,
         fetches.append(kwargs)
         flow.oauth2session.token = {
             "access_token": credentials.token, "refresh_token": credentials.refresh_token,
-            "token_type": "Bearer", "expires_in": 3600, "scope": " ".join(auth.SCOPES),
+            "token_type": "Bearer", "expires_in": 3600, "scope": " ".join(browser_query["scope"]),
             "expires_at": datetime.now(timezone.utc).timestamp() + 3600,
         }
         if outcome == "missing-refresh":
@@ -115,8 +116,10 @@ def test_browser_loopback_pkce_and_state(monkeypatch, oauth_client_file, caplog,
         browser_query.update(parse_qs(urlsplit(url).query))
         assert browser_query["code_challenge_method"] == ["S256"]
         assert browser_query["access_type"] == ["offline"]
-        assert browser_query["scope"] == auth.SCOPES
-        assert browser_query["login_hint"] == [EMAIL]
+        assert browser_query["scope"][0].split() == (
+            auth.SCOPES if with_email else [*auth.SCOPES, "openid", "https://www.googleapis.com/auth/userinfo.email"]
+        )
+        assert browser_query.get("login_hint") == ([EMAIL] if with_email else None)
         redirect = browser_query["redirect_uri"][0]
         assert urlsplit(redirect).hostname == "127.0.0.1"
 
@@ -154,10 +157,10 @@ def test_browser_loopback_pkce_and_state(monkeypatch, oauth_client_file, caplog,
         with caplog.at_level(logging.DEBUG):
             if outcome in ("denied", "missing-refresh"):
                 with pytest.raises(auth.AccountAuthError, match="denied|offline"):
-                    auth.browser_credentials(EMAIL, timeout=5)
+                    auth.browser_credentials(EMAIL if with_email else None, timeout=5)
                 assert len(fetches) == (0 if outcome == "denied" else 1)
             else:
-                result = auth.browser_credentials(EMAIL, timeout=5)
+                result = auth.browser_credentials(EMAIL if with_email else None, timeout=5)
                 assert result.refresh_token == credentials.refresh_token
                 assert len(fetches) == 1
         for future in callbacks:
@@ -203,6 +206,29 @@ def test_refresh_is_automatic_cached_and_vault_only(auth_env, monkeypatch):
     assert "rotated-private-access" not in next(iter(values.values()))
     assert "rotated-private" not in store.path.read_text()
     print("RESULT: PASS - offline refresh, protected rotation and in-memory reuse; no user token file.")
+
+
+def test_existing_v1_oauth_credential_refreshes_without_reconnection(auth_env, monkeypatch):
+    store, _, values = auth_env
+    revision = "a" * 32
+    metadata = {"v": 1, "accounts": [{
+        "email": EMAIL, "method": "oauth", "credential_id": revision, "status": "ready",
+    }]}
+    store.path.write_text(json.dumps(metadata))
+    key = (auth.SERVICE, hashlib.sha256(str(store.root).encode()).hexdigest() + ":" + revision)
+    values[key] = offline_credentials().to_json(strip=["token", "id_token"])
+
+    def refresh(credentials, request):
+        assert credentials.refresh_token == "synthetic-refresh-token"
+        credentials.token = "new-access"
+        credentials._refresh_token = "new-refresh"
+        credentials.expiry = datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(hours=1)
+
+    monkeypatch.setattr(auth.Credentials, "refresh", refresh)
+    assert store.login(EMAIL)[1] == "new-access"
+    assert json.loads(store.path.read_text()) == metadata
+    assert json.loads(values[key])["refresh_token"] == "new-refresh"
+    assert "new-access" not in values[key]
 
 
 def test_slow_refresh_does_not_block_another_account(auth_env, monkeypatch):
@@ -252,7 +278,7 @@ def test_refresh_uses_another_process_rotated_token(auth_env, monkeypatch):
     assert used == ["synthetic-refresh-token", "other-process-rotated-token"]
 
 
-@pytest.mark.parametrize("failure", ["revoked", "retryable", "network"])
+@pytest.mark.parametrize("failure", ["revoked", "configuration", "retryable", "network"])
 def test_refresh_failures_are_distinct_and_account_local(auth_env, monkeypatch, failure):
     """Revocation requires reconnection; transient errors preserve ready status; other accounts still work."""
     store, _, values = auth_env
@@ -261,13 +287,18 @@ def test_refresh_failures_are_distinct_and_account_local(auth_env, monkeypatch, 
     store.activate("other@example.com", "app_password", "other-private-password")
     before = dict(values)
     error = {
-        "revoked": RefreshError("synthetic-secret", retryable=False),
+        "revoked": RefreshError("invalid_grant: synthetic-secret", {"error": "invalid_grant"}, retryable=False),
+        "configuration": RefreshError("invalid_client: synthetic-secret", {"error": "invalid_client"}, retryable=False),
         "retryable": RefreshError("synthetic-secret", retryable=True),
         "network": TransportError("synthetic-secret"),
     }[failure]
     refresh = Mock(side_effect=error)
     monkeypatch.setattr(auth.Credentials, "refresh", refresh)
-    expected = auth.ReconnectRequired if failure == "revoked" else auth.TemporaryAuthError
+    expected = (
+        auth.ReconnectRequired if failure == "revoked"
+        else auth.AccountAuthError if failure == "configuration"
+        else auth.TemporaryAuthError
+    )
     with pytest.raises(expected) as result:
         store.login(EMAIL)
     assert "synthetic-secret" not in str(result.value)
@@ -341,6 +372,58 @@ def test_failed_candidate_preserves_previous_credentials_and_does_not_log_secret
     assert (store.path.read_bytes(), values) == original
     assert "candidate-private-password" not in caplog.text
     RejectIMAP.shutdown.assert_called_once()
+
+
+def test_oauth_setup_identifies_account_without_manual_credentials(auth_env, native_imap, monkeypatch):
+    store, _, _ = auth_env
+    credentials = offline_credentials()
+    monkeypatch.setattr(auth, "browser_credentials", lambda email: credentials if email is None else None)
+    monkeypatch.setattr(auth, "_browser_account_email", lambda value: EMAIL)
+    monkeypatch.setattr("builtins.input", lambda _: pytest.fail("unexpected credential prompt"))
+    assert auth.setup_account(method="oauth")
+    assert store.accounts()[0].email == EMAIL
+    native_imap[-1].oauth2_login.assert_called_once_with(EMAIL, "synthetic-access-token")
+
+
+@pytest.mark.parametrize("verified", [True, False])
+def test_browser_account_identity_requires_verified_email(monkeypatch, verified):
+    response = SimpleNamespace(raise_for_status=lambda: None,
+                               json=lambda: {"email": EMAIL, "email_verified": verified})
+
+    class Session:
+        def __init__(self, credentials):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return None
+
+        def get(self, url, timeout):
+            assert url == "https://openidconnect.googleapis.com/v1/userinfo"
+            return response
+
+    monkeypatch.setattr(auth, "AuthorizedSession", Session)
+    if verified:
+        assert auth._browser_account_email(offline_credentials()) == EMAIL
+    else:
+        with pytest.raises(auth.AccountAuthError, match="verified"):
+            auth._browser_account_email(offline_credentials())
+
+
+def test_failed_browser_identity_preserves_existing_credentials(auth_env, monkeypatch):
+    store, _, values = auth_env
+    store.activate(EMAIL, "app_password", "existing-password")
+    before = store.path.read_bytes(), dict(values)
+    monkeypatch.setattr(auth, "browser_credentials", lambda email: offline_credentials())
+    monkeypatch.setattr(
+        auth, "_browser_account_email",
+        Mock(side_effect=auth.AccountAuthError("Could not identify the Google account")),
+    )
+    with pytest.raises(auth.AccountAuthError, match="identify"):
+        auth.connect_account(None)
+    assert (store.path.read_bytes(), values) == before
 
 
 def test_atomic_activation_failure_restores_old_working_configuration(auth_env, monkeypatch):
@@ -431,6 +514,47 @@ def test_real_google_refresh_protocol_and_bounded_retries(auth_env, monkeypatch,
             assert "new-private-refresh" in next(iter(values.values()))
             assert "new-private-access" not in next(iter(values.values()))
     assert not any(token in caplog.text for token in ("synthetic-refresh-token", "new-private-access", "new-private-refresh"))
+
+
+@pytest.mark.parametrize("code", ["invalid_grant", "invalid_client"])
+def test_real_google_refresh_error_classification(auth_env, monkeypatch, code):
+    """Only a provider-confirmed invalid grant marks the account for reconnection."""
+    store, _, values = auth_env
+    store.activate(EMAIL, "oauth", offline_credentials().to_json(strip=["token", "id_token"]))
+    before = dict(values)
+    monkeypatch.setattr(
+        auth, "Request",
+        lambda: lambda **kwargs: SimpleNamespace(
+            status=400, data=json.dumps({"error": code, "error_description": "private-detail"}).encode(),
+        ),
+    )
+    expected = auth.ReconnectRequired if code == "invalid_grant" else auth.AccountAuthError
+    with pytest.raises(expected) as result:
+        store.login(EMAIL)
+    assert "private-detail" not in str(result.value)
+    assert store.accounts()[0].status == ("needs_reconnect" if code == "invalid_grant" else "ready")
+    assert values == before
+
+
+def test_refresh_storage_failure_is_reported_without_caching_unpersisted_access(auth_env, monkeypatch):
+    """A failed refresh-token write leaves protected data unchanged and does not cache access."""
+    store, keyring, values = auth_env
+    store.activate(EMAIL, "oauth", offline_credentials().to_json(strip=["token", "id_token"]))
+    before = dict(values)
+
+    def refresh(credentials, request):
+        credentials.token = "new-private-access"
+        credentials._refresh_token = "new-private-refresh"
+        credentials.expiry = datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(hours=1)
+
+    monkeypatch.setattr(auth.Credentials, "refresh", refresh)
+    monkeypatch.setattr(keyring, "set_password", Mock(side_effect=KeyringError("private-detail")))
+    with pytest.raises(auth.AccountAuthError, match="saved") as result:
+        store.login(EMAIL)
+    assert "private-detail" not in str(result.value)
+    assert values == before
+    assert (store.root, EMAIL) not in auth._credentials
+    assert store.accounts()[0].status == "ready"
 
 
 def test_oauth_token_is_not_sent_to_arbitrary_imap_host(auth_env, native_imap):

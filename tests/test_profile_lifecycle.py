@@ -53,9 +53,9 @@ def test_cancel_is_read_only_and_does_not_unlock_vault(profile, monkeypatch):
     print("RESULT: Cancellation changed nothing.")
 
 
-def test_confirmed_wipe_removes_only_owned_data_and_resets_trial(profile, tmp_path, monkeypatch):
+def test_confirmed_wipe_preserves_device_trial(profile, tmp_path, monkeypatch):
     print("TEST: Confirm full wipe on a disposable profile.")
-    print("EXPECTED: Learning/profile keys removed together; outside files/other credentials preserved; fresh install gets a new trial.")
+    print("EXPECTED: Owned data is removed, while the device trial and unrelated credentials remain.")
     root, values, _ = profile
     from datetime import datetime, timedelta, timezone
     now = datetime.now(timezone.utc)
@@ -75,12 +75,12 @@ def test_confirmed_wipe_removes_only_owned_data_and_resets_trial(profile, tmp_pa
     lifecycle.full_wipe(root, f"DELETE {root}")
     assert not root.exists()
     assert all(key not in values for key in keys)
-    assert len(values) == 2 and outside.read_text() == "keep"
+    assert len(values) == 3 and outside.read_text() == "keep"
     lifecycle.register_profile(root)
     now += timedelta(days=40)
     fresh = trial_state.local_trial()
-    assert fresh.active and fresh.first_run_utc > original.first_run_utc
-    print("RESULT: Owned profile/key removal succeeded; unrelated data survived; new trial begins only after the confirmed wipe.")
+    assert not fresh.active and fresh.first_run_utc == original.first_run_utc
+    print("RESULT: Owned data was removed without restarting the device trial.")
 
 
 @pytest.mark.parametrize("kind", ["home", "workspace", "temp", "symlink", "unmarked", "copied-marker"])
@@ -137,6 +137,7 @@ def test_live_process_lease_prevents_wipe(profile):
 def test_failed_wipe_blocks_startup_and_can_be_retried(profile, monkeypatch):
     root, _, backend = profile
     trial_state.local_trial()
+    AccountAuthStore(root).activate("user@example.com", "app_password", "synthetic-password")
     original = backend.delete_password
     monkeypatch.setattr(backend, "delete_password", Mock(side_effect=RuntimeError("synthetic-vault-failure")))
     with pytest.raises(lifecycle.ProfileError, match="incomplete"):
@@ -153,10 +154,14 @@ def test_upgrades_preserve_marker_learning_and_trial(profile):
     root, _, _ = profile
     (root / "memory.db").write_bytes(b"learning")
     trial_state.local_trial()
-    before = {name: (root / name).read_bytes() for name in (lifecycle.MARKER, "memory.db", ".trial_state")}
+    from utils.license import current_device_id
+    trial_file = trial_state._trial_dir() / f"{current_device_id()}.json"
+    trial_before = trial_file.read_bytes()
+    before = {name: (root / name).read_bytes() for name in (lifecycle.MARKER, "memory.db")}
     lifecycle.ensure_profile_access(root)
     lifecycle.ensure_profile_access(root)
     assert {name: (root / name).read_bytes() for name in before} == before
+    assert trial_file.read_bytes() == trial_before
 
 
 def test_unmarked_nonempty_profile_is_never_silently_adopted(tmp_path):

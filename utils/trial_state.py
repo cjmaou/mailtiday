@@ -16,6 +16,7 @@ import tempfile
 from utils.license import LicenseError, TRIAL_DAILY_EMAIL_LIMIT
 from utils.runtime_paths import resolve_data_dir
 from utils import trial_usage
+from utils.file_lock import profile_file_lock
 
 _STORAGE_ERRORS: tuple[type[Exception], ...] = (OSError, ValueError, TypeError, KeyError, RuntimeError)
 try:
@@ -33,7 +34,7 @@ ROLLBACK_TOLERANCE = timedelta(minutes=5)
 
 def profile_storage_entries(root: Path) -> list[tuple[str, str]]:
     account = hashlib.sha256(str(root.resolve()).encode("utf-8")).hexdigest()
-    return [(SERVICE, account), (USAGE_SERVICE, account)]
+    return [(USAGE_SERVICE, account)]
 
 
 @dataclass(frozen=True)
@@ -49,6 +50,10 @@ class TrialStatus:
 
 def _utc_now() -> datetime:
     return datetime.now(timezone.utc)
+
+
+def _trial_dir() -> Path:
+    return Path.home() / ".mailtiday" / "trials"
 
 
 def _timestamp(value: str) -> datetime:
@@ -79,10 +84,11 @@ def _save(path: Path, state: dict, key: bytes) -> None:
 
 
 def _state(now: datetime, *, first_run: datetime | None = None) -> tuple[Path, dict, bytes]:
-    root = resolve_data_dir().resolve()
+    root = _trial_dir().resolve()
     root.mkdir(parents=True, exist_ok=True, mode=0o700)
-    path = root / ".trial_state"
-    account = hashlib.sha256(str(root).encode("utf-8")).hexdigest()
+    from utils.license import current_device_id
+    account = current_device_id()
+    path = root / f"{account}.json"
     keyring = trial_usage._keyring()
     raw_key = keyring.get_password(SERVICE, account)
     if not path.exists() and raw_key is None:
@@ -96,7 +102,7 @@ def _state(now: datetime, *, first_run: datetime | None = None) -> tuple[Path, d
         _save(path, state, key)
         return path, state, key
     if not path.is_file() or raw_key is None:
-        raise LicenseError("Trial state or protected key is missing; capped Free remains active. Restore the state or use Pro.")
+        raise LicenseError("Trial state or protected key is missing; restore the state or install Pro.")
     key = base64.b64decode(raw_key, validate=True)
     if len(key) != 32:
         raise ValueError("invalid trial key")
@@ -135,7 +141,7 @@ def _update(now: datetime, *, disable_trial: bool = False, first_run: datetime |
 
 def local_trial(*, disable_trial: bool = False, first_run: datetime | None = None) -> TrialStatus:
     try:
-        with trial_usage._usage_lock():
+        with profile_file_lock(_trial_dir() / "trial.lock"):
             now = _utc_now()
             _, state, _ = _update(now, disable_trial=disable_trial, first_run=first_run)
         first = _timestamp(state["first_run_utc"])
@@ -143,16 +149,16 @@ def local_trial(*, disable_trial: bool = False, first_run: datetime | None = Non
         observed = _timestamp(state["last_seen_utc"])
         active = not state["blocked"] and not state["trial_disabled"] and observed < end
         reason = "" if active else (
-            "Trial disabled after clock rollback or a completed signed trial; capped Free is active."
+            "Trial disabled after clock rollback or a completed signed trial."
             if state["blocked"] or state["trial_disabled"]
-            else "The 30-day trial has ended; capped Free is active."
+            else "The 30-day trial has ended; install Pro to resume processing."
         )
         remaining = max(0, math.ceil((end - observed).total_seconds() / 86400)) if active else 0
         return TrialStatus(active, first, end, observed, reason, state["blocked"], remaining)
     except LicenseError:
         raise
     except _STORAGE_ERRORS as exc:
-        raise LicenseError(f"Trial state is unavailable or invalid; capped Free is active: {exc}") from exc
+        raise LicenseError(f"Trial state is unavailable or invalid: {exc}") from exc
 
 
 def free_usage(count: int | None = None, *, today: date | None = None) -> int:

@@ -1,9 +1,7 @@
 """One owner for Gmail connection methods, browser consent and protected tokens."""
 from __future__ import annotations
 
-from dataclasses import dataclass
 from functools import partial
-import hashlib
 import hmac
 from http.server import BaseHTTPRequestHandler, HTTPServer
 import json
@@ -11,27 +9,26 @@ import logging
 import os
 from pathlib import Path
 import re
-import tempfile
 import time
 from typing import Literal
 from urllib.parse import parse_qs, urlsplit
-import uuid
 import webbrowser
 
 from google.auth.exceptions import RefreshError, TransportError
-from google.auth.transport.requests import Request
+from google.auth.transport.requests import AuthorizedSession, Request
 from google.oauth2.credentials import Credentials
 from google_auth_oauthlib.flow import InstalledAppFlow
-from keyring.errors import KeyringError
 from oauthlib.oauth2 import OAuth2Error
 from requests import RequestException
 
-from utils.file_lock import profile_file_lock
+from utils.credential_store import (
+    Account, AccountAuthError, AuthorizationRevoked, CredentialStore,
+    ReconnectRequired, ResolvedCredential, TemporaryAuthError,
+)
 from utils.runtime_paths import resolve_data_dir
 from utils.runtime_mode import is_compiled_release
 from utils.secrets_vault import protected_keyring
 
-logger = logging.getLogger(__name__)
 for _name in ("requests_oauthlib", "oauthlib", "google.auth", "google.oauth2"):
     logging.getLogger(_name).setLevel(logging.WARNING)
 CLIENT_FILENAME = "google-oauth-client.json"
@@ -46,18 +43,6 @@ OAUTH_NOTICE = (
 )
 AuthMethod = Literal["oauth", "app_password"]
 _credentials: dict[tuple[Path, str], tuple[str, Credentials]] = {}
-
-
-class AccountAuthError(RuntimeError):
-    """A connection was not established; previous configuration is preserved."""
-
-
-class ReconnectRequired(AccountAuthError):
-    pass
-
-
-class TemporaryAuthError(AccountAuthError):
-    pass
 
 
 def _access_token(credentials: Credentials) -> str:
@@ -135,10 +120,11 @@ class _LoopbackServer(HTTPServer):
         return connection, address
 
 
-def browser_credentials(email: str, *, timeout: float = 180) -> Credentials:
-    email = _email(email)
+def browser_credentials(email: str | None, *, timeout: float = 180) -> Credentials:
+    email = _email(email) if email else None
+    scopes = SCOPES if email else [*SCOPES, "openid", "https://www.googleapis.com/auth/userinfo.email"]
     flow = InstalledAppFlow.from_client_config(
-        load_client_config(), scopes=SCOPES, autogenerate_code_verifier=True,
+        load_client_config(), scopes=scopes, autogenerate_code_verifier=True,
     )
     result: dict[str, str] = {}
     expected_state = ""
@@ -181,9 +167,10 @@ def browser_credentials(email: str, *, timeout: float = 180) -> Credentials:
     try:
         with _LoopbackServer(("127.0.0.1", 0), Callback) as server:
             flow.redirect_uri = f"http://127.0.0.1:{server.server_port}/"
-            url, expected_state = flow.authorization_url(
-                access_type="offline", prompt="consent select_account", login_hint=email,
-            )
+            options = {"access_type": "offline", "prompt": "consent select_account"}
+            if email:
+                options["login_hint"] = email
+            url, expected_state = flow.authorization_url(**options)
             if not webbrowser.open(url, new=1, autoraise=True):
                 raise AccountAuthError("Could not open the system browser. Run from a desktop or explicitly choose an app password.")
             deadline = time.monotonic() + timeout
@@ -204,171 +191,123 @@ def browser_credentials(email: str, *, timeout: float = 180) -> Credentials:
     return credentials
 
 
-@dataclass(frozen=True)
-class Account:
-    email: str
-    method: AuthMethod
-    credential_id: str
-    status: str = "ready"
+def _browser_account_email(credentials: Credentials) -> str:
+    try:
+        with AuthorizedSession(credentials) as session:
+            response = session.get("https://openidconnect.googleapis.com/v1/userinfo", timeout=15)
+            response.raise_for_status()
+            identity = response.json()
+        if (not isinstance(identity, dict) or identity.get("email_verified") is not True
+                or not isinstance(identity.get("email"), str)):
+            raise AccountAuthError("Google did not return a verified account address.")
+        return _email(identity["email"])
+    except (RequestException, RefreshError, TransportError, ValueError, TypeError) as exc:
+        raise AccountAuthError("Could not identify the Google account; reconnect in the browser.") from exc
+
+
+class GmailCredentialAdapter:
+    provider = "gmail"
+    reconnect_message = "Reconnect with Google using mailtiday --connect-gmail EMAIL --gmail-auth oauth."
+
+    def __init__(self, root: Path):
+        self.root = root
+
+    def from_serialized(self, method: str, secret: str) -> Credentials | str:
+        if method == "app_password":
+            if not secret:
+                raise ValueError("empty app password")
+            return secret
+        if method != "oauth":
+            raise ValueError("unsupported Gmail authentication method")
+        document = json.loads(secret)
+        if not isinstance(document, dict):
+            raise ValueError("OAuth credentials must be an object")
+        credentials = Credentials.from_authorized_user_info(document, scopes=SCOPES)
+        if credentials.token_uri != TOKEN_URI:
+            raise ValueError("unexpected token endpoint")
+        return credentials
+
+    def to_serialized(self, method: str, credential: Credentials | str) -> str:
+        if method == "app_password" and isinstance(credential, str) and credential:
+            return credential
+        if method == "oauth" and isinstance(credential, Credentials):
+            return credential.to_json(strip=["token", "id_token"])
+        raise ValueError("invalid Gmail credential")
+
+    def resolve(self, account: Account, credential: Credentials | str) -> ResolvedCredential[Credentials | str]:
+        if isinstance(credential, str):
+            return ResolvedCredential(credential, credential)
+        cached = _credentials.get((self.root, account.account_id))
+        if cached is not None and cached[0] == account.credential_id and cached[1].valid:
+            # Always deserialize the latest protected refresh token before reusing access.
+            credential.token, credential.expiry = cached[1].token, cached[1].expiry
+        changed = not credential.valid
+        if changed:
+            try:
+                credential.refresh(partial(Request(), timeout=20))
+            except RefreshError as exc:
+                if exc.retryable:
+                    raise TemporaryAuthError("Google temporarily rejected token refresh; retry on the next scan.") from exc
+                details = exc.args[1] if len(exc.args) > 1 else None
+                code = details.get("error") if isinstance(details, dict) else None
+                if code is None and exc.args and isinstance(exc.args[0], str):
+                    code = exc.args[0].split(":", 1)[0].strip()
+                if code in ("invalid_grant", "invalid_token"):
+                    raise AuthorizationRevoked(
+                        "Google authorization expired or was revoked. Reconnect with Google: "
+                        "mailtiday --connect-gmail EMAIL --gmail-auth oauth."
+                    ) from exc
+                raise AccountAuthError("Google rejected token refresh; check the OAuth configuration and retry.") from exc
+            except (TransportError, RequestException) as exc:
+                raise TemporaryAuthError("Google could not be reached; credentials are preserved for retry.") from exc
+        return ResolvedCredential(_access_token(credential), credential, changed)
+
+    def remember(self, account: Account, credential: Credentials | str) -> None:
+        if isinstance(credential, Credentials):
+            _credentials[(self.root, account.account_id)] = (account.credential_id, credential)
+
+    def forget(self, account_id: str, credential_id: str | None = None) -> None:
+        cached = _credentials.get((self.root, account_id))
+        if cached is not None and (credential_id is None or cached[0] == credential_id):
+            del _credentials[(self.root, account_id)]
 
 
 class AccountAuthStore:
     def __init__(self, root: Path | None = None):
         self.root = (root or resolve_data_dir()).resolve()
         self.path = self.root / "accounts.json"
-
-    def _account_lock(self, email: str):
-        digest = hashlib.sha256(_email(email).encode()).hexdigest()
-        return profile_file_lock(self.root / "auth-locks" / (digest + ".lock"))
-
-    def _load(self) -> list[Account]:
-        if not self.path.exists():
-            return []
-        try:
-            document = json.loads(self.path.read_text(encoding="utf-8"))
-            if (not isinstance(document, dict) or set(document) != {"v", "accounts"}
-                    or type(document["v"]) is not int or document["v"] != 1
-                    or not isinstance(document["accounts"], list)):
-                raise ValueError("invalid schema")
-            accounts = []
-            seen = set()
-            for value in document["accounts"]:
-                if not isinstance(value, dict) or set(value) != {"email", "method", "credential_id", "status"}:
-                    raise ValueError("invalid account fields")
-                address = _email(value["email"])
-                if (address in seen or value["method"] not in ("oauth", "app_password")
-                        or value["status"] not in ("ready", "needs_reconnect")
-                        or not isinstance(value["credential_id"], str)
-                        or not re.fullmatch(r"[a-f0-9]{32}", value["credential_id"])):
-                    raise ValueError("invalid account")
-                seen.add(address)
-                accounts.append(Account(address, value["method"], value["credential_id"], value["status"]))
-            return accounts
-        except (OSError, ValueError, TypeError, KeyError) as exc:
-            raise AccountAuthError("Gmail account configuration is invalid; restore accounts.json instead of resetting it.") from exc
+        self._store = CredentialStore(self.root, keyring_provider=lambda: protected_keyring())
+        self._adapter = GmailCredentialAdapter(self.root)
 
     def accounts(self) -> list[Account]:
-        with profile_file_lock(self.root / "gmail-auth.lock"):
-            return self._load()
-
-    def _save(self, accounts: list[Account]) -> None:
-        from dataclasses import asdict
-        temporary = None
-        try:
-            with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=self.root, delete=False) as output:
-                temporary = Path(output.name)
-                json.dump({"v": 1, "accounts": [asdict(account) for account in accounts]}, output)
-                output.flush()
-                os.fsync(output.fileno())
-            os.chmod(temporary, 0o600)
-            os.replace(temporary, self.path)
-        finally:
-            if temporary is not None:
-                temporary.unlink(missing_ok=True)
-
-    def _key(self, credential_id: str) -> str:
-        return hashlib.sha256(str(self.root).encode()).hexdigest() + ":" + credential_id
-
-    def _replace(self, account: Account) -> None:
-        accounts = self._load()
-        self._save([
-            account if item.email == account.email else item for item in accounts
-        ] if any(item.email == account.email for item in accounts) else [*accounts, account])
+        return self._store.accounts("gmail")
 
     def activate(self, email: str, method: AuthMethod, secret: str) -> None:
-        """Publish only after a candidate connection has been tested by the caller."""
         email = _email(email)
-        if method not in ("oauth", "app_password") or not secret:
-            raise AccountAuthError("A tested connection and nonempty credential are required.")
-        with self._account_lock(email), profile_file_lock(self.root / "gmail-auth.lock"):
-            previous = next((item for item in self._load() if item.email == email), None)
-            account = Account(email, method, uuid.uuid4().hex)
-            try:
-                keyring = protected_keyring()
-                keyring.set_password(SERVICE, self._key(account.credential_id), secret)
-                try:
-                    self._replace(account)
-                except OSError:
-                    keyring.delete_password(SERVICE, self._key(account.credential_id))
-                    raise
-                _credentials.pop((self.root, email), None)
-                if previous is not None:
-                    try:
-                        keyring.delete_password(SERVICE, self._key(previous.credential_id))
-                    except KeyringError:
-                        logger.warning("Gmail connection switched, but an obsolete protected credential could not be removed.")
-            except (KeyringError, OSError, RuntimeError) as exc:
-                raise AccountAuthError("Could not save the tested Gmail connection in protected storage.") from exc
+        self._store.activate(self._adapter, email, email, method, secret)
 
     def login(self, email: str) -> tuple[Account, str]:
-        email = _email(email)
-        with self._account_lock(email):
-            account = next((item for item in self.accounts() if item.email == email), None)
-            if account is None:
-                raise AccountAuthError("This Gmail account is not configured.")
-            if account.status == "needs_reconnect":
-                raise ReconnectRequired("Reconnect with Google using mailtiday --connect-gmail EMAIL --gmail-auth oauth.")
-            try:
-                keyring = protected_keyring()
-                raw = keyring.get_password(SERVICE, self._key(account.credential_id))
-                if not raw:
-                    raise ReconnectRequired("Gmail credentials are missing. Reconnect this account; no other account was changed.")
-                if account.method == "app_password":
-                    return account, raw
-                cached = _credentials.get((self.root, email))
-                document = json.loads(raw)
-                if not isinstance(document, dict):
-                    raise ValueError("OAuth credentials must be an object")
-                credentials = Credentials.from_authorized_user_info(document, scopes=SCOPES)
-                if cached is not None and cached[0] == account.credential_id and cached[1].valid:
-                    # Another process may have rotated the protected refresh token.
-                    credentials.token, credentials.expiry = cached[1].token, cached[1].expiry
-                if credentials.token_uri != TOKEN_URI:
-                    raise ValueError("unexpected token endpoint")
-                if not credentials.valid:
-                    try:
-                        credentials.refresh(partial(Request(), timeout=20))
-                    except RefreshError as exc:
-                        if exc.retryable:
-                            raise TemporaryAuthError("Google temporarily rejected token refresh; retry on the next scan.") from exc
-                        with profile_file_lock(self.root / "gmail-auth.lock"):
-                            self._replace(Account(email, account.method, account.credential_id, "needs_reconnect"))
-                        raise ReconnectRequired(
-                            "Google authorization expired or was revoked. Reconnect with Google: "
-                            "mailtiday --connect-gmail EMAIL --gmail-auth oauth."
-                        ) from exc
-                    _access_token(credentials)
-                    keyring.set_password(
-                        SERVICE, self._key(account.credential_id),
-                        credentials.to_json(strip=["token", "id_token"]),
-                    )
-                _credentials[(self.root, email)] = (account.credential_id, credentials)
-                return account, _access_token(credentials)
-            except (TransportError, RequestException) as exc:
-                raise TemporaryAuthError("Google could not be reached; credentials are preserved for retry.") from exc
-            except AccountAuthError:
-                raise
-            except (KeyringError, OSError, RuntimeError, ValueError, KeyError, TypeError) as exc:
-                raise AccountAuthError("Gmail credentials could not be read, refreshed or saved; unlock or restore protected storage.") from exc
+        return self._store.login(self._adapter, _email(email))
 
     def forget_access_token(self, email: str, credential_id: str) -> None:
-        email = _email(email)
-        with self._account_lock(email):
-            cached = _credentials.get((self.root, email))
-            if cached is not None and cached[0] == credential_id:
-                del _credentials[(self.root, email)]
+        self._store.forget_access_token(self._adapter, _email(email), credential_id)
 
     def credential_entries(self) -> list[tuple[str, str]]:
-        return [(SERVICE, self._key(account.credential_id)) for account in self.accounts()]
+        return self._store.credential_entries("gmail")
 
 
-def connect_account(email: str, method: AuthMethod = "oauth", *, password: str | None = None) -> None:
+def connect_account(email: str | None, method: AuthMethod = "oauth", *, password: str | None = None) -> None:
     from gmail.imap_client import GmailIMAPClient
 
-    email = _email(email)
     if method not in ("oauth", "app_password"):
         raise AccountAuthError("Choose Google sign-in or an app password explicitly.")
     credentials = browser_credentials(email) if method == "oauth" else None
+    if email:
+        email = _email(email)
+    elif credentials is not None:
+        email = _browser_account_email(credentials)
+    else:
+        raise AccountAuthError("A Gmail address is required for app-password authentication.")
     if method == "app_password" and not password:
         raise AccountAuthError("Enter a Google app password, not your Google account password.")
     candidate = GmailIMAPClient(
@@ -389,8 +328,9 @@ def connect_account(email: str, method: AuthMethod = "oauth", *, password: str |
 def setup_account(email: str | None = None, method: AuthMethod | None = None) -> bool:
     import getpass
 
-    email = email or input("Gmail / Google Workspace address (Enter to skip): ").strip()
-    if not email:
+    if not email and method != "oauth":
+        email = input("Gmail / Google Workspace address (Enter to skip): ").strip()
+    if not email and method != "oauth":
         print("Gmail sign-in skipped. Run mailtiday --connect-gmail later.")
         return False
     if method is None:
