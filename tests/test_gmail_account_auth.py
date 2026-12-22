@@ -625,6 +625,23 @@ def test_public_client_rejects_tokens_and_non_google_endpoints(oauth_client_file
     with pytest.raises(auth.AccountAuthError):
         auth.load_client_config(oauth_client_file)
 
+def test_public_client_without_secret_supports_pkce(oauth_client_file):
+    """A Desktop public client needs PKCE, not an embedded client secret."""
+    document = json.loads(oauth_client_file.read_text())
+    document["installed"].pop("client_secret")
+    oauth_client_file.write_text(json.dumps(document))
+
+    client = auth.load_client_config(oauth_client_file)
+    flow = auth.InstalledAppFlow.from_client_config(
+        client, scopes=auth.SCOPES, autogenerate_code_verifier=True,
+    )
+    authorization_url, _ = flow.authorization_url()
+    query = parse_qs(urlsplit(authorization_url).query)
+
+    assert "client_secret" not in flow.client_config
+    assert query["code_challenge_method"] == ["S256"]
+    assert query["code_challenge"]
+
 
 def test_missing_publisher_config_is_explicit(monkeypatch, tmp_path):
     """Absent publisher configuration produces an actionable error, not password fallback or invented credentials."""

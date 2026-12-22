@@ -200,7 +200,8 @@ def main(argv: list[str] | None = None) -> None:
         parser.error("--resource-bundle must name a complete signed plaintext resource bundle")
     if args.oauth_client is None or not args.oauth_client.is_file():
         parser.error("--oauth-client must name the publisher's Google Desktop public-client JSON")
-    load_client_config(args.oauth_client)
+    oauth_client = load_client_config(args.oauth_client)
+    oauth_client["installed"].pop("client_secret", None)
     if (output_dir / "release_main.dist").exists():
         parser.error("Output already exists; choose a fresh --output-dir to avoid stale release files")
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -208,7 +209,7 @@ def main(argv: list[str] | None = None) -> None:
         source_dir = Path(temporary) / "source"
         prepare_source(ROOT, source_dir)
         shutil.copyfile(args.resource_bundle, source_dir / "resources.bundle")
-        shutil.copyfile(args.oauth_client, source_dir / CLIENT_FILENAME)
+        (source_dir / CLIENT_FILENAME).write_text(json.dumps(oauth_client), encoding="utf-8")
         install_resource_bundle(source_dir / "resources.bundle", Path(temporary) / "verified-resources",
                                 require_complete=True)
         command = build_command(output_dir, args.jobs, source_dir, not args.no_lto)

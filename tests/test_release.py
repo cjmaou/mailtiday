@@ -1,4 +1,7 @@
 from types import SimpleNamespace
+import json
+
+from types import SimpleNamespace
 from unittest.mock import Mock
 
 import pytest
@@ -905,6 +908,8 @@ def test_build_creates_zip_with_setup_and_no_private_config(monkeypatch, tmp_pat
         assert command[-1] == str(staged / "release_main.py")
         assert (staged / "utils" / "_x9.py").is_file()
         assert not (staged / "utils" / "license.py").exists()
+        staged_oauth_client = json.loads((staged / "google-oauth-client.json").read_text())
+        assert "client_secret" not in staged_oauth_client["installed"]
         assert kwargs["env"]["PYTHONPATH"].split(build_release.os.pathsep)[0] == str(staged)
         distribution = output / "release_main.dist"
         distribution.mkdir()
@@ -939,7 +944,8 @@ def test_build_creates_zip_with_setup_and_no_private_config(monkeypatch, tmp_pat
         assert archive.read("INSTALL.md") == (build_release.ROOT / "INSTALL.md").read_bytes()
         assert archive.read("resources.bundle") == bundle.read_bytes()
         assert "free.lic" not in archive.namelist()
-        assert archive.read("google-oauth-client.json") == oauth_client_file.read_bytes()
+        bundled_oauth_client = json.loads(archive.read("google-oauth-client.json"))
+        assert "client_secret" not in bundled_oauth_client["installed"]
         assert "config.env" not in archive.namelist()
         assert ".env" not in archive.namelist()
     assert archives[0].with_name(archives[0].name + ".sha256").is_file()

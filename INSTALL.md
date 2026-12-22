@@ -135,8 +135,9 @@ and architecture; the builder does not cross-compile.
    and never include it in the customer ZIP.
 
 4. Transfer only the signed bundle to the build machine. Obtain the publisher's
-   Google Desktop OAuth client JSON from Google Cloud; do not use user tokens or
-   a service-account JSON. Replace the OAuth path below with its actual path:
+  Google Desktop OAuth client JSON from Google Cloud; do not use user tokens or
+  a service-account JSON. The builder removes its optional `client_secret`
+  field before packaging. Replace the OAuth path below with its actual path:
 
    ```sh
    .venv/bin/python scripts/build_release.py --dry-run

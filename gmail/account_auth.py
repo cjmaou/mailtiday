@@ -82,7 +82,9 @@ def load_client_config(path: Path | None = None) -> dict:
     if (not isinstance(client, dict) or set(client) - allowed
             or not isinstance(client.get("client_id"), str)
             or not re.fullmatch(r"[A-Za-z0-9._-]+\.apps\.googleusercontent\.com", client["client_id"])
-            or not isinstance(client.get("client_secret"), str) or not client["client_secret"]
+            or ("client_secret" in client and (
+                not isinstance(client["client_secret"], str) or not client["client_secret"]
+            ))
             or client.get("token_uri") != TOKEN_URI
             or client.get("auth_uri") not in {
                 "https://accounts.google.com/o/oauth2/auth",
