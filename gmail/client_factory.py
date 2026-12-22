@@ -40,9 +40,13 @@ def get_gmail_clients(force_reconnect: bool = False) -> List[Any]:
             _connection = GmailMcpConnection().start()
             close_on_exit(_connection)
         conn = _connection
-    accounts = conn.call("list_accounts")["accounts"]
+    response = conn.call("list_accounts")
+    accounts = response["accounts"]
+    emails = response.get("account_emails", {})
+    if not isinstance(emails, dict):
+        raise ValueError("MCP server returned invalid account addresses.")
     conn.trace_consumed("client_factory.get_gmail_clients", accounts=len(accounts))
-    return [McpGmailClient(conn, account) for account in accounts]
+    return [McpGmailClient(conn, account, account_email=emails.get(account, account)) for account in accounts]
 
 
 def reset_gmail_clients() -> None:

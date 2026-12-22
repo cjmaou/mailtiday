@@ -9,6 +9,7 @@ from datetime import timezone
 from email.utils import parsedate_to_datetime
 from typing import Dict, List
 from .state import GmailState
+from .ports import message_uid
 
 logger = logging.getLogger(__name__)
 
@@ -49,10 +50,7 @@ def received_timestamp(msg) -> float:
 
 def _uid_key(msg) -> int:
     """IMAP UIDs grow with arrival order within a mailbox - used as a tie-breaker."""
-    try:
-        return int(str(msg.get("id", "")))
-    except (TypeError, ValueError):
-        return 0
+    return message_uid(msg.get("id", ""))
 
 
 def sort_newest_first(messages: List) -> List:

@@ -692,3 +692,75 @@ overrides:
   # Categories that can generate receipts
   generate_categories:
     - FINANCE_EXPENSE
+regional_catalogs:
+  version: 1
+  legacy_prompt_sha256: d2e3eba65cb78c371bddaf4c9a2f429ba0dff11caeed23722b9b4c4fb558b9fe
+  core:
+    fragments_to_remove:
+    - 'Sender: IHG / mc.ihg.com. Body: Save 15% on a new stay. Register for bonus
+      points.
+
+      Output: {"category": "MARKETING", "confidence": 0.95, "reason": "An optional
+      hotel stay promotion, not an existing booking."}'
+    - 'Sender: manuel@herrprofessor.com. Body: Today''s German phrase lesson. Join
+      our
+
+      B1 German Live Intensive course. Manage your newsletter subscription.
+
+      Output: {"category": "MARKETING", "confidence": 0.95, "reason": "A language-course
+      newsletter, with no security warning or personal reply."}'
+    - 'Sender: LinkedIn Jobs. Body: Your profile is a strong match for a role at another
+
+      employer. Salary range listed. View job or apply now. Manage your job alerts.
+
+      Output: {"reason": "A platform recommends vacancies matching a profile.", "category":
+      "JOB_SEARCH", "confidence": 0.95}'
+    - 'Sender: Indeed. Body: The hiring team reviewed your application and invited
+
+      you to an interview. Please confirm interview availability.
+
+      Output: {"reason": "An employer''s actual interview invitation is relayed by
+      a platform.", "category": "JOB", "confidence": 0.95}'
+    - 'Sender: trip.com <deals@trip.com>. Body: Last-minute hotel deals! Book now
+      and
+
+      save up to 50% on your next trip.
+
+      Output: {"category": "MARKETING", "confidence": 0.95, "reason": "Travel platform
+      promotional offer with discounted rates."}'
+  canada:
+    fragments:
+    - '(e.g. CF Chinook Centre, West Edmonton Mall) '
+    - 'Walmart Canada, Best Buy Canada and similar '
+    - 'Sender: CF Chinook Centre. Body: Exclusive offers and new stores coming soon.
+
+      Take advantage of this weekend sale.
+
+      Output: {"category": "MARKETING", "confidence": 0.95, "reason": "Shopping centre
+      promotional email with retail offers and exclusive deals."}'
+    - 'Sender: Walmart Canada <promotion@walmart.ca>. Body: Flash sale today! Save
+      30% on
+
+      electronics. Use code WMKEARLY at checkout.
+
+      Output: {"category": "MARKETING", "confidence": 0.95, "reason": "Retail promotion
+      with discounts and limited-time offer."}'
+    - 'Sender: City of Calgary <noreply@calgary.ca>. Body: Garbage collection schedule
+      for
+
+      your neighbourhood has changed. New collection days effective from [date].
+
+      Output: {"category": "GOVERNMENT", "confidence": 0.95, "reason": "Municipal
+      service update from local government."}'
+    additional_guidance: ''
+    bank_templates: []
+  us:
+    fragments: []
+    additional_guidance: 'Sender: A US municipal service. Body: Your city has changed
+      its recycling schedule.
+
+      Output: {"category": "GOVERNMENT", "confidence": 0.95, "reason": "Municipal
+      service update from local government."}
+
+      '
+    bank_templates: []

@@ -1,7 +1,9 @@
 # Install MailTiday
 
-MailTiday supports Gmail and Google Workspace mailboxes. Outlook is not yet
-supported. You do not need to install Python or Ollama.
+MailTiday supports Gmail and Google Workspace mailboxes. Generic IMAP and
+personal Outlook.com connections are experimental and have not been verified
+with live providers or a packaged release. You do not need to install Python
+or Ollama.
 
 ## Before you start
 
@@ -148,6 +150,11 @@ and architecture; the builder does not cross-compile.
    .venv/bin/python scripts/build_release.py \
      --audit-dir build/nuitka-release/release_main.dist
    ```
+
+   For an experimental build without Google browser sign-in, replace the
+   `--oauth-client` option with `--without-google-oauth` and also pass
+   `--without-google-oauth` to the audit command. Gmail app-password sign-in
+   remains available.
 
    On a separate build machine, replace the bundle path with the transferred
    file's path. Use a fresh output directory for each build. The builder audits

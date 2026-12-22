@@ -13,16 +13,52 @@ Category actions come from CategoryConfig, compiled from the authoring YAML.
 User rules teach category matches, but cannot override an explicit configuration action.
 """
 
+import hashlib
 import json
 import logging
 import os
 import time
+from functools import wraps
 from pathlib import Path
 from typing import Any, Dict, List, Optional
+
+from utils.file_lock import profile_file_lock
 
 logger = logging.getLogger(__name__)
 
 DEFAULT_CONFIDENCE_THRESHOLD = 0.75
+
+
+def _entry_key(items: Dict[str, Any], account: str, message_id: str) -> str:
+    encoded = json.dumps([account, message_id], ensure_ascii=True).encode("utf-8")
+    qualified = "r" + hashlib.sha256(encoded).hexdigest()[:24]
+
+    def matches(key: str) -> bool:
+        entry = items.get(key)
+        return (
+            isinstance(entry, dict)
+            and entry.get("account_email") == account
+            and entry.get("source_message_id", key) == message_id
+        )
+
+    if matches(message_id):
+        return message_id
+    if matches(qualified):
+        return qualified
+    if message_id not in items:
+        return message_id
+    if qualified in items:
+        raise ValueError("Review queue identifier collision; existing entries were preserved.")
+    return qualified
+
+
+def _lock_queue(method):
+    @wraps(method)
+    def locked(cls, *args, **kwargs):
+        path = cls.get_path()
+        with profile_file_lock(path.with_name(path.name + ".lock")):
+            return method(cls, *args, **kwargs)
+    return locked
 
 
 # ── Action resolver ───────────────────────────────────────────────────────────
@@ -180,6 +216,7 @@ class ReviewQueue:
         return len(stale)
 
     @classmethod
+    @_lock_queue
     def enqueue(
         cls,
         item: Dict[str, Any],
@@ -202,12 +239,13 @@ class ReviewQueue:
         except Exception:
             pass
 
-        existing = data["items"].get(msg_id)
+        entry_key = _entry_key(data["items"], account_email, msg_id)
+        existing = data["items"].get(entry_key)
         if (existing and existing.get("status") == "pending"
                 and existing.get("account_email") == account_email):
             return  # idempotent per (account, message_id)
 
-        data["items"][msg_id] = {
+        data["items"][entry_key] = {
             "account_email":    account_email,
             "sender":           item.get("sender", ""),
             "raw_from":         raw_from[:300],
@@ -222,11 +260,14 @@ class ReviewQueue:
             "status":           "pending",
             "flagged_at":       int(time.time()),
         }
+        if entry_key != msg_id:
+            data["items"][entry_key]["source_message_id"] = msg_id
         cls._prune(data)
         cls._save(data)
         logger.info(f"📋 Flagged for review: {msg_id[:10]}… ({reason})")
 
     @classmethod
+    @_lock_queue
     def record_decisions(cls, account_email: str, items: List[Dict[str, Any]]) -> int:
         """Log every processed email (READ / KEEP / GENERATE ...) so the user can review and
         correct any decision later. Items flagged needs_review go straight to the pending queue;
@@ -239,13 +280,14 @@ class ReviewQueue:
             msg_id = str(item.get("id") or "")
             if not msg_id:
                 continue
-            existing = data["items"].get(msg_id)
+            entry_key = _entry_key(data["items"], account_email, msg_id)
+            existing = data["items"].get(entry_key)
             if (existing and existing.get("status") == "pending"
                     and existing.get("account_email") == account_email):
                 continue
             category = str(item.get("primary_category") or item.get("category") or "").upper()
             review_reason = item.get("review_reason") or ""
-            data["items"][msg_id] = {
+            data["items"][entry_key] = {
                 "account_email":    account_email,
                 "sender":           item.get("sender", ""),
                 "raw_from":         str(item.get("raw_from") or "")[:300],
@@ -261,6 +303,8 @@ class ReviewQueue:
                 "status":           "pending" if item.get("needs_review") else "logged",
                 "flagged_at":       now,
             }
+            if entry_key != msg_id:
+                data["items"][entry_key]["source_message_id"] = msg_id
             written += 1
         if written:
             cls._prune(data)
@@ -297,6 +341,7 @@ class ReviewQueue:
         return {"message_id": str(message_id), **entry}
 
     @classmethod
+    @_lock_queue
     def resolve_with_result(
         cls,
         message_id: str,

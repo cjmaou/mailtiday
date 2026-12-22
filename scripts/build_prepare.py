@@ -14,7 +14,7 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 MAP_FILE = ROOT / "release" / "obfuscation_map.yaml"
 SOURCE_FILES = ("release_main.py", "main.py", "master_orchestrator.py", "telegram_agent.py")
-SOURCE_PACKAGES = ("gmail", "utils", "learning", "llm", "service", "mcp_servers")
+SOURCE_PACKAGES = ("gmail", "utils", "learning", "llm", "service", "mcp_servers", "providers")
 
 
 def load_map(source: Path, map_file: Path) -> dict[str, str]:

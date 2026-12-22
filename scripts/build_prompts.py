@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 from dataclasses import dataclass
+import hashlib
 import json
 from pathlib import Path
 import re
@@ -19,6 +20,8 @@ if str(project_root) not in sys.path:
     sys.path.insert(0, str(project_root))
 
 from gmail.category_config import CategoryConfig
+from gmail.prompt_loader import ensure_prompt_writable
+from gmail.regional_catalog import PROFILES, REGIONS, compose_catalog
 from utils.resource_bundle import BANK_TEMPLATE_IDS
 
 DEFAULT_CONFIG_REL = "secret/categories.yaml"
@@ -53,35 +56,68 @@ def build_categories(config_dir: Path, categories_yaml_path: Path) -> bool:
         policy = CategoryConfig.__new__(CategoryConfig)
         policy.config = yaml.safe_load(content)
         policy.validate()
+        regional_dir = categories_yaml_path.parent / "categories"
+        if regional_dir.exists():
+            if "regional_catalogs" in policy.config:
+                raise ValueError("regional_catalogs must be authored in the regional files")
+            template = (config_dir / PROMPT_TEMPLATE_NAME).read_text(encoding="utf-8")
+            prompt = render_classification_prompt(policy.config, template)
+            catalog = {
+                "version": 1,
+                "legacy_prompt_sha256": hashlib.sha256(prompt.encode("utf-8")).hexdigest(),
+            }
+            for region in ("core", *REGIONS):
+                catalog[region] = yaml.load(
+                    (regional_dir / f"{region}.yaml").read_text(encoding="utf-8"),
+                    Loader=UniqueKeyLoader,
+                )
+            policy.config["regional_catalogs"] = catalog
+            for profile in PROFILES:
+                compose_catalog(policy.config, prompt, profile)
+            content += "\n" + yaml.safe_dump(
+                {"regional_catalogs": catalog}, sort_keys=False, allow_unicode=True,
+            )
         (config_dir / "categories.yaml").write_text(content, encoding="utf-8")
         return True
-    except (OSError, ValueError, yaml.YAMLError) as exc:
+    except (OSError, TypeError, ValueError, yaml.YAMLError) as exc:
         print(f"ERROR: Cannot build category policy: {exc}")
         return False
+
+
+class UniqueKeyLoader(yaml.SafeLoader):
+    def construct_mapping(self, node, deep=False):
+        keys = [self.construct_object(key, deep=deep) for key, _ in node.value]
+        if len(keys) != len(set(keys)):
+            raise ValueError("Duplicate regional catalog key")
+        return super().construct_mapping(node, deep=deep)
+
+
+def render_classification_prompt(policy: dict, template: str) -> str:
+    categories = policy["categories"]
+    entries = [
+        (name, metadata) for name, metadata in categories.items()
+        if name != "ANTI_HALLUCINATION_AMOUNTS" and isinstance(metadata, dict)
+    ]
+    block = "".join(
+        f"# {index}. {name}\n{metadata.get('description', 'No explicit description provided.').strip()}\n\n"
+        for index, (name, metadata) in enumerate(entries, 1)
+    )
+    guidance = policy.get("classification_guidance", "")
+    if not isinstance(guidance, str):
+        raise ValueError("classification_guidance must be text")
+    if guidance.strip():
+        block += "\n## CLASSIFICATION GUIDANCE\n\n" + guidance.strip() + "\n"
+    if "{{CATEGORIES}}" not in template:
+        raise ValueError("prompt_template.txt must contain {{CATEGORIES}}")
+    return template.replace("{{CATEGORIES}}", block.strip())
 
 
 def build_classification_prompt(config_dir: Path, categories_yaml_path: Path) -> bool:
     try:
         policy = yaml.safe_load(categories_yaml_path.read_text(encoding="utf-8"))
-        categories = policy["categories"]
-        entries = [
-            (name, metadata) for name, metadata in categories.items()
-            if name != "ANTI_HALLUCINATION_AMOUNTS" and isinstance(metadata, dict)
-        ]
-        block = "".join(
-            f"# {index}. {name}\n{metadata.get('description', 'No explicit description provided.').strip()}\n\n"
-            for index, (name, metadata) in enumerate(entries, 1)
-        )
-        guidance = policy.get("classification_guidance", "")
-        if not isinstance(guidance, str):
-            raise ValueError("classification_guidance must be text")
-        if guidance.strip():
-            block += "\n## CLASSIFICATION GUIDANCE\n\n" + guidance.strip() + "\n"
         template = (config_dir / PROMPT_TEMPLATE_NAME).read_text(encoding="utf-8")
-        if "{{CATEGORIES}}" not in template:
-            raise ValueError("prompt_template.txt must contain {{CATEGORIES}}")
         (config_dir / "classification_prompt.txt").write_text(
-            template.replace("{{CATEGORIES}}", block.strip()), encoding="utf-8",
+            render_classification_prompt(policy, template), encoding="utf-8",
         )
         return True
     except (OSError, KeyError, TypeError, ValueError, yaml.YAMLError) as exc:
@@ -211,6 +247,7 @@ def setup(config_path_str: str, only: list[str] | None = None, *, output_dir: Pa
         source = project_root / source
     destination = output_dir if output_dir is not None else project_root / "config"
     selected = select_targets(only)
+    ensure_prompt_writable(destination)
     # Build in isolation: a validation error must not destroy the current deployment.
     with tempfile.TemporaryDirectory(prefix="mailtiday-prompts-") as directory:
         staged = Path(directory)

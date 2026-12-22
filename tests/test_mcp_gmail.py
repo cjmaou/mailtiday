@@ -116,6 +116,22 @@ def test_accounts_and_ping():
         assert McpGmailClient(conn, A).ensure_connected() is True
 
 
+def test_qualified_account_routes_over_mcp_separately_from_display_address():
+    data = sample_data()
+    key = f"imap:{A}"
+    data["accounts"][key] = {
+        "messages": [{"id": "101", "from": "other@example.test", "subject": "Other mailbox", "body": "hello"}],
+    }
+    with fake_server(data) as conn:
+        client = McpGmailClient(conn, key, account_email=A)
+        assert client.email == A
+        assert client.ensure_connected()
+        assert [str(msg["Subject"]) for msg in client.fetch_all_unread()] == ["Other mailbox"]
+        assert client.mark_as_read("101")
+        assert client.fetch_all_unread() == []
+        assert len(McpGmailClient(conn, A).fetch_all_unread()) == 3
+
+
 def test_fetch_is_newest_first_and_messages_look_like_the_imap_client_ones():
     with fake_server() as conn:
         msgs = McpGmailClient(conn, A).fetch_all_unread()

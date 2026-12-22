@@ -26,8 +26,8 @@ from scripts.build_prepare import prepare_source
 
 DOCUMENT_NAMES = ("README.md", "INSTALL.md", ".env.example")
 SETUP_NAMES = ("setup.cmd",) if sys.platform == "win32" else ("setup.sh",)
-PACKAGES = ("gmail", "utils", "learning", "llm", "service", "mcp_servers", "llama_cpp",
-            "keyring.backends", "keyrings.alt", "google_auth_oauthlib", "google.auth", "google.oauth2")
+PACKAGES = ("gmail", "utils", "learning", "llm", "service", "mcp_servers", "providers", "llama_cpp",
+            "keyring.backends", "keyrings.alt", "google_auth_oauthlib", "google.auth", "google.oauth2", "msal")
 FORBIDDEN_NAMES = frozenset({
     ".env", "config.env", "license.lic", "pro.lic", "license.json", "credentials.json",
     "token.json", "secret-dump.txt", "vault.json", "crypted_pass.cfg", "keyring_pass.cfg", FREE_LICENSE_FILENAME,
@@ -46,7 +46,8 @@ RELEASE_METADATA = {
 }
 
 
-def build_command(output_dir: Path, jobs: int, source_dir: Path = ROOT, lto: bool = True) -> list[str]:
+def build_command(output_dir: Path, jobs: int, source_dir: Path = ROOT, lto: bool = True,
+                  *, include_google_oauth: bool = True) -> list[str]:
     command = [
         sys.executable, "-m", "nuitka", "--mode=standalone", "--assume-yes-for-downloads",
         "--output-filename=mailtiday.exe" if sys.platform == "win32" else "--output-filename=mailtiday",
@@ -60,7 +61,8 @@ def build_command(output_dir: Path, jobs: int, source_dir: Path = ROOT, lto: boo
     command.extend(f"--include-data-files={ROOT / name}={name}" for name in DOCUMENT_NAMES)
     command.extend(f"--include-data-files={ROOT / 'release' / name}={name}" for name in SETUP_NAMES)
     command.append(f"--include-data-files={source_dir / 'resources.bundle'}=resources.bundle")
-    command.append(f"--include-data-files={source_dir / CLIENT_FILENAME}={CLIENT_FILENAME}")
+    if include_google_oauth:
+        command.append(f"--include-data-files={source_dir / CLIENT_FILENAME}={CLIENT_FILENAME}")
     command.append(str(source_dir / "release_main.py"))
     return command
 
@@ -92,13 +94,16 @@ def audit_distribution(directory: Path) -> None:
             install_resource_bundle(directory / "resources.bundle", Path(temporary), require_complete=True)
 
 
-def validate_distribution(directory: Path) -> None:
+def validate_distribution(directory: Path, *, require_google_oauth: bool = True) -> None:
     if not directory.is_dir():
         raise ValueError(f"Distribution directory does not exist: {directory}")
     executable = directory / ("mailtiday.exe" if sys.platform == "win32" else "mailtiday")
     if not executable.is_file() or executable.stat().st_size == 0:
         raise ValueError(f"Not a completed standalone distribution: missing/empty {executable}")
-    missing = [name for name in (*DOCUMENT_NAMES, *SETUP_NAMES, "resources.bundle", CLIENT_FILENAME)
+    required = (*DOCUMENT_NAMES, *SETUP_NAMES, "resources.bundle")
+    if require_google_oauth:
+        required += (CLIENT_FILENAME,)
+    missing = [name for name in required
                if not (directory / name).is_file() or (directory / name).stat().st_size == 0]
     if missing:
         raise ValueError("Incomplete standalone distribution: missing/empty " + ", ".join(missing))
@@ -155,8 +160,11 @@ def main(argv: list[str] | None = None) -> None:
                         help="Disable link-time optimization (much lower RAM use and faster link)")
     parser.add_argument("--resource-bundle", type=Path,
                         help="Complete signed plaintext resource bundle to include in the release")
-    parser.add_argument("--oauth-client", type=Path,
-                        help="Publisher-owned Google Desktop public-client JSON (never user tokens)")
+    google_options = parser.add_mutually_exclusive_group()
+    google_options.add_argument("--oauth-client", type=Path,
+                                help="Publisher-owned Google Desktop public-client JSON (never user tokens)")
+    google_options.add_argument("--without-google-oauth", action="store_true",
+                                help="Build/audit without Google browser sign-in configuration")
     parser.add_argument("--clean", action="store_true",
                         help="Remove the build output directory and exit (no build)")
     parser.add_argument("--clean-artifacts", action="store_true",
@@ -174,7 +182,7 @@ def main(argv: list[str] | None = None) -> None:
     if args.audit_dir:
         directory = args.audit_dir.resolve()
         try:
-            validate_distribution(directory)
+            validate_distribution(directory, require_google_oauth=not args.without_google_oauth)
         except ValueError as exc:
             parser.error(str(exc))
         print(json.dumps(distribution_inventory(directory), indent=2))
@@ -193,15 +201,18 @@ def main(argv: list[str] | None = None) -> None:
     if args.dry_run:
         print(json.dumps({
             "release_metadata": RELEASE_METADATA,
-            "command": build_command(output_dir, args.jobs, output_dir / "staged-source", not args.no_lto),
+            "command": build_command(output_dir, args.jobs, output_dir / "staged-source", not args.no_lto,
+                                     include_google_oauth=not args.without_google_oauth),
         }, indent=2))
         return
     if args.resource_bundle is None or not args.resource_bundle.is_file():
         parser.error("--resource-bundle must name a complete signed plaintext resource bundle")
-    if args.oauth_client is None or not args.oauth_client.is_file():
-        parser.error("--oauth-client must name the publisher's Google Desktop public-client JSON")
-    oauth_client = load_client_config(args.oauth_client)
-    oauth_client["installed"].pop("client_secret", None)
+    oauth_client = None
+    if not args.without_google_oauth:
+        if args.oauth_client is None or not args.oauth_client.is_file():
+            parser.error("--oauth-client must name the publisher's Google Desktop public-client JSON")
+        oauth_client = load_client_config(args.oauth_client)
+        oauth_client["installed"].pop("client_secret", None)
     if (output_dir / "release_main.dist").exists():
         parser.error("Output already exists; choose a fresh --output-dir to avoid stale release files")
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -209,10 +220,12 @@ def main(argv: list[str] | None = None) -> None:
         source_dir = Path(temporary) / "source"
         prepare_source(ROOT, source_dir)
         shutil.copyfile(args.resource_bundle, source_dir / "resources.bundle")
-        (source_dir / CLIENT_FILENAME).write_text(json.dumps(oauth_client), encoding="utf-8")
+        if oauth_client is not None:
+            (source_dir / CLIENT_FILENAME).write_text(json.dumps(oauth_client), encoding="utf-8")
         install_resource_bundle(source_dir / "resources.bundle", Path(temporary) / "verified-resources",
                                 require_complete=True)
-        command = build_command(output_dir, args.jobs, source_dir, not args.no_lto)
+        command = build_command(output_dir, args.jobs, source_dir, not args.no_lto,
+                                include_google_oauth=not args.without_google_oauth)
         env = dict(os.environ)
         env["PATH"] = str(Path(sys.executable).parent) + os.pathsep + env.get("PATH", "")
         env["PYTHONPATH"] = os.pathsep.join(
@@ -226,7 +239,7 @@ def main(argv: list[str] | None = None) -> None:
         subprocess.run(command, cwd=source_dir, env=env, check=True)
     distribution = output_dir / "release_main.dist"
     executable = distribution / ("mailtiday.exe" if sys.platform == "win32" else "mailtiday")
-    validate_distribution(distribution)
+    validate_distribution(distribution, require_google_oauth=not args.without_google_oauth)
     print(json.dumps(distribution_inventory(distribution), indent=2))
     with tempfile.TemporaryDirectory(prefix="mailtiday-release-smoke-") as temporary:
         env = dict(os.environ)

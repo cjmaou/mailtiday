@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from types import SimpleNamespace
+import threading
 from unittest.mock import Mock
 
 import pytest
@@ -79,6 +80,62 @@ def test_polling_processes_all_accounts_without_callbacks(manager, monkeypatch):
     assert [call.kwargs["gmail_agent"]._client for call in factory.call_args_list] == list(manager.clients.values())
     for client in manager.clients.values():
         client.ensure_connected.assert_called_once()
+
+
+def test_provider_qualified_accounts_with_same_email_are_processed_separately(monkeypatch):
+    gmail = Mock(email="same@example.com")
+    imap = Mock(email="same@example.com", account_key="imap:same@example.com")
+    monkeypatch.setattr(account_manager, "get_gmail_clients", Mock(return_value=[gmail, imap]))
+    manager = account_manager.GmailAccountManager(settings=SimpleNamespace(email_check_interval=60), llm_client=Mock())
+    monkeypatch.setattr(manager, "_heal_corrupted_trackers", Mock())
+    from utils.license import License
+    monkeypatch.setattr(account_manager, "get_license", lambda: License(True, "pro", "", max_accounts=None))
+    record = Mock()
+    monkeypatch.setattr(account_manager.ReviewQueue, "record_decisions", record)
+    graph = Mock()
+    graph.run.return_value = {"status": "success", "scanned": 1}
+    factory = Mock(return_value=graph)
+    monkeypatch.setattr(account_manager, "UnifiedGmailAPI", factory)
+
+    result = manager.process_pending_emails()
+
+    assert set(result["accounts"]) == {"same@example.com", "imap:same@example.com"}
+    assert result["scanned"] == 2
+    assert [call.args[0] for call in record.call_args_list] == ["same@example.com", "imap:same@example.com"]
+    assert [call.kwargs["gmail_agent"].email for call in factory.call_args_list] == [
+        "same@example.com", "imap:same@example.com",
+    ]
+
+
+def test_duplicate_account_identity_is_rejected(monkeypatch):
+    first = Mock(email="same@example.com")
+    second = Mock(email="same@example.com")
+    monkeypatch.setattr(account_manager, "get_gmail_clients", Mock(return_value=[first, second]))
+    with pytest.raises(ValueError, match="Duplicate mailbox"):
+        account_manager.GmailAccountManager(settings=SimpleNamespace(email_check_interval=60))
+
+
+def test_overlapping_scans_on_same_profile_are_not_run_twice(manager, monkeypatch, tmp_path):
+    monkeypatch.setattr(account_manager, "resolve_data_dir", lambda: tmp_path)
+    started, finish = threading.Event(), threading.Event()
+
+    def scan(_limit):
+        started.set()
+        assert finish.wait(5)
+        return {"status": "success"}
+
+    monkeypatch.setattr(manager, "_process_pending_emails", scan)
+    result = []
+    thread = threading.Thread(target=lambda: result.append(manager.process_pending_emails()))
+    thread.start()
+    try:
+        assert started.wait(5)
+        assert manager.process_pending_emails()["status"] == "skipped"
+    finally:
+        finish.set()
+        thread.join(timeout=5)
+    assert not thread.is_alive()
+    assert result == [{"status": "success"}]
 
 
 @pytest.mark.parametrize("reason", ["The 30-day trial has ended.", "Trial storage is unavailable."])

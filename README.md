@@ -8,7 +8,9 @@ MailTiday is a local AI Gmail assistant that:
 - supports local learning and optional Telegram commands;
 - runs as a source checkout or as a native standalone release.
 
-Gmail is the supported mail provider. Expense records are estimates, not
+Gmail is the supported mail provider. Generic IMAP and personal Outlook.com
+are available experimentally, but have not yet been verified against live
+providers. Expense records are estimates, not
 merchant-issued receipts or verified accounting records. Review them against
 original receipts and bank statements.
 
@@ -81,8 +83,8 @@ To exercise the packaged release launcher from source:
 ## Gmail setup
 
 Source runs need a publisher-provided Google Desktop OAuth client JSON. Set
-`GMAIL_OAUTH_CLIENT_FILE` in the environment or `.env`; native releases include
-the public client configuration. Connect Gmail in the browser:
+`GMAIL_OAUTH_CLIENT_FILE` in the environment or `.env`; standard native releases
+include the public client configuration. Connect Gmail in the browser:
 
 ```sh
 .venv/bin/python release_main.py --connect-gmail --gmail-auth oauth
@@ -96,6 +98,59 @@ An explicit app-password connection is also supported:
 
 Configure mailbox polling with `EMAIL_CHECK_INTERVAL` in `.env`. The default is
 60 seconds between completed scans.
+
+## Experimental standard IMAP setup
+
+For testing a compatible IMAP server from source:
+
+```sh
+.venv/bin/python release_main.py --connect-imap you@example.com
+```
+
+Enter the hostname, port, `tls` or `starttls`, login username, and provider
+password or app password when prompted. Password input is hidden and stored
+in protected storage. The connection is tested before it replaces an existing
+one. Adding the first non-Gmail account upgrades account metadata; a backup of
+version 1 metadata is saved in the profile, but older releases cannot read the
+upgraded file. Check your provider's requirements before testing. No live
+provider or packaged-release compatibility has been verified yet.
+
+## Experimental Outlook.com setup
+
+Personal Outlook.com requires IMAP enabled in Outlook settings and a
+publisher-owned Microsoft public-client application registration configured
+for personal accounts, desktop browser sign-in and delegated IMAP access. Set
+its public application ID as `MAILTIDAY_OUTLOOK_CLIENT_ID` in the environment
+or `.env`, then run:
+
+```sh
+.venv/bin/python release_main.py --connect-outlook you@outlook.com
+```
+
+Sign in through the browser. The MSAL cache is kept in protected storage; no
+Microsoft client secret is needed. This path has only been tested with mocked
+provider responses, not live Microsoft sign-in or a packaged release.
+
+## Experimental regional catalogs
+
+The existing full catalog remains the default. To opt in, select `core`,
+`canada`, `us`, or `canada-us` for the whole profile:
+
+```sh
+mailtiday --catalog-profile canada
+```
+
+Restart all running MailTiday processes after changing the selection. Use
+`--catalog-profile legacy` to return to the existing prompt and bank routing.
+Regional profiles currently use generic receipt extraction for **all** banks,
+including TD, because regional bank-template membership has not been validated.
+Classification and extraction quality have not yet been measured.
+
+Regional selection requires a current resource bundle. Existing signed bundles
+continue to work with the legacy profile; install a newly signed bundle before
+selecting a regional profile. For a fresh unsigned source profile, build resources
+with `python -m scripts.build_prompts --output-dir /path/to/profile/config`.
+Do not rebuild files inside a signed deployment.
 
 ## Build a release
 
@@ -113,8 +168,12 @@ py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements-release.txt
 ```
 
-The build requires a complete signed plaintext Pro resource bundle and the
-publisher-owned Google Desktop OAuth client JSON. Before a public release,
+The standard build requires a complete signed plaintext Pro resource bundle and
+the publisher-owned Google Desktop OAuth client JSON. For an experimental
+non-Google build, replace `--oauth-client ...` with `--without-google-oauth`
+and pass the same flag when auditing. Google browser sign-in will not work in
+that build; explicit Gmail app-password authentication remains available.
+Before a public release,
 follow the version, build-date, and publishing checks in
 [docs/RELEASES.md](docs/RELEASES.md) in the source checkout (not included in
 the customer ZIP):

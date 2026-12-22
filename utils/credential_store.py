@@ -77,6 +77,28 @@ class CredentialStore:
         from utils.secrets_vault import protected_keyring
         return protected_keyring()
 
+    def backup_legacy_metadata(self) -> None:
+        with profile_file_lock(self.root / "gmail-auth.lock"):
+            if not self.path.exists():
+                return
+            try:
+                data = self.path.read_bytes()
+                document = json.loads(data)
+                if not isinstance(document, dict) or document.get("v") != 1:
+                    return
+                backup = self.root / f"accounts-v1-backup-{uuid.uuid4().hex}.json"
+                descriptor = os.open(backup, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+                try:
+                    with os.fdopen(descriptor, "wb") as output:
+                        output.write(data)
+                        output.flush()
+                        os.fsync(output.fileno())
+                except OSError:
+                    backup.unlink(missing_ok=True)
+                    raise
+            except (OSError, ValueError) as exc:
+                raise AccountAuthError("Could not back up existing account metadata; no connection was changed.") from exc
+
     @staticmethod
     def _service(provider: str) -> str:
         if not isinstance(provider, str) or not re.fullmatch(r"[a-z][a-z0-9_]{0,31}", provider):

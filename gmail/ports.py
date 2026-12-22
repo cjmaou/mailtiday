@@ -11,7 +11,26 @@ GmailAccountManager, _SingleAccountView and the pipeline nodes only use this sur
 transport is a configuration change (GMAIL_AGENT_TRANSPORT=mcp), not a rewrite.
 """
 
+import re
 from typing import Any, Callable, Dict, List, Optional, Protocol, runtime_checkable
+
+
+def mailbox_key(client: Any) -> str:
+    key = getattr(client, "account_key", None)
+    if not isinstance(key, str):
+        key = getattr(client, "email", None)
+    if not isinstance(key, str) or not key:
+        raise ValueError("Mailbox client has no account identity.")
+    return key
+
+
+def message_uid(message_id: Any) -> int:
+    value = str(message_id)
+    if re.fullmatch(r"[0-9]+", value):
+        return int(value)
+    if re.fullmatch(r"[0-9]+\.[0-9]+", value):
+        return int(value.split(".", 1)[1])
+    return 0
 
 
 @runtime_checkable

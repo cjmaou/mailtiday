@@ -35,6 +35,7 @@ from email.message import EmailMessage, Message
 from email.utils import parsedate_to_datetime
 from typing import Any, Dict, List, Optional, Protocol
 from utils.runtime_mode import enforce_release_logging
+from gmail.ports import message_uid
 
 enforce_release_logging()
 logging.basicConfig(
@@ -110,10 +111,7 @@ def _received_ts(msg: Message) -> float:
 
 
 def _uid_key(msg: Message) -> int:
-    try:
-        return int(_message_id(msg))
-    except ValueError:
-        return 0
+    return message_uid(_message_id(msg))
 
 
 def _part_text(part: Message) -> str:
@@ -191,8 +189,14 @@ class ImapBackend:
     def __init__(self) -> None:
         with contextlib.redirect_stdout(sys.stderr):      # vault prompts / import-time prints must not hit the protocol
             from gmail.imap_client import get_imap_clients
+            from gmail.ports import mailbox_key
             clients = get_imap_clients(force_reconnect=True)
-        self._clients = {c.email: c for c in clients}
+        self._clients = {}
+        for client in clients:
+            key = mailbox_key(client)
+            if key in self._clients:
+                raise ValueError("Duplicate mailbox account identity.")
+            self._clients[key] = client
         self._locks = {a: threading.Lock() for a in self._clients}   # imaplib is not thread-safe
         self._pending = {a: 0 for a in self._clients}
         self._pending_lock = threading.Lock()
@@ -208,6 +212,9 @@ class ImapBackend:
 
     def accounts(self) -> List[str]:
         return list(self._clients)
+
+    def account_emails(self) -> Dict[str, str]:
+        return {key: client.email for key, client in self._clients.items()}
 
     def ping(self, account: str) -> bool:
         with self._locks[account]:
@@ -340,6 +347,9 @@ def build_server(backend: MailBackend) -> MCPServer:
     @server.tool(annotations=read_only)
     async def list_accounts() -> str:
         """List the Gmail accounts this server can read."""
+        account_emails = getattr(backend, "account_emails", None)
+        if callable(account_emails):
+            return _ok(accounts=backend.accounts(), account_emails=account_emails())
         return _ok(accounts=backend.accounts())
 
     @server.tool(annotations=read_only)

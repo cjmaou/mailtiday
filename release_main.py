@@ -115,6 +115,12 @@ def main() -> None:
                       help="Permanently remove a recognized idle profile after exact-path confirmation")
     mode.add_argument("--connect-gmail", nargs="?", const="", metavar="EMAIL",
                       help="Connect/reconnect one Gmail account (Google browser sign-in by default)")
+    mode.add_argument("--connect-imap", metavar="EMAIL",
+                      help="Connect/reconnect a standard IMAP mailbox using secure settings")
+    mode.add_argument("--connect-outlook", metavar="EMAIL",
+                      help="Connect/reconnect a personal Outlook.com mailbox with Microsoft sign-in")
+    mode.add_argument("--catalog-profile", choices=("legacy", "core", "canada", "us", "canada-us"),
+                      help="Select experimental regional guidance for future scans after restart")
     parser.add_argument("--gmail-auth", choices=("oauth", "app_password"),
                         help="Explicit connection method for --connect-gmail")
     mode.add_argument("--install", action="store_true",
@@ -163,6 +169,26 @@ def main() -> None:
         except KeyboardInterrupt:
             parser.exit(130, "Gmail connection canceled; existing configuration is unchanged.\n")
         return
+    if args.connect_imap is not None:
+        from providers.imap.setup import setup_account
+        from utils.credential_store import AccountAuthError
+        try:
+            setup_account(args.connect_imap)
+        except (AccountAuthError, OSError, EOFError) as exc:
+            parser.exit(1, f"IMAP connection failed: {exc}\n")
+        except KeyboardInterrupt:
+            parser.exit(130, "IMAP connection canceled; existing configuration is unchanged.\n")
+        return
+    if args.connect_outlook is not None:
+        from providers.outlook.setup import setup_account
+        from utils.credential_store import AccountAuthError
+        try:
+            setup_account(args.connect_outlook)
+        except (AccountAuthError, OSError, EOFError) as exc:
+            parser.exit(1, f"Outlook connection failed: {exc}\n")
+        except KeyboardInterrupt:
+            parser.exit(130, "Outlook connection canceled; existing configuration is unchanged.\n")
+        return
     if args.setup_license:
         setup_license(data_dir)
         return
@@ -172,6 +198,21 @@ def main() -> None:
         except (OSError, ValueError) as exc:
             parser.exit(1, f"License installation failed: {exc}\n")
         print(f"Installed license: {installed}")
+        return
+    if args.catalog_profile:
+        from gmail.prompt_manager import PromptManager
+        from gmail.regional_catalog import save_profile
+        try:
+            stage_prompts(data_dir)
+            manager = PromptManager(str(data_dir / "config"), profile=args.catalog_profile)
+            save_profile(args.catalog_profile, data_dir)
+        except (OSError, ValueError, RuntimeError) as exc:
+            parser.exit(1, f"Catalog profile was not changed: {exc}\n")
+        print(f"Catalog profile set to {args.catalog_profile}. Restart all running MailTiday processes.")
+        if args.catalog_profile != "legacy":
+            print("Regional profiles are experimental; unlisted banks use generic receipt extraction.")
+            if not manager.get_stats()["lookup_size"]:
+                print("No bank templates are enabled for this profile; all banks use generic extraction.")
         return
     if args.install or args.verify_model:
         from utils.model_setup import ensure_model, verify_model
@@ -204,7 +245,8 @@ def main() -> None:
         return
     if args.smoke_test:
         for module in ("llama_cpp", "keyring", "keyrings.alt.file", "imapclient", "telegram", "mcp",
-                       "google_auth_oauthlib.flow", "google.auth.transport.requests"):
+                       "google_auth_oauthlib.flow", "google.auth.transport.requests", "msal",
+                       "providers.imap.client", "providers.outlook.client"):
             importlib.import_module(module)
         from utils.license import _legacy_pro_public_key_hexes, _public_key_hex
         try:
@@ -215,8 +257,10 @@ def main() -> None:
         if len(pro_key) != 32 or any(len(key) != 32 for key in legacy_keys):
             raise RuntimeError("Valid Pro verification keys must be included")
         if "__compiled__" in globals():
-            from gmail.account_auth import load_client_config
-            load_client_config()
+            from gmail.account_auth import CLIENT_FILENAME, load_client_config
+            client_config = Path(__file__).resolve().parent / CLIENT_FILENAME
+            if client_config.exists():
+                load_client_config(client_config)
         print(json.dumps({
             "status": "ok", "backend": "local",
             "resource_bundle": "signed plaintext",

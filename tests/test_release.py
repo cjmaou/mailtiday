@@ -889,8 +889,13 @@ def test_install_failure_does_not_setup_vault_or_report_success(monkeypatch, tmp
     vault.assert_not_called()
 
 
-@pytest.mark.parametrize("omitted", [None, "INSTALL.md", "resources.bundle", "google-oauth-client.json"])
-def test_build_creates_zip_with_setup_and_no_private_config(monkeypatch, tmp_path, signed_resources, oauth_client_file, omitted):
+@pytest.mark.parametrize(("omitted", "without_google"), [
+    (None, False), ("INSTALL.md", False), ("resources.bundle", False),
+    ("google-oauth-client.json", False), (None, True), ("resources.bundle", True),
+])
+def test_build_creates_zip_with_setup_and_no_private_config(
+    monkeypatch, tmp_path, signed_resources, oauth_client_file, omitted, without_google,
+):
     from zipfile import ZipFile
     from scripts import build_release
 
@@ -908,8 +913,13 @@ def test_build_creates_zip_with_setup_and_no_private_config(monkeypatch, tmp_pat
         assert command[-1] == str(staged / "release_main.py")
         assert (staged / "utils" / "_x9.py").is_file()
         assert not (staged / "utils" / "license.py").exists()
-        staged_oauth_client = json.loads((staged / "google-oauth-client.json").read_text())
-        assert "client_secret" not in staged_oauth_client["installed"]
+        client_path = staged / "google-oauth-client.json"
+        if without_google:
+            assert not client_path.exists()
+            assert not any(option.endswith("=google-oauth-client.json") for option in command)
+        else:
+            staged_oauth_client = json.loads(client_path.read_text())
+            assert "client_secret" not in staged_oauth_client["installed"]
         assert kwargs["env"]["PYTHONPATH"].split(build_release.os.pathsep)[0] == str(staged)
         distribution = output / "release_main.dist"
         distribution.mkdir()
@@ -920,14 +930,15 @@ def test_build_creates_zip_with_setup_and_no_private_config(monkeypatch, tmp_pat
                 (distribution / name).write_bytes((build_release.ROOT / name).read_bytes())
         for name in build_release.SETUP_NAMES:
             (distribution / name).write_bytes((build_release.ROOT / "release" / name).read_bytes())
-        for name in ("resources.bundle", "google-oauth-client.json"):
+        resources = ("resources.bundle",) if without_google else ("resources.bundle", "google-oauth-client.json")
+        for name in resources:
             if name != omitted:
                 (distribution / name).write_bytes((staged / name).read_bytes())
 
     monkeypatch.setattr(build_release.subprocess, "run", compile_or_smoke)
     _, bundle, _ = signed_resources
-    args = ["--output-dir", str(output), "--artifact-dir", str(artifacts),
-            "--resource-bundle", str(bundle), "--oauth-client", str(oauth_client_file)]
+    args = ["--output-dir", str(output), "--artifact-dir", str(artifacts), "--resource-bundle", str(bundle)]
+    args += ["--without-google-oauth"] if without_google else ["--oauth-client", str(oauth_client_file)]
     if omitted is not None:
         with pytest.raises(ValueError, match=omitted.replace(".", r"\.")):
             build_release.main(args)
@@ -944,8 +955,11 @@ def test_build_creates_zip_with_setup_and_no_private_config(monkeypatch, tmp_pat
         assert archive.read("INSTALL.md") == (build_release.ROOT / "INSTALL.md").read_bytes()
         assert archive.read("resources.bundle") == bundle.read_bytes()
         assert "free.lic" not in archive.namelist()
-        bundled_oauth_client = json.loads(archive.read("google-oauth-client.json"))
-        assert "client_secret" not in bundled_oauth_client["installed"]
+        if without_google:
+            assert "google-oauth-client.json" not in archive.namelist()
+        else:
+            bundled_oauth_client = json.loads(archive.read("google-oauth-client.json"))
+            assert "client_secret" not in bundled_oauth_client["installed"]
         assert "config.env" not in archive.namelist()
         assert ".env" not in archive.namelist()
     assert archives[0].with_name(archives[0].name + ".sha256").is_file()
@@ -965,6 +979,23 @@ def test_build_rejects_missing_oauth_before_compiling(monkeypatch, tmp_path, sig
     compile_.assert_not_called()
     assert not (tmp_path / "output").exists()
     print("RESULT: PASS - invalid build inputs cannot reach compilation or release publication.")
+
+
+def test_non_google_distribution_requires_explicit_audit_option(tmp_path, signed_resources, capsys):
+    from scripts import build_release
+
+    _, bundle, _ = signed_resources
+    distribution = tmp_path / "distribution"
+    distribution.mkdir()
+    (distribution / "resources.bundle").write_bytes(bundle.read_bytes())
+    executable = "mailtiday.exe" if build_release.sys.platform == "win32" else "mailtiday"
+    for name in (executable, *build_release.DOCUMENT_NAMES, *build_release.SETUP_NAMES):
+        (distribution / name).write_bytes(b"test")
+    with pytest.raises(SystemExit):
+        build_release.main(["--audit-dir", str(distribution)])
+    assert "google-oauth-client.json" in capsys.readouterr().err
+    build_release.main(["--audit-dir", str(distribution), "--without-google-oauth"])
+    assert "resources.bundle" in capsys.readouterr().out
 
 
 @pytest.mark.parametrize("private_fields", [False, True])

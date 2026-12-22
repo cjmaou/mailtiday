@@ -11,9 +11,12 @@ from typing import Callable, Dict, Any, Iterable, Optional, List, Set
 from typing import TYPE_CHECKING
 from .client_factory import get_gmail_clients, reset_gmail_clients   # in-process IMAP or MCP, see GMAIL_AGENT_TRANSPORT
 from .gmail_orchestrator import UnifiedGmailAPI
+from .ports import mailbox_key
 from .review_queue import ReviewQueue
 from .settings import get_settings
 from utils.license import License, LicenseError, get_license, limit_accounts
+from utils.file_lock import profile_file_lock
+from utils.runtime_paths import resolve_data_dir
 from utils.trial_usage import remaining_trial_emails, reserve_trial_emails
 
 if TYPE_CHECKING:                       # only for annotations: keeps imap_client/keyring out of the agent process in MCP mode
@@ -34,6 +37,9 @@ except ImportError:
 
 logger = logging.getLogger(__name__)
 
+_scan_registry_lock = threading.Lock()
+_scan_mutexes: Dict[Path, threading.Lock] = {}
+
 
 class _SingleAccountView:
     """Thin per-account adapter. The mailbox's UNSEEN flag is the only source of truth."""
@@ -48,6 +54,10 @@ class _SingleAccountView:
         self._trial_limit = trial_limit
         self._license_provider = license_provider
         self._account_id = account_id
+
+    @property
+    def email(self) -> str:
+        return self._account_id or self._client.email
 
     def _current_license(self) -> Optional[License]:
         lic = self._license_provider() if self._license_provider is not None else self._trial_license
@@ -110,7 +120,10 @@ class GmailAccountManager:
 
         self.clients: Dict[str, GmailIMAPClient] = {}
         for client in get_gmail_clients(force_reconnect=True):
-            self.clients[client.email] = client
+            key = mailbox_key(client)
+            if key in self.clients:
+                raise ValueError("Duplicate mailbox account identity.")
+            self.clients[key] = client
             client.set_message_callback(self._on_new_email_notification)
 
         if self.clients:
@@ -139,11 +152,26 @@ class GmailAccountManager:
     def _ensure_clients(self):
         if not self.clients:
             for client in get_gmail_clients(force_reconnect=True):
-                self.clients[client.email] = client
+                key = mailbox_key(client)
+                if key in self.clients:
+                    raise ValueError("Duplicate mailbox account identity.")
+                self.clients[key] = client
                 client.set_message_callback(self._on_new_email_notification)
 
     def process_pending_emails(self, max_emails: int = 50) -> Dict[str, Any]:
         """Runs the orchestrator graph for all accounts and returns flat aggregated stats for Telegram."""
+        lock_path = resolve_data_dir() / "mailbox-scan.lock"
+        with _scan_registry_lock:
+            mutex = _scan_mutexes.setdefault(lock_path, threading.Lock())
+        if not mutex.acquire(blocking=False):
+            return {"status": "skipped", "reason": "A mailbox scan is already running."}
+        try:
+            with profile_file_lock(lock_path):
+                return self._process_pending_emails(max_emails)
+        finally:
+            mutex.release()
+
+    def _process_pending_emails(self, max_emails: int) -> Dict[str, Any]:
         logger.info(f"📬 Processing up to {max_emails} pending emails across {len(self.clients)} account(s)...")
         
         self._heal_corrupted_trackers()
@@ -232,7 +260,7 @@ class GmailAccountManager:
                 account_limit = min(max_emails, trial_remaining)
             else:
                 account_limit = max_emails
-            masked = mask_email(email)
+            masked = mask_email(client.email)
             try:
                 if not client.ensure_connected():
                     logger.error(f"❌ IMAP connection failed for {masked}")

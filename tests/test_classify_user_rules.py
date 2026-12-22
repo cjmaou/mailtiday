@@ -62,7 +62,9 @@ def isolated_cache_dir(monkeypatch):
         pass
 
     import gmail.classify as classify
+    from gmail.cache_pattern import PatternCache
     from gmail.category_config import CategoryConfig
+    monkeypatch.setattr(classify, "_structured_cache", PatternCache())
     config = CategoryConfig(config_dir=str(Path(tmp) / "config"))
     prompt_manager = SimpleNamespace(
         compose_prompt=lambda **kw: {"source": "classification", "system": "s", "user": "u"},
@@ -262,6 +264,7 @@ def test_coop_correction_survives_repeated_check_email(isolated_cache_dir, encod
     marked_read = []
     manager = GmailAccountManager.__new__(GmailAccountManager)
     manager.clients = {"me@example.test": SimpleNamespace(
+        email="me@example.test",
         ensure_connected=lambda: True,
         fetch_all_unread=lambda: [msg],
         mark_as_read=lambda mid: marked_read.append(mid),

@@ -37,27 +37,40 @@ hardcoded category list. Removing/renaming a category also requires updating its
 YAML aliases, mappings and overrides; invalid references are rejected.
 
 For normal additions, removals, renames or prompt/rule tuning, do not modify
-gmail/category_config.py, gmail/category_normalizer.py, scripts/encrypt_category.py,
+gmail/category_config.py, gmail/category_normalizer.py, scripts/build_prompts.py,
 gmail/classify.py or telegram_agent.py. A genuinely new execution capability
 (new action or receipt format) is a separate software feature, not category tuning.
-################################ option 1
-$ .venv/bin/python scripts/encrypt_category.py --config secret/categories.yaml --only prompt_template --only categories --only fallback
+Rebuild all plaintext resources:
+$ .venv/bin/python scripts/build_prompts.py --config secret/categories.yaml
 Restart the agent after rebuilding. Existing learned user rules still take
 precedence; use YAML force_read/force_keep overrides or correct those rules when
 an action change must override previously learned behavior.
-################################ option 2 (categories update only)
-$ .venv/bin/python scripts/encrypt_category.py --config secret/categories.yaml --only categories --only fallback
 
-
-Verify actual encrypted deployment through the configured llama.cpp library:
+Verify deployed plaintext resources through the configured llama.cpp library:
 $ .venv/bin/python -m testcase.check_two_stage_local --jobs-only --deployed
-Run from a terminal where you can unlock the existing vault locally. This rejects
-stale categories/template/fallback and bank templates/lookup before inference.
-When updating bank_templates or bank_template_lookup in YAML, rebuild all five targets:
-$ .venv/bin/python scripts/encrypt_category.py --config secret/categories.yaml --only prompt_template --only categories --only fallback --only bank_templates --only lookup
-The seven numbered files are extraction-only, not first-pass category prompts.
-Only TD is enabled from observed sender history; other profiles remain disabled.
-RBC uses the verified generic extractor. No profile guarantees unseen-email accuracy.
+This rejects stale categories, classification prompt, bank templates and lookup
+before inference.
+Bank template usage (current plaintext implementation):
+- Edit bank_templates and bank_template_lookup in secret/categories.yaml.
+  Rebuild the generated resources with:
+  $ .venv/bin/python scripts/build_prompts.py --config secret/categories.yaml
+- config/100.json through config/700.json are generated receipt-extraction
+  templates; config/lookup.json maps sender domains to template IDs. They are
+  not part of the first-pass classification prompt. A template is used only
+  when the sender domain matches, it is enabled, and the classified category
+  is eligible for that template. Otherwise receipt extraction uses the
+  generic extraction policy.
+- TD (100, td.com) is the only enabled and mapped bank template in the
+  current source. Other templates remain disabled; unknown banks, including
+  RBC, use generic extraction. No template guarantees unseen-email accuracy.
+- Experimental catalog profiles are selected with --catalog-profile and take
+  effect after restart. Legacy retains TD routing. All regional profiles
+  currently use generic extraction for all banks: no regional bank membership
+  has been verified. See CHANGE_REQUEST_REGIONAL_CATALOGS.md.
+  Do not silently enable unverified banks.
+- Restart the agent to reload cached resources. Signed release resources must
+  be rebuilt, signed and installed as a complete bundle; do not edit an
+  installed signed resource in place. See RELEASES.md.
 Without --deployed, the checker tests authoring sources only. Neither mode accesses
 mailboxes or saves learned rules. Restart the agent to clear its cached prompts,
 then run /check_email; the checker does not restart the running agent.
@@ -72,7 +85,7 @@ domain safeguard and read policy remain. This is rule confirmation, not mandator
 approval of every individual read action.
 
 Configuration-only contract tests (new READ, KEEP and GENERATE categories pass
-through encryption, prompt composition, classification and the Telegram picker):
+through resource generation, prompt composition, classification and the Telegram picker):
 $ .venv/bin/python -m pytest tests/test_prompt_single_source.py tests/test_category_policy.py tests/test_telegram_category_picker.py -q
 
 Release exclusions: tests/, testcase/, scripts/, secret/, doc/ and docs/ are not
@@ -112,7 +125,9 @@ $ python scripts/license_tool.py issue --email nych.mao@gmail.com --months 24
 
 
 
-summary: prompts are composed at build time from secret/categories.yaml and the prompt template. scripts/encrypt_category.py now rebuilds every encrypted file in one run (prompt_template.enc from secret/prompt_template.txt or config/prompt_template.txt, categories.enc, fallback.enc, bank templates, lookup.enc); if no plaintext template exists it keeps the existing prompt_template.enc. Use --only <target> (repeatable) to rebuild a subset; add new files by appending a Target to TARGETS (or make_text_target() for plain files).
+summary: prompts are compiled from secret/categories.yaml and the prompt template
+by scripts/build_prompts.py. Its plaintext outputs include categories.yaml,
+classification_prompt.txt, the numbered bank templates and lookup.json.
 step 1: update secret/categories.yaml
 ## scripts/, not script/
 step 2: python scripts/init_config.py 

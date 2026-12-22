@@ -863,7 +863,7 @@ class GmailIMAPClient:
             )
 
 
-def get_all_imap_credentials() -> List[Dict[str, str]]:
+def get_all_imap_credentials(*, apply_account_limit: bool = True) -> List[Dict[str, str]]:
     """Read the credentials inside the IMAP/MCP server process."""
     from gmail.account_auth import AccountAuthStore
 
@@ -921,7 +921,7 @@ def get_all_imap_credentials() -> List[Dict[str, str]]:
             "auth_method": account.method, "managed": "1",
         }
     all_credentials = list(credentials.values())
-    max_accounts = _get_license_max_accounts()
+    max_accounts = _get_license_max_accounts() if apply_account_limit else None
 
     if max_accounts is not None and len(all_credentials) > max_accounts:
         dropped = [
@@ -958,7 +958,8 @@ def get_imap_clients(
 
     with _imap_clients_lock:
         if not _imap_clients:
-            for credentials in get_all_imap_credentials():
+            get_all_credentials = get_all_imap_credentials(apply_account_limit=False)
+            for credentials in get_all_credentials:
                 _imap_clients[credentials["email"]] = (
                     GmailIMAPClient(
                         email=credentials["email"],
@@ -970,9 +971,45 @@ def get_imap_clients(
                     )
                 )
 
+            from providers.imap.client import StandardImapClient
+            from providers.outlook.client import OutlookImapClient
+            from utils.credential_store import CredentialStore
+            store = CredentialStore()
+            accounts = store.accounts()
+            for provider, client_type in (("imap", StandardImapClient), ("outlook", OutlookImapClient)):
+                for account in accounts:
+                    if account.provider != provider:
+                        continue
+                    client = client_type(account, store=store)
+                    if client.account_key in _imap_clients:
+                        raise ValueError("Duplicate mailbox account identity.")
+                    _imap_clients[client.account_key] = client
+
+            managed_keys = [
+                account.email if account.provider == "gmail" else f"{account.provider}:{account.account_id}"
+                for account in accounts
+            ]
+            ordered_keys = [credentials["email"] for credentials in get_all_credentials]
+            next_key = None
+            for key in reversed(managed_keys):
+                if key not in _imap_clients:
+                    continue
+                if key not in ordered_keys:
+                    index = ordered_keys.index(next_key) if next_key is not None else len(ordered_keys)
+                    ordered_keys.insert(index, key)
+                next_key = key
+            max_accounts = _get_license_max_accounts()
+            if max_accounts is not None and len(ordered_keys) > max_accounts:
+                logger.warning(
+                    "%d accounts configured; license permits %d. Ignoring %d additional accounts.",
+                    len(ordered_keys), max_accounts, len(ordered_keys) - max_accounts,
+                )
+                ordered_keys = ordered_keys[:max_accounts]
+            _imap_clients = {key: _imap_clients[key] for key in ordered_keys}
+
             if _imap_clients:
                 logger.info(
-                    "Configured %d Gmail accounts: %s",
+                    "Configured %d mail accounts: %s",
                     len(_imap_clients),
                     ", ".join(
                         mask_email(account_email)

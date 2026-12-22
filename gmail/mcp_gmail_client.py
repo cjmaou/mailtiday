@@ -224,15 +224,19 @@ def message_from_payload(payload: Dict[str, Any], account: str) -> EmailMessage:
 class McpGmailClient:
     """One Gmail account, reached through the shared MCP connection. Drop-in for GmailIMAPClient."""
 
-    def __init__(self, connection: GmailMcpConnection, email: str, fetch_limit: Optional[int] = None):
+    def __init__(self, connection: GmailMcpConnection, email: str, fetch_limit: Optional[int] = None,
+                 *, account_email: Optional[str] = None):
         self._conn = connection
-        self.email = email
+        self.account_key = email
+        self.email = account_email if account_email is not None else email
+        if not isinstance(self.email, str) or not self.email:
+            raise ValueError("MCP mailbox address must be nonempty text.")
         self._fetch_limit = fetch_limit or int(os.getenv("GMAIL_MCP_FETCH_LIMIT", "200"))
         self._callback: Optional[Callable[[Dict[str, Any]], None]] = None
 
     def ensure_connected(self) -> bool:
         try:
-            connected = bool(self._conn.call("ping", account=self.email).get("connected"))
+            connected = bool(self._conn.call("ping", account=self.account_key).get("connected"))
             self._conn.trace_consumed("McpGmailClient.ensure_connected", connected=connected)
             return connected
         except McpGmailError as exc:
@@ -240,26 +244,26 @@ class McpGmailClient:
             return False
 
     def fetch_all_unread(self) -> List[EmailMessage]:
-        payload = self._conn.call("fetch_unread", account=self.email, max_results=self._fetch_limit)
+        payload = self._conn.call("fetch_unread", account=self.account_key, max_results=self._fetch_limit)
         if payload.get("total_unread", 0) > payload.get("count", 0):
             logger.info("%s: %d unread, returning the newest %d", self.email, payload["total_unread"], payload["count"])
-        messages = [message_from_payload(m, self.email) for m in payload["messages"]]
+        messages = [message_from_payload(m, self.account_key) for m in payload["messages"]]
         self._conn.trace_consumed("McpGmailClient.fetch_all_unread -> gmail.fetch", messages=len(messages))
         return messages
 
     def mark_as_read(self, msg_id: str) -> bool:
-        done = bool(self._conn.call("mark_as_read", account=self.email, message_id=str(msg_id)).get("done"))
+        done = bool(self._conn.call("mark_as_read", account=self.account_key, message_id=str(msg_id)).get("done"))
         self._conn.trace_consumed("McpGmailClient.mark_as_read", done=done)
         return done
 
     def mark_as_unread(self, msg_id: str) -> bool:
-        done = bool(self._conn.call("mark_as_unread", account=self.email, message_id=str(msg_id)).get("done"))
+        done = bool(self._conn.call("mark_as_unread", account=self.account_key, message_id=str(msg_id)).get("done"))
         self._conn.trace_consumed("McpGmailClient.mark_as_unread", done=done)
         return done
 
     def get_attachment(self, msg_id: str, index: int) -> Dict[str, Any]:
         """{"filename", "content_type", "size", "data": bytes} for one attachment of a recently fetched message."""
-        p = self._conn.call("get_attachment", account=self.email, message_id=str(msg_id), index=int(index))
+        p = self._conn.call("get_attachment", account=self.account_key, message_id=str(msg_id), index=int(index))
         attachment = {"filename": p["filename"], "content_type": p["content_type"], "size": p["size"],
                       "data": base64.b64decode(p["data_b64"])}
         self._conn.trace_consumed("McpGmailClient.get_attachment -> gmail.download", size=p["size"])
@@ -271,7 +275,7 @@ class McpGmailClient:
     def idle_once(self, window_seconds: float = 10.0) -> int:
         """Long-poll the server for new mail; fires the callback if anything arrived."""
         try:
-            n = int(self._conn.call("wait_for_new_mail", account=self.email, timeout_seconds=window_seconds)
+            n = int(self._conn.call("wait_for_new_mail", account=self.account_key, timeout_seconds=window_seconds)
                     .get("new_mail", 0))
             self._conn.trace_consumed("McpGmailClient.idle_once", arrivals=n)
         except McpGmailError as exc:
@@ -279,7 +283,7 @@ class McpGmailClient:
             return 0
         if n and self._callback:
             try:
-                self._callback({"account": self.email, "count": n, "source": "mcp"})
+                self._callback({"account": self.account_key, "count": n, "source": "mcp"})
             except Exception:
                 logger.exception("new-mail callback raised")
         return n
