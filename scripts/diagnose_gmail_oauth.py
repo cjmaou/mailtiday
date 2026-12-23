@@ -1,0 +1,32 @@
+"""Check Google OAuth sign-in without saving a Gmail connection."""
+
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from gmail.account_auth import AccountAuthError, browser_credentials
+
+
+def main() -> int:
+    try:
+        browser_credentials(None)
+    except AccountAuthError as exc:
+        print("Sign-in result:", str(exc))
+        cause = exc.__cause__
+        if cause:
+            print("Underlying error type:", type(cause).__name__)
+            code = getattr(cause, "error", None)
+            if code in {
+                "invalid_client", "invalid_grant", "invalid_request",
+                "unauthorized_client", "access_denied", "invalid_scope",
+                "server_error", "temporarily_unavailable",
+            }:
+                print("OAuth error code:", code)
+        return 1
+    print("OAuth token exchange succeeded; no connection was saved.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
