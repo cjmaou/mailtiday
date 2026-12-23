@@ -11,7 +11,7 @@ from pathlib import Path
 import re
 import time
 from typing import Literal
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import parse_qs, parse_qsl, urlencode, urlsplit
 import webbrowser
 
 from google.auth.exceptions import RefreshError, TransportError
@@ -122,6 +122,20 @@ class _LoopbackServer(HTTPServer):
         return connection, address
 
 
+class _PublicClientRefreshRequest:
+    def __init__(self, request):
+        self.request = request
+
+    def __call__(self, url, method="GET", body=None, headers=None, **kwargs):
+        # google-auth requires a placeholder secret and otherwise sends it on refresh.
+        if url == TOKEN_URI and method == "POST" and body:
+            fields = parse_qsl(body.decode("utf-8"), keep_blank_values=True)
+            if ("grant_type", "refresh_token") in fields and ("client_secret", "") in fields:
+                body = urlencode([(key, value) for key, value in fields
+                                  if (key, value) != ("client_secret", "")]).encode("utf-8")
+        return self.request(url=url, method=method, body=body, headers=headers, **kwargs)
+
+
 def browser_credentials(email: str | None, *, timeout: float = 180) -> Credentials:
     email = _email(email) if email else None
     scopes = SCOPES if email else [*SCOPES, "openid", "https://www.googleapis.com/auth/userinfo.email"]
@@ -186,7 +200,10 @@ def browser_credentials(email: str | None, *, timeout: float = 180) -> Credentia
                 raise AccountAuthError("Google sign-in was denied or canceled. No connection was changed.")
             if "code" not in result:
                 raise AccountAuthError("Google sign-in timed out. No connection was changed.")
-            flow.fetch_token(code=result["code"], timeout=30)
+            if client_config["installed"]["client_secret"]:
+                flow.fetch_token(code=result["code"], timeout=30)
+            else:
+                flow.fetch_token(code=result["code"], timeout=30, include_client_id=True, client_secret=None)
             credentials = flow.credentials
     except (OSError, OAuth2Error, RequestException, ValueError, KeyError, TypeError) as exc:
         raise AccountAuthError("Google sign-in failed. Retry consent; no existing connection was changed.") from exc
@@ -198,7 +215,7 @@ def browser_credentials(email: str | None, *, timeout: float = 180) -> Credentia
 
 def _browser_account_email(credentials: Credentials) -> str:
     try:
-        with AuthorizedSession(credentials) as session:
+        with AuthorizedSession(credentials, auth_request=_PublicClientRefreshRequest(Request())) as session:
             response = session.get("https://openidconnect.googleapis.com/v1/userinfo", timeout=15)
             response.raise_for_status()
             identity = response.json()
@@ -249,7 +266,7 @@ class GmailCredentialAdapter:
         changed = not credential.valid
         if changed:
             try:
-                credential.refresh(partial(Request(), timeout=20))
+                credential.refresh(partial(_PublicClientRefreshRequest(Request()), timeout=20))
             except RefreshError as exc:
                 if exc.retryable:
                     raise TemporaryAuthError("Google temporarily rejected token refresh; retry on the next scan.") from exc

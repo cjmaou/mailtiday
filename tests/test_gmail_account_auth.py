@@ -103,7 +103,10 @@ def test_browser_loopback_pkce_and_state(monkeypatch, oauth_client_file, caplog,
     def exchange(flow, **kwargs):
         challenge = base64.urlsafe_b64encode(hashlib.sha256(flow.code_verifier.encode()).digest()).decode().rstrip("=")
         assert challenge == browser_query["code_challenge"][0]
-        assert kwargs == {"code": "synthetic-private-code", "timeout": 30}
+        expected = {"code": "synthetic-private-code", "timeout": 30}
+        if outcome == "public-client":
+            expected.update(include_client_id=True, client_secret=None)
+        assert kwargs == expected
         fetches.append(kwargs)
         flow.oauth2session.token = {
             "access_token": credentials.token, "refresh_token": credentials.refresh_token,
@@ -113,12 +116,20 @@ def test_browser_loopback_pkce_and_state(monkeypatch, oauth_client_file, caplog,
         if outcome == "missing-refresh":
             del flow.oauth2session.token["refresh_token"]
         if outcome == "public-client":
-            token_exchange = Mock(return_value=flow.oauth2session.token)
-            monkeypatch.setattr(flow.oauth2session, "fetch_token", token_exchange)
+            token = flow.oauth2session.token.copy()
+            request = Mock(return_value=SimpleNamespace(
+                status_code=200,
+                text=json.dumps(token),
+                headers={},
+                request=SimpleNamespace(url=auth.TOKEN_URI, headers={}, body=""),
+            ))
+            monkeypatch.setattr(flow.oauth2session, "request", request)
             original_fetch_token(flow, **kwargs)
-            token_exchange.assert_called_once_with(
-                auth.TOKEN_URI, **kwargs, client_secret="", code_verifier=flow.code_verifier,
-            )
+            request_kwargs = request.call_args.kwargs
+            assert request_kwargs["auth"] is None
+            assert request_kwargs["data"]["client_id"] == flow.client_config["client_id"]
+            assert request_kwargs["data"]["code_verifier"] == flow.code_verifier
+            assert "client_secret" not in request_kwargs["data"]
         logging.getLogger("requests_oauthlib.oauth2_session").debug("synthetic-private-code")
 
     browser_query = {}
@@ -403,7 +414,7 @@ def test_browser_account_identity_requires_verified_email(monkeypatch, verified)
                                json=lambda: {"email": EMAIL, "email_verified": verified})
 
     class Session:
-        def __init__(self, credentials):
+        def __init__(self, credentials, auth_request):
             pass
 
         def __enter__(self):
@@ -653,6 +664,34 @@ def test_public_client_without_secret_supports_pkce(oauth_client_file):
     assert "client_secret" not in flow.client_config
     assert query["code_challenge_method"] == ["S256"]
     assert query["code_challenge"]
+
+
+@pytest.mark.parametrize("client_secret", ["", "synthetic-desktop-secret"])
+def test_refresh_preserves_client_authentication_method(tmp_path, monkeypatch, client_secret):
+    credentials = Credentials(
+        None, refresh_token="synthetic-refresh-token", token_uri=auth.TOKEN_URI,
+        client_id="test-desktop.apps.googleusercontent.com", client_secret=client_secret,
+        scopes=auth.SCOPES,
+    )
+    response = SimpleNamespace(
+        status=200,
+        data=json.dumps({"access_token": "new-access", "expires_in": 3600}).encode(),
+    )
+    request = Mock(return_value=response)
+    monkeypatch.setattr(auth, "Request", lambda: request)
+    adapter = auth.GmailCredentialAdapter(tmp_path)
+    credentials = adapter.from_serialized("oauth", adapter.to_serialized("oauth", credentials))
+
+    result = adapter.resolve(auth.Account(EMAIL, "oauth", "credential-id"), credentials)
+
+    body = parse_qs(request.call_args.kwargs["body"].decode(), keep_blank_values=True)
+    assert body["client_id"] == ["test-desktop.apps.googleusercontent.com"]
+    assert body["grant_type"] == ["refresh_token"]
+    if client_secret:
+        assert body["client_secret"] == [client_secret]
+    else:
+        assert "client_secret" not in body
+    assert result.value == "new-access"
 
 
 def test_missing_publisher_config_is_explicit(monkeypatch, tmp_path):
