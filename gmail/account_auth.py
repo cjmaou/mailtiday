@@ -10,7 +10,7 @@ import os
 from pathlib import Path
 import re
 import time
-from typing import Literal
+from typing import Callable, Literal
 from urllib.parse import parse_qs, parse_qsl, urlencode, urlsplit
 import webbrowser
 
@@ -66,7 +66,7 @@ def load_client_config(path: Path | None = None) -> dict:
         default = Path(__file__).resolve().parents[1] / CLIENT_FILENAME
         path = default if is_compiled_release() else Path(os.getenv("GMAIL_OAUTH_CLIENT_FILE", str(default))).expanduser()
     try:
-        document = json.loads(path.read_text(encoding="utf-8"))
+        document = json.loads(path.read_text(encoding="utf-8-sig"))
     except (OSError, ValueError) as exc:
         raise AccountAuthError(
             "Google sign-in is not configured. The publisher must supply a Google Desktop OAuth client; "
@@ -136,7 +136,10 @@ class _PublicClientRefreshRequest:
         return self.request(url=url, method=method, body=body, headers=headers, **kwargs)
 
 
-def browser_credentials(email: str | None, *, timeout: float = 180) -> Credentials:
+def browser_credentials(
+    email: str | None, *, timeout: float = 180,
+    open_browser: Callable[[str], bool] | None = None,
+) -> Credentials:
     email = _email(email) if email else None
     scopes = SCOPES if email else [*SCOPES, "openid", "https://www.googleapis.com/auth/userinfo.email"]
     client_config = load_client_config()
@@ -190,7 +193,7 @@ def browser_credentials(email: str | None, *, timeout: float = 180) -> Credentia
             if email:
                 options["login_hint"] = email
             url, expected_state = flow.authorization_url(**options)
-            if not webbrowser.open(url, new=1, autoraise=True):
+            if not (open_browser(url) if open_browser else webbrowser.open(url, new=1, autoraise=True)):
                 raise AccountAuthError("Could not open the system browser. Run from a desktop or explicitly choose an app password.")
             deadline = time.monotonic() + timeout
             while not result and time.monotonic() < deadline:
@@ -205,8 +208,20 @@ def browser_credentials(email: str | None, *, timeout: float = 180) -> Credentia
             else:
                 flow.fetch_token(code=result["code"], timeout=30, include_client_id=True, client_secret=None)
             credentials = flow.credentials
-    except (OSError, OAuth2Error, RequestException, ValueError, KeyError, TypeError) as exc:
+    except OAuth2Error as exc:
+        # The short OAuth error code is safe to show; descriptions and responses are not echoed.
+        code = re.sub(r"[^a-z_]", "", str(exc.error or "unknown_error"))[:40]
+        raise AccountAuthError(f"Google sign-in failed ({code}). No existing connection was changed.") from exc
+    except Warning as exc:
+        # oauthlib raises a bare Warning when the granted scopes differ from the requested ones.
+        raise ReconnectRequired(
+            "Google granted different permissions than requested. Reconnect and approve Gmail access."
+        ) from exc
+    except (OSError, RequestException, ValueError, KeyError, TypeError) as exc:
         raise AccountAuthError("Google sign-in failed. Retry consent; no existing connection was changed.") from exc
+    granted = credentials.granted_scopes
+    if granted is not None and not set(SCOPES) <= set(granted):
+        raise ReconnectRequired("Gmail access was not granted. Reconnect and approve Gmail access.")
     if not credentials.refresh_token:
         raise ReconnectRequired("Google did not grant offline access. Reconnect with Google and approve consent.")
     _access_token(credentials)
@@ -318,7 +333,7 @@ class AccountAuthStore:
         return self._store.credential_entries("gmail")
 
 
-def connect_account(email: str | None, method: AuthMethod = "oauth", *, password: str | None = None) -> None:
+def connect_account(email: str | None, method: AuthMethod = "oauth", *, password: str | None = None) -> str:
     from gmail.imap_client import GmailIMAPClient
 
     if method not in ("oauth", "app_password"):
@@ -343,6 +358,7 @@ def connect_account(email: str | None, method: AuthMethod = "oauth", *, password
         if secret is None:
             raise AccountAuthError("The candidate connection has no reusable credential.")
         AccountAuthStore().activate(email, method, secret)
+        return email
     finally:
         candidate.stop()
 
@@ -350,23 +366,31 @@ def connect_account(email: str | None, method: AuthMethod = "oauth", *, password
 def setup_account(email: str | None = None, method: AuthMethod | None = None) -> bool:
     import getpass
 
-    if not email and method != "oauth":
-        email = input("Gmail / Google Workspace address (Enter to skip): ").strip()
-    if not email and method != "oauth":
-        print("Gmail sign-in skipped. Run mailtiday --connect-gmail later.")
-        return False
     if method is None:
-        choice = input("Sign in with Google [Enter/recommended], or use an app password [p]: ").strip().casefold()
+        skip = "" if email else ", or skip [s]"
+        choice = input(
+            f"Sign in with Google [Enter/recommended], use an app password [p]{skip}: "
+        ).strip().casefold()
+        if choice == "s" and not email:
+            print("Gmail sign-in skipped. Run mailtiday --connect-gmail later.")
+            return False
         if choice not in ("", "p"):
             raise AccountAuthError("Choose Enter for Google sign-in or p for an app password.")
         method = "app_password" if choice == "p" else "oauth"
+    # Google sign-in reports the chosen address itself; only app passwords need it typed.
+    if not email and method == "app_password":
+        email = input("Gmail / Google Workspace address (Enter to skip): ").strip()
+        if not email:
+            print("Gmail sign-in skipped. Run mailtiday --connect-gmail later.")
+            return False
     password = None
     if method == "oauth":
         print(OAUTH_NOTICE)
     if method == "app_password":
         print("App passwords require an eligible Google account with 2-Step Verification and may be revoked.")
         password = getpass.getpass("Google app password (hidden): ").replace(" ", "").strip()
-    connect_account(email, method, password=password)
+    email = connect_account(email, method, password=password)
+    print(f"Connected account: {email}")
     print("Gmail connection tested and saved. Existing learning and other accounts are unchanged.")
     print("Processing still follows the active license's mailbox limits.")
     return True
