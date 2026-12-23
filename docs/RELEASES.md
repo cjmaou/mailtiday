@@ -10,19 +10,20 @@
 This document describes how to prepare, build, test, and publish MailTiday desktop releases.
 
 The release launcher is `release_main.py`. Native releases are built with Nuitka in
-standalone mode and include the Python runtime, compiled application modules,
+onefile mode and include the Python runtime, compiled application modules,
 dependencies, and native `llama.cpp` libraries. Customers do not need to install
 Python or Ollama.
 
-Keep the complete extracted distribution together; do not distribute only the
-executable. The package includes the public README, customer `INSTALL.md`,
-sanitized configuration template, platform setup launcher, public Google
-Desktop client configuration, and signed resource bundle. A private `.env`,
+The release ZIP contains the executable, public README, customer `INSTALL.md`,
+sanitized configuration template, and platform setup launcher. The Google
+Desktop client configuration and signed resource bundle are embedded in the
+executable. A private `.env`,
 developer credentials, signing keys, customer licenses, and model files must not
 be included.
 
 The build and distribution audit require the installation guide, setup launcher,
-bundle, OAuth configuration, and a nonempty executable. The audit also rejects
+and a nonempty executable, and verify its embedded bundle and OAuth configuration.
+The audit also rejects
 development-only directories such as
 `tests/`, `testcase/`, `scripts/`, `secret/`, `doc/`, and `docs/`. Build and
 architecture documentation remains in the source repository.
@@ -90,9 +91,12 @@ python scripts/build_release.py --audit-dir build/nuitka/release_main.dist
 The builder validates the inputs, stages source separately, audits the
 distribution, runs the packaged `--smoke-test`, and creates the ZIP and
 SHA-256 sidecar under `dist/`. `--audit-dir` repeats the completeness and
-content checks and runs the executable to check its embedded OAuth mode; only
+content checks and runs the executable to check its embedded resources and OAuth mode; only
 audit binaries you trust. `--dry-run` prints the command without compiling. Use a fresh
 output directory. No Free or Trial license is bundled.
+On the first launch of a release with a different embedded bundle, recognized
+profile resource files are backed up and replaced; unrelated profile files
+and the separately downloaded, checksum-locked model remain untouched.
 
 On a clean target machine, extract the ZIP and follow its `INSTALL.md`. Verify
 the model, real browser consent and refresh, Trial and Pro license installation,

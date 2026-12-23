@@ -2,7 +2,7 @@ from types import SimpleNamespace
 import json
 
 from types import SimpleNamespace
-from unittest.mock import Mock
+from unittest.mock import Mock, call
 
 import pytest
 
@@ -357,6 +357,51 @@ def test_external_bundle_staging_and_explicit_update(monkeypatch, tmp_path, caps
     assert "Installed resource bundle 2026.11.09.2" in capsys.readouterr().out
 
 
+def test_compiled_resource_upgrade_backs_up_only_recognized_files(monkeypatch, tmp_path, signed_resources):
+    import utils.resource_bundle as resource_bundle
+
+    source, bundle, signing_key = signed_resources
+    monkeypatch.setattr(release_main, "__file__", str(tmp_path / "release_main.py"))
+    monkeypatch.setenv("GMAIL_AGENT_COMPILED", "1")
+    data = tmp_path / "user"
+    config = data / "config"
+    config.mkdir(parents=True)
+    (config / "categories.yaml").write_bytes(b"old categories")
+    (config / "custom.json").write_bytes(b"user data")
+
+    release_main.stage_prompts(data)
+    backups = list((data / "resource-backups").glob("*/categories.yaml"))
+    assert len(backups) == 1 and backups[0].read_bytes() == b"old categories"
+    assert (config / "custom.json").read_bytes() == b"user data"
+    release_main.stage_prompts(data)
+    assert len(list((data / "resource-backups").iterdir())) == 1
+
+    (source / "categories.yaml").write_bytes(b"new categories")
+    resource_bundle.build_resource_bundle(source, bundle, "next", signing_key)
+    release_main.stage_prompts(data)
+    assert (config / "categories.yaml").read_bytes() == b"new categories"
+    assert (config / "custom.json").read_bytes() == b"user data"
+    assert {path.read_bytes() for path in (data / "resource-backups").glob("*/categories.yaml")} == {
+        b"old categories", b"packaged",
+    }
+
+
+def test_compiled_keeps_explicit_signed_update_until_new_release(monkeypatch, tmp_path, signed_resources):
+    import utils.resource_bundle as resource_bundle
+
+    source, _, signing_key = signed_resources
+    monkeypatch.setattr(release_main, "__file__", str(tmp_path / "release_main.py"))
+    monkeypatch.setenv("GMAIL_AGENT_COMPILED", "1")
+    data = tmp_path / "user"
+    release_main.stage_prompts(data)
+    (source / "categories.yaml").write_bytes(b"explicit update")
+    update = tmp_path / "update.bundle"
+    resource_bundle.build_resource_bundle(source, update, "update", signing_key)
+    resource_bundle.install_resource_bundle(update, data / "config", require_complete=True)
+    release_main.stage_prompts(data)
+    assert (data / "config" / "categories.yaml").read_bytes() == b"explicit update"
+
+
 def test_windows_single_instance_lock(monkeypatch, tmp_path):
     import sys
     import main as agent
@@ -425,11 +470,12 @@ def test_startup_scan_only_reports_success_for_a_successful_scan(monkeypatch, tm
 
 
 def test_build_command_only_includes_allowlisted_resources(tmp_path):
-    from scripts.build_release import build_command, RESOURCE_NAMES, DOCUMENT_NAMES, SETUP_NAMES
+    from scripts.build_release import build_command
 
     command = build_command(tmp_path, 2)
     data_options = [option for option in command if option.startswith("--include-data-files=")]
-    assert len(data_options) == len(DOCUMENT_NAMES) + len(SETUP_NAMES) + 1
+    assert len(data_options) == 2
+    assert "--mode=onefile" in command
     assert not any(option.endswith("=free.lic") for option in data_options)
     assert not any(option.endswith("=google-oauth-client.json") for option in data_options)
     assert not any(option.endswith("=.env") or "config.env" in option or "license.lic" in option or "/secret/" in option for option in command)
@@ -440,8 +486,7 @@ def test_build_command_only_includes_allowlisted_resources(tmp_path):
     assert "--lto=yes" in command
     assert "--python-flag=no_docstrings" in command
     assert any(option in command for option in ("--output-filename=mailtiday", "--output-filename=mailtiday.exe"))
-    assert any(option.endswith("=README.md") for option in data_options)
-    assert any(option.endswith("=INSTALL.md") for option in data_options)
+    assert any(option.endswith("=.env.example") for option in data_options)
     assert any(option.endswith("=resources.bundle") for option in data_options)
     assert not any("=docs/" in option or "=doc/" in option for option in data_options)
     assert "--nofollow-import-to=tests,testcase,pytest,scripts,secret,doc,docs" in command
@@ -483,7 +528,7 @@ def test_release_audit_rejects_encrypted_resources(tmp_path):
         audit_distribution(tmp_path)
 
 
-def test_release_audit_allows_only_authenticated_plaintext_resources(tmp_path, signed_resources):
+def test_release_audit_rejects_external_resources(tmp_path, signed_resources):
     from scripts.build_release import audit_distribution
     import utils.resource_bundle as resource_bundle
 
@@ -491,9 +536,7 @@ def test_release_audit_allows_only_authenticated_plaintext_resources(tmp_path, s
     distribution = tmp_path / "distribution"
     resource_bundle.install_resource_bundle(bundle, distribution / "config", require_complete=True)
     (distribution / "mailtiday").write_bytes(b"binary")
-    audit_distribution(distribution)
-    (distribution / "config" / "classification_prompt.txt").write_text("tampered")
-    with pytest.raises(ValueError, match="checksum mismatch"):
+    with pytest.raises(RuntimeError, match="config/"):
         audit_distribution(distribution)
 
 
@@ -551,7 +594,7 @@ def test_release_audit_cli_requires_nonempty_installation_guide(tmp_path, capsys
     import sys
 
     (tmp_path / ("mailtiday.exe" if sys.platform == "win32" else "mailtiday")).write_bytes(b"binary")
-    for name in (*DOCUMENT_NAMES, *SETUP_NAMES, "resources.bundle", "google-oauth-client.json"):
+    for name in (*DOCUMENT_NAMES, *SETUP_NAMES):
         if name != "INSTALL.md" or empty:
             (tmp_path / name).write_bytes(b"" if name == "INSTALL.md" else b"file")
     with pytest.raises(SystemExit) as result:
@@ -560,7 +603,7 @@ def test_release_audit_cli_requires_nonempty_installation_guide(tmp_path, capsys
     assert "INSTALL.md" in capsys.readouterr().err
 
 
-def test_release_audit_cli_prints_actual_inventory(monkeypatch, tmp_path, capsys, signed_resources):
+def test_release_audit_cli_prints_actual_inventory(monkeypatch, tmp_path, capsys):
     import json
     from scripts import build_release
     from scripts.build_release import DOCUMENT_NAMES, SETUP_NAMES
@@ -568,19 +611,18 @@ def test_release_audit_cli_prints_actual_inventory(monkeypatch, tmp_path, capsys
 
     distribution = tmp_path / "distribution"
     distribution.mkdir()
-    _, bundle, _ = signed_resources
-    (distribution / "resources.bundle").write_bytes(bundle.read_bytes())
     for name in ("mailtiday.exe" if sys.platform == "win32" else "mailtiday",
                  *DOCUMENT_NAMES, *SETUP_NAMES):
         (distribution / name).write_bytes(b"file")
     verify = Mock()
     monkeypatch.setattr(build_release.subprocess, "run", verify)
     build_release.main(["--audit-dir", str(distribution)])
-    verify.assert_called_once_with(
-        [str(distribution / ("mailtiday.exe" if sys.platform == "win32" else "mailtiday")),
-         "--verify-google-oauth", "enabled"], check=True,
-    )
-    assert json.loads(capsys.readouterr().out)["file_count"] == 2 + len(DOCUMENT_NAMES) + len(SETUP_NAMES)
+    executable = str(distribution / ("mailtiday.exe" if sys.platform == "win32" else "mailtiday"))
+    assert verify.call_args_list == [
+        call([executable, "--verify-google-oauth", "enabled"], check=True),
+        call([executable, "--verify-embedded-resources"], check=True),
+    ]
+    assert json.loads(capsys.readouterr().out)["file_count"] == 1 + len(DOCUMENT_NAMES) + len(SETUP_NAMES)
 
 
 @pytest.mark.parametrize(("config", "expected", "succeeds"), [
@@ -623,6 +665,21 @@ def test_audit_rejects_separate_google_client_json(tmp_path):
         audit_distribution(tmp_path)
 
 
+def test_verify_embedded_resources_rejects_tampering(monkeypatch, tmp_path, signed_resources):
+    import sys
+    from utils import runtime_mode
+
+    _, bundle, _ = signed_resources
+    monkeypatch.setattr(runtime_mode, "is_compiled_release", lambda: True)
+    monkeypatch.setattr(release_main, "__file__", str(tmp_path / "release_main.py"))
+    monkeypatch.setattr(sys, "argv", ["mailtiday", "--verify-embedded-resources"])
+    release_main.main()
+    bundle.write_bytes(b"invalid")
+    with pytest.raises(SystemExit) as result:
+        release_main.main()
+    assert result.value.code == 1
+
+
 def test_release_audit_allows_only_certifi_public_bundle(monkeypatch, tmp_path):
     import pytest
     from scripts.build_release import audit_distribution
@@ -651,7 +708,9 @@ def test_compiled_mcp_launches_own_executable(monkeypatch, tmp_path):
 
     monkeypatch.setenv("GMAIL_AGENT_COMPILED", "1")
     monkeypatch.setenv("GMAIL_AGENT_DATA_DIR", str(tmp_path))
+    monkeypatch.setattr(mcp_gmail_client, "application_executable", lambda: "/release/mailtiday")
     params = mcp_gmail_client.default_server_params()
+    assert params.command == "/release/mailtiday"
     assert params.args == ["--mcp-server"]
     assert params.cwd == str(tmp_path)
     assert params.env["GMAIL_AGENT_COMPILED"] == "1"
@@ -786,7 +845,7 @@ def test_dotenv_takes_precedence_over_legacy_config(monkeypatch, tmp_path):
     assert os.environ["EMAIL_CHECK_INTERVAL"] == "120"
 
 
-def test_model_download_is_atomic_and_reuses_existing_file(monkeypatch, tmp_path):
+def test_model_download_is_atomic_and_reuses_existing_file(monkeypatch, tmp_path, capsys):
     import hashlib
     import io
     from utils import model_setup
@@ -805,18 +864,20 @@ def test_model_download_is_atomic_and_reuses_existing_file(monkeypatch, tmp_path
     assert path.read_bytes() == model
     assert not list(path.parent.glob("*.part"))
     assert model_setup.ensure_model(tmp_path, download=True) == path
+    assert "Existing model checksum verified; skipping download." in capsys.readouterr().out
     request.assert_called_once()
 
 
 @pytest.mark.parametrize("with_total", [True, False])
 def test_model_download_reports_throttled_progress(monkeypatch, tmp_path, capsys, with_total):
+    import hashlib
     import io
     from utils import model_setup
 
     model = b"GGUF" + b"x" * (3 * 1024 * 1024 - 4)
     monkeypatch.setenv("LLAMA_MODEL_PATH", "llm/model.gguf")
     monkeypatch.setenv("LLM_MODEL_URL", "https://example.com/model.gguf")
-    monkeypatch.setenv("LLM_MODEL_SHA256", "")
+    monkeypatch.setenv("LLM_MODEL_SHA256", hashlib.sha256(model).hexdigest())
     response = io.BytesIO(model)
     response.headers = {"Content-Length": str(len(model))} if with_total else {}
     response.geturl = lambda: "https://example.com/model.gguf"
@@ -827,8 +888,9 @@ def test_model_download_reports_throttled_progress(monkeypatch, tmp_path, capsys
     lines = capsys.readouterr().out.splitlines()
     progress = [line for line in lines if line.startswith("Model download:")]
     assert progress == (
-        ["Model download: 2.0 MiB / 3.0 MiB (66.7%)", "Model download: 3.0 MiB / 3.0 MiB (100.0%)"]
-        if with_total else ["Model download: 2.0 MiB", "Model download: 3.0 MiB"]
+        ["Model download: 0.0 MiB / 3.0 MiB (0.0%)", "Model download: 2.0 MiB / 3.0 MiB (66.7%)",
+         "Model download: 3.0 MiB / 3.0 MiB (100.0%)"]
+        if with_total else ["Model download: 0.0 MiB", "Model download: 2.0 MiB", "Model download: 3.0 MiB"]
     )
     assert lines[-2] == "Download finished. Verifying model file and SHA-256 checksum..."
     assert lines[-1] == f"Model file ready: {path}"
@@ -875,9 +937,138 @@ def test_model_setup_requires_https_and_preserves_invalid_existing_model(monkeyp
     path = tmp_path / "model.gguf"
     path.write_bytes(b"invalid customer model")
     with pytest.raises(ValueError, match="Not a GGUF"):
+        model_setup.ensure_model(tmp_path, download=False)
+    with pytest.raises(ValueError, match="HTTPS"):
         model_setup.ensure_model(tmp_path, download=True)
     assert path.read_bytes() == b"invalid customer model"
     request.assert_not_called()
+
+
+@pytest.mark.parametrize("old_model", [b"invalid", b"GGUFwrong"])
+@pytest.mark.parametrize("compiled", [False, True])
+def test_invalid_existing_model_is_backed_up_after_verified_download(monkeypatch, tmp_path, capsys, old_model, compiled):
+    import hashlib
+    import io
+    from utils import model_setup
+
+    replacement = b"GGUFverified replacement"
+    path = tmp_path / "model.gguf"
+    path.write_bytes(old_model)
+    monkeypatch.setenv("LLAMA_MODEL_PATH", str(path))
+    monkeypatch.setenv("LLM_MODEL_URL", "https://example.com/model.gguf")
+    digest = hashlib.sha256(replacement).hexdigest()
+    if compiled:
+        monkeypatch.setenv("GMAIL_AGENT_COMPILED", "1")
+        monkeypatch.setattr(model_setup, "RELEASE_MODEL_SHA256", digest)
+        monkeypatch.setenv("LLM_MODEL_SHA256", "0" * 64)
+    else:
+        monkeypatch.delenv("GMAIL_AGENT_COMPILED", raising=False)
+        monkeypatch.setenv("LLM_MODEL_SHA256", digest)
+    response = io.BytesIO(replacement)
+    response.headers = {"Content-Length": str(len(replacement))}
+    response.geturl = lambda: "https://example.com/model.gguf"
+    request = Mock(return_value=response)
+    monkeypatch.setattr(model_setup, "urlopen", request)
+
+    assert model_setup.ensure_model(tmp_path, download=True) == path
+    assert path.read_bytes() == replacement
+    backups = list(tmp_path.glob("model.gguf.invalid-*.bak"))
+    assert len(backups) == 1 and backups[0].read_bytes() == old_model
+    assert str(backups[0]) in capsys.readouterr().out
+    assert not list(tmp_path.glob("*.part"))
+    model_setup.ensure_model(tmp_path, download=True)
+    request.assert_called_once()
+
+
+@pytest.mark.parametrize("failure", ["wrong-checksum", "no-checksum", "changed"])
+def test_invalid_model_is_preserved_if_replacement_cannot_be_verified(monkeypatch, tmp_path, failure):
+    import hashlib
+    import io
+    from utils import model_setup
+
+    old_model = b"not-gguf" if failure == "no-checksum" else b"GGUFbad"
+    replacement = b"GGUFreplacement"
+    path = tmp_path / "model.gguf"
+    path.write_bytes(old_model)
+    monkeypatch.setenv("LLAMA_MODEL_PATH", str(path))
+    monkeypatch.setenv("LLM_MODEL_URL", "https://example.com/model.gguf")
+    checksum = "" if failure == "no-checksum" else hashlib.sha256(replacement).hexdigest()
+    monkeypatch.setenv("LLM_MODEL_SHA256", checksum)
+
+    def request(*args, **kwargs):
+        body = b"GGUFincorrect" if failure == "wrong-checksum" else replacement
+        if failure == "changed":
+            path.write_bytes(b"GGUFchanged by another process")
+        response = io.BytesIO(body)
+        response.headers = {"Content-Length": str(len(body))}
+        response.geturl = lambda: "https://example.com/model.gguf"
+        return response
+
+    monkeypatch.setattr(model_setup, "urlopen", request)
+    error = RuntimeError if failure == "changed" else ValueError
+    with pytest.raises(error):
+        model_setup.ensure_model(tmp_path, download=True)
+    assert path.read_bytes() == (b"GGUFchanged by another process" if failure == "changed" else old_model)
+    assert not list(tmp_path.glob("model.gguf.invalid-*.bak"))
+    assert not list(tmp_path.glob("*.part"))
+
+
+def test_parallel_setup_downloads_model_once(monkeypatch, tmp_path):
+    from concurrent.futures import ThreadPoolExecutor
+    import hashlib
+    import io
+    import threading
+    from utils import model_setup
+
+    model = b"GGUFconcurrent model"
+    monkeypatch.setenv("LLAMA_MODEL_PATH", "model.gguf")
+    monkeypatch.setenv("LLM_MODEL_URL", "https://example.com/model.gguf")
+    monkeypatch.setenv("LLM_MODEL_SHA256", hashlib.sha256(model).hexdigest())
+    started, release = threading.Event(), threading.Event()
+
+    def request(*args, **kwargs):
+        started.set()
+        assert release.wait(5)
+        response = io.BytesIO(model)
+        response.headers = {"Content-Length": str(len(model))}
+        response.geturl = lambda: "https://example.com/model.gguf"
+        return response
+
+    download = Mock(side_effect=request)
+    monkeypatch.setattr(model_setup, "urlopen", download)
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        first = executor.submit(model_setup.ensure_model, tmp_path, download=True)
+        assert started.wait(5)
+        second = executor.submit(model_setup.ensure_model, tmp_path, download=True)
+        release.set()
+        assert first.result() == second.result() == tmp_path / "model.gguf"
+    assert (tmp_path / "model.gguf").read_bytes() == model
+    download.assert_called_once()
+
+
+def test_failed_model_replacement_keeps_original_and_backup(monkeypatch, tmp_path):
+    import hashlib
+    import io
+    from utils import model_setup
+
+    old_model, replacement = b"invalid model", b"GGUFreplacement"
+    path = tmp_path / "model.gguf"
+    path.write_bytes(old_model)
+    monkeypatch.setenv("LLAMA_MODEL_PATH", str(path))
+    monkeypatch.setenv("LLM_MODEL_URL", "https://example.com/model.gguf")
+    monkeypatch.setenv("LLM_MODEL_SHA256", hashlib.sha256(replacement).hexdigest())
+    response = io.BytesIO(replacement)
+    response.headers = {"Content-Length": str(len(replacement))}
+    response.geturl = lambda: "https://example.com/model.gguf"
+    monkeypatch.setattr(model_setup, "urlopen", Mock(return_value=response))
+    monkeypatch.setattr(model_setup.os, "replace", Mock(side_effect=OSError("replacement failed")))
+
+    with pytest.raises(OSError, match="replacement failed"):
+        model_setup.ensure_model(tmp_path, download=True)
+    assert path.read_bytes() == old_model
+    backups = list(tmp_path.glob("model.gguf.invalid-*.bak"))
+    assert len(backups) == 1 and backups[0].read_bytes() == old_model
+    assert not list(tmp_path.glob("*.part"))
 
 
 def test_compiled_model_lock_checks_contents_even_with_overridden_checksum(monkeypatch, tmp_path):
@@ -962,12 +1153,11 @@ def test_install_failure_does_not_setup_vault_or_report_success(monkeypatch, tmp
     vault.assert_not_called()
 
 
-@pytest.mark.parametrize(("omitted", "without_google", "verification_fails"), [
-    (None, False, False), ("INSTALL.md", False, False), ("resources.bundle", False, False),
-    (None, True, False), ("resources.bundle", True, False), (None, False, True),
+@pytest.mark.parametrize(("without_google", "verification_fails"), [
+    (False, None), (True, None), (False, "oauth"), (False, "resources"),
 ])
 def test_build_creates_zip_with_setup_and_no_private_config(
-    monkeypatch, tmp_path, signed_resources, oauth_client_file, omitted, without_google, verification_fails,
+    monkeypatch, tmp_path, signed_resources, oauth_client_file, without_google, verification_fails,
 ):
     from zipfile import ZipFile
     import ast
@@ -977,11 +1167,17 @@ def test_build_creates_zip_with_setup_and_no_private_config(
     artifacts = tmp_path / "artifacts"
     smoke = Mock()
     verify = Mock()
+    verify_resources = Mock()
 
     def compile_or_smoke(command, **kwargs):
         if "--verify-google-oauth" in command:
             verify(command[-1])
-            if verification_fails:
+            if verification_fails == "oauth":
+                raise build_release.subprocess.CalledProcessError(1, command)
+            return
+        if "--verify-embedded-resources" in command:
+            verify_resources()
+            if verification_fails == "resources":
                 raise build_release.subprocess.CalledProcessError(1, command)
             return
         if "--smoke-test" in command:
@@ -1001,48 +1197,38 @@ def test_build_creates_zip_with_setup_and_no_private_config(
             assert embedded is None
         else:
             assert json.loads(embedded) == json.loads(oauth_client_file.read_text())
+        assert "--mode=onefile" in command
+        assert (staged / "resources.bundle").read_bytes() == signed_resources[1].read_bytes()
         assert kwargs["env"]["PYTHONPATH"].split(build_release.os.pathsep)[0] == str(staged)
-        distribution = output / "release_main.dist"
-        distribution.mkdir()
         executable = "mailtiday.exe" if build_release.sys.platform == "win32" else "mailtiday"
-        (distribution / executable).write_bytes(b"native executable")
-        for name in build_release.DOCUMENT_NAMES:
-            if name != omitted:
-                (distribution / name).write_bytes((build_release.ROOT / name).read_bytes())
-        for name in build_release.SETUP_NAMES:
-            (distribution / name).write_bytes((build_release.ROOT / "release" / name).read_bytes())
-        for name in ("resources.bundle",):
-            if name != omitted:
-                (distribution / name).write_bytes((staged / name).read_bytes())
+        compiler_output = output / "nuitka-work"
+        compiler_output.mkdir()
+        (compiler_output / executable).write_bytes(b"native executable")
+        (compiler_output / "release_main.dist").mkdir()
 
     monkeypatch.setattr(build_release.subprocess, "run", compile_or_smoke)
     _, bundle, _ = signed_resources
     args = ["--output-dir", str(output), "--artifact-dir", str(artifacts), "--resource-bundle", str(bundle)]
     args += ["--without-google-oauth"] if without_google else ["--oauth-client", str(oauth_client_file)]
-    if omitted is not None:
-        with pytest.raises(ValueError, match=omitted.replace(".", r"\.")):
-            build_release.main(args)
-        smoke.assert_not_called()
-        verify.assert_not_called()
-        assert not artifacts.exists()
-        return
     if verification_fails:
         with pytest.raises(build_release.subprocess.CalledProcessError):
             build_release.main(args)
         verify.assert_called_once_with("enabled")
+        assert verify_resources.called == (verification_fails == "resources")
         smoke.assert_not_called()
         assert not artifacts.exists()
         return
     build_release.main(args)
     smoke.assert_called_once()
     verify.assert_called_once_with("disabled" if without_google else "enabled")
+    verify_resources.assert_called_once()
     archives = list(artifacts.glob("*.zip"))
     assert len(archives) == 1
     with ZipFile(archives[0]) as archive:
         assert set(build_release.SETUP_NAMES).issubset(archive.namelist())
         assert ".env.example" in archive.namelist()
         assert archive.read("INSTALL.md") == (build_release.ROOT / "INSTALL.md").read_bytes()
-        assert archive.read("resources.bundle") == bundle.read_bytes()
+        assert "resources.bundle" not in archive.namelist()
         assert "free.lic" not in archive.namelist()
         assert "google-oauth-client.json" not in archive.namelist()
         assert "config.env" not in archive.namelist()
@@ -1084,18 +1270,16 @@ def test_build_rejects_oauth_without_secret(monkeypatch, tmp_path, signed_resour
     assert not (tmp_path / "output").exists()
 
 
-def test_non_google_distribution_requires_explicit_audit_option(monkeypatch, tmp_path, signed_resources, capsys):
+def test_non_google_distribution_requires_explicit_audit_option(monkeypatch, tmp_path, capsys):
     from scripts import build_release
 
-    _, bundle, _ = signed_resources
     distribution = tmp_path / "distribution"
     distribution.mkdir()
-    (distribution / "resources.bundle").write_bytes(bundle.read_bytes())
     executable = "mailtiday.exe" if build_release.sys.platform == "win32" else "mailtiday"
     for name in (executable, *build_release.DOCUMENT_NAMES, *build_release.SETUP_NAMES):
         (distribution / name).write_bytes(b"test")
     def verify(command, *, check):
-        if command[-1] != "disabled":
+        if "--verify-google-oauth" in command and command[-1] != "disabled":
             raise build_release.subprocess.CalledProcessError(1, command)
 
     monkeypatch.setattr(build_release.subprocess, "run", verify)
@@ -1103,7 +1287,7 @@ def test_non_google_distribution_requires_explicit_audit_option(monkeypatch, tmp
         build_release.main(["--audit-dir", str(distribution)])
     assert "--verify-google-oauth" in capsys.readouterr().err
     build_release.main(["--audit-dir", str(distribution), "--without-google-oauth"])
-    assert "resources.bundle" in capsys.readouterr().out
+    assert executable in capsys.readouterr().out
 
 
 @pytest.mark.parametrize("private_fields", [False, True])

@@ -166,12 +166,16 @@ def install_resource_bundle(
         _check_content(name, content)
         if hashlib.sha256(content).hexdigest() != manifest["files"][name]:
             raise ValueError(f"Resource checksum mismatch: {name}")
+    if target_dir.is_symlink():
+        raise ValueError("Resource destination must not be a symlink")
     # Never mix an existing deployment with a different signed resource set.
     if only_missing and any((target_dir / name).exists() for name in (*RESOURCE_NAMES, MANIFEST_NAME)):
         return manifest["version"], []
 
     resources[MANIFEST_NAME] = manifest_bytes
     target_dir.mkdir(parents=True, exist_ok=True)
+    if any((target_dir / name).is_symlink() for name in resources):
+        raise ValueError("Resource destination files must not be symlinks")
     originals = {
         name: (target_dir / name).read_bytes() if (target_dir / name).exists() else None
         for name in resources

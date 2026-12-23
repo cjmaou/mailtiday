@@ -175,6 +175,24 @@ def test_failed_install_restores_resources_and_manifest(bundle, tmp_path, monkey
     print("RESULT: Original signed deployment restored and backup verified.")
 
 
+@pytest.mark.parametrize("linked_directory", [False, True])
+def test_install_rejects_symlinked_resource_destinations(bundle, tmp_path, linked_directory):
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    original = outside / "categories.yaml"
+    original.write_text("outside content")
+    target = tmp_path / "config"
+    if linked_directory:
+        target.symlink_to(outside, target_is_directory=True)
+    else:
+        target.mkdir()
+        (target / "categories.yaml").symlink_to(original)
+    with pytest.raises(ValueError, match="symlink"):
+        _install(bundle, target, backup_dir=tmp_path / "backup")
+    assert original.read_text() == "outside content"
+    assert not (tmp_path / "backup").exists()
+
+
 def test_partial_bundle_is_rejected_without_replacing_files(bundle, tmp_path):
     source = tmp_path / "source"
     partial = _build(source, tmp_path / "partial.bundle", names=["categories.yaml"])

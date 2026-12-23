@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import hashlib
 import importlib
 import json
 import os
@@ -15,7 +16,8 @@ import uuid
 
 from utils.resource_bundle import install_resource_bundle, validate_resource_directory
 from utils.runtime_paths import resolve_data_dir, resolve_env_file
-from utils.runtime_mode import enforce_release_logging
+from utils.runtime_mode import application_executable, enforce_release_logging
+from utils.file_lock import profile_file_lock
 
 
 def configure_runtime(*, install: bool = False) -> Path:
@@ -48,10 +50,31 @@ def stage_prompts(data_dir: Path) -> None:
     target = data_dir / "config"
     target.mkdir(parents=True, exist_ok=True)
     bundle = Path(__file__).resolve().parent / "resources.bundle"
-    if bundle.is_file():
-        install_resource_bundle(bundle, target, only_missing=True, require_complete=True)
-    if os.getenv("GMAIL_AGENT_COMPILED") == "1":
+    if os.getenv("GMAIL_AGENT_COMPILED") != "1":
+        if bundle.is_file():
+            install_resource_bundle(bundle, target, only_missing=True, require_complete=True)
+        return
+    with profile_file_lock(data_dir / "resource-install.lock"):
+        with bundle.open("rb") as stream:
+            digest = hashlib.file_digest(stream, "sha256").hexdigest()
+        marker = data_dir / ".embedded-resources.sha256"
+        if marker.is_file() and marker.read_text(encoding="ascii").strip() == digest:
+            validate_release_resources(data_dir)
+            return
+        backup_dir = data_dir / "resource-backups" / uuid.uuid4().hex
+        install_resource_bundle(bundle, target, require_complete=True, backup_dir=backup_dir)
         validate_release_resources(data_dir)
+        temporary = None
+        try:
+            with tempfile.NamedTemporaryFile(mode="w", encoding="ascii", dir=data_dir, delete=False) as output:
+                temporary = Path(output.name)
+                output.write(digest + "\n")
+                output.flush()
+                os.fsync(output.fileno())
+            os.replace(temporary, marker)
+        finally:
+            if temporary is not None:
+                temporary.unlink(missing_ok=True)
 
 
 def validate_release_resources(data_dir: Path) -> None:
@@ -141,6 +164,7 @@ def main() -> None:
     parser.add_argument("--update-license-file", type=Path, help=argparse.SUPPRESS)
     mode.add_argument("--smoke-test", action="store_true", help="Check packaged dependencies without credentials")
     mode.add_argument("--verify-google-oauth", choices=("enabled", "disabled"), help=argparse.SUPPRESS)
+    mode.add_argument("--verify-embedded-resources", action="store_true", help=argparse.SUPPRESS)
     mode.add_argument("--mcp-server", action="store_true", help=argparse.SUPPRESS)
     mode.add_argument("--install-resource-bundle", type=Path, metavar="FILE",
                       help="Install signature-verified plaintext prompt resources")
@@ -151,6 +175,18 @@ def main() -> None:
         parser.error("Update task paths require --check-updates")
     if remaining and not args.mcp_server:
         parser.error("unrecognized arguments: " + " ".join(remaining))
+    if args.verify_embedded_resources:
+        from utils.runtime_mode import is_compiled_release
+        if not is_compiled_release():
+            parser.exit(1, "Resource verification requires a compiled release.\n")
+        try:
+            with tempfile.TemporaryDirectory(prefix="mailtiday-verify-resources-") as directory:
+                install_resource_bundle(
+                    Path(__file__).resolve().parent / "resources.bundle", Path(directory), require_complete=True,
+                )
+        except (OSError, ValueError) as exc:
+            parser.exit(1, f"Invalid embedded resources: {exc}\n")
+        return
     if args.verify_google_oauth:
         from gmail import _embedded_oauth
         from gmail.account_auth import AccountAuthError, load_client_config
@@ -261,7 +297,7 @@ def main() -> None:
                 if os.getenv("GMAIL_LICENSE_FILE"):
                     task_args.extend(["--update-license-file", os.environ["GMAIL_LICENSE_FILE"]])
                 try:
-                    register_windows_user_task(sys.executable, subprocess.list2cmdline(task_args))
+                    register_windows_user_task(application_executable(), subprocess.list2cmdline(task_args))
                 except (ImportError, OSError, RuntimeError, pywintypes.com_error) as exc:
                     parser.exit(1, f"Could not register the update notification task: {exc}\n")
             print(f"Installation complete. User data: {data_dir}")
@@ -286,10 +322,11 @@ def main() -> None:
         return
     if args.install_resource_bundle:
         backup_dir = data_dir / "resource-backups" / uuid.uuid4().hex
-        version, installed = install_resource_bundle(
-            args.install_resource_bundle, data_dir / "config",
-            require_complete=True, backup_dir=backup_dir,
-        )
+        with profile_file_lock(data_dir / "resource-install.lock"):
+            version, installed = install_resource_bundle(
+                args.install_resource_bundle, data_dir / "config",
+                require_complete=True, backup_dir=backup_dir,
+            )
         print(f"Installed resource bundle {version}: {', '.join(installed) or 'no changes'}")
         if backup_dir.exists():
             print(f"Previous resources backed up to {backup_dir}")

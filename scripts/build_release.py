@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from utils.resource_bundle import MANIFEST_NAME, RESOURCE_NAMES, install_resource_bundle, validate_resource_directory
+from utils.resource_bundle import RESOURCE_NAMES, install_resource_bundle
 from utils.license import APP_MAJOR_VERSION, FREE_LICENSE_FILENAME
 from utils.update_check import APP_VERSION, _version
 from gmail.account_auth import CLIENT_FILENAME, load_client_config
@@ -31,7 +31,7 @@ PACKAGES = ("gmail", "utils", "learning", "llm", "service", "mcp_servers", "prov
 FORBIDDEN_NAMES = frozenset({
     ".env", "config.env", "license.lic", "pro.lic", "license.json", "credentials.json",
     "token.json", "secret-dump.txt", "vault.json", "crypted_pass.cfg", "keyring_pass.cfg", FREE_LICENSE_FILENAME,
-    "accounts.json", CLIENT_FILENAME, *RESOURCE_NAMES,
+    "accounts.json", CLIENT_FILENAME, "resources.bundle", *RESOURCE_NAMES,
 })
 FORBIDDEN_SUFFIXES = frozenset({".py", ".pyc", ".pyo", ".gguf", ".pem", ".key", ".enc"})
 FORBIDDEN_DIRECTORIES = frozenset({"tests", "testcase", "scripts", "secret", "doc", "docs"})
@@ -48,7 +48,7 @@ RELEASE_METADATA = {
 
 def build_command(output_dir: Path, jobs: int, source_dir: Path = ROOT, lto: bool = True) -> list[str]:
     command = [
-        sys.executable, "-m", "nuitka", "--mode=standalone", "--assume-yes-for-downloads",
+        sys.executable, "-m", "nuitka", "--mode=onefile", "--assume-yes-for-downloads",
         "--output-filename=mailtiday.exe" if sys.platform == "win32" else "--output-filename=mailtiday",
         f"--output-dir={output_dir}", f"--jobs={jobs}",
         f"--report={output_dir / 'compilation-report.xml'}",
@@ -57,8 +57,7 @@ def build_command(output_dir: Path, jobs: int, source_dir: Path = ROOT, lto: boo
         "--include-module=main", "--include-module=master_orchestrator", "--include-module=telegram_agent",
     ]
     command.extend(f"--include-package={package}" for package in PACKAGES)
-    command.extend(f"--include-data-files={ROOT / name}={name}" for name in DOCUMENT_NAMES)
-    command.extend(f"--include-data-files={ROOT / 'release' / name}={name}" for name in SETUP_NAMES)
+    command.append(f"--include-data-files={ROOT / '.env.example'}=.env.example")
     command.append(f"--include-data-files={source_dir / 'resources.bundle'}=resources.bundle")
     command.append(str(source_dir / "release_main.py"))
     return command
@@ -75,18 +74,12 @@ def audit_distribution(directory: Path) -> None:
             continue
         if path.relative_to(directory).parts[-2:] == ("certifi", "cacert.pem"):
             continue
-        intended_resource = relative.parent == Path("config") and path.name in (*RESOURCE_NAMES, MANIFEST_NAME)
-        if path.is_file() and not intended_resource and (
+        if path.is_file() and (
             path.name.lower() in FORBIDDEN_NAMES or path.suffix.lower() in FORBIDDEN_SUFFIXES
         ):
             forbidden.append(str(relative))
     if forbidden:
         raise RuntimeError("Refusing to package sensitive/source files: " + ", ".join(sorted(forbidden)))
-    if (directory / "config").exists():
-        validate_resource_directory(directory / "config")
-    if (directory / "resources.bundle").is_file():
-        with tempfile.TemporaryDirectory(prefix="mailtiday-audit-resources-") as temporary:
-            install_resource_bundle(directory / "resources.bundle", Path(temporary), require_complete=True)
 
 
 def validate_distribution(directory: Path) -> None:
@@ -94,8 +87,8 @@ def validate_distribution(directory: Path) -> None:
         raise ValueError(f"Distribution directory does not exist: {directory}")
     executable = directory / ("mailtiday.exe" if sys.platform == "win32" else "mailtiday")
     if not executable.is_file() or executable.stat().st_size == 0:
-        raise ValueError(f"Not a completed standalone distribution: missing/empty {executable}")
-    required = (*DOCUMENT_NAMES, *SETUP_NAMES, "resources.bundle")
+        raise ValueError(f"Not a completed onefile distribution: missing/empty {executable}")
+    required = (*DOCUMENT_NAMES, *SETUP_NAMES)
     missing = [name for name in required
                if not (directory / name).is_file() or (directory / name).stat().st_size == 0]
     if missing:
@@ -107,6 +100,11 @@ def verify_embedded_google_oauth(directory: Path, *, require_google_oauth: bool)
     executable = directory / ("mailtiday.exe" if sys.platform == "win32" else "mailtiday")
     expected = "enabled" if require_google_oauth else "disabled"
     subprocess.run([str(executable), "--verify-google-oauth", expected], check=True)
+
+
+def verify_embedded_resources(directory: Path) -> None:
+    executable = directory / ("mailtiday.exe" if sys.platform == "win32" else "mailtiday")
+    subprocess.run([str(executable), "--verify-embedded-resources"], check=True)
 
 
 def distribution_inventory(directory: Path) -> dict:
@@ -150,7 +148,7 @@ def clean(output_dir: Path, artifact_dir: Path, include_artifacts: bool = False,
 
 
 def main(argv: list[str] | None = None) -> None:
-    parser = argparse.ArgumentParser(description="Build a native MailTiday Nuitka standalone release")
+    parser = argparse.ArgumentParser(description="Build a native MailTiday Nuitka onefile release")
     parser.add_argument("--output-dir", type=Path, default=ROOT / "build" / "nuitka")
     parser.add_argument("--artifact-dir", type=Path, default=ROOT / "dist")
     parser.add_argument("--jobs", type=int, default=min(os.cpu_count() or 2, 4))
@@ -169,7 +167,7 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--clean-artifacts", action="store_true",
                         help="With --clean, also remove mailtiday-*.zip/.sha256 from --artifact-dir")
     parser.add_argument("--audit-dir", type=Path,
-                        help="Audit an existing standalone directory and print its file inventory without building")
+                        help="Audit an existing release directory and print its file inventory without building")
     args = parser.parse_args(argv)
     if args.jobs < 1:
         parser.error("--jobs must be positive")
@@ -183,6 +181,7 @@ def main(argv: list[str] | None = None) -> None:
         try:
             validate_distribution(directory)
             verify_embedded_google_oauth(directory, require_google_oauth=not args.without_google_oauth)
+            verify_embedded_resources(directory)
         except (ValueError, OSError, subprocess.CalledProcessError) as exc:
             parser.error(str(exc))
         print(json.dumps(distribution_inventory(directory), indent=2))
@@ -201,7 +200,8 @@ def main(argv: list[str] | None = None) -> None:
     if args.dry_run:
         print(json.dumps({
             "release_metadata": RELEASE_METADATA,
-            "command": build_command(output_dir, args.jobs, output_dir / "staged-source", not args.no_lto),
+            "command": build_command(output_dir / "nuitka-work", args.jobs, output_dir / "staged-source",
+                                     not args.no_lto),
         }, indent=2))
         return
     if args.resource_bundle is None or not args.resource_bundle.is_file():
@@ -213,7 +213,9 @@ def main(argv: list[str] | None = None) -> None:
         oauth_client = load_client_config(args.oauth_client)
         if not oauth_client["installed"].get("client_secret"):
             parser.error("--oauth-client must include the Google Desktop client_secret")
-    if (output_dir / "release_main.dist").exists():
+    executable_name = "mailtiday.exe" if sys.platform == "win32" else "mailtiday"
+    compiler_output = output_dir / "nuitka-work"
+    if (output_dir / "release_main.dist").exists() or compiler_output.exists():
         parser.error("Output already exists; choose a fresh --output-dir to avoid stale release files")
     output_dir.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="mailtiday-build-") as temporary:
@@ -226,7 +228,7 @@ def main(argv: list[str] | None = None) -> None:
         )
         install_resource_bundle(source_dir / "resources.bundle", Path(temporary) / "verified-resources",
                                 require_complete=True)
-        command = build_command(output_dir, args.jobs, source_dir, not args.no_lto)
+        command = build_command(compiler_output, args.jobs, source_dir, not args.no_lto)
         env = dict(os.environ)
         env["PATH"] = str(Path(sys.executable).parent) + os.pathsep + env.get("PATH", "")
         env["PYTHONPATH"] = os.pathsep.join(
@@ -239,9 +241,16 @@ def main(argv: list[str] | None = None) -> None:
         print("Build command:", " ".join(command))
         subprocess.run(command, cwd=source_dir, env=env, check=True)
     distribution = output_dir / "release_main.dist"
-    executable = distribution / ("mailtiday.exe" if sys.platform == "win32" else "mailtiday")
+    distribution.mkdir()
+    executable = distribution / executable_name
+    shutil.move(str(compiler_output / executable_name), executable)
+    for name in DOCUMENT_NAMES:
+        shutil.copy2(ROOT / name, distribution / name)
+    for name in SETUP_NAMES:
+        shutil.copy2(ROOT / "release" / name, distribution / name)
     validate_distribution(distribution)
     verify_embedded_google_oauth(distribution, require_google_oauth=not args.without_google_oauth)
+    verify_embedded_resources(distribution)
     print(json.dumps(distribution_inventory(distribution), indent=2))
     with tempfile.TemporaryDirectory(prefix="mailtiday-release-smoke-") as temporary:
         env = dict(os.environ)

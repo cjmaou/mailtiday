@@ -28,7 +28,7 @@ from typing import Any, Callable, Dict, List, Optional
 
 from mcp import Client, StdioServerParameters
 from utils.ai_trace import trace_event, traced_request
-from utils.runtime_mode import source_trace_enabled
+from utils.runtime_mode import application_executable, source_trace_enabled
 
 logger = logging.getLogger(__name__)
 
@@ -55,7 +55,7 @@ def default_server_params(extra_env: Optional[Dict[str, str]] = None) -> StdioSe
         logger.debug(f"Keyring password not forwarded to MCP server: {exc}")
     env.update(extra_env or {})
     return StdioServerParameters(
-        command=sys.executable,
+        command=application_executable(),
         args=["--mcp-server"] if os.getenv("GMAIL_AGENT_COMPILED") == "1" else ["-m", "mcp_servers.gmail_server"],
         cwd=os.getenv("GMAIL_AGENT_DATA_DIR", str(PROJECT_ROOT)) if os.getenv("GMAIL_AGENT_COMPILED") == "1" else str(PROJECT_ROOT),
         env=env or None,

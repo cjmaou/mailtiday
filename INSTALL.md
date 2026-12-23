@@ -8,9 +8,9 @@ or Ollama.
 ## Before you start
 
 - Download the ZIP for your operating system and processor from the publisher.
-  Keep the entire extracted folder; the executable cannot run on its own.
+  The ZIP contains one executable, setup scripts, and documentation.
 - On Linux, extract the ZIP contents to `~/.local/share/mailtiday/`. Keep the
-  complete folder there; `~/.local/bin/` is for the launcher, not the app files.
+  setup files there; `~/.local/bin/` is for the launcher, not the app files.
   On macOS and Windows, choose a permanent location before setup. On Windows,
   setup registers an update-notification task and shortcut that point to the
   executable there.
@@ -70,14 +70,22 @@ Extract the ZIP, open a terminal in the extracted folder, and run:
 ```
 
 Setup checks the packaged dependencies, prepares the user profile, installs
-the signed resources already included in the ZIP, verifies the model, and
+the signed resources embedded in the executable, verifies the model, and
 starts browser sign-in if no Gmail connection exists. There is no separate
 resource-bundle download or license file required for the Trial.
+When a new release changes those resources, the app backs up and replaces only
+recognized resource files in the profile's `config` folder. Other files are
+preserved. The executable extracts its bundled runtime to a temporary directory
+when launched; the model remains a separate, checksum-verified download.
 
-When downloading a missing model, setup displays progress about once per second
-as data arrives: downloaded MiB and, when the server provides the total size,
-a percentage. It then reports file verification before checking model inference.
-An existing model is verified without downloading it again.
+On every setup, the existing model is checked against the release checksum and
+reused if valid. If it is invalid, setup downloads and verifies a replacement
+before keeping the old file beside it as `*.invalid-<id>.bak`. Allow space for
+both files. Failed downloads leave the old model unchanged.
+
+During a download, setup displays downloaded MiB about once per second and,
+when the server provides the total size, a percentage. It then verifies the
+download before checking model inference.
 
 Sign in and approve access in Google's browser flow. MailTiday does not ask
 you to type your Gmail address or password into the installer. Your system
@@ -207,9 +215,9 @@ and architecture; the builder does not cross-compile.
 
    On a separate build machine, replace the bundle path with the transferred
    file's path. Use a fresh output directory for each build. The builder audits
-   the distribution, runs its executable to verify the embedded Google
-   configuration, runs a packaged smoke test, and writes a platform ZIP and
-   SHA-256 sidecar under `dist/`. Only audit binaries you trust. No Free or
+   the distribution, runs its executable to verify the embedded resources and
+   Google configuration, runs a packaged smoke test, and writes a platform ZIP
+   and SHA-256 sidecar under `dist/`. Only audit binaries you trust. No Free or
    Trial license is bundled.
 
 5. Test the extracted ZIP on a clean target using the setup steps above,

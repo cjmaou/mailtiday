@@ -37,8 +37,12 @@ Windows:
 .\mailtiday.exe
 ```
 
-Setup installs the resources bundled in the ZIP and downloads the model if
-needed. It does not require a separate resource bundle or Trial license.
+The ZIP contains a single executable plus setup scripts and documentation.
+Setup installs the resources embedded in the executable and downloads the
+checksum-locked model separately if needed. No separate resource bundle or
+Trial license is required.
+Setup reuses a checksum-verified model; an invalid model is backed up only
+after a replacement has downloaded and passed verification.
 `AGENT_DATA_DIR=.gmail_agent` uses the user's home directory. The model,
 configuration, license and user data are stored under `~/.gmail_agent` unless
 the compatible `GMAIL_AGENT_DATA_DIR` override is set.
@@ -213,7 +217,10 @@ The build script does not cross-compile. Build and test separately on Linux,
 Windows and macOS. The script creates a ZIP and SHA-256 sidecar under `dist/`;
 the ZIP includes the customer installation guide. Code signing and macOS
 notarization must be completed separately before public distribution.
-The audit runs the release executable to verify its embedded Google configuration;
+The onefile executable embeds the signed resources and verifies them on first
+use. New releases replace recognized resources in the profile and back up the
+old files under `resource-backups`; other user data is preserved. The audit runs
+the release executable to verify its embedded resources and Google configuration;
 only audit binaries you trust.
 
 Use a fresh `--output-dir` for every build. Test setup and the extracted release
