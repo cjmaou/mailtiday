@@ -48,8 +48,24 @@ def test_setup_does_not_start_trial_or_prompt(monkeypatch, tmp_path, capsys):
     monkeypatch.setattr(licensing, "load_license", lambda **kwargs: licensing._trial("not installed"))
     monkeypatch.setattr("builtins.input", lambda _: pytest.fail("unexpected prompt"))
     release_main.setup_license(tmp_path)
-    assert "starts on first launch" in capsys.readouterr().out
+    output = capsys.readouterr().out
+    assert "starts on first launch" in output
+    assert "To start MailTiday later, run: mailtiday" in output
     assert not list(tmp_path.iterdir())
+
+
+@pytest.mark.parametrize(
+    ("platform", "instruction"),
+    [
+        ("darwin", "run ./mailtiday from the extracted folder"),
+        ("win32", r"run .\mailtiday.exe from the extracted folder"),
+    ],
+)
+def test_setup_prints_platform_launch_command(monkeypatch, tmp_path, capsys, platform, instruction):
+    monkeypatch.setattr(licensing, "load_license", lambda **kwargs: licensing._trial("not installed"))
+    monkeypatch.setattr(release_main.sys, "platform", platform)
+    release_main.setup_license(tmp_path)
+    assert instruction in capsys.readouterr().out
 
 
 def test_install_scripts_run_license_setup(tmp_path):

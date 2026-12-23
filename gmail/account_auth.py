@@ -125,8 +125,11 @@ class _LoopbackServer(HTTPServer):
 def browser_credentials(email: str | None, *, timeout: float = 180) -> Credentials:
     email = _email(email) if email else None
     scopes = SCOPES if email else [*SCOPES, "openid", "https://www.googleapis.com/auth/userinfo.email"]
+    client_config = load_client_config()
+    # google-auth-oauthlib indexes this field even for a public PKCE client.
+    client_config["installed"].setdefault("client_secret", "")
     flow = InstalledAppFlow.from_client_config(
-        load_client_config(), scopes=scopes, autogenerate_code_verifier=True,
+        client_config, scopes=scopes, autogenerate_code_verifier=True,
     )
     result: dict[str, str] = {}
     expected_state = ""

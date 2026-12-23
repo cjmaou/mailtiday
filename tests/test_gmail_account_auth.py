@@ -84,16 +84,21 @@ def native_imap(monkeypatch):
     return connections
 
 
-@pytest.mark.parametrize("outcome", ["success", "denied", "invalid-then-success", "missing-refresh"])
+@pytest.mark.parametrize("outcome", ["success", "denied", "invalid-then-success", "missing-refresh", "public-client"])
 @pytest.mark.parametrize("with_email", [True, False])
 def test_browser_loopback_pkce_and_state(monkeypatch, oauth_client_file, caplog, outcome, with_email):
     print("TEST: Real loopback callback with Google OAuth/PKCE protocol construction, without contacting Google.")
     print("EXPECTED: Only the correct state/path/host can exchange a code; denied consent saves nothing; no callback codes in logs.")
     monkeypatch.setenv("GMAIL_OAUTH_CLIENT_FILE", str(oauth_client_file))
+    if outcome == "public-client":
+        document = json.loads(oauth_client_file.read_text())
+        document["installed"].pop("client_secret")
+        oauth_client_file.write_text(json.dumps(document))
     credentials = offline_credentials()
     fetches = []
     callbacks = []
     executor = ThreadPoolExecutor(max_workers=1)
+    original_fetch_token = auth.InstalledAppFlow.fetch_token
 
     def exchange(flow, **kwargs):
         challenge = base64.urlsafe_b64encode(hashlib.sha256(flow.code_verifier.encode()).digest()).decode().rstrip("=")
@@ -107,6 +112,13 @@ def test_browser_loopback_pkce_and_state(monkeypatch, oauth_client_file, caplog,
         }
         if outcome == "missing-refresh":
             del flow.oauth2session.token["refresh_token"]
+        if outcome == "public-client":
+            token_exchange = Mock(return_value=flow.oauth2session.token)
+            monkeypatch.setattr(flow.oauth2session, "fetch_token", token_exchange)
+            original_fetch_token(flow, **kwargs)
+            token_exchange.assert_called_once_with(
+                auth.TOKEN_URI, **kwargs, client_secret="", code_verifier=flow.code_verifier,
+            )
         logging.getLogger("requests_oauthlib.oauth2_session").debug("synthetic-private-code")
 
     browser_query = {}

@@ -763,7 +763,34 @@ def test_model_download_is_atomic_and_reuses_existing_file(monkeypatch, tmp_path
     request.assert_called_once()
 
 
-def test_model_download_rejects_incomplete_invalid_and_wrong_hash(monkeypatch, tmp_path):
+@pytest.mark.parametrize("with_total", [True, False])
+def test_model_download_reports_throttled_progress(monkeypatch, tmp_path, capsys, with_total):
+    import io
+    from utils import model_setup
+
+    model = b"GGUF" + b"x" * (3 * 1024 * 1024 - 4)
+    monkeypatch.setenv("LLAMA_MODEL_PATH", "llm/model.gguf")
+    monkeypatch.setenv("LLM_MODEL_URL", "https://example.com/model.gguf")
+    monkeypatch.setenv("LLM_MODEL_SHA256", "")
+    response = io.BytesIO(model)
+    response.headers = {"Content-Length": str(len(model))} if with_total else {}
+    response.geturl = lambda: "https://example.com/model.gguf"
+    monkeypatch.setattr(model_setup, "urlopen", Mock(return_value=response))
+    monkeypatch.setattr(model_setup.time, "monotonic", Mock(side_effect=[0.0, 0.4, 1.1, 1.4]))
+
+    path = model_setup.ensure_model(tmp_path, download=True)
+    lines = capsys.readouterr().out.splitlines()
+    progress = [line for line in lines if line.startswith("Model download:")]
+    assert progress == (
+        ["Model download: 2.0 MiB / 3.0 MiB (66.7%)", "Model download: 3.0 MiB / 3.0 MiB (100.0%)"]
+        if with_total else ["Model download: 2.0 MiB", "Model download: 3.0 MiB"]
+    )
+    assert lines[-2] == "Download finished. Verifying model file and SHA-256 checksum..."
+    assert lines[-1] == f"Model file ready: {path}"
+    assert path.read_bytes() == model
+
+
+def test_model_download_rejects_incomplete_invalid_and_wrong_hash(monkeypatch, tmp_path, capsys):
     import io
     import pytest
     from utils import model_setup
@@ -782,6 +809,7 @@ def test_model_download_rejects_incomplete_invalid_and_wrong_hash(monkeypatch, t
         monkeypatch.setattr(model_setup, "urlopen", Mock(return_value=response))
         with pytest.raises(ValueError, match=error):
             model_setup.ensure_model(tmp_path, download=True)
+        assert "Model file ready:" not in capsys.readouterr().out
         assert not (tmp_path / "llm/model.gguf").exists()
         assert not list((tmp_path / "llm").glob("*.part"))
 

@@ -6,6 +6,7 @@ from pathlib import Path
 import re
 import ssl
 import tempfile
+import time
 from types import SimpleNamespace
 from urllib.parse import urlparse
 from urllib.request import urlopen
@@ -29,6 +30,13 @@ def validate_model_file(path: Path, expected_sha256: str = "") -> str:
     if expected_sha256 and digest != expected_sha256.lower():
         raise ValueError(f"Model SHA-256 mismatch: {path}")
     return digest
+
+
+def _print_download_progress(received: int, total: int | None) -> None:
+    progress = f"{received / (1024 * 1024):.1f} MiB"
+    if total is not None and total > 0:
+        progress += f" / {total / (1024 * 1024):.1f} MiB ({received / total:.1%})"
+    print(f"Model download: {progress}", flush=True)
 
 
 def ensure_model(base_dir: Path, *, download: bool) -> Path:
@@ -55,21 +63,30 @@ def ensure_model(base_dir: Path, *, download: bool) -> Path:
             if urlparse(response.geturl()).scheme != "https":
                 raise ValueError("Refusing a model download redirected to non-HTTPS")
             length = response.headers.get("Content-Length")
+            total = int(length) if length is not None else None
             received = 0
+            last_progress = time.monotonic()
             with tempfile.NamedTemporaryFile(dir=path.parent, prefix=path.name + ".", suffix=".part",
                                              delete=False) as output:
                 temporary = Path(output.name)
                 while chunk := response.read(1024 * 1024):
                     output.write(chunk)
                     received += len(chunk)
-            if length is not None and received != int(length):
+                    now = time.monotonic()
+                    if now - last_progress >= 1.0:
+                        _print_download_progress(received, total)
+                        last_progress = now
+            if total is not None and received != total:
                 raise ValueError(f"Incomplete model download: received {received} of {length} bytes")
+            _print_download_progress(received, total)
+        print("Download finished. Verifying model file and SHA-256 checksum...", flush=True)
         validate_model_file(temporary, expected)
         # Publish atomically without replacing a model installed by a parallel setup.
         try:
             os.link(temporary, path)
         except FileExistsError:
             validate_model_file(path, expected)
+        print(f"Model file ready: {path}", flush=True)
     finally:
         if temporary is not None:
             temporary.unlink(missing_ok=True)

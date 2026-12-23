@@ -102,9 +102,15 @@ def setup_license(data_dir: Path) -> None:
     existing = load_license(data_dir=data_dir)
     if existing.licensed:
         print(f"A valid license is already installed ({existing.display_name}).")
-        return
-    print("The 30-day Trial starts on first launch. To install Pro later, run:")
-    print("mailtiday --install-license /path/to/pro.lic")
+    else:
+        print("The 30-day Trial starts on first launch. To install Pro later, run:")
+        print("mailtiday --install-license /path/to/pro.lic")
+    if sys.platform == "win32":
+        print(r"To start MailTiday later, run .\mailtiday.exe from the extracted folder.")
+    elif sys.platform == "darwin":
+        print("To start MailTiday later, run ./mailtiday from the extracted folder.")
+    else:
+        print("To start MailTiday later, run: mailtiday")
 
 
 def main() -> None:

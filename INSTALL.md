@@ -9,8 +9,11 @@ or Ollama.
 
 - Download the ZIP for your operating system and processor from the publisher.
   Keep the entire extracted folder; the executable cannot run on its own.
-- Choose a permanent location before setup. On Windows, setup registers an
-  update-notification task and shortcut that point to the executable there.
+- On Linux, extract the ZIP contents to `~/.local/share/mailtiday/`. Keep the
+  complete folder there; `~/.local/bin/` is for the launcher, not the app files.
+  On macOS and Windows, choose a permanent location before setup. On Windows,
+  setup registers an update-notification task and shortcut that point to the
+  executable there.
 - Have internet access, a browser, a Gmail account, and a supported, unlocked
   system keyring. Setup downloads an approximately 4.7 GB model if it is not
   already present and verifies it by running a short inference. Allow enough
@@ -27,9 +30,30 @@ the hash from `Get-FileHash .\archive.zip -Algorithm SHA256` with
 
 ## Setup and start
 
-Extract the ZIP, open a terminal in the extracted folder, and run:
+**Linux**
 
-**Linux or macOS**
+```sh
+mkdir -p "$HOME/.local/share/mailtiday" "$HOME/.local/bin"
+unzip /path/to/mailtiday-linux.zip -d "$HOME/.local/share/mailtiday"
+cat > "$HOME/.local/bin/mailtiday" <<'EOF'
+#!/bin/sh
+exec "$HOME/.local/share/mailtiday/mailtiday" "$@"
+EOF
+chmod +x "$HOME/.local/bin/mailtiday"
+sh "$HOME/.local/share/mailtiday/setup.sh"
+mailtiday
+```
+
+Replace `/path/to/mailtiday-linux.zip` with the downloaded ZIP's path. Ensure
+`~/.local/bin` is on `PATH`; if the `mailtiday` command is not found, add that
+directory to `PATH` and open a new terminal.
+
+echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.bashrc && source ~/.bashrc
+
+
+**macOS**
+
+Extract the ZIP, open a terminal in the extracted folder, and run:
 
 ```sh
 sh ./setup.sh
@@ -37,6 +61,8 @@ sh ./setup.sh
 ```
 
 **Windows PowerShell**
+
+Extract the ZIP, open a terminal in the extracted folder, and run:
 
 ```powershell
 .\setup.cmd
@@ -48,6 +74,11 @@ the signed resources already included in the ZIP, verifies the model, and
 starts browser sign-in if no Gmail connection exists. There is no separate
 resource-bundle download or license file required for the Trial.
 
+When downloading a missing model, setup displays progress about once per second
+as data arrives: downloaded MiB and, when the server provides the total size,
+a percentage. It then reports file verification before checking model inference.
+An existing model is verified without downloading it again.
+
 Sign in and approve access in Google's browser flow. MailTiday does not ask
 you to type your Gmail address or password into the installer. Your system
 keyring may separately ask you to unlock or create its local password. Refresh
@@ -55,16 +86,26 @@ credentials are stored in the protected keyring; existing Gmail credentials
 are retained. Google may display an unverified-app warning or limit sign-in
 to approved test users.
 
+On Ubuntu, a Snap-packaged browser may print mount-namespace or GTK warnings
+in the terminal. These messages alone do not mean Gmail connected or failed.
+The browser's "Sign-in response received" page only confirms the callback;
+MailTiday must still exchange the authorization code and save the connection.
+
 If sign-in is canceled or fails, setup reports that Gmail is not connected;
-installation can still finish. Reconnect later from the extracted folder:
+installation can still finish. Reconnect later:
 
 ```sh
+# Linux
+mailtiday --connect-gmail --gmail-auth oauth
+
+# macOS (from the extracted folder)
 ./mailtiday --connect-gmail --gmail-auth oauth
 ```
 
-On Windows, use `.\mailtiday.exe` instead of `./mailtiday`. An explicitly
-chosen Google app password remains available with `--gmail-auth app_password`
-and an email address. Never put passwords or tokens in `.env`.
+On Windows, use `.\mailtiday.exe --connect-gmail --gmail-auth oauth`. An
+explicitly chosen Google app password remains available with
+`--gmail-auth app_password` and an email address. Never put passwords or tokens
+in `.env`.
 
 ## Trial and Pro
 
@@ -72,9 +113,13 @@ The full-featured Trial begins on first application launch and lasts 30
 elapsed days. No license file is needed. After it ends, mail processing stops
 until an eligible Pro license is installed; your configuration and data remain.
 
-To install a purchased Pro license, run from the extracted folder:
+To install a purchased Pro license:
 
 ```sh
+# Linux
+mailtiday --install-license /path/to/pro.lic
+
+# macOS (from the extracted folder)
 ./mailtiday --install-license /path/to/pro.lic
 ```
 
@@ -99,9 +144,11 @@ such as your IP address. Linux notifications require a working desktop
 notification service and `notify-send`.
 
 To check the installed model without downloading it, run
-`./mailtiday --verify-model` (Windows: `.\mailtiday.exe --verify-model`).
-If setup fails, read the reported error, correct the model, network, browser,
-or keyring issue, and rerun the setup script. Existing user data and credentials
+`mailtiday --verify-model` on Linux, `./mailtiday --verify-model` on macOS from
+the extracted folder, or `.\mailtiday.exe --verify-model` on Windows. If setup
+fails, read the reported error, correct the model, network, browser, or keyring
+issue, and rerun the setup script. On Linux, run
+`sh "$HOME/.local/share/mailtiday/setup.sh"`. Existing user data and credentials
 are not intentionally removed by setup.
 
 ## Building a release (publisher only)
