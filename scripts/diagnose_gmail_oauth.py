@@ -23,6 +23,14 @@ def main() -> int:
                 "server_error", "temporarily_unavailable",
             }:
                 print("OAuth error code:", code)
+            description = getattr(cause, "description", "")
+            if isinstance(description, str):
+                mentioned = [
+                    name for name in ("client_id", "client_secret", "code_verifier", "redirect_uri", "scope")
+                    if name in description.lower()
+                ]
+                if mentioned:
+                    print("Parameters mentioned in error:", ", ".join(mentioned))
         return 1
     print("OAuth token exchange succeeded; no connection was saved.")
     return 0
