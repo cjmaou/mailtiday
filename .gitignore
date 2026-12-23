@@ -53,3 +53,4 @@ secret/secret-dump.txt
 .DS_Store
 Thumbs.db
 *:Zone.Identifier
+google-oauth-client.json
