@@ -21,6 +21,7 @@ from google_auth_oauthlib.flow import InstalledAppFlow
 from oauthlib.oauth2 import OAuth2Error
 from requests import RequestException
 
+from gmail import _embedded_oauth
 from utils.credential_store import (
     Account, AccountAuthError, AuthorizationRevoked, CredentialStore,
     ReconnectRequired, ResolvedCredential, TemporaryAuthError,
@@ -62,11 +63,16 @@ def _email(value: str) -> str:
 
 
 def load_client_config(path: Path | None = None) -> dict:
-    if path is None:
-        default = Path(__file__).resolve().parents[1] / CLIENT_FILENAME
-        path = default if is_compiled_release() else Path(os.getenv("GMAIL_OAUTH_CLIENT_FILE", str(default))).expanduser()
     try:
-        document = json.loads(path.read_text(encoding="utf-8-sig"))
+        if path is None and is_compiled_release():
+            if _embedded_oauth.CLIENT_CONFIG is None:
+                raise AccountAuthError("Google sign-in is not configured in this release.")
+            document = json.loads(_embedded_oauth.CLIENT_CONFIG)
+        else:
+            if path is None:
+                default = Path(__file__).resolve().parents[1] / CLIENT_FILENAME
+                path = Path(os.getenv("GMAIL_OAUTH_CLIENT_FILE", str(default))).expanduser()
+            document = json.loads(path.read_text(encoding="utf-8-sig"))
     except (OSError, ValueError) as exc:
         raise AccountAuthError(
             "Google sign-in is not configured. The publisher must supply a Google Desktop OAuth client; "

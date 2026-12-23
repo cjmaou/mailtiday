@@ -766,11 +766,19 @@ def test_first_connection_does_not_start_or_reset_the_trial(auth_env, monkeypatc
 def test_compiled_client_ignores_source_override(monkeypatch, tmp_path, oauth_client_file):
     """Compiled sign-in uses bundled publisher metadata, not a mutable source-only config override."""
     monkeypatch.setattr(auth, "is_compiled_release", lambda: True)
-    monkeypatch.setattr(auth, "__file__", str(tmp_path / "gmail" / "account_auth.py"))
+    monkeypatch.setattr(auth._embedded_oauth, "CLIENT_CONFIG", oauth_client_file.read_text())
     hostile = tmp_path / "other.json"
     hostile.write_text('{"refresh_token":"must-not-be-read"}')
     monkeypatch.setenv("GMAIL_OAUTH_CLIENT_FILE", str(hostile))
     assert auth.load_client_config() == json.loads(oauth_client_file.read_text())
+
+
+def test_compiled_client_missing_or_invalid_is_explicit(monkeypatch):
+    monkeypatch.setattr(auth, "is_compiled_release", lambda: True)
+    for config in (None, "not json", '{"installed": {}}'):
+        monkeypatch.setattr(auth._embedded_oauth, "CLIENT_CONFIG", config)
+        with pytest.raises(auth.AccountAuthError):
+            auth.load_client_config()
 
 
 def test_vault_first_setup_uses_central_google_onboarding(auth_env, monkeypatch):

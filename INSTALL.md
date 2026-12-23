@@ -185,8 +185,10 @@ and architecture; the builder does not cross-compile.
 
 4. Transfer only the signed bundle to the build machine. Obtain the publisher's
   Google Desktop OAuth client JSON from Google Cloud; do not use user tokens or
-  a service-account JSON. The builder removes its optional `client_secret`
-  field before packaging. Replace the OAuth path below with its actual path:
+  a service-account or confidential web-client JSON. The builder embeds its
+  required `client_secret` in the executable; anyone receiving the release can extract it.
+  Keep the input JSON and build intermediates out of Git and secure them on the
+  build machine. Replace the OAuth path below with its actual path:
 
    ```sh
    .venv/bin/python scripts/build_release.py --dry-run
@@ -205,8 +207,10 @@ and architecture; the builder does not cross-compile.
 
    On a separate build machine, replace the bundle path with the transferred
    file's path. Use a fresh output directory for each build. The builder audits
-   the distribution, runs a packaged smoke test, and writes a platform ZIP and
-   SHA-256 sidecar under `dist/`. No Free or Trial license is bundled.
+   the distribution, runs its executable to verify the embedded Google
+   configuration, runs a packaged smoke test, and writes a platform ZIP and
+   SHA-256 sidecar under `dist/`. Only audit binaries you trust. No Free or
+   Trial license is bundled.
 
 5. Test the extracted ZIP on a clean target using the setup steps above,
    including real Gmail sign-in, model inference, Trial/Pro, and update

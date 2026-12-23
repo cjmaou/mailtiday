@@ -73,7 +73,10 @@ The signing key defaults to `~/.mailtiday/private_key.pem` and must match the
 public verification key in the application. Do not copy the private key to
 build machines or customer packages. Transfer the signed bundle to the build
 machine and obtain a publisher-owned Google Desktop OAuth client JSON. It must
-not contain user access tokens, refresh tokens, or service-account credentials.
+not contain user access tokens, refresh tokens, service-account credentials, or
+a confidential web client. The Desktop client secret is required and embedded in the
+executable and can be extracted by anyone receiving it. Keep the input JSON and
+build intermediates out of Git and secure them on the build machine.
 Build separately on each target platform:
 
 ```sh
@@ -87,7 +90,8 @@ python scripts/build_release.py --audit-dir build/nuitka/release_main.dist
 The builder validates the inputs, stages source separately, audits the
 distribution, runs the packaged `--smoke-test`, and creates the ZIP and
 SHA-256 sidecar under `dist/`. `--audit-dir` repeats the completeness and
-content checks; `--dry-run` prints the command without compiling. Use a fresh
+content checks and runs the executable to check its embedded OAuth mode; only
+audit binaries you trust. `--dry-run` prints the command without compiling. Use a fresh
 output directory. No Free or Trial license is bundled.
 
 On a clean target machine, extract the ZIP and follow its `INSTALL.md`. Verify

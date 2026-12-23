@@ -140,6 +140,7 @@ def main() -> None:
     parser.add_argument("--update-data-dir", type=Path, help=argparse.SUPPRESS)
     parser.add_argument("--update-license-file", type=Path, help=argparse.SUPPRESS)
     mode.add_argument("--smoke-test", action="store_true", help="Check packaged dependencies without credentials")
+    mode.add_argument("--verify-google-oauth", choices=("enabled", "disabled"), help=argparse.SUPPRESS)
     mode.add_argument("--mcp-server", action="store_true", help=argparse.SUPPRESS)
     mode.add_argument("--install-resource-bundle", type=Path, metavar="FILE",
                       help="Install signature-verified plaintext prompt resources")
@@ -150,6 +151,22 @@ def main() -> None:
         parser.error("Update task paths require --check-updates")
     if remaining and not args.mcp_server:
         parser.error("unrecognized arguments: " + " ".join(remaining))
+    if args.verify_google_oauth:
+        from gmail import _embedded_oauth
+        from gmail.account_auth import AccountAuthError, load_client_config
+        from utils.runtime_mode import is_compiled_release
+        if not is_compiled_release():
+            parser.exit(1, "Google OAuth verification requires a compiled release.\n")
+        if (_embedded_oauth.CLIENT_CONFIG is not None) != (args.verify_google_oauth == "enabled"):
+            parser.exit(1, "Embedded Google OAuth configuration does not match the expected release mode.\n")
+        if _embedded_oauth.CLIENT_CONFIG is not None:
+            try:
+                client = load_client_config()
+            except AccountAuthError as exc:
+                parser.exit(1, f"Invalid embedded Google OAuth configuration: {exc}\n")
+            if not client["installed"].get("client_secret"):
+                parser.exit(1, "Embedded Google OAuth client_secret is missing.\n")
+        return
     if args.full_wipe is not None:
         from utils.profile_lifecycle import ProfileError, confirm_full_wipe
         try:
@@ -262,11 +279,6 @@ def main() -> None:
             raise RuntimeError("Valid Pro verification keys must be included") from exc
         if len(pro_key) != 32 or any(len(key) != 32 for key in legacy_keys):
             raise RuntimeError("Valid Pro verification keys must be included")
-        if "__compiled__" in globals():
-            from gmail.account_auth import CLIENT_FILENAME, load_client_config
-            client_config = Path(__file__).resolve().parent / CLIENT_FILENAME
-            if client_config.exists():
-                load_client_config(client_config)
         print(json.dumps({
             "status": "ok", "backend": "local",
             "resource_bundle": "signed plaintext",

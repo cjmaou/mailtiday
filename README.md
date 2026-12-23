@@ -84,7 +84,9 @@ To exercise the packaged release launcher from source:
 
 Source runs need a publisher-provided Google Desktop OAuth client JSON. Set
 `GMAIL_OAUTH_CLIENT_FILE` in the environment or `.env`; standard native releases
-include the public client configuration. Connect Gmail in the browser:
+embed the Desktop client configuration, including its client secret, in the
+executable. Anyone receiving the release can extract it; it is not a private
+credential. Connect Gmail in the browser:
 
 ```sh
 .venv/bin/python release_main.py --connect-gmail --gmail-auth oauth
@@ -173,6 +175,9 @@ the publisher-owned Google Desktop OAuth client JSON. For an experimental
 non-Google build, replace `--oauth-client ...` with `--without-google-oauth`
 and pass the same flag when auditing. Google browser sign-in will not work in
 that build; explicit Gmail app-password authentication remains available.
+The Desktop JSON must include `client_secret`. It is embedded, not protected; never use a confidential
+web-client secret or user tokens. Keep the input JSON and build intermediates
+out of Git and secure them on the build machine.
 Before a public release,
 follow the version, build-date, and publishing checks in
 [docs/RELEASES.md](docs/RELEASES.md) in the source checkout (not included in
@@ -208,6 +213,8 @@ The build script does not cross-compile. Build and test separately on Linux,
 Windows and macOS. The script creates a ZIP and SHA-256 sidecar under `dist/`;
 the ZIP includes the customer installation guide. Code signing and macOS
 notarization must be completed separately before public distribution.
+The audit runs the release executable to verify its embedded Google configuration;
+only audit binaries you trust.
 
 Use a fresh `--output-dir` for every build. Test setup and the extracted release
 on a clean target; after setup, check with:
