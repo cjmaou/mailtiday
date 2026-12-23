@@ -31,6 +31,8 @@ def main() -> int:
                 ]
                 if mentioned:
                     print("Parameters mentioned in error:", ", ".join(mentioned))
+                if description.strip().lower().rstrip(".") == "client_secret is missing":
+                    print("Google reports: client_secret is missing.")
         return 1
     print("OAuth token exchange succeeded; no connection was saved.")
     return 0
