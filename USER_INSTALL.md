@@ -244,3 +244,11 @@ are not intentionally removed by setup.
 cd /home/john/myrepo/mailtiday
 .venv/bin/python -m utils.secrets_vault remove GMAIL_EMAIL
 .venv/bin/python -m utils.secrets_vault remove GMAIL_APP_PASSWORD
+.venv/bin/python -m utils.secrets_vault show
+
+Vault contents (file EncryptedKeyring):
+
+  TELEGRAM_BOT_TOKEN = 87******************************************wE
+  TELEGRAM_USER_ID = 87******36
+  ENCRYPTION_KEY = FU****************************************o=
+### the encryption key is in unknow state. keep it
