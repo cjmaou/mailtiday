@@ -21,7 +21,7 @@ def source_trace_enabled() -> bool:
 
 def enforce_release_logging() -> None:
     if is_compiled_release():
-        logging.disable(max(logging.root.manager.disable, logging.DEBUG))
+        logging.disable(max(logging.root.manager.disable, logging.INFO))
 
 
 enforce_release_logging()

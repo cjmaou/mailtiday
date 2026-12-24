@@ -595,12 +595,12 @@ def test_release_audit_cli_requires_nonempty_installation_guide(tmp_path, capsys
 
     (tmp_path / ("mailtiday.exe" if sys.platform == "win32" else "mailtiday")).write_bytes(b"binary")
     for name in (*DOCUMENT_NAMES, *SETUP_NAMES):
-        if name != "INSTALL.md" or empty:
-            (tmp_path / name).write_bytes(b"" if name == "INSTALL.md" else b"file")
+        if name != "USER_INSTALL.md" or empty:
+            (tmp_path / name).write_bytes(b"" if name == "USER_INSTALL.md" else b"file")
     with pytest.raises(SystemExit) as result:
         main(["--audit-dir", str(tmp_path)])
     assert result.value.code == 2
-    assert "INSTALL.md" in capsys.readouterr().err
+    assert "USER_INSTALL.md" in capsys.readouterr().err
 
 
 def test_release_audit_cli_prints_actual_inventory(monkeypatch, tmp_path, capsys):
@@ -662,6 +662,15 @@ def test_audit_rejects_separate_google_client_json(tmp_path):
 
     (tmp_path / "google-oauth-client.json").write_text("{}")
     with pytest.raises(RuntimeError, match="google-oauth-client.json"):
+        audit_distribution(tmp_path)
+
+
+@pytest.mark.parametrize("name", ["INSTALL.md", "README.md"])
+def test_audit_rejects_publisher_documents(tmp_path, name):
+    from scripts.build_release import audit_distribution
+
+    (tmp_path / name).write_text("publisher instructions")
+    with pytest.raises(RuntimeError, match=name):
         audit_distribution(tmp_path)
 
 
@@ -1227,7 +1236,9 @@ def test_build_creates_zip_with_setup_and_no_private_config(
     with ZipFile(archives[0]) as archive:
         assert set(build_release.SETUP_NAMES).issubset(archive.namelist())
         assert ".env.example" in archive.namelist()
-        assert archive.read("INSTALL.md") == (build_release.ROOT / "INSTALL.md").read_bytes()
+        assert archive.read("USER_INSTALL.md") == (build_release.ROOT / "USER_INSTALL.md").read_bytes()
+        assert "INSTALL.md" not in archive.namelist()
+        assert "README.md" not in archive.namelist()
         assert "resources.bundle" not in archive.namelist()
         assert "free.lic" not in archive.namelist()
         assert "google-oauth-client.json" not in archive.namelist()

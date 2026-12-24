@@ -21,7 +21,7 @@ and support. Automatic update checks contact the publisher's website.
 
 ## Run a packaged release
 
-See [INSTALL.md](INSTALL.md) for requirements, browser sign-in, Trial/Pro,
+See [USER_INSTALL.md](USER_INSTALL.md) for requirements, browser sign-in, Trial/Pro,
 updates, and troubleshooting. Extract the entire native ZIP to its permanent
 location, then run:
 

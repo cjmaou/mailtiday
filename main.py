@@ -24,7 +24,10 @@ def _configure_logging(settings=None, service_mode: bool = False):
         settings = get_settings()
     
     level_name = os.getenv("LOG_LEVEL", "INFO").strip().upper()
-    level = getattr(logging, level_name, None) or logging.INFO
+    level = (
+        logging.WARNING if is_compiled_release()
+        else getattr(logging, level_name, None) or logging.INFO
+    )
 
     log_file = settings.log_file
     log_file.parent.mkdir(parents=True, exist_ok=True)

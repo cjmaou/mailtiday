@@ -14,8 +14,9 @@ onefile mode and include the Python runtime, compiled application modules,
 dependencies, and native `llama.cpp` libraries. Customers do not need to install
 Python or Ollama.
 
-The release ZIP contains the executable, public README, customer `INSTALL.md`,
-sanitized configuration template, and platform setup launcher. The Google
+The release ZIP contains the executable, customer `USER_INSTALL.md`, sanitized
+configuration template, and platform setup launcher. Publisher documentation
+is not included. The Google
 Desktop client configuration and signed resource bundle are embedded in the
 executable. A private `.env`,
 developer credentials, signing keys, customer licenses, and model files must not
@@ -98,7 +99,7 @@ On the first launch of a release with a different embedded bundle, recognized
 profile resource files are backed up and replaced; unrelated profile files
 and the separately downloaded, checksum-locked model remain untouched.
 
-On a clean target machine, extract the ZIP and follow its `INSTALL.md`. Verify
+On a clean target machine, extract the ZIP and follow its `USER_INSTALL.md`. Verify
 the model, real browser consent and refresh, Trial and Pro license installation,
 and update notification delivery in a user session. Unit tests do not establish
 real Google or native notification behavior. Sign releases and notarize macOS

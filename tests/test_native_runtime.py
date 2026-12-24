@@ -14,9 +14,9 @@ import pytest
     os.getenv("MAILTIDAY_NATIVE_ACCEPTANCE") != "1" or sys.platform != "linux",
     reason="Opt-in Linux Nuitka verification: set MAILTIDAY_NATIVE_ACCEPTANCE=1; not a full release build.",
 )
-def test_real_compiled_parent_and_child_disable_debug(tmp_path):
+def test_real_compiled_parent_and_child_disable_info(tmp_path):
     print("TEST: Compile actual release-policy modules with Nuitka, then run native parent and child.")
-    print("EXPECTED: Immutable compiled detection; source/environment flags cannot enable traces or DEBUG; operational logs survive.")
+    print("EXPECTED: Source/environment flags cannot enable traces, DEBUG or INFO; warnings and errors survive.")
     with tempfile.TemporaryDirectory(dir=tmp_path, prefix="native-policy-") as directory:
         root = Path(directory)
         package = root / "utils"
@@ -35,14 +35,16 @@ def test_real_compiled_parent_and_child_disable_debug(tmp_path):
             "logging.basicConfig(level=logging.DEBUG)\n"
             "enforce_release_logging()\n"
             "logging.debug('DEBUG_MUST_NOT_APPEAR')\n"
+            "logging.info('INFO_MUST_NOT_APPEAR')\n"
             "logging.warning('OPERATIONAL_WARNING')\n"
+            "logging.error('OPERATIONAL_ERROR')\n"
             "trace_event('TRACE_MUST_NOT_APPEAR', value='synthetic')\n"
             "result = dict(compiled=is_compiled_release(), trace=source_trace_enabled())\n"
             "if '--child' not in sys.argv:\n"
             " os.chdir(tempfile.gettempdir())\n"
             " child = subprocess.run([application_executable(), '--child'], capture_output=True, text=True, check=True)\n"
-            " assert 'DEBUG_MUST_NOT_APPEAR' not in child.stderr and 'MAILTIDAY TRACE' not in child.stderr\n"
-            " assert 'OPERATIONAL_WARNING' in child.stderr\n"
+            " assert 'DEBUG_MUST_NOT_APPEAR' not in child.stderr and 'INFO_MUST_NOT_APPEAR' not in child.stderr and 'MAILTIDAY TRACE' not in child.stderr\n"
+            " assert 'OPERATIONAL_WARNING' in child.stderr and 'OPERATIONAL_ERROR' in child.stderr\n"
             " result['child'] = json.loads(child.stdout)\n"
             "print(json.dumps(result))\n"
         )
@@ -60,6 +62,8 @@ def test_real_compiled_parent_and_child_disable_debug(tmp_path):
             "compiled": True, "trace": False, "child": {"compiled": True, "trace": False},
         }
         assert "OPERATIONAL_WARNING" in result.stderr
+        assert "OPERATIONAL_ERROR" in result.stderr
         assert "DEBUG_MUST_NOT_APPEAR" not in result.stderr
+        assert "INFO_MUST_NOT_APPEAR" not in result.stderr
         assert "MAILTIDAY TRACE" not in result.stderr
     print("RESULT: Actual compiled parent/child rejected debug overrides; this is not a model/Gmail/full-distribution acceptance test.")

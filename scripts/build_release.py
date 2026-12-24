@@ -24,14 +24,14 @@ from gmail.account_auth import CLIENT_FILENAME, load_client_config
 from scripts.build_prepare import prepare_source
 
 
-DOCUMENT_NAMES = ("README.md", "INSTALL.md", ".env.example")
+DOCUMENT_NAMES = ("USER_INSTALL.md", ".env.example")
 SETUP_NAMES = ("setup.cmd",) if sys.platform == "win32" else ("setup.sh",)
 PACKAGES = ("gmail", "utils", "learning", "llm", "service", "mcp_servers", "providers", "llama_cpp",
             "keyring.backends", "keyrings.alt", "google_auth_oauthlib", "google.auth", "google.oauth2", "msal")
 FORBIDDEN_NAMES = frozenset({
     ".env", "config.env", "license.lic", "pro.lic", "license.json", "credentials.json",
     "token.json", "secret-dump.txt", "vault.json", "crypted_pass.cfg", "keyring_pass.cfg", FREE_LICENSE_FILENAME,
-    "accounts.json", CLIENT_FILENAME, "resources.bundle", *RESOURCE_NAMES,
+    "accounts.json", CLIENT_FILENAME, "resources.bundle", "install.md", "readme.md", *RESOURCE_NAMES,
 })
 FORBIDDEN_SUFFIXES = frozenset({".py", ".pyc", ".pyo", ".gguf", ".pem", ".key", ".enc"})
 FORBIDDEN_DIRECTORIES = frozenset({"tests", "testcase", "scripts", "secret", "doc", "docs"})

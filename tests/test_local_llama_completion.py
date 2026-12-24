@@ -208,7 +208,7 @@ def test_backend_failure_trace_is_not_success_shaped(monkeypatch, capsys):
     print("RESULT: PASS - backend failure is explicitly distinguished from completion.")
 
 
-def test_compiled_policy_blocks_environment_and_third_party_debug_overrides(monkeypatch, tmp_path, capsys):
+def test_compiled_policy_blocks_environment_and_third_party_info_overrides(monkeypatch, tmp_path, capsys):
     import io
     import logging
     from utils import runtime_mode
@@ -216,7 +216,7 @@ def test_compiled_policy_blocks_environment_and_third_party_debug_overrides(monk
     from utils.llm_utils import LLMClient
 
     print("TEST: Compile-controlled release mode with every debug environment flag enabled.")
-    print("EXPECTED: No AI traces or third-party DEBUG logs; warnings and model/backend locks remain.")
+    print("EXPECTED: No AI traces or third-party DEBUG/INFO logs; warnings and model/backend locks remain.")
     monkeypatch.setattr(runtime_mode, "__compiled__", object(), raising=False)
     monkeypatch.setenv("GMAIL_AGENT_COMPILED", "0")
     monkeypatch.setenv("GMAIL_AI_DEBUG_TRACE", "1")
@@ -235,14 +235,19 @@ def test_compiled_policy_blocks_environment_and_third_party_debug_overrides(monk
         runtime_mode.enforce_release_logging()
         logger.setLevel(logging.DEBUG)
         logger.debug("must-not-appear")
+        logger.info("info-must-not-appear")
         logger.warning("operational warning")
+        logger.error("operational error")
         with traced_request("llama.cpp", "model"):
             trace_event("AI SYSTEM PROMPT", text="must-not-appear")
         assert not runtime_mode.source_trace_enabled()
         assert "MAILTIDAY TRACE" not in capsys.readouterr().err
         assert "must-not-appear" not in stream.getvalue()
         assert "operational warning" in stream.getvalue()
+        assert "operational error" in stream.getvalue()
         assert "must-not-appear" not in (tmp_path / "release.log").read_text()
+        assert "operational warning" in (tmp_path / "release.log").read_text()
+        assert "operational error" in (tmp_path / "release.log").read_text()
         with pytest.raises(RuntimeError, match="approved local LLM"):
             LLMClient(SimpleNamespace(llm_model="test"))
         path = tmp_path / "replacement.gguf"
@@ -255,6 +260,40 @@ def test_compiled_policy_blocks_environment_and_third_party_debug_overrides(monk
         handler.close()
         logging.disable(previous_disable)
     print("RESULT: PASS - runtime environment cannot enable release tracing or bypass backend locking.")
+
+
+@pytest.mark.parametrize(("compiled", "level"), [(False, "DEBUG"), (True, "DEBUG"), (True, "CRITICAL")])
+def test_console_logging_preserves_source_levels_and_release_warnings(monkeypatch, tmp_path, capsys, compiled, level):
+    import logging
+    import main
+    from utils import runtime_mode
+
+    monkeypatch.setattr(main, "is_compiled_release", lambda: compiled)
+    monkeypatch.setattr(runtime_mode, "is_compiled_release", lambda: compiled)
+    monkeypatch.setenv("LOG_LEVEL", level)
+    root = logging.getLogger()
+    previous_handlers, previous_level = root.handlers[:], root.level
+    previous_disable = logging.root.manager.disable
+    library_names = ("httpx", "telegram", "telegram.ext")
+    previous_levels = {name: logging.getLogger(name).level for name in library_names}
+    try:
+        logging.disable(logging.NOTSET)
+        main._configure_logging(SimpleNamespace(log_file=tmp_path / "logs" / "app.log"))
+        logger = logging.getLogger("release-test")
+        logger.debug("debug-message")
+        logger.info("info-message")
+        logger.warning("warning-message")
+        logger.error("error-message")
+        output = capsys.readouterr().out
+        assert ("debug-message" in output) is not compiled
+        assert ("info-message" in output) is not compiled
+        assert "warning-message" in output and "error-message" in output
+    finally:
+        root.handlers[:] = previous_handlers
+        root.setLevel(previous_level)
+        logging.disable(previous_disable)
+        for name, old_level in previous_levels.items():
+            logging.getLogger(name).setLevel(old_level)
 
 
 def test_ollama_source_backend_uses_the_same_guard_and_buffered_request(monkeypatch):

@@ -34,13 +34,13 @@ from email.header import decode_header, make_header
 from email.message import EmailMessage, Message
 from email.utils import parsedate_to_datetime
 from typing import Any, Dict, List, Optional, Protocol
-from utils.runtime_mode import enforce_release_logging
+from utils.runtime_mode import enforce_release_logging, is_compiled_release
 from gmail.ports import message_uid
 
 enforce_release_logging()
 logging.basicConfig(
     stream=sys.stderr,
-    level=os.getenv("GMAIL_MCP_LOG_LEVEL", "INFO").upper(),
+    level="WARNING" if is_compiled_release() else os.getenv("GMAIL_MCP_LOG_LEVEL", "INFO").upper(),
     format="%(asctime)s | %(levelname)-7s | gmail-mcp | %(message)s",
 )
 logger = logging.getLogger("gmail_mcp")
