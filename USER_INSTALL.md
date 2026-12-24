@@ -124,9 +124,72 @@ are unchanged. Processing follows the active license's mailbox limits. The
 connection command exits after setup; start MailTiday normally after all
 accounts are connected.
 
-An explicitly chosen Google app password remains available with
-`--gmail-auth app_password` and an email address. Never put passwords or
-tokens in `.env`.
+An explicitly chosen Google app password is also available:
+
+```sh
+# Linux
+mailtiday --connect-gmail you@gmail.com --gmail-auth app_password
+
+# macOS (from the extracted folder)
+./mailtiday --connect-gmail you@gmail.com --gmail-auth app_password
+```
+
+On Windows, run `.\mailtiday.exe --connect-gmail you@gmail.com --gmail-auth app_password`
+from the extracted folder. Enter the app password when prompted, not in the
+command or `.env`. Credentials are saved in the protected keyring.
+
+## Experimental: Outlook.com and other IMAP accounts
+
+The following paths are for **source-checkout testing only**. Neither has been
+verified with a live provider or packaged release. Gmail and Google Workspace
+remain the supported providers. Stop MailTiday before connecting an account.
+
+Adding the first non-Gmail account upgrades the profile's account metadata and
+backs up the previous version. Older releases cannot read the upgraded
+metadata, so back up the profile before testing. Existing accounts are kept;
+a failed connection does not replace their credentials. Credentials remain
+in protected keyring storage, not in the account metadata file.
+
+Run the examples below from the repository root after setting up the source
+environment as described in the README. On Windows, replace
+`.venv/bin/python` with `.\.venv\Scripts\python.exe`.
+
+### Personal Outlook.com
+
+Enable IMAP in Outlook.com settings. You also need a publisher-owned Microsoft
+public-client application registration configured for personal accounts,
+desktop browser sign-in, and delegated IMAP access. Set its **public
+application ID** in the environment before connecting:
+
+```sh
+export MAILTIDAY_OUTLOOK_CLIENT_ID="your-public-application-id"
+.venv/bin/python release_main.py --connect-outlook you@outlook.com
+```
+
+In Windows PowerShell, set the ID with
+`$env:MAILTIDAY_OUTLOOK_CLIENT_ID = "your-public-application-id"`, then run
+`.\.venv\Scripts\python.exe release_main.py --connect-outlook you@outlook.com`.
+Sign in and approve access in the browser, selecting the address supplied in
+the command. MailTiday tests the IMAP connection before saving the MSAL token
+cache in the keyring. No Microsoft client secret is needed. This flow targets
+personal Outlook.com accounts, not Microsoft work or school accounts.
+
+### Other IMAP providers
+
+Check your provider's IMAP settings and whether it permits a password or
+requires an app password. This experimental connection uses password-based
+IMAP with TLS or STARTTLS, not provider-specific OAuth.
+
+```sh
+.venv/bin/python release_main.py --connect-imap you@example.com
+```
+
+Enter the server hostname, port, `tls` or `starttls`, login username, and
+password or app password when prompted. Password input is hidden. MailTiday
+tests the connection before saving the credentials in the keyring.
+
+The connection commands exit after setup; start MailTiday separately. Account
+processing remains subject to the active license's mailbox limits.
 
 ## Add or update Telegram
 

@@ -90,7 +90,7 @@ Source runs need a publisher-provided Google Desktop OAuth client JSON. Set
 `GMAIL_OAUTH_CLIENT_FILE` in the environment or `.env`; standard native releases
 embed the Desktop client configuration, including its client secret, in the
 executable. Anyone receiving the release can extract it; it is not a private
-credential. Connect Gmail in the browser:
+credential. From the repository root, connect Gmail in the browser:
 
 ```sh
 .venv/bin/python release_main.py --connect-gmail --gmail-auth oauth
@@ -102,40 +102,20 @@ An explicit app-password connection is also supported:
 .venv/bin/python release_main.py --connect-gmail you@gmail.com --gmail-auth app_password
 ```
 
+For packaged Gmail setup, see the [installation guide](USER_INSTALL.md#connect-multiple-gmail-accounts).
+
 Configure mailbox polling with `EMAIL_CHECK_INTERVAL` in `.env`. The default is
 60 seconds between completed scans.
 
 ## Experimental standard IMAP setup
 
-For testing a compatible IMAP server from source:
-
-```sh
-.venv/bin/python release_main.py --connect-imap you@example.com
-```
-
-Enter the hostname, port, `tls` or `starttls`, login username, and provider
-password or app password when prompted. Password input is hidden and stored
-in protected storage. The connection is tested before it replaces an existing
-one. Adding the first non-Gmail account upgrades account metadata; a backup of
-version 1 metadata is saved in the profile, but older releases cannot read the
-upgraded file. Check your provider's requirements before testing. No live
-provider or packaged-release compatibility has been verified yet.
+See the [IMAP setup instructions](USER_INSTALL.md#other-imap-providers).
+This path has not been verified with live providers or a packaged release.
 
 ## Experimental Outlook.com setup
 
-Personal Outlook.com requires IMAP enabled in Outlook settings and a
-publisher-owned Microsoft public-client application registration configured
-for personal accounts, desktop browser sign-in and delegated IMAP access. Set
-its public application ID as `MAILTIDAY_OUTLOOK_CLIENT_ID` in the environment
-or `.env`, then run:
-
-```sh
-.venv/bin/python release_main.py --connect-outlook you@outlook.com
-```
-
-Sign in through the browser. The MSAL cache is kept in protected storage; no
-Microsoft client secret is needed. This path has only been tested with mocked
-provider responses, not live Microsoft sign-in or a packaged release.
+See the [Outlook.com setup instructions](USER_INSTALL.md#personal-outlookcom).
+This path has not been verified with live providers or a packaged release.
 
 ## Experimental regional catalogs
 
