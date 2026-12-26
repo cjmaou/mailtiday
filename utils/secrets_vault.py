@@ -111,6 +111,23 @@ def _ensure_usable_backend() -> bool:
         return False
 
     try:
+        if sys.platform == "darwin":
+            from keyring.backends.macOS import Keyring as MacOSKeyring
+
+            current_kr = keyring.get_keyring()
+            if not isinstance(current_kr, MacOSKeyring):
+                macos_kr = MacOSKeyring()
+                macos_kr.get_password(SERVICE_NAME, "__probe__")
+                keyring.set_keyring(macos_kr)
+                current_kr = macos_kr
+
+            _backend_ready = True
+            return True
+
+    except Exception:
+        pass
+
+    try:
         from keyrings.alt.file import EncryptedKeyring
 
         current_kr = keyring.get_keyring()
@@ -318,6 +335,7 @@ def protected_keyring():
     encrypted_file = module == "keyrings.alt.file" and type(backend).__name__ == "EncryptedKeyring"
     if module not in {
         "keyring.backends.SecretService", "keyring.backends.macOS", "keyring.backends.Windows",
+        "keyring.backends.chainer",
     } and not encrypted_file:
         raise RuntimeError("Credential storage requires a supported protected keyring backend.")
     if encrypted_file and not _keyring_key_set(backend):
