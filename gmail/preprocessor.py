@@ -96,7 +96,9 @@ def preprocess_message(msg, subject: str = "", *args, **kwargs) -> dict:
     if _INNER_HEADER_BLOCK.search(cleaned_body):
         is_forwarded = True
 
-    # Layer E: Clean and unpack structural Multipart MIME wrappers safely
+    # Layer E: Preserve structural MIME text. Multipart extraction above already
+    # supplies the plain-text body; never truncate at a `--` separator because
+    # it can occur as ordinary content inside a message.
     if "Content-Type: text/plain" in cleaned_body:
         parts = cleaned_body.split("Content-Type: text/plain;")
         if len(parts) > 1:

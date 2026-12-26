@@ -144,6 +144,59 @@ def test_confirmed_user_rule_still_bypasses_llm(environment, monkeypatch):
     assert result["reason"].startswith("user_rule_hit")
 
 
+def test_municipal_cart_notice_overrides_incorrect_sender_rule(environment, monkeypatch):
+    monkeypatch.setattr(classify, "check_user_rules", lambda *a, **kw: {
+        "category": "FINANCE_STATEMENT", "action": "read", "confidence": "exact_sender",
+    })
+    item, calls = run_email([], email_case={
+        "sender": "City of Calgary <noreply@calgary.ca>",
+        "subject": "Green cart collection schedule", "body": "Your collection day has changed.",
+    })
+    assert not calls
+    assert (item["primary_category"], item["action"]) == ("GOVERNMENT", "keep")
+
+
+@pytest.mark.parametrize("sender,subject,body,wrong,expected", [
+    ("WestJet Rewards <offers@westjet.com>", "Rewards deals",
+     "Exclusive offer: rewards members save on deals for your next trip.", "FINANCE_STATEMENT", "MARKETING"),
+    ("Starbucks <news@starbucks.com>", "New holiday drinks",
+     "Rewards members save on this limited-time offer. Discover our new menu.", "FINANCE_EXPENSE", "MARKETING"),
+    ("Schwab <alerts@schwab.com>", "Investment portfolio alert",
+     "Your stocks have reached a market price alert.", "FINANCE_EXPENSE", "FINANCE_INVESTMENT"),
+])
+def test_finance_misclassifications_corrected_before_receipt_extraction(environment, sender, subject, body, wrong, expected):
+    item, calls = run_email([{"category": wrong, "confidence": 0.95, "reason": "model guess"}],
+                            email_case={"sender": sender, "subject": subject, "body": body})
+    assert len(calls) == 1
+    assert item["primary_category"] == expected
+    assert item["amount"] == 0
+    assert item["action"] != "generate"
+
+
+@pytest.mark.parametrize("subject,body", [
+    ("Your receipt", "Thank you for your purchase. Total charged $12.40. Rewards members save."),
+    ("Card purchase", "Card purchase at Starbucks. Total charged $12.40. Rewards members save."),
+])
+def test_real_purchase_is_not_overridden_as_marketing(environment, subject, body):
+    item, calls = run_email([
+        {"category": "FINANCE_EXPENSE", "confidence": 0.95, "reason": "purchase"},
+        {"amount": 12.40, "vendor": "Starbucks", "date": "2026-01-01", "card_last4": "0000"},
+    ], email_case={"sender": "Starbucks <news@starbucks.com>", "subject": subject, "body": body})
+    assert len(calls) == 2
+    assert item["primary_category"] == "FINANCE_EXPENSE"
+
+
+@pytest.mark.parametrize("subject,body,category", [
+    ("Your monthly statement", "Your brokerage portfolio statement is ready.", "FINANCE_STATEMENT"),
+    ("Security alert", "Suspicious activity on your investment account.", "FINANCE_ALERT"),
+])
+def test_schwab_statements_and_security_are_not_investment_alerts(environment, subject, body, category):
+    item, calls = run_email([{"category": category, "confidence": 0.95, "reason": "model"}],
+                            email_case={"sender": "Schwab <alerts@schwab.com>", "subject": subject, "body": body})
+    assert len(calls) == 1
+    assert item["primary_category"] == category
+
+
 def test_expense_classifies_then_extracts_without_changing_classification(environment):
     result, calls = run_email([
         {"category": "FINANCE_EXPENSE", "confidence": 0.97, "reason": "Completed purchase",

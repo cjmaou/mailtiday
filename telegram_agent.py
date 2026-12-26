@@ -4,7 +4,7 @@ import logging
 import asyncio
 import os
 import re
-from datetime import datetime
+from datetime import datetime, time, timedelta
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.error import BadRequest
 from telegram.ext import Application, CommandHandler, MessageHandler, CallbackQueryHandler, filters, ContextTypes
@@ -60,6 +60,7 @@ class TelegramAgent:
         
         # Clickable Explicit Slash Commands
         self.application.add_handler(CommandHandler(["check_email", "checkemail", "check"], self.check_email_command))
+        self.application.add_handler(CommandHandler("today", self.today_command))
         self.application.add_handler(CommandHandler("monthly_expenses", self.monthly_expenses_command))
         self.application.add_handler(CommandHandler("yearly_expenses", self.yearly_expenses_command))
         self.application.add_handler(CommandHandler("review", self.review_command))
@@ -82,6 +83,7 @@ class TelegramAgent:
         commands = [
             BotCommand("start", "Start the bot and show help"),
             BotCommand("check_email", "Sweep mailbox & process items"),
+            BotCommand("today", "Today's processed emails and agent status"),
             BotCommand("monthly_expenses", "View 3-month expense reports"),
             BotCommand("yearly_expenses", "View current year summary"),
             BotCommand("review", "Verify category & fix flagged emails"),
@@ -153,12 +155,16 @@ class TelegramAgent:
             amount = item.get("amount", 0.0) or 0.0
             vendor = item.get("vendor", "")
 
-            if amount and amount > 0:
+            if item.get("receipt_saved") is True and amount and amount > 0:
                 detail = f"a {category} expense of {amount:.2f} dollars from {vendor or sender} was saved"
+            elif action == "generate":
+                detail = "receipt saving was not confirmed; please review the email"
             elif action == "keep":
                 detail = "flagged for your review, it needs action"
-            else:
+            elif item.get("marked_read") is True:
                 detail = f"classified as {category} and marked as read"
+            else:
+                detail = f"classified as {category}; read status was not confirmed"
 
             parts.append(f"From {sender}, subject: {subject}. {detail}.")
 
@@ -202,7 +208,7 @@ class TelegramAgent:
         chunks = []
         current = "📧 *Email Details:*\n"
         for entry in entries:
-            if len(current) + len(entry) > max_chars_per_message:
+            if len((current + entry).encode("utf-16-le")) // 2 > max_chars_per_message:
                 chunks.append(current)
                 current = ""
             current += entry
@@ -236,12 +242,13 @@ class TelegramAgent:
             "🤖 *MailTiday Dashboard Started*\n\n"
             "Tap any quick action command below directly:\n"
             "🔹 /check\\_email — Sweep mailbox & process items\n"
+            "🔹 /today — Today's processed emails and agent status\n"
             "🔹 /monthly\\_expenses — View 3-month expense reports\n"
             "🔹 /yearly\\_expenses — View current year summary\n"
             "🔹 /review — Verify category & fix flagged emails\n"
             "🔹 /recent [n] — Browse the last processed emails (any action) and fix a category\n\n"
             "🔹 /clear\\_chat — Clear bot messages from this session\n\n"
-            "💡 _You can also still type 'check email' naturally if preferred._"
+            "💡 _Reports are on demand; automatic scans do not send Telegram updates._"
         )
         await self._safe_send_message(update, welcome)
 
@@ -253,6 +260,8 @@ class TelegramAgent:
         text = update.message.text.lower().strip().replace("  ", " ")
         if text == "check email":
             await self.check_email_command(update, context)
+        elif text in ("today", "today's emails", "todays emails"):
+            await self.today_command(update, context)
         elif text == "check monthly expenses":
             await self.monthly_expenses_command(update, context)
         elif text == "check yearly expense":
@@ -262,6 +271,59 @@ class TelegramAgent:
                 update, 
                 "❓ *Unknown instruction.*\nUse quick links: /check\\_email, /monthly\\_expenses, or /yearly\\_expenses"
             )
+
+    async def today_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
+        """Pull today's decision log and latest agent scan without starting a scan."""
+        configured_id = str(self.settings.telegram_user_id or "").strip()
+        if not configured_id:
+            await self._safe_send_message(update, "Today's report requires TELEGRAM_USER_ID to be configured.",
+                                          parse_mode=None)
+            return
+        user = update.effective_user
+        chat = update.effective_chat
+        if user is None or str(user.id) != configured_id:
+            return
+        if chat is None or chat.type != "private" or chat.id != user.id:
+            await self._safe_send_message(update, "Today's report is available only in a private chat.",
+                                          parse_mode=None)
+            return
+
+        today = datetime.now().date()
+        start = datetime.combine(today, time.min).timestamp()
+        end = datetime.combine(today + timedelta(days=1), time.min).timestamp()
+        rows = await asyncio.to_thread(ReviewQueue.list_processed_between, start, end)
+        manager = self.gmail_manager or getattr(self.master_agent, "gmail_manager", None)
+        status = manager.get_scan_status() if manager else None
+        if status is None:
+            status_text = "Agent unavailable"
+        else:
+            status_text = "Polling active" if status["polling"] else "Polling inactive"
+            last_scan = status.get("last_scan")
+            if last_scan:
+                status_text += (f"\nLast scan: {last_scan['completed_at']} — "
+                                f"{last_scan['status']} ({last_scan['scanned']} scanned)")
+            else:
+                status_text += "\nNo scan completed since startup"
+
+        await self._safe_send_message(
+            update,
+            f"📅 *Processed today ({today.isoformat()}, local time):* {len(rows)} email(s)\n"
+            f"🤖 *Agent update:* {self._escape_markdown(status_text)}\n"
+            "This shows recorded decisions, not all mail received today. Use /check\\_email for a fresh scan.",
+        )
+        if rows:
+            from utils.privacy import mask_email
+            items = [{
+                "sender": row.get("sender") or "Unknown Sender",
+                "subject": row.get("subject") or "No Subject",
+                "account": mask_email(row.get("account_email") or ""),
+                "category": row.get("corrected_category") or row.get("primary_category") or "UNCLASSIFIED",
+                "action": row.get("action") or "not recorded",
+                "reason": row.get("reason") or "No reason recorded.",
+                "todo": "Needs review" if row.get("status") == "pending" else "",
+            } for row in rows]
+            for chunk in self._build_email_detail_report(items):
+                await self._safe_send_message(update, chunk)
 
     async def check_email_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
         """Dispatcher: instantly acknowledges the request and spins off a background task."""
@@ -314,8 +376,12 @@ class TelegramAgent:
             expenses_total = result.get('expenses_total') or 0.0
             processed_emails = result.get('processed_emails') or []
 
+            status = result.get('status', 'unknown')
+            heading = "✅ *Mail Check Complete!*" if status == "success" else (
+                f"⚠️ *Mail Check Status:* {self._escape_markdown(str(status))}"
+            )
             summary = (
-                f"✅ *Mail Check Complete!*\n\n"
+                f"{heading}\n\n"
                 f"• Emails Scanned: `{scanned}`\n"
                 f"• Receipts Saved: `{receipts_saved}`\n"
                 f"• Expenses Added: `${expenses_total:.2f}`\n"
@@ -323,8 +389,9 @@ class TelegramAgent:
             await self._safe_send_message(update, summary)
 
             # Per-email breakdown (who / what / why) as follow-up messages
-            for chunk in self._build_email_detail_report(processed_emails):
-                await self._safe_send_message(update, chunk)
+            if processed_emails or status == "success":
+                for chunk in self._build_email_detail_report(processed_emails):
+                    await self._safe_send_message(update, chunk)
 
             await self._safe_send_message(
                 update,

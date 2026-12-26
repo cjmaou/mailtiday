@@ -10,6 +10,7 @@ from datetime import datetime
 
 from .safety import evaluate_read, protection_reason, enforce_read_policy
 from .cache_sender import SenderCache
+from .action import EmailActionExecutor
 
 logger = logging.getLogger(__name__)
 
@@ -73,165 +74,16 @@ class GmailAPI:
     # ------------------------------------------------------------------ #
 
     def apply_classification(self, classified: List[Dict[str, Any]]) -> Dict[str, Any]:
-        """
-        Consume the output of the classify node and:
-          - write a JSON receipt file for any email with action="generate"
-            (bank transactions / purchases) so ExpensesAgent picks it up
-            on its next scheduled folder scan
-          - mark non-important emails as READ in Gmail
-          - update the sender importance cache
-
-        This replaces the old process_emails + _analyze_importance pair.
-        No LLM calls happen here — all intelligence comes from classify.py.
-
-        Args:
-            classified: list of dicts produced by create_classify_node
-
-        Returns:
-            summary dict with counts and cache stats
-        """
+        """Execute the final mailbox and expense actions through one owner."""
         if not self.gmail_client:
             return {"status": "error", "message": "Gmail not authenticated", "marked_read": 0}
 
-        marked_read = 0
-        cache_hits = 0
-        receipts_written = 0
-        errors = []
-
-        for item in classified:
-            enforce_read_policy(item)
-            msg_id = item.get("id", "")
-            sender = self._extract_sender(item.get("msg", {}))
-            category = item.get("category", "other")
-            action = item.get("action", "")
-            is_important = category not in NON_IMPORTANT_CATEGORIES
-
-            # 🛡️ Safety policy (gmail/safety.py) - this path removes UNREAD directly
-            # via modify_message, bypassing helpers.mark_email_read, so it must apply
-            # the policy itself. An explicit KEEP wins; protected / low-confidence /
-            # unverifiable items are never treated as non-important, so the sender
-            # cache can never learn "TransUnion is unimportant" either.
-            if not is_important and (action == "keep" or not evaluate_read(item).allowed):
-                is_important = True
-
-            # ── Receipt generation: write JSON to receipts_dir ───────────
-            # This is the bridge that was missing — classify.py could
-            # already produce action="generate" but nothing ever acted
-            # on it. ExpensesAgent only watches the folder, so writing
-            # the file here is the entire fix.
-            if action == "generate":
-                try:
-                    written = self._write_receipt_json(item, sender)
-                    if written:
-                        receipts_written += 1
-                        logger.info(f"🧾 Receipt written: {written.name}")
-                except Exception as e:
-                    logger.error(f"Failed to write receipt for {msg_id[:10]}: {e}")
-                    errors.append(str(e))
-
-            # Check sender cache first
-            cached = self._sender_cache.get(sender)
-            if cached is not None:
-                cache_hits += 1
-                # Trust the cache but allow the classify result to override
-                # if the category has changed (e.g. sender now sends bank txns)
-                if cached != is_important:
-                    logger.info(
-                        f"📘 SenderCache override: {sender} was {cached}, "
-                        f"classify says {is_important} ({category})"
-                    )
-                    # classify node wins — update cache
-                    self._sender_cache.learn(sender, is_important, category)
-            else:
-                # New sender — learn from classify result
-                self._sender_cache.learn(sender, is_important, category)
-
-            # Act on the verdict
-            if not is_important:
-                try:
-                    self.gmail_client.modify_message(msg_id, remove_labels=['UNREAD'])
-                    marked_read += 1
-                    logger.info(f"📭 Marked READ: {msg_id[:10]}… sender={sender} category={category}")
-                except Exception as e:
-                    logger.error(f"Failed to mark {msg_id} as read: {e}")
-                    errors.append(str(e))
-            else:
-                logger.info(f"📬 Kept UNREAD: {msg_id[:10]}… sender={sender} category={category}")
-
-        cache_stats = self._sender_cache.stats()
-        logger.info(
-            f"📘 SenderCache stats: {cache_stats['total_senders']} senders known, "
-            f"{cache_hits} cache hits this run"
-        )
-        if receipts_written:
-            logger.info(f"🧾 {receipts_written} receipt(s) written to {self.receipts_dir}")
-
-        return {
-            "status": "success",
-            "marked_read": marked_read,
-            "cache_hits": cache_hits,
-            "receipts_written": receipts_written,
-            "sender_cache_stats": cache_stats,
-            "errors": errors,
-        }
+        executor = EmailActionExecutor(self.gmail_client, self.receipts_dir)
+        return executor.execute(classified)
 
     def _write_receipt_json(self, item: Dict[str, Any], sender: str) -> Optional[Path]:
-        """
-        Write a structured JSON receipt for an email classified with
-        action="generate" (bank transaction / purchase with a known amount).
-
-        The JSON carries the already-extracted vendor/amount/date from
-        classify.py's structured pattern cache directly — ExpensesAgent
-        can consume these fields without a second LLM extraction pass.
-        If a field is genuinely missing, ExpensesAgent falls back to LLM
-        extraction using raw_body_snippet as context.
-
-        Returns the path written, or None if skipped (e.g. zero amount).
-        """
-        amount = item.get("amount", 0) or 0
-        if amount <= 0:
-            logger.warning(
-                f"Skipping receipt write — action=generate but amount=0 "
-                f"for {item.get('id', '?')[:10]}"
-            )
-            return None
-
-        msg = item.get("msg", {})
-        subject = self._get_header_value(msg, "Subject")
-        email_id = item.get("id", "unknown")
-
-        receipt = {
-            "schema_version": "1.0",
-            "source": "email_receipt",
-            "email_id": email_id,
-            "sender": sender,
-            "subject": subject,
-            "is_forwarded": item.get("is_forwarded", False),
-            "extracted": {
-                "vendor": item.get("vendor", "") or "",
-                "amount": round(float(amount), 2),
-                "date": item.get("date", "") or "",
-                "card_last4": item.get("card_last4", "0000") or "0000",
-                "currency": item.get("currency", "CAD") or "CAD",
-                "category": item.get("category", "") or "",
-            },
-            "extraction_method": item.get("reason", "unknown"),
-            "raw_body_snippet": self._get_body_snippet(msg, max_chars=500),
-            "written_at": datetime.now().isoformat(timespec="seconds"),
-        }
-
-        # Filename: email_<id>.json — id is unique per Gmail message,
-        # so re-runs naturally overwrite rather than duplicate.
-        filename = f"email_{email_id}.json"
-        filepath = self.receipts_dir / filename
-
-        try:
-            with open(filepath, "w", encoding="utf-8") as f:
-                json.dump(receipt, f, indent=2, ensure_ascii=False)
-            return filepath
-        except Exception as e:
-            logger.error(f"Could not write receipt file {filepath}: {e}")
-            return None
+        """Compatibility wrapper; receipt writes are owned by EmailActionExecutor."""
+        return EmailActionExecutor(self.gmail_client, self.receipts_dir).write_receipt_json(item, sender)
 
     @staticmethod
     def _get_header_value(msg: Dict, header_name: str) -> str:
@@ -303,16 +155,7 @@ class GmailAPI:
     # ------------------------------------------------------------------ #
 
     def process_emails(self, max_results: int = 50) -> Dict[str, Any]:
-        """
-        Shim for callers (e.g. account_manager) that still call process_emails().
-
-        Fetches unread messages, runs a lightweight self-contained importance
-        check using only the sender cache (no LLM), then marks non-important
-        emails as READ and updates the cache.
-
-        For full classify-node intelligence (pattern cache + LLM), use
-        UnifiedGmailAPI.run() instead.
-        """
+        """Compatibility shim. It fetches only and never marks mail read."""
         if not self.gmail_client:
             return {
                 "status": "error",
@@ -322,42 +165,11 @@ class GmailAPI:
             }
 
         raw_messages = self.fetch_unread(max_results)
-        if not raw_messages:
-            return {"status": "success", "message": "No unread emails found", "processed": 0, "marked_read": 0}
-
-        marked_read = 0
-        for msg in raw_messages:
-            sender = self._extract_sender(msg)
-            cached = self._sender_cache.get(sender)
-
-            subject = self._extract_header(msg, "Subject")
-            if sender == "unknown" or protection_reason(None, sender, subject):
-                # Can't identify the sender, or it is government / health /
-                # identity / sensitive mail: never mark read, never learn it as
-                # unimportant. (An "unknown" sender key would otherwise be shared
-                # by every unparseable message.)
-                is_important = True
-            elif cached is None:
-                # Unknown sender — conservative default: keep unread until
-                # the full classify pipeline has seen and learned this sender.
-                is_important = True
-                self._sender_cache.learn(sender, is_important, category="unknown")
-            else:
-                is_important = cached
-
-            if not is_important:
-                try:
-                    self.gmail_client.modify_message(msg['id'], remove_labels=['UNREAD'])
-                    marked_read += 1
-                    logger.info(f"📭 process_emails marked READ: {msg['id'][:10]}… ({sender})")
-                except Exception as e:
-                    logger.error(f"Failed to mark {msg['id']} as read: {e}")
-
         return {
             "status": "success",
             "processed": len(raw_messages),
-            "marked_read": marked_read,
-            "message": f"Processed {len(raw_messages)} emails, marked {marked_read} as read",
+            "marked_read": 0,
+            "message": f"Fetched {len(raw_messages)} unread emails; no action taken",
             "sender_cache_stats": self._sender_cache.stats(),
         }
 

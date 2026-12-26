@@ -34,7 +34,7 @@ def test_plaintext_policy_preserves_yaml_actions(tmp_path, monkeypatch):
     assert normalize_category("FINANCE_TRANSACTION", policy) == ("FINANCE_EXPENSE", "legacy")
     assert normalize_category("FINANCE_TRANSACTION_ALERT", policy) == ("FINANCE_ALERT", "legacy")
     assert normalize_category("FINANCE_BILL_DUE", policy) == ("FINANCE_BILL", "legacy")
-    assert normalize_category("FINANCE_INVESTMENT_ALERT", policy) == ("FINANCE_INVESTMENT", "legacy")
+    assert normalize_category("FINANCE_INVESTMENT_ALERT", policy) == ("FINANCE_ALERT", "legacy")
     assert policy.get_generate_categories() == ["FINANCE_EXPENSE"]
     assert policy.get_default_action("FINANCE_BILL") == "KEEP"
     assert policy.get_default_action("FINANCE_ALERT") == "KEEP"
@@ -65,7 +65,7 @@ def test_normalizer_uses_only_current_yaml_catalog():
 
 @pytest.mark.parametrize("raw,expected,how", [
     ("Security", "ACCOUNT_SECURITY", "alias"),
-    ("Delivery", "SHIPPING_UPDATE", "alias"),
+    ("Delivery", "ORDER_CONFIRMATION", "alias"),
     ("Medical Notice", "HEALTHCARE", "keyword"),
     ("Career Reminder", "JOB", "keyword"),
     ("PERSNAL", "PERSONAL", "fuzzy"),

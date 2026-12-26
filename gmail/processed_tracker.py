@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 from pathlib import Path
 from typing import Dict, Set, Optional, List
 from threading import Lock
@@ -55,13 +56,21 @@ class ProcessedEmailTracker:
             self._loaded = True
     
     def _save(self):
-        """Save processed emails to cache file."""
+        """Atomically save processed emails, flushing and syncing before replace."""
+        tmp_file = self.cache_file.with_suffix(self.cache_file.suffix + '.tmp')
         try:
             self.cache_file.parent.mkdir(parents=True, exist_ok=True)
-            with open(self.cache_file, 'w') as f:
+            with open(tmp_file, 'w', encoding='utf-8') as f:
                 json.dump({'emails': self._data}, f, indent=2)
+                f.flush()
+                os.fsync(f.fileno())
+            os.replace(tmp_file, self.cache_file)
             logger.debug(f"💾 Saved {len(self._processed_set)} processed emails to {self.cache_file}")
         except Exception as e:
+            try:
+                tmp_file.unlink(missing_ok=True)
+            except Exception:
+                pass
             logger.warning(f"⚠️ Failed to save processed emails: {e}")
     
     def is_processed(self, email_id: str) -> bool:

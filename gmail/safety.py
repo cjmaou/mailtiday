@@ -352,6 +352,21 @@ def item_is_protected(item: dict) -> bool:
     return item_protection_reason(item) is not None
 
 
+def dmarc_failure_reason(msg: Any = None) -> Optional[str]:
+    """Return a reason for explicit DMARC fail/reject authentication results."""
+    if msg is None:
+        return None
+    results = _header(msg, "Authentication-Results")
+    if not results:
+        return None
+    lowered = re.sub(r"\([^()]*\)", " ", results).lower()
+    for part in lowered.replace("\r", " ").replace("\n", " ").split(";"):
+        part = part.strip()
+        if re.search(r"(?:^|\s)dmarc\s*=\s*(?:fail|failed|reject|temperror|permerror)", part):
+            return "sender:dmarc-failed"
+    return None
+
+
 # ─── decisions ─────────────────────────────────────────────────────────────
 
 @dataclass(frozen=True)

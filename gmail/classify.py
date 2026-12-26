@@ -28,8 +28,9 @@ from gmail.prompt_manager import get_prompt_manager, RECEIPT_EXTRACTION_POLICY
 from gmail.category_config import get_category_config
 from .prompt_learner import get_prompt_learner
 from learning.graph_integration import check_user_rules
-from .safety import coerce_confidence, enforce_read_policy, evaluate_read, government_sender_reason
+from .safety import coerce_confidence, enforce_read_policy, evaluate_read, government_sender_reason, dmarc_failure_reason
 from .promo_guard import promo_reason
+from .classification_guard import corrected_category, municipal_collection_reason
 from .category_normalizer import normalize_category
 from utils.prompt_guard import escape_model_tokens
 
@@ -277,7 +278,7 @@ def create_classify_node(llm_client):
         learner = get_prompt_learner()
 
         for msg in state.get("raw_messages", []):
-            primary_category = "OTHER"
+            primary_category = "NEEDS_REVIEW"
             confidence = 0.0
             try:
                 raw_sender = get_header(msg, "From")
@@ -299,8 +300,25 @@ def create_classify_node(llm_client):
                 is_fwd = email_data["is_forwarded"]
                 masked_sender = mask_sender(sender)
 
-                # User Rules (Instant hit)
-                user_hit = check_user_rules(sender, subject, body, raw_sender=raw_sender)
+                # Municipal collection notices must not inherit an old sender-wide finance rule.
+                municipal_reason = municipal_collection_reason(raw_sender, subject, body)
+                if municipal_reason:
+                    classified.append({
+                        "id": msg["id"], "msg": msg, "has_attachment": has_att, "is_forwarded": is_fwd,
+                        "sender": sender, "subject": subject, "importance": "important",
+                        "category": "government", "primary_category": "GOVERNMENT", "subcategory": "",
+                        "action": "keep", "vendor": "", "amount": 0.0, "date": "", "card_last4": "0000",
+                        "description": "", "requires_action": True, "priority": "medium",
+                        "reason": municipal_reason, "confidence": 1.0,
+                    })
+                    continue
+
+                # User Rules (Instant hit). Explicit authentication failure invalidates
+                # sender/domain trust and prevents forged mail bypassing the LLM.
+                dmarc_reason = dmarc_failure_reason(msg)
+                user_hit = None if dmarc_reason else check_user_rules(sender, subject, body, raw_sender=raw_sender)
+                if dmarc_reason:
+                    logger.warning("Refusing user-rule match for explicit DMARC failure: id=%s", str(msg["id"])[-10:])
                 if user_hit:
                     primary_category, _how = normalize_category(user_hit["category"], config)
                     action = (config.get_forced_action(primary_category) or user_hit["action"]).lower()
@@ -368,6 +386,21 @@ def create_classify_node(llm_client):
                     })
                     continue
 
+                # Shadow ML classifier: logging and observations only. It never
+                # changes the category, action or unread policy.
+                try:
+                    from .ml_classifier import CategoryClassifier
+                    ml_prediction = CategoryClassifier().predict(sender, subject, body)
+                    if ml_prediction:
+                        ml_category, ml_probability = ml_prediction
+                        logger.info(
+                            "ML shadow prediction=%s confidence=%.3f; using LLM result",
+                            ml_category,
+                            ml_probability,
+                        )
+                except Exception:
+                    logger.exception("ML shadow classifier unavailable; continuing with LLM")
+
                 # Automatic patterns are not user confirmations; only explicit rules bypass inference.
                 prompt = _build_classification_prompt(sender, subject, body)
                 response = llm_client.generate(prompt)
@@ -385,7 +418,7 @@ def create_classify_node(llm_client):
                 else:
                     data = parse_json_response(response)
                     
-                primary_category = str(data.get("category") or data.get("primary_category") or "OTHER").strip().upper()
+                primary_category = str(data.get("category") or data.get("primary_category") or "NEEDS_REVIEW").strip().upper()
                 # The LLM sometimes invents category names ("Transaction Alert"); an unknown name silently
                 # becomes action=keep, skips receipt extraction and gets learned. Map it to a real category.
                 _llm_category = primary_category
@@ -396,6 +429,10 @@ def create_classify_node(llm_client):
                 _conf = coerce_confidence(data.get("confidence"))
                 confidence = _conf if _conf is not None else 0.5
                 llm_reason = data.get("reason", "")
+                primary_category, correction = corrected_category(msg, raw_sender, subject, body, primary_category)
+                if correction:
+                    llm_reason = f"{llm_reason} | classification guard: {correction}"
+                    logger.info("Classification guard corrected category to %s: %s", primary_category, correction)
                 
                 # 🛡️ EXPLICIT CLEAN STATE CLEARANCE: Prevent cross-leakage from any previous loop execution 
                 amount = 0.0

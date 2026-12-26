@@ -61,6 +61,7 @@ def test_clear_chat_command_is_registered_during_manual_startup():
 
     commands = {command.command for command in agent.application.bot.commands}
     assert "clear_chat" in commands
+    assert "today" in commands
     assert agent.application.events.index("set_commands") < agent.application.events.index("start_polling")
 
 

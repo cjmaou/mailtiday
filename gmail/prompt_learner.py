@@ -223,7 +223,7 @@ class PromptLearner:
             return False
         
         # Determine primary category
-        primary_category = max(data["categories"].items(), key=lambda x: x[1])[0] if data["categories"] else "OTHER"
+        primary_category = max(data["categories"].items(), key=lambda x: x[1])[0] if data["categories"] else "NEEDS_REVIEW"
         primary_action = max(data["actions"].items(), key=lambda x: x[1])[0] if data["actions"] else "KEEP"
         
         # Build template

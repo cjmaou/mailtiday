@@ -49,13 +49,18 @@ def collect_results(state: GmailState) -> Dict:
         amount = item.get("amount", 0.0)
         vendor = item.get("vendor", "")
 
-        # Dynamic suggestion for what the user needs to do
-        if action == "keep" or category in ["ACTION_REQUIRED", "PERSONAL", "BILL"] and amount == 0:
-            todo = "⚠️ Action required: Review and respond manually (email left unread)."
-        elif action == "generate" or amount > 0:
-            todo = f"✅ Saved receipt: Auto-tracked expense of ${amount:.2f} from '{vendor}'."
+        marked_read = item.get("marked_read") is True
+        receipt_saved = item.get("receipt_saved")
+        receipt_status = item.get("receipt_status", "")
+        read_status = "marked read" if marked_read else "read status not confirmed"
+        if receipt_saved is True:
+            todo = f"✅ Receipt saved: ${amount:.2f} from '{vendor}'; {read_status}."
+        elif action == "generate":
+            todo = f"⚠️ Receipt not confirmed: {receipt_status or 'no saved receipt recorded'}; {read_status}."
+        elif action == "keep":
+            todo = "⚠️ Review manually; read status not changed by this step."
         else:
-            todo = "💤 No action required (classified as unimportant & auto-marked as read)."
+            todo = f"💤 No action required; {read_status}."
 
         msg_obj = item.get("msg")
         received_ts = received_timestamp(msg_obj) if msg_obj is not None else 0.0
@@ -70,6 +75,10 @@ def collect_results(state: GmailState) -> Dict:
             "subject": subject,
             "category": category,
             "action": action.upper(),  # READ, KEEP, GENERATE
+            "marked_read": True if marked_read else None,
+            "read_status": read_status,
+            "receipt_saved": receipt_saved,
+            "receipt_status": receipt_status,
             "reason": reason,
             "todo": todo,
             "amount": amount,

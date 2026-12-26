@@ -9,8 +9,8 @@ from .classify import create_classify_node
 from .download import create_download_node
 from .generate import create_generate_node
 from .process import create_process_node
-from .unimportant import create_unimportant_node
 from .keep import create_keep_node
+from .action import create_action_node
 from .collect import collect_results
 
 logger = logging.getLogger(__name__)
@@ -48,8 +48,8 @@ def build_unified_gmail_graph(
     llm_client,
     settings,
 ) -> GmailPipeline:
-    """Linear fetch -> classify -> download -> generate -> process ->
-    unimportant -> keep -> collect pipeline; Gmail I/O uses the injected adapter."""
+    """Linear fetch -> classify -> download -> generate -> process -> act ->
+    keep -> collect pipeline. All mailbox flag changes occur in the act stage."""
     return GmailPipeline(
         [
             ("fetch", create_fetch_node(gmail_agent)),
@@ -60,7 +60,7 @@ def build_unified_gmail_graph(
                 create_generate_node(settings, gmail_agent, llm_client),
             ),
             ("process", create_process_node(expenses_agent)),
-            ("unimportant", create_unimportant_node(gmail_agent)),
+            ("act", create_action_node(gmail_agent, getattr(settings, "receipts_dir", None))),
             ("keep", create_keep_node()),
             ("collect", collect_results),
         ]

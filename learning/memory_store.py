@@ -16,12 +16,12 @@ logger = logging.getLogger(__name__)
 
 MemoryKind = Literal[
     "rules", "rule_stats", "feedback", "senders", "patterns", "pattern_stats",
-    "observations", "templates", "learner_stats",
+    "observations", "templates", "learner_stats", "examples", "trust", "generated",
 ]
 Records = dict[str, dict[str, Any]]
 _KINDS = frozenset({
     "rules", "rule_stats", "feedback", "senders", "patterns", "pattern_stats",
-    "observations", "templates", "learner_stats",
+    "observations", "templates", "learner_stats", "examples", "trust", "generated",
 })
 _SCHEMA_VERSION = 1
 

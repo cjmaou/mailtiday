@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Dict, Optional
 
 from .state import GmailState
-from .helpers import get_header, get_email_body, mark_email_read
+from .helpers import get_header, get_email_body
 from gmail.category_config import get_category_config
 from .review_queue import ReviewQueue, should_flag_for_review
 from utils.license import get_license
@@ -264,25 +264,12 @@ class TransactionContext:
     def mark_skip(self, reason: str):
         self.should_skip = True
         self.skip_reason = reason
+        self.item["receipt_status"] = reason
         logger.info("Skipping: %s", reason)
 
     def mark_read(self):
-        if (
-            not self.marked_read
-            and self.email_id
-            and self.email_id != "unknown"
-        ):
-            if mark_email_read(
-                self.gmail_agent.service,
-                self.email_id,
-                msg=self.item.get("msg"),
-                item=self.item,
-            ):
-                self.marked_read = True
-                logger.info(
-                    "Marked email %s... as read",
-                    self.email_id[:10],
-                )
+        """Deprecated compatibility no-op; gmail.action owns mailbox mutations."""
+        return None
 
 
 class CategoryValidationHandler:
@@ -376,7 +363,6 @@ class CategoryValidationHandler:
                 "(likely misclassification)"
             )
             context.mark_skip(reason)
-            context.mark_read()
 
             if should_flag_for_review(
                 context.item,
@@ -405,7 +391,6 @@ class CategoryValidationHandler:
                 f"Rejected: {context.vendor!r} looks like "
                 "a securities trade confirmation, not a purchase"
             )
-            context.mark_read()
             return False
 
         if _is_incoming_funds_notice(
@@ -417,7 +402,6 @@ class CategoryValidationHandler:
                 f"Rejected: {context.vendor!r} looks like "
                 "an incoming-funds notice, not a purchase"
             )
-            context.mark_read()
             return False
 
         receipts_dir = Path(context.settings.receipts_dir)
@@ -451,7 +435,7 @@ class CategoryValidationHandler:
                             context.amount,
                             existing_file.name,
                         )
-                        context.mark_read()
+                        context.mark_skip("Possible duplicate receipt; no new receipt saved")
                         return False
                 except Exception as error:
                     logger.debug(
@@ -464,7 +448,6 @@ class CategoryValidationHandler:
             context.mark_skip(
                 "Validation failed: no valid transaction amount"
             )
-            context.mark_read()
             return False
 
         return self._generate_receipt(context)
@@ -570,6 +553,8 @@ class CategoryValidationHandler:
             )
 
         context.receipt_path = str(filepath)
+        context.item["receipt_saved"] = True
+        context.item["receipt_status"] = "saved"
 
         logger.info(
             "Generated receipt: %s (%.2f) - #: %s",
@@ -617,6 +602,8 @@ class TransactionProcessor:
     def process_item(self, item: Dict) -> Optional[Dict]:
         if item.get("action") == "generate" and not get_license().allows("receipts"):
             logger.info("Estimated expense records require a MailTiday Pro license")
+            item["receipt_saved"] = False
+            item["receipt_status"] = "not saved: receipt generation requires Pro"
             return None
 
         context = TransactionContext(
@@ -637,6 +624,7 @@ class TransactionProcessor:
             context.category in config.get_generate_categories()
             and context.action == "generate"
         ):
+            item["receipt_saved"] = False
             amount = item.get("amount", 0)
 
             if amount > 0:
@@ -651,29 +639,15 @@ class TransactionProcessor:
                         "bank": "GEN",
                         "type": "PURCHASE",
                     }
+                return None
+            item["receipt_status"] = "not saved: no valid amount"
+            return None
 
-        if (
-            context.email_id
-            and context.email_id != "unknown"
-            and str(context.action).lower()
-            in ("generate", "read")
-        ):
-            if mark_email_read(
-                self.gmail_agent.service,
-                context.email_id,
-                msg=item.get("msg"),
-                item=item,
-            ):
-                logger.info(
-                    "Marked email %s... as read",
-                    context.email_id[:10],
-                )
-        else:
-            logger.info(
-                "Skipping: %s -> READ (no expense)",
-                context.category,
-            )
-
+        logger.info(
+            "Skipping mailbox mutation in receipt generator: %s -> %s",
+            context.category,
+            context.action,
+        )
         return None
 
 
@@ -701,6 +675,9 @@ def create_generate_node(settings, gmail_agent, llm_client):
                     generated.append(result)
                     paths.append(result["path"])
             except Exception as error:
+                if item.get("action") == "generate" and item.get("receipt_saved") is not True:
+                    item["receipt_saved"] = False
+                    item["receipt_status"] = "not saved: processing error"
                 logger.error(
                     "Error processing item: %s",
                     error,

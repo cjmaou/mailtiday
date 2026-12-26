@@ -121,8 +121,9 @@ def run_telegram_bot(settings, master_orchestrator):
             agent = TelegramAgent(settings, master_orchestrator)
             agent.gmail_manager = getattr(master_orchestrator, 'gmail_manager', None)
             loop.run_until_complete(agent.start())
-        except Exception as e:
-            log.error(f"Telegram client engine thread crash: {e}")
+        except Exception:
+            # Telegram exceptions can contain the bot-token-bearing API URL.
+            log.error("Telegram client engine thread crashed; reconnecting.")
 
         if _shutdown_requested:
             break
@@ -149,9 +150,12 @@ def main():
     settings = get_settings()
     
     _configure_logging(settings)
+    from utils.logging_setup import setup_logging
+    active_log_file = setup_logging(settings.log_file)
     _acquire_single_instance_lock(settings)
     logger = logging.getLogger("main")
-    logger.info("Starting MailTiday - local AI email assistant...")
+    logger.info("Starting MailTiday - local AI email assistant")
+    logger.info("Log file: %s", active_log_file)
     if is_compiled_release():
         from utils.update_check import start_update_checks
         start_update_checks()
@@ -200,7 +204,7 @@ def main():
             daemon=True
         )
         tg_thread.start()
-        logger.info("✅ Telegram bot active and monitoring commands.")
+        logger.info("Telegram bot thread started; command readiness is not yet confirmed.")
     else:
         logger.warning("⚠️ TELEGRAM_BOT_TOKEN absent within setup profile. Skipping chatbot engine.")
 
@@ -215,7 +219,7 @@ def main():
         if isinstance(result, dict):
             if result.get("status") == "success":
                 logger.info(
-                    f"✅ Initial processing cycle completed successfully.\n"
+                    f"Initial processing cycle completed successfully.\n"
                     f"   Scanned: {result.get('scanned', 0)} | "
                     f"Receipts Saved: {result.get('receipts_saved', 0)} | "
                     f"Expenses Total: ${result.get('expenses_total', 0.0):.2f}"

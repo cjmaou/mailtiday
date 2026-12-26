@@ -9,9 +9,10 @@ mail that merely mentions a price ("$5 holiday drinks") must not take that path.
 
 import re
 from typing import Any
+from .safety import _header
 
 _RECEIPT_CUES = re.compile(
-    r"\b(receipt|order\s*(?:#|no\.?|number|confirmation)|invoice|total\s*(?:charged|paid|amount)?|"
+    r"\b(receipt|order\s*(?:#|no\.?|number|confirmation)|invoice|total\s*(?:charged|paid|amount|:\s*\$?\s*\d)|"
     r"amount\s*(?:paid|charged)|payment\s*(?:received|confirmation|of)|thank you for your (?:purchase|order|payment)|"
     r"card ending|transaction (?:id|date|number)|you (?:paid|were charged))\b",
     re.IGNORECASE,
@@ -23,13 +24,6 @@ _PROMO_CUES = re.compile(
     re.IGNORECASE,
 )
 _UNSUBSCRIBE = re.compile(r"\bunsubscribe\b", re.IGNORECASE)
-
-
-def _header(msg: Any, name: str) -> str:
-    try:
-        return str(msg.get(name) or "") if msg is not None else ""
-    except Exception:
-        return ""
 
 
 def promo_reason(msg: Any, subject: str, body: str) -> str:

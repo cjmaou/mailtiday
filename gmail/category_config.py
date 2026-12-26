@@ -119,11 +119,18 @@ class CategoryConfig:
         return self.config.get("categories", {})
 
     def get_category(self, category_name: str) -> Optional[dict]:
-        return self.get_categories().get(str(category_name or "").strip().upper())
+        name = str(category_name or "").strip().upper()
+        mappings = dict(self.get_legacy_category_mappings())
+        mappings.update(self.get_category_aliases())
+        name = mappings.get(name, name)
+        return self.get_categories().get(name)
 
     def get_forced_action(self, category_name: str) -> Optional[str]:
         """Explicit category overrides outrank learned actions and read heuristics."""
         name = str(category_name or "").strip().upper()
+        mappings = dict(self.get_legacy_category_mappings())
+        mappings.update(self.get_category_aliases())
+        name = mappings.get(name, name)
         if name in self.get_force_keep_categories() or name in self.get_never_read_categories():
             return "KEEP"
         if name in self.get_force_read_categories():

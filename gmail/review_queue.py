@@ -121,14 +121,14 @@ def apply_correction_to_rule_store(
             raw_sender=raw_sender,
         )
 
-        # Reload so the classifier sees the rule immediately (the store also auto-reloads on change)
-        invalidate_user_rule_store()
-        rule = get_user_rule_store().get_rule(rule_id)
-        result.update(
-            ok=True,
-            rule_id=rule_id,
-            summary=UserRuleStore.describe_rule(rule) if rule else f"{rule_id} → {corrected_category} ({action})",
-        )
+        try:
+            from gmail.ml_classifier import CategoryClassifier
+            CategoryClassifier(account_id="profile").add_example(
+                raw_sender or sender, subject, body, corrected_category
+            )
+        except Exception as ml_exc:
+            logger.warning("Could not add confirmed correction to shadow ML: %s", ml_exc)
+
         logger.info(f"✅ Correction applied as rule {rule_id}: {raw_sender or sender} -> {corrected_category}/{action}")
     except Exception as exc:
         logger.error(f"Failed to apply correction to rule store: {exc}", exc_info=True)
@@ -322,6 +322,18 @@ class ReviewQueue:
             key=lambda e: (-int(e.get("flagged_at", 0) or 0), e.get("message_id", "")),
         )
         return rows[:limit]
+
+    @classmethod
+    def list_processed_between(cls, start: float, end: float) -> List[Dict[str, Any]]:
+        """Return decision-log entries processed in the given time interval."""
+        data = cls._load()
+        rows = [
+            {"message_id": key, **entry}
+            for key, entry in data["items"].items()
+            if start <= (entry.get("flagged_at") or 0) < end
+        ]
+        rows.sort(key=lambda entry: (-entry.get("flagged_at", 0), entry["message_id"]))
+        return rows
 
     @classmethod
     def list_pending(cls) -> List[Dict[str, Any]]:

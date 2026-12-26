@@ -18,7 +18,12 @@ def normalize_category(raw: str, config: CategoryConfig | None = None) -> Tuple[
     config = config if config is not None else get_category_config()
     cleaned = _clean(raw)
     if not cleaned:
-        return "OTHER", "fallback"
+        known = set(config.get_categories())
+        if "NEEDS_REVIEW" in known:
+            return "NEEDS_REVIEW", "fallback"
+        if "OTHER" in known:
+            return "OTHER", "fallback"
+        return "NEEDS_REVIEW", "fallback"
 
     for mappings, how in (
         (config.get_legacy_category_mappings(), "legacy"),
@@ -39,4 +44,8 @@ def normalize_category(raw: str, config: CategoryConfig | None = None) -> Tuple[
     close = difflib.get_close_matches(cleaned, sorted(known), n=1, cutoff=0.84)
     if close:
         return close[0], "fuzzy"
-    return "OTHER", "fallback"
+    if "NEEDS_REVIEW" in known:
+        return "NEEDS_REVIEW", "fallback"
+    if "OTHER" in known:
+        return "OTHER", "fallback"
+    return "NEEDS_REVIEW", "fallback"

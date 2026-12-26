@@ -54,33 +54,17 @@ class GmailAPI:
             return []
     
     def apply_classification(self, classified: List[Dict]) -> Dict:
-        """Apply classification to emails."""
-        marked_read = 0
-        
-        for item in classified:
-            if enforce_read_policy(item):
-                continue
-            action = item.get("action", "")
-            msg_id = item.get("id", "")
-            
-            if action == "read" and self.imap_client and msg_id:
-                # 🛡️ Never auto-read protected / sensitive / low-confidence mail
-                # (gmail/safety.py). Flips the item to KEEP.
-                try:
-                    self.imap_client.mark_as_read(int(msg_id))
-                    marked_read += 1
-                except Exception as e:
-                    logger.error(f"Failed to mark {msg_id} as read: {e}")
-        
-        return {"marked_read": marked_read, "cache_hits": 0, "sender_cache_stats": {}}
+        """Execute classification actions through the single action owner."""
+        if not self.imap_client:
+            return {"marked_read": 0, "cache_hits": 0, "sender_cache_stats": {}}
+        from .action import EmailActionExecutor
+        return EmailActionExecutor(self.imap_client).execute(classified)
     
     def mark_as_read(self, msg_id: str) -> bool:
-        """Mark email as read."""
+        """Compatibility wrapper for the central mailbox action executor."""
         if not self.imap_client:
             return False
-        try:
-            self.imap_client.mark_as_read(int(msg_id))
-            return True
-        except Exception as e:
-            logger.error(f"Failed to mark as read: {e}")
-            return False
+        from .action import EmailActionExecutor
+        item = {"id": str(msg_id), "action": "read", "category": "MARKETING", "confidence": 1.0}
+        result = EmailActionExecutor(self.imap_client).execute([item])
+        return result["marked_read"] == 1

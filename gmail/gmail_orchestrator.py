@@ -62,11 +62,12 @@ class UnifiedGmailAPI:
 
             classified = final_state.get("classified", [])
 
-            # Apply classification
-            if hasattr(self.gmail_agent, 'apply_classification'):
-                triage_result = self.gmail_agent.apply_classification(classified)
-            else:
-                triage_result = {"marked_read": 0, "cache_hits": 0, "sender_cache_stats": {}}
+            # Actions are executed once by the central Act pipeline node.
+            triage_result = final_state.get("action_result", {
+                "marked_read": final_state.get("marked_read_count", 0),
+                "cache_hits": 0,
+                "sender_cache_stats": {},
+            })
 
             # ⚠️ NOTE: collect_results() (the "collect" node) returns a flat dict
             # {"status", "scanned", "saved", "total", "errors", "processed_emails"}.

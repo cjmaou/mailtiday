@@ -613,6 +613,24 @@ def _select_macos_keyring() -> bool:
         return False
 
 
+def set_secret(name: str, value: str) -> None:
+    """Atomically store one secret in the existing protected vault blob."""
+    if not isinstance(name, str) or not name.strip():
+        raise ValueError("Secret name must not be empty")
+    blob = dict(_load_vault_blob(force_reload=True, strict=True))
+    blob[name.strip()] = value
+    try:
+        protected_keyring().set_password(
+            SERVICE_NAME,
+            VAULT_ENTRY,
+            json.dumps(blob),
+        )
+    except Exception as error:
+        raise VaultError("Failed to write credential; unlock or restore protected storage.") from error
+    global _cache
+    _cache = blob
+
+
 def main() -> None:
     args = sys.argv[1:]
 

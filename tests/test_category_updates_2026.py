@@ -44,7 +44,7 @@ class TestCloudPolicyCategory:
         from gmail.category_config import CategoryConfig
         config = CategoryConfig('secret')
         rules = config.get_category_keyword_rules()
-        cloud_rule = next((r for r in rules if r['category'] == 'CLOUD_POLICY'), None)
+        cloud_rule = next((r for r in rules if r['category'] == 'SOFTWARE_SUBSCRIPTIONS'), None)
         
         assert cloud_rule is not None
         assert 'CLOUD' in cloud_rule['keywords']
@@ -55,16 +55,23 @@ class TestCloudPolicyCategory:
         assert 'PRICING' in cloud_rule['keywords']
 
     def test_cloud_policy_examples_in_category(self):
-        """CLOUD_POLICY should have example descriptions"""
+        """CLOUD_POLICY legacy name maps to SOFTWARE_SUBSCRIPTIONS."""
         from gmail.category_config import CategoryConfig
         config = CategoryConfig('secret')
         category = config.get_category('CLOUD_POLICY')
-        
-        examples = category.get('examples', [])
-        assert len(examples) > 0
-        assert any('Google Cloud' in ex for ex in examples)
-        assert any('AWS' in ex for ex in examples)
-        assert any('Azure' in ex for ex in examples)
+
+        assert category is not None
+        assert 'cloud' in str(category.get('description', '')).lower()
+
+    def test_cloud_policy_description_keywords(self):
+        """SOFTWARE_SUBSCRIPTIONS covers cloud policy notices."""
+        from gmail.category_config import CategoryConfig
+        config = CategoryConfig('secret')
+        category = config.get_category('CLOUD_POLICY')
+
+        assert category is not None
+        assert 'software' in str(category.get('description', '')).lower()
+        assert 'cloud' in str(category.get('description', '')).lower()
 
 
 class TestGovernmentMunicipalServices:

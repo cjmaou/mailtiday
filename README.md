@@ -105,7 +105,11 @@ An explicit app-password connection is also supported:
 For packaged Gmail setup, see the [installation guide](USER_INSTALL.md#connect-multiple-gmail-accounts).
 
 Configure mailbox polling with `EMAIL_CHECK_INTERVAL` in `.env`. The default is
-60 seconds between completed scans.
+60 seconds between completed scans. Automatic scans do not send Telegram
+notifications. In a private chat with the configured Telegram user, use
+`/today` to pull today's locally recorded processing decisions and the latest
+scan status, or `/check_email` to start a fresh scan. The daily report uses the
+machine's local day and is not a list of all emails received today.
 
 ## Experimental standard IMAP setup
 

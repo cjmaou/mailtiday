@@ -6,6 +6,7 @@ import logging
 import os
 import tempfile
 import threading
+from datetime import datetime
 from pathlib import Path
 from typing import Callable, Dict, Any, Iterable, Optional, List, Set
 from typing import TYPE_CHECKING
@@ -117,6 +118,7 @@ class GmailAccountManager:
         self.expenses_agent = expenses_agent
         self._poll_stop = threading.Event()
         self._poll_thread: Optional[threading.Thread] = None
+        self._last_scan: Optional[Dict[str, Any]] = None
 
         self.clients: Dict[str, GmailIMAPClient] = {}
         for client in get_gmail_clients(force_reconnect=True):
@@ -167,7 +169,20 @@ class GmailAccountManager:
             return {"status": "skipped", "reason": "A mailbox scan is already running."}
         try:
             with profile_file_lock(lock_path):
-                return self._process_pending_emails(max_emails)
+                result = self._process_pending_emails(max_emails)
+            self._last_scan = {
+                "completed_at": datetime.now().astimezone().isoformat(timespec="seconds"),
+                "status": result.get("status", "unknown"),
+                "scanned": result.get("scanned", 0),
+            }
+            return result
+        except Exception:
+            self._last_scan = {
+                "completed_at": datetime.now().astimezone().isoformat(timespec="seconds"),
+                "status": "error",
+                "scanned": 0,
+            }
+            raise
         finally:
             mutex.release()
 
@@ -332,6 +347,13 @@ class GmailAccountManager:
     def process_all(self, max_emails: int = 50) -> Dict[str, Any]:
         """Alias for process_pending_emails."""
         return self.process_pending_emails(max_emails)
+
+    def get_scan_status(self) -> Dict[str, Any]:
+        """Return the latest completed scan and polling state for on-demand reports."""
+        return {
+            "polling": bool(self._poll_thread and self._poll_thread.is_alive()),
+            "last_scan": dict(self._last_scan) if self._last_scan else None,
+        }
 
     def start_polling(self):
         """Scan all accounts at intervals after the caller's startup scan."""
