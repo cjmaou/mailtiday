@@ -111,18 +111,17 @@ def _ensure_usable_backend() -> bool:
         return False
 
     try:
-        if sys.platform == "darwin":
-            from keyring.backends.macOS import Keyring as MacOSKeyring
+        from keyring.backends.macOS import Keyring as MacOSKeyring
 
-            current_kr = keyring.get_keyring()
-            if not isinstance(current_kr, MacOSKeyring):
-                macos_kr = MacOSKeyring()
-                macos_kr.get_password(SERVICE_NAME, "__probe__")
-                keyring.set_keyring(macos_kr)
-                current_kr = macos_kr
+        current_kr = keyring.get_keyring()
+        if not isinstance(current_kr, MacOSKeyring):
+            macos_kr = MacOSKeyring()
+            macos_kr.get_password(SERVICE_NAME, "__probe__")
+            keyring.set_keyring(macos_kr)
+            current_kr = macos_kr
 
-            _backend_ready = True
-            return True
+        _backend_ready = True
+        return True
 
     except Exception:
         pass
@@ -207,6 +206,10 @@ def _ensure_usable_backend() -> bool:
         except ImportError:
             _backend_ready = False
             return False
+
+    if _select_macos_keyring():
+        _backend_ready = True
+        return True
 
 
 def _backend_name() -> str:
@@ -589,6 +592,25 @@ def clear_vault():
 
     except Exception as error:
         raise VaultError("Could not clear the legacy vault entry; unlock it and check whether it exists.") from error
+
+
+def _select_macos_keyring() -> bool:
+    """Select the direct macOS Keychain backend instead of the chainer."""
+    if sys.platform != "darwin":
+        return False
+    try:
+        from keyring.backends.macOS import Keyring as MacOSKeyring
+
+        backend = keyring.get_keyring()
+        if isinstance(backend, MacOSKeyring):
+            return True
+
+        direct_backend = MacOSKeyring()
+        direct_backend.get_password(SERVICE_NAME, "__probe__")
+        keyring.set_keyring(direct_backend)
+        return True
+    except Exception:
+        return False
 
 
 def main() -> None:

@@ -19,3 +19,9 @@ private signing keys, or a confidential web-client secret.
 Follow [docs/RELEASES.md](docs/RELEASES.md) for signing, build, audit, testing,
 and publishing instructions. The customer ZIP includes `USER_INSTALL.md` and
 does not include this publisher guide.
+
+.venv/bin/python scripts/build_release.py \
+  --output-dir build/nuitka-release \
+  --artifact-dir dist \
+  --clean \
+  --clean-artifacts

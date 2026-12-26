@@ -86,3 +86,23 @@ def test_setup_write_failure_is_not_reported_as_success(monkeypatch, tmp_path, c
         sv.setup_vault()
     output = capsys.readouterr().out
     assert "Saved " not in output and "must-not-print-secret" not in output
+
+
+def test_macos_selects_direct_keyring_backend(monkeypatch):
+    """The macOS chainer must not be returned as the protected credential backend."""
+    from types import SimpleNamespace
+
+    monkeypatch.setattr(sv.sys, "platform", "darwin")
+    from keyring.backends.macOS import Keyring as MacOSKeyring
+
+    direct = MacOSKeyring()
+    set_calls = []
+    fake_keyring = SimpleNamespace(
+        get_keyring=lambda: object(),
+        set_keyring=lambda backend: set_calls.append(backend),
+    )
+    monkeypatch.setattr(sv, "keyring", fake_keyring)
+
+    assert sv._select_macos_keyring()
+    assert len(set_calls) == 1
+    assert isinstance(set_calls[0], MacOSKeyring)
