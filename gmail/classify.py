@@ -282,14 +282,17 @@ def create_classify_node(llm_client):
         errors = []
         routing = {"messages": 0, "rules": 0, "ml": 0, "ml_shadow": 0, "llm_classification": 0,
                    "llm_extraction": 0, "llm_messages": 0}
-        ml_classifier = None
-        ml_unavailable = False
         
         prompt_manager = get_prompt_manager()
         config = get_category_config()
         learner = get_prompt_learner()
+        from .ml_classifier import MLClassificationEngine
+        ml_engine = MLClassificationEngine(ml_decides)
 
-        for msg in state.get("raw_messages", []):
+        raw_messages = state.get("raw_messages", [])
+        if not raw_messages:
+            logger.debug("ML trace: called=no reason=no_messages_reached_classifier")
+        for msg in raw_messages:
             primary_category = "NEEDS_REVIEW"
             confidence = 0.0
             routing["messages"] += 1
@@ -317,6 +320,7 @@ def create_classify_node(llm_client):
                 # Municipal collection notices must not inherit an old sender-wide finance rule.
                 municipal_reason = municipal_collection_reason(raw_sender, subject, body)
                 if municipal_reason:
+                    logger.debug("ML trace: id=%s called=no reason=municipal_rule", str(msg.get("id", "?"))[-10:])
                     routing["rules"] += 1
                     classified.append({
                         "id": msg["id"], "msg": msg, "has_attachment": has_att, "is_forwarded": is_fwd,
@@ -335,6 +339,7 @@ def create_classify_node(llm_client):
                 if dmarc_reason:
                     logger.warning("Refusing user-rule match for explicit DMARC failure: id=%s", str(msg["id"])[-10:])
                 if user_hit:
+                    logger.debug("ML trace: id=%s called=no reason=user_rule", str(msg.get("id", "?"))[-10:])
                     routing["rules"] += 1
                     primary_category, _how = normalize_category(user_hit["category"], config)
                     action = (config.get_forced_action(primary_category) or user_hit["action"]).lower()
@@ -394,6 +399,7 @@ def create_classify_node(llm_client):
                 # prompt learner to mis-learn, and always kept unread. User rules above still win.
                 gov_reason = government_sender_reason(raw_sender)
                 if gov_reason:
+                    logger.debug("ML trace: id=%s called=no reason=government_rule", str(msg.get("id", "?"))[-10:])
                     routing["rules"] += 1
                     logger.debug(f"🏛️ Government sender ({gov_reason}) → GOVERNMENT/keep for {masked_sender}")
                     classified.append({
@@ -413,40 +419,23 @@ def create_classify_node(llm_client):
                 # failed authentication or independently protected mail. The guess
                 # is logged for evaluation; only explicitly enabled, non-expense
                 # categories may bypass the LLM classifier.
-                ml_prediction = None
                 protected = (sender_protection_reason(raw_sender) or sender_protection_reason(sender)
                              or subject_protection_reason(subject))
-                if not dmarc_reason and not protected and not ml_unavailable:
-                    try:
-                        from .ml_classifier import CategoryClassifier, THRESHOLD
-                        if ml_classifier is None:
-                            ml_classifier = CategoryClassifier(account_id="profile")
-                        prediction = ml_classifier.predict(raw_sender, subject, body)
-                        if prediction:
-                            candidate, probability = prediction
-                            if (isinstance(candidate, str) and candidate in config.get_categories()
-                                    and isinstance(probability, (int, float)) and not isinstance(probability, bool)
-                                    and math.isfinite(probability) and THRESHOLD <= probability <= 1):
-                                ml_prediction = (candidate, float(probability))
-                    except Exception:
-                        ml_unavailable = True
-                        logger.exception("ML classifier unavailable; continuing with LLM")
-
-                if ml_prediction:
-                    ml_category, ml_probability = ml_prediction
+                ml_decision = ml_engine.evaluate(
+                    message_id=msg.get("id", "?"), raw_sender=raw_sender, subject=subject,
+                    body=body, dmarc_failed=bool(dmarc_reason),
+                    protection_reason=protected, valid_categories=set(config.get_categories()),
+                    generate_categories=set(config.get_generate_categories()),
+                )
+                if ml_decision:
+                    ml_category = ml_decision.category
                     routing["ml_shadow"] += 1
-                    logger.info(
-                        "ML shadow guess: id=%s category=%s confidence=%.3f mode=%s",
-                        str(msg.get("id", "?"))[-10:], ml_category, ml_probability,
-                        "active" if ml_category in ml_decides and ml_category not in config.get_generate_categories() else "shadow",
-                    )
 
-                if (ml_prediction and ml_prediction[0] in ml_decides
-                        and ml_prediction[0] not in config.get_generate_categories()):
+                if ml_decision and ml_decision.mode == "active":
                     source = "ml"
                     routing["ml"] += 1
                     data = {
-                        "category": ml_prediction[0], "confidence": ml_prediction[1],
+                        "category": ml_decision.category, "confidence": ml_decision.confidence,
                         "reason": "prediction from user-confirmed examples",
                     }
                 else:

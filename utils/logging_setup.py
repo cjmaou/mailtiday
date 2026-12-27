@@ -9,6 +9,10 @@ from pathlib import Path
 
 _EMAIL = re.compile(r"[\w.+'-]+@([\w-]+(?:\.[\w-]+)+)")
 _MONEY = re.compile(r"\$\s?\d[\d,]*(?:\.\d+)?")
+_SENSITIVE_QUERY = re.compile(
+    r"(?i)([?&](?:email|e-mail|user(?:name)?|login|token|access_token|refresh_token|code|password)=)"
+    r"(?:3d|%3d)?[^&#\s\"'<>]*"
+)
 
 
 class RedactingFormatter(logging.Formatter):
@@ -16,6 +20,7 @@ class RedactingFormatter(logging.Formatter):
 
     def format(self, record: logging.LogRecord) -> str:
         text = _EMAIL.sub(r"***@\1", super().format(record))
+        text = _SENSITIVE_QUERY.sub(r"\1[REDACTED]", text)
         return _MONEY.sub("$***", text)
 
 
@@ -81,6 +86,8 @@ def setup_logging(log_location: Path) -> Path:
 
     # Preserve the level selected by main.py (INFO normally, DEBUG only explicitly
     # in source mode, INFO in compiled release). Do not clear console handlers.
-    for noisy in ("httpx", "httpcore", "urllib3"):
+    # Protocol-level IMAP and third-party TTS diagnostics are noisy and can
+    # expose account or message text even when application logging is DEBUG.
+    for noisy in ("httpx", "httpcore", "urllib3", "imapclient", "imaplib", "gtts"):
         logging.getLogger(noisy).setLevel(logging.WARNING)
     return path

@@ -47,10 +47,13 @@ def test_ml_classifier_abstains_with_no_training():
 def test_logging_setup_redacts_email_and_money(tmp_path):
     formatter = RedactingFormatter("%(message)s")
     record = logging.LogRecord("test", logging.INFO, __file__, 1,
-                               "mail person@example.com paid $123.45", (), None)
+                               "mail person@example.com paid $123.45; "
+                               "https://accounts.google.com/AccountChooser?Email=3Dhyaubry@gmail", (), None)
     text = formatter.format(record)
     assert "person@example.com" not in text
     assert "$123.45" not in text
+    assert "Email=3Dhyaubry@gmail" not in text
+    assert "Email=[REDACTED]" in text
     configured_log = setup_logging(tmp_path / "mailtiday.log")
     assert configured_log == tmp_path / "mailtiday.log"
     assert configured_log.exists()

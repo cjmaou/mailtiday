@@ -18,7 +18,7 @@ def configured_logging(monkeypatch, tmp_path):
     root = logging.getLogger()
     old_handlers, old_level = root.handlers[:], root.level
     old_disable = root.manager.disable
-    names = ("httpx", "telegram", "telegram.ext", "httpcore", "urllib3")
+    names = ("httpx", "telegram", "telegram.ext", "httpcore", "urllib3", "imapclient", "imaplib", "gtts")
     old_levels = {name: logging.getLogger(name).level for name in names}
     monkeypatch.setattr(main, "is_compiled_release", lambda: False)
     monkeypatch.setattr(runtime_mode, "is_compiled_release", lambda: False)
@@ -83,6 +83,30 @@ def test_debug_shows_diagnostics_and_module_names(configured_logging, capsys):
         assert "gmail.internal | implementation debug" in text
         assert "gmail.collect | gmail.collect" in text
         assert "Email id=1" in text
+
+
+def test_imap_protocol_debug_is_suppressed_even_in_debug_mode(configured_logging, capsys):
+    path = configured_logging("DEBUG")
+    logging.getLogger("imapclient.imaplib").debug(
+        "https://accounts.google.com/AccountChooser?Email=3Dhyaubry@gmail"
+    )
+    for handler in logging.getLogger().handlers:
+        handler.flush()
+    output = capsys.readouterr().out + path.read_text(encoding="utf-8")
+    assert "AccountChooser" not in output
+    assert logging.getLogger("imapclient.imaplib").getEffectiveLevel() >= logging.WARNING
+
+
+def test_gtts_debug_output_is_suppressed_even_in_debug_mode(configured_logging, capsys):
+    path = configured_logging("DEBUG")
+    logging.getLogger("gtts.tts").debug("private spoken message text from TTS diagnostics")
+    logging.getLogger("gtts.lang").debug("verbose language lookup details")
+    for handler in logging.getLogger().handlers:
+        handler.flush()
+    output = capsys.readouterr().out + path.read_text(encoding="utf-8")
+    assert "private spoken message text" not in output
+    assert "language lookup details" not in output
+    assert logging.getLogger("gtts.tts").getEffectiveLevel() >= logging.WARNING
 
 
 def test_untrusted_fields_cannot_inject_or_leak_into_info(configured_logging, capsys):

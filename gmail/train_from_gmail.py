@@ -3,24 +3,57 @@
 Run ``python -m gmail.train_from_gmail`` to train on the oldest 80% of each
 label and evaluate on the newest 20%. Mail is fetched with BODY.PEEK and the
 mailboxes are selected read-only. Add ``--save`` to store all fetched examples
-after evaluation; the default is a dry run.
+after evaluation; the default is a dry run. Add ``--overwrite`` with ``--save``
+to clear previously stored examples before writing the sanitized set.
+Use ``--list`` to display the saved feature records without connecting to Gmail.
 """
 from __future__ import annotations
 
+import argparse
 import email
+import re
 import sys
 from email import policy
-from typing import Dict, List, Tuple
+from typing import Dict, Iterable, List, Tuple
 
 from .classify import _normalize_table_body
 from .helpers import get_email_body, mask_email
 from .ml_classifier import THRESHOLD, CategoryClassifier, features
 from .preprocessor import preprocess_email
-from .helpers import mask_email
+from utils.runtime_paths import resolve_memory_path
 
 PREFIX = "ml/"
 MAX_PER_LABEL = 300
 MIN_PER_LABEL = 15
+
+_EMAIL_RE = re.compile(r"\b[A-Za-z0-9._%+-]+@([A-Za-z0-9.-]+\.[A-Za-z]{2,})\b")
+
+
+def _sanitize_text(text: str, account_emails: Iterable[str]) -> str:
+    """Remove/redact account email addresses and raw email handles from ML fields."""
+    if not text:
+        return ""
+    cleaned = text
+    normalized_accounts = {addr.strip().lower() for addr in account_emails if addr and "@" in addr}
+
+    for addr in normalized_accounts:
+        cleaned = re.sub(re.escape(addr), "<ACCOUNT_EMAIL>", cleaned, flags=re.IGNORECASE)
+
+    def _replace_email(match: re.Match[str]) -> str:
+        full = match.group(0).lower()
+        domain = match.group(1).lower()
+        if full in normalized_accounts:
+            return "<ACCOUNT_EMAIL>"
+        return f"<EMAIL@{domain}>"
+
+    return _EMAIL_RE.sub(_replace_email, cleaned)
+
+
+def _sanitize_sender(raw_sender: str, account_emails: Iterable[str]) -> str:
+    """Keep sender domain/display context without storing personal Gmail addresses."""
+    sanitized = _sanitize_text(raw_sender, account_emails)
+    # Collapse angle-bracketed addresses like "Billing <billing@stripe.com>" -> "Billing <EMAIL@stripe.com>"
+    return re.sub(r"<\s*<EMAIL@([^>]+)>\s*>", r"<\1>", sanitized).strip()
 
 
 def fetch_labelled() -> Dict[str, List[Tuple[str, str, str]]]:
@@ -36,11 +69,18 @@ def fetch_labelled() -> Dict[str, List[Tuple[str, str, str]]]:
     if not clients:
         raise RuntimeError("No Gmail accounts are configured in MailTiday.")
 
+    configured_emails = [
+        getattr(acct, "email", "")
+        for acct in clients
+        if isinstance(getattr(acct, "email", ""), str) and "@" in getattr(acct, "email", "")
+    ]
+
     collected: Dict[str, List[Tuple[str, str, str]]] = {}
     errors = []
     connected_accounts = 0
     for account in clients:
         email_address = getattr(account, "email", "Gmail account")
+        account_emails = configured_emails or ([email_address] if "@" in str(email_address) else [])
         try:
             # Main.py's in-process GmailIMAPClient owns the OAuth/app-password
             # authentication and refresh logic. Use its existing connection rather
@@ -84,14 +124,17 @@ def fetch_labelled() -> Dict[str, List[Tuple[str, str, str]]]:
                                 if not raw_message:
                                     continue
                                 msg = email.message_from_bytes(raw_message, policy=policy.default)
-                                sender = str(msg.get("From", ""))
-                                subject = str(msg.get("Subject", ""))
+                                raw_sender = str(msg.get("From", ""))
+                                raw_subject = str(msg.get("Subject", ""))
+                                sender = _sanitize_sender(raw_sender, account_emails)
+                                subject = _sanitize_text(raw_subject, account_emails)
                                 body = preprocess_email(
                                     msg=msg,
                                     raw_sender=sender,
                                     raw_subject=subject,
                                     raw_body=_normalize_table_body(get_email_body(msg, 2000)),
                                 )["body"]
+                                body = _sanitize_text(body, account_emails)
                                 rows.append((sender, subject, body))
 
                         collected.setdefault(category, []).extend(rows)
@@ -170,7 +213,55 @@ def evaluate(data: Dict[str, List[Tuple[str, str, str]]]) -> bool:
     return enough_examples
 
 
+def _reset_examples(classifier: CategoryClassifier) -> None:
+    """Clear stored examples if supported by CategoryClassifier."""
+    for method_name in ("clear_examples", "reset_examples", "clear"):
+        fn = getattr(classifier, method_name, None)
+        if callable(fn):
+            fn()
+            return
+    memory = getattr(classifier, "_memory", None)
+    if memory is not None and hasattr(memory, "delete_all"):
+        memory.delete_all()
+        return
+    raise RuntimeError(
+        "--overwrite requested, but CategoryClassifier has no clear/reset method. "
+        "Delete or truncate the ML examples table first, then re-run with --save."
+    )
+
+
+def list_saved_data() -> None:
+    """Display locally saved ML examples without connecting to Gmail."""
+    path = resolve_memory_path()
+    if not path.exists():
+        print(f"No saved training data. Database path: {path}")
+        return
+
+    classifier = CategoryClassifier(account_id="profile")
+    examples = classifier._memory.read("examples")
+    print(f"Training data: {len(examples)} example(s) in {path}")
+    if not examples:
+        print("No saved training examples.")
+        return
+
+    for index, (key, row) in enumerate(sorted(examples.items()), start=1):
+        feature_list = ", ".join(sorted(row.get("f", []))) or "(no features)"
+        print(f"{index}. {row.get('y', 'UNKNOWN')} [{key}]: {feature_list}")
+
+
 def main() -> None:
+    parser = argparse.ArgumentParser(description="Evaluate, save, or inspect Gmail ML training examples.")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--save", action="store_true", help="Save fetched examples to the local ML database.")
+    mode.add_argument("--list", action="store_true", help="Display saved examples without connecting to Gmail.")
+    parser.add_argument("--overwrite", action="store_true", help="Clear saved examples before saving; requires --save.")
+    args = parser.parse_args()
+    if args.overwrite and not args.save:
+        parser.error("--overwrite requires --save")
+    if args.list:
+        list_saved_data()
+        return
+
     try:
         data = fetch_labelled()
     except Exception as exc:
@@ -180,14 +271,19 @@ def main() -> None:
     if not evaluate(data):
         return
 
-    if "--save" in sys.argv:
+    if args.save:
         classifier = CategoryClassifier(account_id="profile")
+        if args.overwrite:
+            _reset_examples(classifier)
         saved = 0
         for category, rows in data.items():
             for row in rows:
                 classifier.add_example(*row, category)
                 saved += 1
-        print(f"Saved {saved} training examples. Restart the agent to use the updated model.")
+        print(
+            f"Saved {saved} training examples to {classifier._memory.path}. "
+            "Restart the agent to use the updated model."
+        )
 
 
 if __name__ == "__main__":

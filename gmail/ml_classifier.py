@@ -6,8 +6,10 @@ Pure Python, so nothing extra to install on the user's PC.
 from __future__ import annotations
 
 import hashlib
+import logging
 import math
 import random
+from dataclasses import dataclass
 from typing import Dict, List, Optional, Tuple
 
 from learning.memory_store import MemoryStore
@@ -17,6 +19,7 @@ MIN_EXAMPLES = 40
 MIN_PER_CLASS = 8
 THRESHOLD = 0.90
 MIN_KNOWN = 0.5
+logger = logging.getLogger(__name__)
 
 
 def features(sender: str, subject: str, body: str) -> List[str]:
@@ -31,6 +34,7 @@ class CategoryClassifier:
     def __init__(self, *, account_id: str = "profile"):
         self._memory = MemoryStore(account_id=account_id)
         self._model = None
+        self.last_prediction_trace = {}
 
     def add_example(self, sender: str, subject: str, body: str, category: str) -> None:
         """Call on every user correction. Relabelling the same email overwrites it."""
@@ -80,10 +84,107 @@ class CategoryClassifier:
             self._model = self._train()
         classes, weights, vocab = self._model
         if not weights:
+            self.last_prediction_trace = {
+                "status": "abstain", "reason": "insufficient_training_data", "confidence": None,
+            }
             return None
         feats = features(sender, subject, body)
-        if sum(f in vocab for f in feats) / len(feats) < MIN_KNOWN:
-            return None
+        known_ratio = sum(f in vocab for f in feats) / len(feats)
         probs = self._probs(classes, weights, feats)
         best = max(probs, key=probs.get)
-        return (best, probs[best]) if probs[best] >= THRESHOLD else None
+        confidence = probs[best]
+        if known_ratio < MIN_KNOWN:
+            self.last_prediction_trace = {
+                "status": "abstain", "reason": "insufficient_feature_overlap",
+                "confidence": confidence, "category": best, "known_ratio": known_ratio,
+            }
+            return None
+        if confidence < THRESHOLD:
+            self.last_prediction_trace = {
+                "status": "abstain", "reason": "below_confidence_threshold",
+                "confidence": confidence, "category": best, "known_ratio": known_ratio,
+            }
+            return None
+        self.last_prediction_trace = {
+            "status": "prediction", "reason": "accepted", "confidence": confidence,
+            "category": best, "known_ratio": known_ratio,
+        }
+        return best, confidence
+
+
+@dataclass(frozen=True)
+class MLDecision:
+    """Validated ML result and whether its category is allowlisted for active use."""
+
+    category: str
+    confidence: float
+    mode: str
+
+
+class MLClassificationEngine:
+    """Own ML eligibility, prediction validation, active routing, and diagnostics."""
+
+    def __init__(self, active_categories: set[str]):
+        self.active_categories = {category.strip().upper() for category in active_categories if category.strip()}
+        self.classifier: CategoryClassifier | None = None
+        self.unavailable = False
+
+    def evaluate(
+        self, *, message_id: object, raw_sender: str, subject: str, body: str,
+        dmarc_failed: bool, protection_reason: str | None, valid_categories: set[str],
+        generate_categories: set[str],
+    ) -> MLDecision | None:
+        """Run ML when safe, recording whether it ran and its confidence/abstention reason."""
+        safe_id = str(message_id or "?")[-10:]
+        if dmarc_failed:
+            logger.debug("ML trace: id=%s called=no reason=dmarc_failure", safe_id)
+            return None
+        if protection_reason:
+            logger.debug("ML trace: id=%s called=no reason=protected_mail (%s)", safe_id, protection_reason)
+            return None
+        if self.unavailable:
+            logger.debug("ML trace: id=%s called=no reason=classifier_unavailable", safe_id)
+            return None
+
+        logger.debug("ML trace: id=%s called=yes stage=predict", safe_id)
+        try:
+            if self.classifier is None:
+                self.classifier = CategoryClassifier(account_id="profile")
+            prediction = self.classifier.predict(raw_sender, subject, body)
+        except Exception:
+            self.unavailable = True
+            logger.exception("ML classifier unavailable; continuing with LLM")
+            logger.debug("ML trace: id=%s called=yes outcome=error", safe_id)
+            return None
+
+        trace = getattr(self.classifier, "last_prediction_trace", {}) or {}
+        if prediction is None:
+            confidence = trace.get("confidence")
+            confidence_text = f"{confidence:.3f}" if isinstance(confidence, (int, float)) else "unavailable"
+            logger.debug(
+                "ML trace: id=%s called=yes outcome=abstain confidence=%s category=%s reason=%s",
+                safe_id, confidence_text, trace.get("category", "unknown"),
+                trace.get("reason", "model_abstained"),
+            )
+            return None
+
+        candidate, probability = prediction
+        if (not isinstance(candidate, str) or candidate not in valid_categories
+                or not isinstance(probability, (int, float)) or isinstance(probability, bool)
+                or not math.isfinite(probability) or not THRESHOLD <= probability <= 1):
+            logger.debug(
+                "ML trace: id=%s called=yes outcome=rejected confidence=%s category=%s reason=invalid_prediction",
+                safe_id, probability if isinstance(probability, (int, float)) else "unavailable", candidate,
+            )
+            return None
+
+        mode = "active" if candidate in self.active_categories and candidate not in generate_categories else "shadow"
+        logger.debug(
+            "ML trace: id=%s called=yes outcome=prediction category=%s confidence=%.3f threshold=%.2f mode=%s",
+            safe_id, candidate, probability, THRESHOLD, mode,
+        )
+        logger.info(
+            "ML shadow guess: id=%s category=%s confidence=%.3f mode=%s",
+            safe_id, candidate, probability, mode,
+        )
+        return MLDecision(candidate, float(probability), mode)

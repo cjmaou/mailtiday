@@ -11,7 +11,7 @@ import pytest
 
 import gmail.classify as classify
 from gmail.category_config import CategoryConfig
-from gmail.ml_classifier import CategoryClassifier
+from gmail.ml_classifier import CategoryClassifier, MLClassificationEngine, features
 from gmail.prompt_manager import PromptManager
 
 _real_ml_predict = CategoryClassifier.predict
@@ -20,6 +20,7 @@ _real_ml_predict = CategoryClassifier.predict
 @pytest.fixture
 def environment(tmp_path, monkeypatch):
     monkeypatch.setenv("GMAIL_AGENT_DATA_DIR", str(tmp_path / "profile"))
+    monkeypatch.setenv("GMAIL_ML_CATEGORIES", "")
     config = CategoryConfig(str(tmp_path))
     manager = PromptManager.__new__(PromptManager)
     manager.config_dir = tmp_path
@@ -79,6 +80,13 @@ def run_email(responses, *, email_case=None, return_routing=False):
     if return_routing:
         return result["classified"][0], calls, result["classification_routing"]
     return result["classified"][0], calls
+
+
+def test_empty_classification_batch_explains_absent_ml_trace(environment, caplog):
+    caplog.set_level(logging.DEBUG, logger="gmail.classify")
+    result = classify.create_classify_node(SimpleNamespace(generate=lambda prompt: ""))({"raw_messages": []})
+    assert result["classification_routing"]["messages"] == 0
+    assert "ML trace: called=no reason=no_messages_reached_classifier" in caplog.text
 
 
 def test_email_role_tokens_stay_data_instead_of_creating_system_messages(environment):
@@ -167,7 +175,7 @@ def test_user_rule_precedes_ml(environment, monkeypatch):
 
 
 def test_confident_ml_is_logged_but_llm_still_determines_category(environment, monkeypatch, caplog):
-    caplog.set_level(logging.INFO)
+    caplog.set_level(logging.DEBUG, logger="gmail.ml_classifier")
     predict = Mock(return_value=("MARKETING", 0.96))
     monkeypatch.setattr("gmail.ml_classifier.CategoryClassifier.predict", predict)
     item, calls, routing = run_email([
@@ -179,6 +187,8 @@ def test_confident_ml_is_logged_but_llm_still_determines_category(environment, m
     assert item["primary_category"] == "PERSONAL_ADMIN"
     assert item["classification_source"] == "llm"
     assert "ML shadow guess" in caplog.text and "category=MARKETING" in caplog.text
+    assert "ML trace: id=stage-test called=yes outcome=prediction" in caplog.text
+    assert "confidence=0.960" in caplog.text
     assert predict.call_args.args[0] == "Shop <offers@example.com>"
     assert (routing["ml"], routing["ml_shadow"], routing["llm_classification"], routing["llm_messages"]) == (0, 1, 1, 1)
 
@@ -271,7 +281,7 @@ def test_protected_sender_skips_ml(environment, monkeypatch):
 
 
 def test_trained_ml_shadow_guess_is_logged_before_llm(environment, monkeypatch, caplog):
-    caplog.set_level(logging.INFO)
+    caplog.set_level(logging.DEBUG, logger="gmail.ml_classifier")
     classifier = CategoryClassifier(account_id="profile")
     for i in range(50):
         unique = chr(97 + i // 26) + chr(97 + i % 26) + "test"
@@ -287,7 +297,30 @@ def test_trained_ml_shadow_guess_is_logged_before_llm(environment, monkeypatch, 
     assert len(calls) == 1 and item["primary_category"] == "PERSONAL_ADMIN"
     assert item["classification_source"] == "llm"
     assert "ML shadow guess" in caplog.text and "category=MARKETING" in caplog.text
+    assert "ML trace: id=stage-test called=yes outcome=prediction" in caplog.text
+    assert "confidence=0.984" in caplog.text
     assert routing["ml"] == 0 and routing["ml_shadow"] == 1 and routing["llm_messages"] == 1
+
+
+def test_ml_abstention_trace_includes_top_confidence(environment, monkeypatch, caplog):
+    sender, subject, body = "test@shop.test", "news", "news"
+    known_features = set(features(sender, subject, body))
+    monkeypatch.setattr(
+        CategoryClassifier, "_train",
+        lambda self: (["MARKETING", "PERSONAL"], {"MARKETING": {}, "PERSONAL": {}}, known_features),
+    )
+    monkeypatch.setattr(CategoryClassifier, "predict", _real_ml_predict)
+    caplog.set_level(logging.DEBUG, logger="gmail.ml_classifier")
+
+    decision = MLClassificationEngine(set()).evaluate(
+        message_id="abstain-test", raw_sender=sender, subject=subject, body=body,
+        dmarc_failed=False, protection_reason=None,
+        valid_categories={"MARKETING", "PERSONAL"}, generate_categories=set(),
+    )
+
+    assert decision is None
+    assert "id=stain-test called=yes outcome=abstain confidence=0.500" in caplog.text
+    assert "reason=below_confidence_threshold" in caplog.text
 
 
 def test_municipal_cart_notice_overrides_incorrect_sender_rule(environment, monkeypatch):
