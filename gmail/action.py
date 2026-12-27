@@ -85,11 +85,12 @@ class EmailActionExecutor:
             enforce_read_policy(item)
 
             try:
-                item = GenerateGate(account_id=item.get("account", "profile")).apply(
-                    item,
-                    str(item.get("subject", "")),
-                    str(msg.get("snippet", "")) if isinstance(msg, dict) else "",
-                )
+                if not item.get("_generate_gate_checked"):
+                    item = GenerateGate(account_id=item.get("account") or "profile").apply(
+                        item,
+                        str(item.get("subject", "")),
+                        str(msg.get("snippet", "")) if isinstance(msg, dict) else "",
+                    )
             except Exception as error:
                 logger.exception("Expense gate failed")
                 item.update(action="keep", needs_review=True, requires_action=True,
@@ -101,17 +102,10 @@ class EmailActionExecutor:
             sender = item.get("sender") or "unknown"
 
             if action == "generate":
-                if item.get("receipt_saved") is not True and self.receipts_dir:
-                    try:
-                        written = self.write_receipt_json(item, sender)
-                        if written:
-                            receipts_written += 1
-                    except Exception as error:
-                        logger.exception("Receipt write failed")
-                        item.update(action="keep", needs_review=True, requires_action=True,
-                                    review_reason="receipt write failed")
-                        errors.append(str(error))
-                        action = "keep"
+                if item.get("receipt_saved") is not True:
+                    item.update(action="keep", needs_review=True, requires_action=True,
+                                review_reason=item.get("receipt_status") or "receipt not saved")
+                    action = "keep"
 
             if action == "keep":
                 kept += 1

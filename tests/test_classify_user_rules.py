@@ -210,6 +210,21 @@ def test_user_rule_short_circuits_before_llm():
     print(f"\n✅ Short-circuited correctly, 0 LLM calls: {item['reason']}")
 
 
+def test_stale_purchase_rule_keep_uses_current_generate_policy(monkeypatch):
+    import gmail.classify as classify
+
+    monkeypatch.setattr(classify, "check_user_rules", lambda *a, **k: {
+        "category": "FINANCE_EXPENSE", "action": "KEEP", "confidence": "exact_sender",
+    })
+    msg = build_fake_msg("receipts@example.com", "Your purchase",
+                         "Purchase at Coffee House. Total: $12.50.")
+    result = classify.create_classify_node(CountingLLMClient())({"raw_messages": [msg]})
+    item, = result["classified"]
+    assert item["primary_category"] == "FINANCE_EXPENSE"
+    assert item["action"] == "generate"
+    assert item["amount"] == 12.5
+
+
 def test_clearing_rules_restores_llm_path():
     """After clear(), a previously-taught sender/subject should hit the LLM again."""
     from learning import build_rule, get_user_rule_store

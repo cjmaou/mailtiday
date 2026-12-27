@@ -322,6 +322,10 @@ def create_classify_node(llm_client):
                 if user_hit:
                     primary_category, _how = normalize_category(user_hit["category"], config)
                     action = (config.get_forced_action(primary_category) or user_hit["action"]).lower()
+                    # A learned action from an older policy must not suppress the
+                    # current purchase workflow; the generation gate still applies.
+                    if config.get_default_action(primary_category) == "GENERATE":
+                        action = "generate"
                     try:
                         requires_action = prompt_manager.get_requires_action(primary_category)
                     except Exception:

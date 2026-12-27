@@ -11,9 +11,27 @@ from .state import GmailState
 from .helpers import get_header, get_email_body
 from gmail.category_config import get_category_config
 from .review_queue import ReviewQueue, should_flag_for_review
+from .generate_gate import GenerateGate
 from utils.license import get_license
 
 logger = logging.getLogger(__name__)
+
+
+def find_saved_receipt(receipts_dir: Path, email_id: str, account: str) -> Optional[Path]:
+    """Find a receipt from this email, including receipts from older releases."""
+    if not email_id:
+        return None
+    for path in Path(receipts_dir).glob("*.json"):
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+            metadata = data.get("metadata", {})
+            saved_id = metadata.get("emailId") or data.get("email_id")
+            saved_account = metadata.get("account") or data.get("account")
+            if saved_id == email_id and (not saved_account or saved_account == account):
+                return path
+        except (OSError, ValueError, TypeError, AttributeError):
+            continue
+    return None
 
 
 _TICKER_LIKE_RE = re.compile(r"^[A-Z]{1,5}$")
@@ -530,7 +548,7 @@ class CategoryValidationHandler:
                 else None
             ),
             "metadata": {
-                "extractionMethod": "LLM",
+                "extractionMethod": context.item.get("extraction_method", "LLM"),
                 "generated": datetime.now().isoformat() + "Z",
                 "originalEmail": (
                     context.subject
@@ -538,6 +556,7 @@ class CategoryValidationHandler:
                     else "Unknown"
                 ),
                 "emailId": context.email_id,
+                "account": context.item.get("account", ""),
             },
         }
 
@@ -669,15 +688,33 @@ def create_generate_node(settings, gmail_agent, llm_client):
 
         for item in state.get("classified", []):
             try:
+                if str(item.get("action", "")).lower() == "generate":
+                    account = item.get("account") or getattr(gmail_agent, "email", "") or "profile"
+                    item["account"] = account
+                    existing = find_saved_receipt(settings.receipts_dir, str(item.get("id") or ""), account)
+                    if existing:
+                        item.update(action="keep", receipt_saved=True, receipt_status="already saved")
+                        continue
+                    msg = item.get("msg")
+                    GenerateGate(account_id=account).apply(
+                        item, str(item.get("subject", "")), get_email_body(msg, 4000) if msg else ""
+                    )
+                    item["_generate_gate_checked"] = True
                 result = processor.process_item(item)
 
                 if result:
                     generated.append(result)
                     paths.append(result["path"])
+                elif item.get("action") == "generate" and item.get("receipt_saved") is not True:
+                    reason = item.get("receipt_status") or "receipt generation failed"
+                    item.update(action="keep", needs_review=True, requires_action=True,
+                                review_reason=reason)
             except Exception as error:
                 if item.get("action") == "generate" and item.get("receipt_saved") is not True:
                     item["receipt_saved"] = False
                     item["receipt_status"] = "not saved: processing error"
+                    item.update(action="keep", needs_review=True, requires_action=True,
+                                review_reason="receipt generation failed")
                 logger.error(
                     "Error processing item: %s",
                     error,

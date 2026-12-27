@@ -86,7 +86,7 @@ class TelegramAgent:
             BotCommand("today", "Today's processed emails and agent status"),
             BotCommand("monthly_expenses", "View 3-month expense reports"),
             BotCommand("yearly_expenses", "View current year summary"),
-            BotCommand("review", "Verify category & fix flagged emails"),
+            BotCommand("review", "Review flagged emails [page]"),
             BotCommand("recent", "Browse last processed emails [n]"),
             BotCommand("clear_chat", "Clear bot messages from this chat"),
         ]
@@ -443,7 +443,7 @@ class TelegramAgent:
     # ─── REVIEW / CORRECTION WORKFLOW ───────────────────────────────────────
     _CALLBACK_LIMIT = 64  # Telegram's callback_data limit, in bytes
 
-    def _review_item_keyboard(self, message_id: str, suggested: str = None) -> InlineKeyboardMarkup:
+    def _review_item_keyboard(self, message_id: str, suggested: str = None, expense: bool = False) -> InlineKeyboardMarkup:
         buttons = []
         if suggested:
             data = f"rv|cat|{message_id}|{suggested}"
@@ -453,6 +453,8 @@ class TelegramAgent:
             InlineKeyboardButton("✅ Correct", callback_data=f"rv|confirm|{message_id}"),
             InlineKeyboardButton("✏️ Wrong category", callback_data=f"rv|wrong|{message_id}"),
         ])
+        if expense:
+            buttons.append([InlineKeyboardButton("💳 Approve and save expense", callback_data=f"rv|expense|{message_id}")])
         return InlineKeyboardMarkup(buttons)
 
     def _category_names(self) -> list:
@@ -541,7 +543,7 @@ class TelegramAgent:
     async def _current_review_category(self, message_id: str):
         try:
             entry = await asyncio.to_thread(ReviewQueue.get, message_id)
-            return ((entry or {}).get("primary_category") or "").strip().upper() or None
+            return ((entry or {}).get("corrected_category") or (entry or {}).get("primary_category") or "").strip().upper() or None
         except Exception as e:
             logger.debug(f"Could not look up current category for {message_id}: {e}")
             return None
@@ -561,7 +563,7 @@ class TelegramAgent:
 
         Returns {"status": "update" | "ok" | "unverified",
                  "suggested": <category or None>, "note": <short explanation>}."""
-        current = (entry.get("primary_category") or "").strip().upper()
+        current = (entry.get("corrected_category") or entry.get("primary_category") or "").strip().upper()
         suggested = None
         try:
             rule = get_user_rule_store().match(
@@ -601,25 +603,34 @@ class TelegramAgent:
             await self._safe_send_message(update, "✅ *Nothing needs review right now.*")
             return
 
+        try:
+            page = max(1, int(context.args[0])) if context.args else 1
+        except (ValueError, TypeError):
+            page = 1
+
         verified = [(entry, self._verify_category(entry)) for entry in pending]
         # Sort by verdict status priority, then by newest first (timestamp)
         verified.sort(key=lambda pair: (self._VERDICT_ORDER[pair[1]["status"]], 
                                        -int(pair[0].get("flagged_at", 0) or 0)))
+        pages = (len(verified) + 9) // 10
+        if page > pages:
+            await self._safe_send_message(update, f"There are {pages} review page(s). Use /review {pages}.")
+            return
 
         n_update = sum(1 for _, v in verified if v["status"] == "update")
         n_unverified = sum(1 for _, v in verified if v["status"] == "unverified")
         n_ok = len(verified) - n_update - n_unverified
         await self._safe_send_message(
             update,
-            f"📋 *{len(verified)} item(s) need review* — "
+            f"📋 *{len(verified)} item(s) need review* (page {page}/{pages}) — "
             f"🔄 {n_update} need a category update, ⚠️ {n_unverified} unverified, ✅ {n_ok} look correct:"
         )
 
-        for entry, verdict in verified[:10]:  # cap per invocation - avoid flooding the chat
+        for entry, verdict in verified[(page - 1) * 10:page * 10]:
             message_id = entry["message_id"]
             sender = self._escape_markdown(self._truncate(entry.get("sender", "Unknown"), 40))
             subject = self._escape_markdown(self._truncate(entry.get("subject", "No subject"), 60))
-            category = self._escape_markdown(entry.get("primary_category", "UNKNOWN"))
+            category = self._escape_markdown(entry.get("corrected_category") or entry.get("primary_category") or "UNKNOWN")
             vendor = self._escape_markdown(entry.get("vendor", "") or "—")
             amount = entry.get("amount", 0.0) or 0.0
             reason = self._escape_markdown(self._truncate(entry.get("reason", ""), 80))
@@ -638,6 +649,7 @@ class TelegramAgent:
                 f"👤 {sender}\n"
                 f"✉️ {subject}\n"
                 f"🏷 {category} | 💵 ${amount:.2f} | {vendor}\n"
+                f"📅 {self._escape_markdown(entry.get('date') or 'not extracted')}\n"
                 f"📊 confidence: {conf_str}\n"
                 f"💬 {reason}\n"
                 f"{verdict_line}"
@@ -645,15 +657,15 @@ class TelegramAgent:
             try:
                 msg = await update.message.reply_text(
                     text, parse_mode="Markdown",
-                    reply_markup=self._review_item_keyboard(message_id, verdict["suggested"]),
+                    reply_markup=self._review_item_keyboard(message_id, verdict["suggested"],
+                        (entry.get("corrected_category") or entry.get("primary_category", "")).upper() == "FINANCE_EXPENSE"),
                 )
                 self._message_ids.add(msg.message_id)
             except Exception as e:
                 logger.error(f"Failed to send review item {message_id}: {e}")
 
-        remaining = len(verified) - 10
-        if remaining > 0:
-            await self._safe_send_message(update, f"…and {remaining} more. Run /review again to see the rest.")
+        if page < pages:
+            await self._safe_send_message(update, f"More items: use /review {page + 1}.")
 
     async def recent_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
         """Decision log: the most recent processed emails (READ, KEEP, GENERATE ...), each with
@@ -679,12 +691,15 @@ class TelegramAgent:
             text = (
                 f"👤 {sender}\n✉️ {subject}\n"
                 f"🏷 {category} → {action} | {status}\n"
+                f"💵 ${float(entry.get('amount') or 0):.2f} | {self._escape_markdown(entry.get('vendor') or '—')}\n"
+                f"📅 {self._escape_markdown(entry.get('date') or 'not extracted')}\n"
                 f"💬 {self._escape_markdown(self._truncate(entry.get('reason', ''), 80))}"
             )
             try:
                 msg = await update.message.reply_text(
                     text, parse_mode="Markdown",
-                    reply_markup=self._review_item_keyboard(entry["message_id"]),
+                    reply_markup=self._review_item_keyboard(entry["message_id"], expense=(
+                        entry.get("corrected_category") or entry.get("primary_category", "")).upper() == "FINANCE_EXPENSE"),
                 )
                 self._message_ids.add(msg.message_id)
             except Exception as e:
@@ -757,13 +772,36 @@ class TelegramAgent:
 
         if action == "confirm":
             try:
-                await asyncio.to_thread(ReviewQueue.resolve, message_id, resolved_by="telegram")
+                result = await asyncio.to_thread(ReviewQueue.resolve_with_result, message_id, resolved_by="telegram")
             except Exception as e:
                 logger.error(f"Review confirm failed for {message_id}: {e}", exc_info=True)
                 await self._close_review_message(
                     query, f"❌ *Could not save:* `{self._code_safe(str(e), 120)}` - try again.", keep_buttons=True)
                 return
-            await self._close_review_message(query, "✅ *Confirmed correct.*")
+            if not result.get("ok"):
+                await self._close_review_message(query, "⚠️ *Item no longer in the decision log.*")
+            elif result.get("expense_pending"):
+                await self._close_review_message(query,
+                    "✅ *Category confirmed; expense not yet saved.*\n"
+                    "Tap *Approve and save expense*, or return with /review later.",
+                    reply_markup=self._review_item_keyboard(message_id, expense=True))
+            else:
+                await self._close_review_message(query, "✅ *Category confirmed; no expense was created.*")
+
+        elif action == "expense":
+            try:
+                result = await asyncio.to_thread(ReviewQueue.approve_expense, message_id, self.settings)
+            except Exception as e:
+                logger.warning("Expense approval failed for %s: %s", message_id, e)
+                await self._close_review_message(query,
+                    f"❌ *Expense not saved:* {self._escape_markdown(str(e))}", keep_buttons=True)
+                return
+            note = "✅ *Expense already saved; no duplicate created.*" if result.get("already_saved") else "✅ *Expense receipt saved.*"
+            if result.get("date_fallback"):
+                note += "\n⚠️ No valid transaction date was extracted; today's date was used."
+            if result.get("trust_warning"):
+                note += "\n⚠️ " + self._escape_markdown(result["trust_warning"])
+            await self._close_review_message(query, note + "\nThe email was not marked read.")
 
         elif action in ("wrong", "grp"):
             group = None
@@ -781,7 +819,9 @@ class TelegramAgent:
 
         elif action == "back":
             try:
-                await query.edit_message_reply_markup(reply_markup=self._review_item_keyboard(message_id))
+                entry = await asyncio.to_thread(ReviewQueue.get, message_id) or {}
+                expense = (entry.get("corrected_category") or entry.get("primary_category") or "").upper() == "FINANCE_EXPENSE"
+                await query.edit_message_reply_markup(reply_markup=self._review_item_keyboard(message_id, expense=expense))
             except BadRequest as e:
                 logger.debug(f"back keyboard not changed: {e}")
 
@@ -803,6 +843,8 @@ class TelegramAgent:
                 return
 
             cat = self._escape_markdown(corrected_category)
+            expense_markup = self._review_item_keyboard(message_id, expense=True) if result.get("expense_pending") else None
+            expense_note = "\n💳 *Expense not yet saved.* Approve below or return with /review." if expense_markup else ""
             if not result.get("ok"):
                 reason = self._escape_markdown(result.get("reason") or "item no longer pending")
                 await self._close_review_message(query, f"⚠️ *Could not apply correction:* {reason}")
@@ -813,14 +855,16 @@ class TelegramAgent:
                     query,
                     f"✏️ *Corrected to {cat}.*\n🧠 *Rule saved:* {summary}\n"
                     f"Similar emails from this sender will be classified this way automatically."
-                    + (f"\n⚠️ {self._escape_markdown(safety_note)}" if safety_note else ""),
+                    + (f"\n⚠️ {self._escape_markdown(safety_note)}" if safety_note else "") + expense_note,
+                    reply_markup=expense_markup,
                 )
             else:
                 reason = self._escape_markdown(result.get("reason") or "no rule needed")
                 await self._close_review_message(
-                    query, f"✏️ *Corrected to {cat}.*\n⚠️ *No rule saved:* {reason}")
+                    query, f"✏️ *Corrected to {cat}.*\n⚠️ *No rule saved:* {reason}" + expense_note,
+                    reply_markup=expense_markup)
 
-    async def _close_review_message(self, query, note: str, keep_buttons: bool = False):
+    async def _close_review_message(self, query, note: str, keep_buttons: bool = False, reply_markup=None):
         """Replace a /review card with its final state and remove its buttons.
 
         query.message.text is PLAIN text (formatting and escapes already stripped), so it
@@ -829,7 +873,7 @@ class TelegramAgent:
         edit and the buttons stay on screen. Falls back to plain text, and as a last resort
         just removes the keyboard, so the card always closes."""
         base = (query.message.text or "") if query.message else ""
-        markup = query.message.reply_markup if (keep_buttons and query.message) else None
+        markup = reply_markup if reply_markup is not None else (query.message.reply_markup if (keep_buttons and query.message) else None)
         try:
             await query.edit_message_text(
                 f"{self._escape_markdown(base)}\n\n{note}", parse_mode="Markdown", reply_markup=markup)
@@ -845,7 +889,7 @@ class TelegramAgent:
             if "not modified" in str(e).lower():
                 return
             logger.warning(f"Plain-text edit of review card failed: {e}")
-        if not keep_buttons:
+        if not keep_buttons and reply_markup is None:
             try:
                 await query.edit_message_reply_markup(reply_markup=None)
             except Exception as e:

@@ -111,6 +111,20 @@ notifications. In a private chat with the configured Telegram user, use
 scan status, or `/check_email` to start a fresh scan. The daily report uses the
 machine's local day and is not a list of all emails received today.
 
+### Approve a purchase in Telegram
+
+Use `/review` for held purchases or `/recent` for previously processed emails.
+Check the merchant, amount, date and reason against the original email, then
+tap **Approve and save expense**. **Correct** only confirms the category; it
+does not create an expense. A purchase remains in `/review` after **Correct**
+until it is approved; use `/review 2`, `/review 3`, and so on for more pages.
+Previously confirmed purchases still present in the decision log also reappear
+for review. Approval saves an estimated receipt, leaves the
+email unread, and reports if the receipt was already saved. It requires an
+eligible Trial or Pro license. Missing or invalid amounts and missing merchants
+must be checked in the original email; the bot cannot edit those fields. If the
+date is missing or invalid, today's date is used and the bot warns you.
+
 ## Experimental standard IMAP setup
 
 See the [IMAP setup instructions](USER_INSTALL.md#other-imap-providers).

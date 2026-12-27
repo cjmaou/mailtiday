@@ -88,6 +88,8 @@ def collect_results(state: GmailState) -> Dict:
             "primary_category": item.get("primary_category") or category.upper(),
             "confidence": item.get("confidence"),
             "date": item.get("date", ""),
+            "card_last4": item.get("card_last4", "0000"),
+            "currency": item.get("currency", ""),
             "needs_review": bool(item.get("needs_review")),
             "review_reason": item.get("review_reason", ""),
             "raw_from": _raw_from(msg_obj),

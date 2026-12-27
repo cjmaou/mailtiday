@@ -29,6 +29,12 @@ logger = logging.getLogger(__name__)
 DEFAULT_CONFIDENCE_THRESHOLD = 0.75
 
 
+def _expense_awaiting_approval(entry: Dict[str, Any]) -> bool:
+    category = entry.get("corrected_category") or entry.get("primary_category") or entry.get("category") or ""
+    return (str(category).strip().upper() == "FINANCE_EXPENSE"
+            and entry.get("receipt_saved") is not True)
+
+
 def _entry_key(items: Dict[str, Any], account: str, message_id: str) -> str:
     encoded = json.dumps([account, message_id], ensure_ascii=True).encode("utf-8")
     qualified = "r" + hashlib.sha256(encoded).hexdigest()[:24]
@@ -199,10 +205,11 @@ class ReviewQueue:
             os.replace(tmp, path)  # atomic: no half-written queue file
         except Exception as exc:
             logger.error(f"Failed to write review queue: {exc}")
+            raise
 
     @staticmethod
     def _prune(data: Dict[str, Any], max_age_days: int = 45) -> int:
-        """Drop resolved items older than max_age_days (they only bloat the file)."""
+        """Drop old completed decisions, retaining unresolved expense approvals."""
         cutoff = int(time.time()) - max_age_days * 86400
         def _age_ts(v: Dict[str, Any]) -> int:
             if v.get("status") == "resolved":
@@ -210,7 +217,8 @@ class ReviewQueue:
             return int(v.get("flagged_at", 0) or 0)
 
         stale = [k for k, v in data["items"].items()
-                 if v.get("status") in ("resolved", "logged") and _age_ts(v) < cutoff]
+             if v.get("status") in ("resolved", "logged") and _age_ts(v) < cutoff
+             and not (v.get("status") == "resolved" and _expense_awaiting_approval(v))]
         for k in stale:
             del data["items"][k]
         return len(stale)
@@ -241,7 +249,8 @@ class ReviewQueue:
 
         entry_key = _entry_key(data["items"], account_email, msg_id)
         existing = data["items"].get(entry_key)
-        if (existing and existing.get("status") == "pending"
+        if (existing and (existing.get("status") == "pending" or
+                  (existing.get("status") == "resolved" and _expense_awaiting_approval(existing)))
                 and existing.get("account_email") == account_email):
             return  # idempotent per (account, message_id)
 
@@ -255,6 +264,9 @@ class ReviewQueue:
             "vendor":           item.get("vendor", ""),
             "amount":           item.get("amount", 0.0),
             "date":             item.get("date", ""),
+            "card_last4":       item.get("card_last4", "0000"),
+            "currency":         item.get("currency", ""),
+            "receipt_saved":    item.get("receipt_saved"),
             "confidence":       item.get("confidence"),
             "reason":           reason,
             "status":           "pending",
@@ -282,7 +294,8 @@ class ReviewQueue:
                 continue
             entry_key = _entry_key(data["items"], account_email, msg_id)
             existing = data["items"].get(entry_key)
-            if (existing and existing.get("status") == "pending"
+            if (existing and (existing.get("status") == "pending" or
+                          (existing.get("status") == "resolved" and _expense_awaiting_approval(existing)))
                     and existing.get("account_email") == account_email):
                 continue
             category = str(item.get("primary_category") or item.get("category") or "").upper()
@@ -298,6 +311,9 @@ class ReviewQueue:
                 "vendor":           item.get("vendor", ""),
                 "amount":           item.get("amount", 0.0),
                 "date":             item.get("date", ""),
+                "card_last4":       item.get("card_last4", "0000"),
+                "currency":         item.get("currency", ""),
+                "receipt_saved":    item.get("receipt_saved"),
                 "confidence":       item.get("confidence"),
                 "reason":           review_reason or item.get("reason", ""),
                 "status":           "pending" if item.get("needs_review") else "logged",
@@ -337,11 +353,13 @@ class ReviewQueue:
 
     @classmethod
     def list_pending(cls) -> List[Dict[str, Any]]:
+        """Include older category-confirmed expenses that were never saved."""
         data = cls._load()
         return [
             {"message_id": msg_id, **entry}
             for msg_id, entry in data["items"].items()
             if entry.get("status") == "pending"
+            or (entry.get("status") == "resolved" and _expense_awaiting_approval(entry))
         ]
 
     @classmethod
@@ -354,6 +372,22 @@ class ReviewQueue:
 
     @classmethod
     @_lock_queue
+    def approve_expense(cls, message_id: str, settings) -> Dict[str, Any]:
+        """Serialize concurrent Telegram taps and retain the item on failure."""
+        from .expense_approval import approve_expense
+        data = cls._load()
+        entry = data["items"].get(str(message_id))
+        if entry is None:
+            raise ValueError("Item no longer in the decision log")
+        result = approve_expense({"message_id": str(message_id), **entry}, settings)
+        entry.update(receipt_saved=True, receipt_status="saved", status="resolved",
+                     resolved_by="telegram", resolved_at=int(time.time()))
+        entry["body"] = ""
+        cls._save(data)
+        return result
+
+    @classmethod
+    @_lock_queue
     def resolve_with_result(
         cls,
         message_id: str,
@@ -361,8 +395,7 @@ class ReviewQueue:
         corrected_vendor: Optional[str] = None,
         resolved_by: str = "telegram",
     ) -> Dict[str, Any]:
-        """Resolve a review item and report exactly what happened:
-        {"ok", "rule_created", "rule_id", "summary", "reason"}."""
+        """Confirm a category; unsaved purchases remain pending for approval."""
         out: Dict[str, Any] = {"ok": False, "rule_created": False, "rule_id": None, "summary": "", "reason": ""}
         data  = cls._load()
         entry = data["items"].get(str(message_id))
@@ -391,16 +424,24 @@ class ReviewQueue:
         else:
             out["reason"] = "category unchanged - no rule needed"
 
-        entry["status"]      = "resolved"
-        entry["resolved_by"] = resolved_by
-        entry["resolved_at"] = int(time.time())
         if corrected_category:
             entry["corrected_category"] = corrected_category
         if corrected_vendor:
             entry["corrected_vendor"] = corrected_vendor
-        entry["body"] = ""  # no longer needed once resolved - keeps the queue file small and private
+        awaiting_expense = _expense_awaiting_approval(entry)
+        if awaiting_expense:
+            entry["status"] = "pending"
+            entry["category_confirmed"] = True
+            entry.pop("resolved_by", None)
+            entry.pop("resolved_at", None)
+        else:
+            entry["status"] = "resolved"
+            entry["resolved_by"] = resolved_by
+            entry["resolved_at"] = int(time.time())
+            entry["body"] = ""  # no longer needed after a completed review
         cls._save(data)
         out["ok"] = True
+        out["expense_pending"] = awaiting_expense
         return out
 
     @classmethod
