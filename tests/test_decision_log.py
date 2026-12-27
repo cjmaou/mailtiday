@@ -34,6 +34,22 @@ def test_logged_item_can_be_corrected_and_resolved():
     assert ReviewQueue.get("1")["status"] == "resolved"
 
 
+def test_resolved_item_can_be_corrected_again_including_back_to_original(monkeypatch):
+    applied = []
+    monkeypatch.setattr(
+        "gmail.review_queue.apply_correction_to_rule_store",
+        lambda **kwargs: applied.append(kwargs["corrected_category"]) or {
+            "ok": True, "rule_id": f"rule-{len(applied)}", "summary": "saved", "reason": "",
+        },
+    )
+    ReviewQueue.record_decisions("a@x.com", [_item("1", "GENERATE", category="FINANCE_TRANSACTION")])
+
+    assert ReviewQueue.resolve_with_result("1", corrected_category="PROMOTION")["rule_created"]
+    assert ReviewQueue.resolve_with_result("1", corrected_category="FINANCE_TRANSACTION")["rule_created"]
+    assert ReviewQueue.get("1")["corrected_category"] == "FINANCE_TRANSACTION"
+    assert applied == ["PROMOTION", "FINANCE_TRANSACTION"]
+
+
 def test_pending_entry_not_overwritten_by_relog():
     ReviewQueue.record_decisions("a@x.com", [_item("1", needs_review=True)])
     assert ReviewQueue.record_decisions("a@x.com", [_item("1")]) == 0

@@ -100,6 +100,7 @@ def build_rule(
     notes: str = "",
     store: Optional[UserRuleStore] = None,
     raw_sender: str = "",
+    learn_from_correction: bool = False,
 ) -> str:
     """
     Build and persist a rule from already-parsed sender/subject/body strings.
@@ -153,6 +154,14 @@ def build_rule(
         f"✅ Rule {rule_id} built: scope={effective_scope}, subject_words={len(tokens)}, "
         f"body_keywords={len(bkw)}, category={category}, action={action}"
     )
+    if learn_from_correction:
+        try:
+            from gmail.ml_classifier import CategoryClassifier
+            CategoryClassifier(account_id="profile").add_example(
+                raw_sender or sender, subject, body, category
+            )
+        except Exception as ml_exc:
+            logger.warning("Could not add rule correction to ML examples: %s", ml_exc)
     return rule_id
 
 

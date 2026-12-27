@@ -43,7 +43,7 @@ _scan_mutexes: Dict[Path, threading.Lock] = {}
 
 
 class _SingleAccountView:
-    """Thin per-account adapter. The mailbox's UNSEEN flag is the only source of truth."""
+    """Thin per-account adapter; persistent processing state is applied in the fetch node."""
 
     def __init__(self, manager: "GmailAccountManager", client: GmailIMAPClient,
                  trial_license: Optional[License] = None, trial_limit: int = 0,
@@ -75,7 +75,7 @@ class _SingleAccountView:
         return self
 
     def mark_as_tracked(self, msg_id: str, timestamp: str):
-        return None  # no local tracking: the mailbox flag is the state
+        return None  # compatibility hook; gmail.fetch owns durable processing state
 
     def fetch_all_unread(self) -> List[Dict]:
         lic = self._current_license()

@@ -475,6 +475,8 @@ class GmailIMAPClient:
 
             try:
                 messages = []
+                mailbox_status = self.client.select_folder("INBOX", readonly=True)
+                uidvalidity = mailbox_status.get(b"UIDVALIDITY", mailbox_status.get("UIDVALIDITY", ""))
                 uids = self.client.search(["UNSEEN"])
 
                 if not uids:
@@ -496,6 +498,7 @@ class GmailIMAPClient:
                         raw_bytes = data[_PEEK_RESPONSE_KEY]
                         msg = email.message_from_bytes(raw_bytes)
                         msg["id"] = str(uid)
+                        msg._mailtiday_uidvalidity = str(uidvalidity or "")
                         messages.append(msg)
 
                 logger.debug(

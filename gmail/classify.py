@@ -268,12 +268,19 @@ _sender_cache = SenderCache()
 
 def create_classify_node(llm_client):
     """Create the classification node for the Gmail processing graph."""
+    # Empty keeps ML in shadow mode. Populate with app category names to enable
+    # one or more vetted categories; GENERATE/expense categories remain excluded.
+    ml_decides = {
+        category.strip().upper()
+        for category in os.getenv("GMAIL_ML_CATEGORIES", "").split(",")
+        if category.strip()
+    }
 
     def classify_email(state: GmailState) -> Dict:
         logger.debug("gmail.classify › classifying emails")
         classified = []
         errors = []
-        routing = {"messages": 0, "rules": 0, "ml": 0, "llm_classification": 0,
+        routing = {"messages": 0, "rules": 0, "ml": 0, "ml_shadow": 0, "llm_classification": 0,
                    "llm_extraction": 0, "llm_messages": 0}
         ml_classifier = None
         ml_unavailable = False
@@ -402,8 +409,10 @@ def create_classify_node(llm_client):
                     })
                     continue
 
-                # Confirmed examples can classify before the LLM, except for
-                # failed authentication or independently protected mail.
+                # Shadow-evaluate confirmed examples before the LLM, except for
+                # failed authentication or independently protected mail. The guess
+                # is logged for evaluation; only explicitly enabled, non-expense
+                # categories may bypass the LLM classifier.
                 ml_prediction = None
                 protected = (sender_protection_reason(raw_sender) or sender_protection_reason(sender)
                              or subject_protection_reason(subject))
@@ -425,10 +434,21 @@ def create_classify_node(llm_client):
 
                 if ml_prediction:
                     ml_category, ml_probability = ml_prediction
-                    routing["ml"] += 1
+                    routing["ml_shadow"] += 1
+                    logger.info(
+                        "ML shadow guess: id=%s category=%s confidence=%.3f mode=%s",
+                        str(msg.get("id", "?"))[-10:], ml_category, ml_probability,
+                        "active" if ml_category in ml_decides and ml_category not in config.get_generate_categories() else "shadow",
+                    )
+
+                if (ml_prediction and ml_prediction[0] in ml_decides
+                        and ml_prediction[0] not in config.get_generate_categories()):
                     source = "ml"
-                    data = {"category": ml_category, "confidence": ml_probability,
-                            "reason": "prediction from user-confirmed examples"}
+                    routing["ml"] += 1
+                    data = {
+                        "category": ml_prediction[0], "confidence": ml_prediction[1],
+                        "reason": "prediction from user-confirmed examples",
+                    }
                 else:
                     source = "llm"
                     routing["llm_classification"] += 1
@@ -630,9 +650,9 @@ def create_classify_node(llm_client):
             routing["llm_messages"] / routing["messages"] if routing["messages"] else 0.0
         )
         logger.debug(
-            "Classification routing: messages=%d rules=%d ml=%d llm_classification=%d "
+            "Classification routing: messages=%d rules=%d ml=%d ml_shadow=%d llm_classification=%d "
             "llm_extraction=%d llm_messages=%d (%.1f%%)",
-            routing["messages"], routing["rules"], routing["ml"], routing["llm_classification"],
+            routing["messages"], routing["rules"], routing["ml"], routing["ml_shadow"], routing["llm_classification"],
             routing["llm_extraction"], routing["llm_messages"], 100 * routing["llm_message_fraction"],
         )
         return {"classified": classified, "errors": errors, "classification_routing": routing}

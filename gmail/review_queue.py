@@ -123,19 +123,12 @@ def apply_correction_to_rule_store(
             match_scope="exact_sender",
             notes="Correction via Telegram review workflow",
             raw_sender=raw_sender,
+            learn_from_correction=True,
         )
         if not rule_id:
             result["reason"] = "No rule was created."
             return result
         result.update(ok=True, rule_id=rule_id, summary=f"{corrected_category} / {action}")
-
-        try:
-            from gmail.ml_classifier import CategoryClassifier
-            CategoryClassifier(account_id="profile").add_example(
-                raw_sender or sender, subject, body, corrected_category
-            )
-        except Exception as ml_exc:
-            logger.warning("Could not add confirmed correction to ML: %s", ml_exc)
 
         logger.debug(f"✅ Correction applied as rule {rule_id}: {raw_sender or sender} -> {corrected_category}/{action}")
     except Exception as exc:
@@ -410,8 +403,9 @@ class ReviewQueue:
             out["reason"] = "item no longer in the review queue"
             return out
 
+        current_category = entry.get("corrected_category") or entry.get("primary_category") or ""
         wants_rule = bool(corrected_category) and (
-            corrected_category.strip().upper() != str(entry.get("primary_category") or "").strip().upper()
+            corrected_category.strip().upper() != str(current_category).strip().upper()
         )
         if wants_rule:
             res = apply_correction_to_rule_store(

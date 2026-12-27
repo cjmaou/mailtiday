@@ -13,6 +13,7 @@ import pytest
 from gmail.cache_pattern import PatternCache
 from gmail.cache_sender import SenderCache
 from gmail.prompt_learner import PromptLearner
+from gmail.ml_classifier import CategoryClassifier
 from learning.memory_store import MemoryStore, MemoryStoreError
 from learning.rule_builder import build_rule
 from learning.user_rule_store import UserRuleStore
@@ -119,6 +120,21 @@ def test_feedback_is_deduplicated_and_corrections_win():
     assert len(MemoryStore().read("feedback")) == 1
     assert store.match("news@example.test", "Weekly briefing", "Distinct headlines").action == "KEEP"
     print("RESULT: One confirmation/feedback record; latest user correction remains authoritative")
+
+
+def test_rule_builder_learns_only_when_called_for_a_correction(monkeypatch):
+    learned = []
+    monkeypatch.setattr(
+        CategoryClassifier, "add_example",
+        lambda self, sender, subject, body, category: learned.append((sender, subject, body, category)),
+    )
+    args = dict(sender="News <news@example.test>", subject="Weekly briefing",
+                body="Distinct headlines", category="MARKETING", action="READ")
+
+    build_rule(**args)
+    assert learned == []
+    build_rule(**args, learn_from_correction=True, raw_sender="news@example.test")
+    assert learned == [("news@example.test", "Weekly briefing", "Distinct headlines", "MARKETING")]
 
 
 def test_learned_templates_survive_restart_without_encryption():

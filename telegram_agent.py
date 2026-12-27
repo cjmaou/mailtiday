@@ -451,7 +451,7 @@ class TelegramAgent:
                 buttons.append([InlineKeyboardButton(f"🔄 Update to {suggested}", callback_data=data)])
         buttons.append([
             InlineKeyboardButton("✅ Correct", callback_data=f"rv|confirm|{message_id}"),
-            InlineKeyboardButton("✏️ Wrong category", callback_data=f"rv|wrong|{message_id}"),
+            InlineKeyboardButton("✏️ Change category", callback_data=f"rv|wrong|{message_id}"),
         ])
         if expense:
             buttons.append([InlineKeyboardButton("💳 Approve and save expense", callback_data=f"rv|expense|{message_id}")])
@@ -786,7 +786,10 @@ class TelegramAgent:
                     "Tap *Approve and save expense*, or return with /review later.",
                     reply_markup=self._review_item_keyboard(message_id, expense=True))
             else:
-                await self._close_review_message(query, "✅ *Category confirmed; no expense was created.*")
+                await self._close_review_message(
+                    query, "✅ *Category confirmed; no expense was created.*\n"
+                    "You can still change the category below.",
+                    reply_markup=self._review_item_keyboard(message_id))
 
         elif action == "expense":
             try:
@@ -843,8 +846,9 @@ class TelegramAgent:
                 return
 
             cat = self._escape_markdown(corrected_category)
-            expense_markup = self._review_item_keyboard(message_id, expense=True) if result.get("expense_pending") else None
-            expense_note = "\n💳 *Expense not yet saved.* Approve below or return with /review." if expense_markup else ""
+            review_markup = self._review_item_keyboard(
+                message_id, expense=bool(result.get("expense_pending")))
+            expense_note = "\n💳 *Expense not yet saved.* Approve below or return with /review." if result.get("expense_pending") else ""
             if not result.get("ok"):
                 reason = self._escape_markdown(result.get("reason") or "item no longer pending")
                 await self._close_review_message(query, f"⚠️ *Could not apply correction:* {reason}")
@@ -856,13 +860,14 @@ class TelegramAgent:
                     f"✏️ *Corrected to {cat}.*\n🧠 *Rule saved:* {summary}\n"
                     f"Similar emails from this sender will be classified this way automatically."
                     + (f"\n⚠️ {self._escape_markdown(safety_note)}" if safety_note else "") + expense_note,
-                    reply_markup=expense_markup,
+                    reply_markup=review_markup,
                 )
             else:
                 reason = self._escape_markdown(result.get("reason") or "no rule needed")
                 await self._close_review_message(
-                    query, f"✏️ *Corrected to {cat}.*\n⚠️ *No rule saved:* {reason}" + expense_note,
-                    reply_markup=expense_markup)
+                    query, f"✏️ *Corrected to {cat}.*\n⚠️ *No rule saved:* {reason}"
+                    + expense_note + "\nYou can still change the category below.",
+                    reply_markup=review_markup)
 
     async def _close_review_message(self, query, note: str, keep_buttons: bool = False, reply_markup=None):
         """Replace a /review card with its final state and remove its buttons.

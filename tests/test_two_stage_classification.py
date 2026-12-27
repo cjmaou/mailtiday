@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import logging
 from email.message import Message
 from pathlib import Path
 from types import SimpleNamespace
@@ -165,17 +166,34 @@ def test_user_rule_precedes_ml(environment, monkeypatch):
     assert (routing["rules"], routing["ml"], routing["llm_messages"]) == (1, 0, 0)
 
 
-def test_confident_ml_classifies_before_llm(environment, monkeypatch):
+def test_confident_ml_is_logged_but_llm_still_determines_category(environment, monkeypatch, caplog):
+    caplog.set_level(logging.INFO)
+    predict = Mock(return_value=("MARKETING", 0.96))
+    monkeypatch.setattr("gmail.ml_classifier.CategoryClassifier.predict", predict)
+    item, calls, routing = run_email([
+        {"category": "PERSONAL_ADMIN", "confidence": 0.95, "reason": "LLM decision"},
+    ], email_case={
+        "sender": "Shop <offers@example.com>", "subject": "Shop news", "body": "News about the shop.",
+    }, return_routing=True)
+    assert len(calls) == 1
+    assert item["primary_category"] == "PERSONAL_ADMIN"
+    assert item["classification_source"] == "llm"
+    assert "ML shadow guess" in caplog.text and "category=MARKETING" in caplog.text
+    assert predict.call_args.args[0] == "Shop <offers@example.com>"
+    assert (routing["ml"], routing["ml_shadow"], routing["llm_classification"], routing["llm_messages"]) == (0, 1, 1, 1)
+
+
+def test_allowlisted_ml_category_takes_over_llm_classification(environment, monkeypatch):
+    monkeypatch.setenv("GMAIL_ML_CATEGORIES", "MARKETING")
     predict = Mock(return_value=("MARKETING", 0.96))
     monkeypatch.setattr("gmail.ml_classifier.CategoryClassifier.predict", predict)
     item, calls, routing = run_email([], email_case={
         "sender": "Shop <offers@example.com>", "subject": "Shop news", "body": "News about the shop.",
     }, return_routing=True)
-    assert not calls
+    assert calls == []
     assert item["primary_category"] == "MARKETING"
-    assert item["classification_source"] == "ml" and item["reason"].startswith("ml:")
-    assert predict.call_args.args[0] == "Shop <offers@example.com>"
-    assert (routing["ml"], routing["llm_classification"], routing["llm_messages"]) == (1, 0, 0)
+    assert item["classification_source"] == "ml"
+    assert (routing["ml"], routing["ml_shadow"], routing["llm_classification"], routing["llm_messages"]) == (1, 1, 0, 0)
 
 
 @pytest.mark.parametrize("prediction", [None, ("MARKETING", 0.89), ("MARKETING", float("nan")),
@@ -189,14 +207,16 @@ def test_abstaining_or_invalid_ml_falls_back_to_llm(environment, monkeypatch, pr
     assert (routing["ml"], routing["llm_classification"], routing["llm_messages"]) == (0, 1, 1)
 
 
-def test_ml_expense_still_uses_llm_for_receipt_and_counts_the_message(environment, monkeypatch):
+def test_ml_expense_shadow_guess_does_not_skip_llm_classification(environment, monkeypatch):
+    monkeypatch.setenv("GMAIL_ML_CATEGORIES", "FINANCE_EXPENSE")
     monkeypatch.setattr("gmail.ml_classifier.CategoryClassifier.predict", lambda *a, **kw: ("FINANCE_EXPENSE", 0.96))
     item, calls, routing = run_email([
+        {"category": "FINANCE_EXPENSE", "confidence": 0.95, "reason": "purchase"},
         {"amount": 1200, "vendor": "ALLSTATE INS OF CANADA", "date": "2026-11-09", "card_last4": "0332"},
     ], return_routing=True)
-    assert len(calls) == 1 and item["primary_category"] == "FINANCE_EXPENSE"
-    assert item["classification_source"] == "ml"
-    assert (routing["ml"], routing["llm_classification"], routing["llm_extraction"], routing["llm_messages"]) == (1, 0, 1, 1)
+    assert len(calls) == 2 and item["primary_category"] == "FINANCE_EXPENSE"
+    assert item["classification_source"] == "llm"
+    assert (routing["ml"], routing["ml_shadow"], routing["llm_classification"], routing["llm_extraction"], routing["llm_messages"]) == (0, 1, 1, 1, 1)
     assert routing["llm_message_fraction"] == 1.0
 
 
@@ -220,10 +240,11 @@ def test_ml_failure_falls_back_to_llm(environment, monkeypatch):
 
 def test_ml_finance_prediction_still_passes_through_classification_guard(environment, monkeypatch):
     monkeypatch.setattr("gmail.ml_classifier.CategoryClassifier.predict", lambda *a, **kw: ("FINANCE_EXPENSE", 0.96))
-    item, calls = run_email([], email_case={
+    item, calls = run_email([{"category": "FINANCE_EXPENSE", "confidence": 0.96, "reason": "purchase"}], email_case={
         "sender": "Schwab <alerts@schwab.com>", "subject": "Schwab eConfirms account ending in 487", "body": "",
     })
-    assert not calls and item["primary_category"] == "FINANCE_INVESTMENT"
+    assert len(calls) == 1 and item["primary_category"] == "FINANCE_INVESTMENT"
+    assert item["classification_source"] == "llm"
     assert item["action"] != "generate"
 
 
@@ -249,7 +270,8 @@ def test_protected_sender_skips_ml(environment, monkeypatch):
     assert item["classification_source"] == "llm"
 
 
-def test_trained_ml_runs_before_llm(environment, monkeypatch):
+def test_trained_ml_shadow_guess_is_logged_before_llm(environment, monkeypatch, caplog):
+    caplog.set_level(logging.INFO)
     classifier = CategoryClassifier(account_id="profile")
     for i in range(50):
         unique = chr(97 + i // 26) + chr(97 + i % 26) + "test"
@@ -258,12 +280,14 @@ def test_trained_ml_runs_before_llm(environment, monkeypatch):
         classifier.add_example("alert@secure.test", "security fraud suspicious " + unique,
                                "security fraud password warning " * 3, "ACCOUNT_SECURITY")
     monkeypatch.setattr(CategoryClassifier, "predict", _real_ml_predict)
-    item, calls, routing = run_email([], email_case={
+    item, calls, routing = run_email([{"category": "PERSONAL_ADMIN", "confidence": 0.95, "reason": "LLM decision"}], email_case={
         "sender": "news@shop.test", "subject": "rewards sale offers",
         "body": "rewards promotion sale deal " * 3,
     }, return_routing=True)
-    assert not calls and item["primary_category"] == "MARKETING"
-    assert item["classification_source"] == "ml" and routing["llm_messages"] == 0
+    assert len(calls) == 1 and item["primary_category"] == "PERSONAL_ADMIN"
+    assert item["classification_source"] == "llm"
+    assert "ML shadow guess" in caplog.text and "category=MARKETING" in caplog.text
+    assert routing["ml"] == 0 and routing["ml_shadow"] == 1 and routing["llm_messages"] == 1
 
 
 def test_municipal_cart_notice_overrides_incorrect_sender_rule(environment, monkeypatch):

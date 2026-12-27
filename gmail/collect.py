@@ -42,6 +42,11 @@ def collect_results(state: GmailState) -> Dict:
     classified = state.get("classified", [])
     generated = state.get("generated_receipts", [])
     errors = state.get("errors", [])
+    tracker_account = str(state.get("tracker_account") or "")
+    tracker = None
+    if tracker_account:
+        from .processed_tracker import get_processed_tracker
+        tracker = get_processed_tracker()
     
     # Calculate totals
     total_amount = sum(r.get("amount", 0) for r in generated)
@@ -49,6 +54,18 @@ def collect_results(state: GmailState) -> Dict:
     # Enrich details for each processed email to send to Telegram
     processed_emails = []
     for item in classified:
+        if tracker is not None and item.get("id"):
+            uidvalidity = str(getattr(item.get("msg"), "_mailtiday_uidvalidity", "") or "")
+            reason_text = str(item.get("reason") or "")
+            if reason_text.lower().startswith("error:"):
+                tracker.mark_failed(tracker_account, str(item["id"]), folder="INBOX", uidvalidity=uidvalidity)
+            elif item.get("needs_review"):
+                tracker.mark_waiting_review(
+                    tracker_account, str(item["id"]), folder="INBOX", uidvalidity=uidvalidity,
+                )
+            else:
+                tracker.mark_done(tracker_account, str(item["id"]), folder="INBOX", uidvalidity=uidvalidity)
+
         sender = item.get("from") or item.get("sender") or "Unknown Sender"
         subject = item.get("subject") or "No Subject"
         category = item.get("category", "UNCLASSIFIED")

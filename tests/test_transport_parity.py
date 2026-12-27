@@ -5,6 +5,8 @@ fake port client built from the same in-memory mailbox, so no network or real ma
 """
 from __future__ import annotations
 
+from types import SimpleNamespace
+
 import pytest
 
 from gmail.fetch import create_fetch_node
@@ -54,6 +56,13 @@ class InProcessFake:
 @pytest.fixture(autouse=True)
 def _no_tracker_skip(monkeypatch):
     monkeypatch.delenv("GMAIL_MAX_FETCH", raising=False)
+    monkeypatch.setattr(
+        "gmail.processed_tracker.get_processed_tracker",
+        lambda: SimpleNamespace(
+            should_process=lambda *args, **kwargs: True,
+            claim=lambda *args, **kwargs: True,
+        ),
+    )
 
 
 def run_fetch(client, max_results=50):

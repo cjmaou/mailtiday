@@ -54,6 +54,7 @@ class FakeQuery:
 
     async def edit_message_text(self, text, parse_mode=None, reply_markup=None):
         self.text = text
+        self.markup = reply_markup
 
 
 def run(agent, data, monkeypatch, resolved=None, current="OTHER"):
@@ -100,6 +101,7 @@ def test_saved_protected_correction_explains_keep_action(monkeypatch):
     asyncio.run(agent.handle_review_callback(SimpleNamespace(callback_query=query), None))
     assert "Rule saved" in query.text and "KEEP" in query.text
     assert "correction learned, email kept unread" in query.text
+    assert "rv|wrong|1" in datas(query.markup)
 
 
 def test_singletons_shown_directly_and_groups_collapsed(monkeypatch):

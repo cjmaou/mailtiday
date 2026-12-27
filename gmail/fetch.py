@@ -101,8 +101,20 @@ def create_fetch_node(gmail_agent):
             logger.debug("No unread emails found")
             return {"raw_messages": [], "total_emails": 0}
         
-        # Tracker skipping already happened in _SingleAccountView.fetch_all_unread.
         new_messages = [m for m in raw_messages if m.get("id")]
+
+        account = str(getattr(gmail_agent, "email", "") or "")
+        tracker = None
+        if account:
+            from .processed_tracker import get_processed_tracker
+            tracker = get_processed_tracker()
+            new_messages = [
+                message for message in new_messages
+                if tracker.should_process(
+                    account, str(message.get("id", "")), folder="INBOX",
+                    uidvalidity=str(getattr(message, "_mailtiday_uidvalidity", "") or ""),
+                )
+            ]
 
         # Newest first, and BEFORE the max_results cap so the cap keeps the most
         # recent emails instead of whatever order the IMAP search happened to return.
@@ -113,12 +125,26 @@ def create_fetch_node(gmail_agent):
         authorize = getattr(gmail_agent, "authorize_fetched_messages", None)
         if callable(authorize):
             new_messages = authorize(new_messages)
-        
-        logger.debug(f"📬 {len(raw_messages)} email(s) to process after tracker skipping; using {len(new_messages)}")
+
+        if tracker is not None:
+            claimed = []
+            for message in new_messages:
+                message_id = str(message.get("id", "") or "")
+                uidvalidity = str(getattr(message, "_mailtiday_uidvalidity", "") or "")
+                if tracker.claim(account, message_id, folder="INBOX", uidvalidity=uidvalidity):
+                    claimed.append(message)
+            new_messages = claimed
+            state_account = account
+        else:
+            # Compatibility for standalone adapters without a stable mailbox ID.
+            state_account = ""
+
+        logger.debug(f"📬 {len(raw_messages)} unread email(s); claimed {len(new_messages)} for processing")
         
         return {
             "raw_messages": new_messages,
             "total_emails": len(new_messages),
+            "tracker_account": state_account,
         }
 
     return fetch_emails

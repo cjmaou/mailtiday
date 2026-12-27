@@ -275,6 +275,11 @@ def test_coop_correction_survives_repeated_check_email(isolated_cache_dir, encod
     )
     correction = ReviewQueue.resolve_with_result(msg["id"], corrected_category="MARKETING")
     assert correction["ok"] and correction["rule_created"], correction
+    from learning.memory_store import MemoryStore
+    assert any(
+        example["y"] == "MARKETING"
+        for example in MemoryStore(account_id="profile").read("examples").values()
+    )
 
     marked_read = []
     manager = GmailAccountManager.__new__(GmailAccountManager)
