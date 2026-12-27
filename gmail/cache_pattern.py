@@ -161,7 +161,7 @@ class PatternCache:
                 pattern["last_updated"] = datetime.now().isoformat()
                 pattern["uses"] = pattern.get("uses", 0) + 1
                 self._stats["learned"] += 1
-                logger.info(f"📚 Updated pattern for: {sender}")
+                logger.debug(f"📚 Updated pattern for: {sender}")
                 return
         
         pattern_id = f"pattern_{len(self.patterns) + 1}"
@@ -181,7 +181,7 @@ class PatternCache:
         
         self.patterns.append(new_pattern)
         self._stats["learned"] += 1
-        logger.info(f"📚 Learned new pattern: {sender} (ID: {pattern_id})")
+        logger.debug(f"📚 Learned new pattern: {sender} (ID: {pattern_id})")
     
     def get_stats(self) -> Dict:
         with self._edit():
@@ -210,7 +210,7 @@ class PatternCache:
             self._memory.clear("patterns", "pattern_stats")
             self.patterns = []
             self._stats = {"hits": 0, "misses": 0, "learned": 0}
-        logger.info("Pattern cache cleared")
+        logger.debug("Pattern cache cleared")
 
 
 # Global instance

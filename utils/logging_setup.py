@@ -19,6 +19,38 @@ class RedactingFormatter(logging.Formatter):
         return _MONEY.sub("$***", text)
 
 
+class OperationalFormatter(RedactingFormatter):
+    """Concise operational messages; include logger names for DEBUG diagnostics."""
+
+    def __init__(self):
+        super().__init__("%(asctime)s | %(levelname)-8s | %(message)s", datefmt="%Y-%m-%d %H:%M:%S")
+        self._debug_formatter = RedactingFormatter(
+            "%(asctime)s | %(levelname)-8s | %(name)s | %(message)s", datefmt="%Y-%m-%d %H:%M:%S"
+        )
+
+    def format(self, record: logging.LogRecord) -> str:
+        if record.levelno == logging.DEBUG:
+            return self._debug_formatter.format(record)
+        return super().format(record)
+
+
+class OperationalLogFilter(logging.Filter):
+    """At normal verbosity, allow INFO only for final per-email summaries."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        root_level = logging.getLogger().getEffectiveLevel()
+        if record.levelno < root_level:
+            return False
+        return not (root_level >= logging.INFO and record.levelno == logging.INFO
+                    and record.name != "mailtiday.email")
+
+
+def configure_operational_handler(handler: logging.Handler) -> None:
+    handler.setFormatter(OperationalFormatter())
+    if not any(isinstance(f, OperationalLogFilter) for f in handler.filters):
+        handler.addFilter(OperationalLogFilter())
+
+
 def setup_logging(log_location: Path) -> Path:
     """Add a rotating file handler without replacing existing console handlers.
 
@@ -41,12 +73,14 @@ def setup_logging(log_location: Path) -> Path:
     )
     if existing is None:
         handler = RotatingFileHandler(path, maxBytes=5_000_000, backupCount=3, encoding="utf-8")
-        handler.setFormatter(RedactingFormatter("%(asctime)s %(levelname)s %(name)s: %(message)s"))
+        configure_operational_handler(handler)
         os.chmod(path, 0o600)
         root.addHandler(handler)
+    else:
+        configure_operational_handler(existing)
 
     # Preserve the level selected by main.py (INFO normally, DEBUG only explicitly
-    # in source mode, WARNING in compiled release). Do not clear console handlers.
+    # in source mode, INFO in compiled release). Do not clear console handlers.
     for noisy in ("httpx", "httpcore", "urllib3"):
         logging.getLogger(noisy).setLevel(logging.WARNING)
     return path

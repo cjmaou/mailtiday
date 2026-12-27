@@ -283,7 +283,7 @@ class TransactionContext:
         self.should_skip = True
         self.skip_reason = reason
         self.item["receipt_status"] = reason
-        logger.info("Skipping: %s", reason)
+        logger.debug("Skipping: %s", reason)
 
     def mark_read(self):
         """Deprecated compatibility no-op; gmail.action owns mailbox mutations."""
@@ -304,7 +304,7 @@ class CategoryValidationHandler:
             and action == "generate"
             and amount > 0
         ):
-            logger.info(
+            logger.debug(
                 "Valid receipt category: %s amount=%s",
                 category,
                 amount,
@@ -366,7 +366,7 @@ class CategoryValidationHandler:
 
         context.card = card_candidate
 
-        logger.info(
+        logger.debug(
             "Using first-pass extraction for email %s",
             context.email_id,
         )
@@ -447,7 +447,7 @@ class CategoryValidationHandler:
                         existing_data.get("amount", 0.0)
                         - context.amount
                     ) < 0.01:
-                        logger.info(
+                        logger.debug(
                             "Skipping duplicate alert: %.2f "
                             "already captured via %s",
                             context.amount,
@@ -575,7 +575,7 @@ class CategoryValidationHandler:
         context.item["receipt_saved"] = True
         context.item["receipt_status"] = "saved"
 
-        logger.info(
+        logger.debug(
             "Generated receipt: %s (%.2f) - #: %s",
             filename,
             context.amount,
@@ -620,7 +620,7 @@ class TransactionProcessor:
 
     def process_item(self, item: Dict) -> Optional[Dict]:
         if item.get("action") == "generate" and not get_license().allows("receipts"):
-            logger.info("Estimated expense records require a MailTiday Pro license")
+            logger.debug("Estimated expense records require a MailTiday Pro license")
             item["receipt_saved"] = False
             item["receipt_status"] = "not saved: receipt generation requires Pro"
             return None
@@ -632,7 +632,7 @@ class TransactionProcessor:
             self.llm_client,
         )
 
-        logger.info(
+        logger.debug(
             "Processing: category=%s, action=%s",
             context.category,
             context.action,
@@ -662,7 +662,7 @@ class TransactionProcessor:
             item["receipt_status"] = "not saved: no valid amount"
             return None
 
-        logger.info(
+        logger.debug(
             "Skipping mailbox mutation in receipt generator: %s -> %s",
             context.category,
             context.action,
@@ -674,7 +674,7 @@ def create_generate_node(settings, gmail_agent, llm_client):
     """Generate receipts locally from first-pass classification."""
 
     def generate_receipts(state: GmailState) -> Dict:
-        logger.info(
+        logger.debug(
             "gmail.generate: generating bank transaction receipts"
         )
 

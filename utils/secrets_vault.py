@@ -152,7 +152,7 @@ def _ensure_usable_backend() -> bool:
                 and not _vault_password_provided
             ):
                 # stdout is reserved for MCP protocol messages.
-                logger.info(
+                logger.debug(
                     "Initializing encrypted keyring context"
                 )
                 password = _obtain_password()
@@ -271,7 +271,7 @@ def _load_vault_blob(
         ):
             raise ValueError("credential entries must be strings")
         _cache = document
-        logger.info(
+        logger.debug(
             "Loaded %d credentials from OS vault (%s)",
             len(_cache),
             _backend_name(),

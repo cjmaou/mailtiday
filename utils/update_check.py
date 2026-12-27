@@ -90,7 +90,7 @@ def _notify(text: str) -> bool:
         import ctypes
         session = ctypes.c_ulong()
         if not ctypes.windll.kernel32.ProcessIdToSessionId(os.getpid(), ctypes.byref(session)) or session.value == 0:
-            logger.info("Update notification awaits an interactive Windows session")
+            logger.debug("Update notification awaits an interactive Windows session")
             return False
         script = (
             "$ErrorActionPreference='Stop';"
@@ -155,7 +155,7 @@ def check_updates() -> None:
                 try:
                     state["metadata"] = _metadata()
                 except (OSError, URLError, HTTPException, ValueError, KeyError, TypeError) as exc:
-                    logger.info("Update check skipped: %s", exc)
+                    logger.debug("Update check skipped: %s", exc)
                 else:
                     state["last_success"] = now.isoformat()
                     state["next_check"] = (now + timedelta(days=29 + secrets.randbelow(3))).isoformat()

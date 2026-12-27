@@ -246,7 +246,7 @@ class McpGmailClient:
     def fetch_all_unread(self) -> List[EmailMessage]:
         payload = self._conn.call("fetch_unread", account=self.account_key, max_results=self._fetch_limit)
         if payload.get("total_unread", 0) > payload.get("count", 0):
-            logger.info("%s: %d unread, returning the newest %d", self.email, payload["total_unread"], payload["count"])
+            logger.debug("%s: %d unread, returning the newest %d", self.email, payload["total_unread"], payload["count"])
         messages = [message_from_payload(m, self.account_key) for m in payload["messages"]]
         self._conn.trace_consumed("McpGmailClient.fetch_all_unread -> gmail.fetch", messages=len(messages))
         return messages

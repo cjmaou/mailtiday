@@ -47,6 +47,6 @@ class UnifiedTracker:
 
             with open(path, "w", encoding="utf-8") as f:
                 json.dump(data, f, indent=2)
-            logger.info(f"💾 Successfully committed {len(message_ids)} message IDs to unified tracker.")
+            logger.debug(f"💾 Successfully committed {len(message_ids)} message IDs to unified tracker.")
         except Exception as e:
             logger.error(f"Failed to write to tracker file: {e}")

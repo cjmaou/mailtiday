@@ -49,13 +49,13 @@ class MasterOrchestrator:
 
         account_count = len(self.gmail_manager.clients) if self.gmail_manager is not None else 0
 
-        logger.info("Master Agent initialised")
-        logger.info(
+        logger.debug("Master Agent initialised")
+        logger.debug(
             "gmail_manager: %s (%d accounts)",
             self.gmail_manager is not None,
             account_count,
         )
-        logger.info(
+        logger.debug(
             "credit_card_agent: %s",
             self.credit_card_agent is not None,
         )
@@ -71,7 +71,7 @@ class MasterOrchestrator:
             )
 
             if self.gmail_manager:
-                logger.info(
+                logger.debug(
                     "GmailAccountManager initialised "
                     "(%d configured accounts)",
                     len(self.gmail_manager.clients),
@@ -91,7 +91,7 @@ class MasterOrchestrator:
 
     def _initialize_credit_card_agent(self):
         if CreditCardAgent is None:
-            logger.info(
+            logger.debug(
                 "CreditCardAgent not available "
                 "(module not found)"
             )
@@ -102,7 +102,7 @@ class MasterOrchestrator:
                 self.settings,
                 self.llm_client,
             )
-            logger.info("CreditCardAgent initialised")
+            logger.debug("CreditCardAgent initialised")
         except Exception as error:
             logger.error(
                 "CreditCardAgent init failed: %s",
@@ -160,7 +160,7 @@ class MasterOrchestrator:
         self,
         state: AgentState,
     ) -> Dict:
-        logger.info(
+        logger.debug(
             "Handling Gmail operation (multi-account)"
         )
 
@@ -253,7 +253,7 @@ class MasterOrchestrator:
         self,
         state: AgentState,
     ) -> Dict:
-        logger.info("Handling Expenses operation")
+        logger.debug("Handling Expenses operation")
 
         try:
             receipts_dir = getattr(
@@ -354,7 +354,7 @@ class MasterOrchestrator:
         self,
         state: AgentState,
     ) -> Dict:
-        logger.info("Handling Credit Cards operation")
+        logger.debug("Handling Credit Cards operation")
 
         if not self.credit_card_agent:
             return {
@@ -382,7 +382,7 @@ class MasterOrchestrator:
         self,
         command: str,
     ) -> Dict[str, Any]:
-        logger.info(
+        logger.debug(
             "execute() called: %r",
             command,
         )
@@ -479,7 +479,7 @@ class MasterOrchestrator:
                 ),
                 enabled=True,
             )
-            logger.info(
+            logger.debug(
                 "Scheduled gmail_all_accounts daily at %s",
                 self.settings.schedule_gmail_time,
             )
@@ -491,7 +491,7 @@ class MasterOrchestrator:
 
     def start_scheduler(self):
         self.scheduler.start()
-        logger.info(
+        logger.debug(
             "Scheduler started with %d tasks",
             len(self.scheduler.tasks),
         )

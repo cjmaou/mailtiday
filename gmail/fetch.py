@@ -62,7 +62,7 @@ def create_fetch_node(gmail_agent):
     """Create the fetch node for the Gmail processing graph."""
     
     def fetch_emails(state: GmailState) -> Dict:
-        logger.info("gmail.fetch › fetching unread emails")
+        logger.debug("gmail.fetch › fetching unread emails")
         
         # 🐛 FIX: the original logic here was tautological when GMAIL_MAX_FETCH
         # was unset (looked up state["max_results"] via two different code
@@ -98,7 +98,7 @@ def create_fetch_node(gmail_agent):
             return {"raw_messages": [], "total_emails": 0, "error": "fetch method not available"}
         
         if not raw_messages:
-            logger.info("No unread emails found")
+            logger.debug("No unread emails found")
             return {"raw_messages": [], "total_emails": 0}
         
         # Tracker skipping already happened in _SingleAccountView.fetch_all_unread.
@@ -114,7 +114,7 @@ def create_fetch_node(gmail_agent):
         if callable(authorize):
             new_messages = authorize(new_messages)
         
-        logger.info(f"📬 {len(raw_messages)} email(s) to process after tracker skipping; using {len(new_messages)}")
+        logger.debug(f"📬 {len(raw_messages)} email(s) to process after tracker skipping; using {len(new_messages)}")
         
         return {
             "raw_messages": new_messages,

@@ -149,7 +149,7 @@ def build_rule(
         subject_tokens=tokens,
         body_keywords=bkw,
     )
-    logger.info(
+    logger.debug(
         f"✅ Rule {rule_id} built: scope={effective_scope}, subject_words={len(tokens)}, "
         f"body_keywords={len(bkw)}, category={category}, action={action}"
     )

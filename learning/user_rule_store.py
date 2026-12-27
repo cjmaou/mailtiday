@@ -285,7 +285,7 @@ class UserRuleStore:
                 rule["confirmations"] = rule.get("confirmations", 0) + (0 if prior else 1)
                 rule["last_updated"] = now
                 rule_id = rule["rule_id"]
-                logger.info(f"📚 Updated existing user rule: {rule_id}")
+                logger.debug(f"📚 Updated existing user rule: {rule_id}")
             else:
                 rule_id = f"rule_{len(self.rules) + 1}_{int(time.time())}"
                 while any(r.get("rule_id") == rule_id for r in self.rules):
@@ -311,7 +311,7 @@ class UserRuleStore:
                     "source": "user",
                 })
                 self._stats["rules_created"] = self._stats.get("rules_created", 0) + 1
-                logger.info(f"📚 New user rule learned: {sender_pattern} → {category}/{action} ({rule_id})")
+                logger.debug(f"📚 New user rule learned: {sender_pattern} → {category}/{action} ({rule_id})")
 
             self._demote_conflicting_promotions(sender_pattern, category)
             self._maybe_promote(sender_pattern)
@@ -360,7 +360,7 @@ class UserRuleStore:
             "notes": f"Auto-promoted after {len(specific)} consistent corrections",
             "auto_promoted": True, "created": now, "last_updated": now, "confirmations": len(specific), "uses": 0,
         })
-        logger.info(f"⭐ Suggested unconfirmed sender-wide rule for {sender} → {category}/{action}")
+        logger.debug(f"⭐ Suggested unconfirmed sender-wide rule for {sender} → {category}/{action}")
 
     def _demote_conflicting_promotions(self, sender: str, category: str):
         """A correction that disagrees with a sender-wide promoted rule cancels that promotion."""
@@ -368,7 +368,7 @@ class UserRuleStore:
         for r in self.rules:
             if (r.get("auto_promoted") and r.get("sender_pattern") == sender
                     and str(r.get("category", "")).upper() != str(category).upper()):
-                logger.info(f"↩️ Demoted sender-wide rule {r.get('rule_id')} after a conflicting correction")
+                logger.debug(f"↩️ Demoted sender-wide rule {r.get('rule_id')} after a conflicting correction")
             else:
                 keep.append(r)
         self.rules = keep
@@ -379,7 +379,7 @@ class UserRuleStore:
             self.rules = [r for r in self.rules if r.get("rule_id") != rule_id]
             changed = len(self.rules) != before
             if changed:
-                logger.info(f"🗑️ Deleted user rule: {rule_id}")
+                logger.debug(f"🗑️ Deleted user rule: {rule_id}")
             return changed
 
     # ------------------------------------------------------------------ matching
@@ -543,7 +543,7 @@ class UserRuleStore:
             self._memory.clear("rules", "rule_stats", "feedback")
             self.rules = []
             self._stats = {"hits": 0, "misses": 0, "rules_created": 0}
-            logger.info("User rule store cleared")
+            logger.debug("User rule store cleared")
 
     def get_default_action_for_category(self, category: str) -> Optional[str]:
         """Most recent user-confirmed action for a category, or None."""

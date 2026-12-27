@@ -55,7 +55,7 @@ def test_logging_setup_redacts_email_and_money(tmp_path):
     assert configured_log == tmp_path / "mailtiday.log"
     assert configured_log.exists()
     logging.getLogger().setLevel(logging.INFO)
-    logging.getLogger("test").info("logging setup verification person@example.com")
+    logging.getLogger("mailtiday.email").info("logging setup verification person@example.com")
     for handler in logging.getLogger().handlers:
         handler.flush()
     assert "logging setup verification" in configured_log.read_text(encoding="utf-8")

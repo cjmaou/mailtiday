@@ -14,7 +14,7 @@ def create_keep_node():
     
     def keep_emails(state: GmailState) -> Dict:
         count = sum(1 for c in state.get("classified", []) if c.get("action") == "keep")
-        logger.info(f"Kept {count} emails unread")
+        logger.debug(f"Kept {count} emails unread")
         return {"kept_unread_count": count}
     
     return keep_emails

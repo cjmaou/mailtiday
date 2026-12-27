@@ -69,14 +69,14 @@ class LocalLLamaClient:
                 test_path = path.parent / (path.stem + ext)
                 if test_path.exists():
                     self._model_path = str(test_path)
-                    logger.info(f"✅ Found model at: {test_path}")
+                    logger.debug(f"✅ Found model at: {test_path}")
                     return
             
             logger.warning(f"⚠️ Model not found at: {path}")
             self._model_path = str(path)
         else:
             self._model_path = str(path)
-            logger.info(f"✅ Model path: {self._model_path}")
+            logger.debug(f"✅ Model path: {self._model_path}")
     
     def _initialize(self) -> bool:
         """Initialize the llama.cpp model. Returns True on success."""
@@ -99,9 +99,9 @@ class LocalLLamaClient:
                 logger.warning(f"⚠️ threads={self.threads} invalid at load time, forcing to {os.cpu_count() or 4}")
                 self.threads = os.cpu_count() or 4
 
-            logger.info(f"🔄 Loading LLM model: {self._model_path}")
-            logger.info(f"   Context length: {self.context_length}")
-            logger.info(f"   Threads: {self.threads}")
+            logger.debug(f"🔄 Loading LLM model: {self._model_path}")
+            logger.debug(f"   Context length: {self.context_length}")
+            logger.debug(f"   Threads: {self.threads}")
             
             start_time = time.time()
             
@@ -115,7 +115,7 @@ class LocalLLamaClient:
             )
             
             elapsed = time.time() - start_time
-            logger.info(f"✅ Model loaded in {elapsed:.1f}s")
+            logger.debug(f"✅ Model loaded in {elapsed:.1f}s")
             self._initialized = True
             return True
             
@@ -186,7 +186,7 @@ class LocalLLamaClient:
 
             # Attempt 2: retry with relaxed sampling
             if not text:
-                logger.info("🔁 Retrying generation with relaxed sampling (temperature/penalty bump)")
+                logger.debug("🔁 Retrying generation with relaxed sampling (temperature/penalty bump)")
                 text = self._run_completion(
                     formatted_prompt,
                     max_tokens=max_tokens,
@@ -198,7 +198,7 @@ class LocalLLamaClient:
 
             # Attempt 3: JSON prefill priming
             if not text and ('"category"' in cleaned_prompt or '"action"' in cleaned_prompt or "json" in cleaned_prompt.lower()):
-                logger.info("🔁 Retrying generation with JSON prefill priming")
+                logger.debug("🔁 Retrying generation with JSON prefill priming")
                 # Strip trailing spaces/brackets before structural bracing
                 primed_prompt = formatted_prompt + "{"
                 primed_text = self._run_completion(

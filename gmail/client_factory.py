@@ -36,7 +36,7 @@ def get_gmail_clients(force_reconnect: bool = False) -> List[Any]:
         if _connection is None or not _connection.alive:
             if _connection is not None:
                 _connection.close()
-            logger.info("Starting Gmail MCP server (stdio)...")
+            logger.debug("Starting Gmail MCP server (stdio)...")
             _connection = GmailMcpConnection().start()
             close_on_exit(_connection)
         conn = _connection

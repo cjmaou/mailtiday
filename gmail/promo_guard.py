@@ -4,10 +4,11 @@ from __future__ import annotations
 Guard against promotional mail being auto-processed as a purchase (GENERATE).
 
 A receipt-generating category verdict normally ends in a receipt and mark-as-read with no human review. Marketing
-mail that merely mentions a price ("$5 holiday drinks") must not take that path. This is sender-agnostic.
+mail that merely mentions a price ("$5 holiday drinks") must not take that path.
 """
 
 import re
+from email.utils import parseaddr
 from typing import Any
 from .safety import _header
 
@@ -24,6 +25,7 @@ _PROMO_CUES = re.compile(
     re.IGNORECASE,
 )
 _UNSUBSCRIBE = re.compile(r"\bunsubscribe\b", re.IGNORECASE)
+_PROMOTIONAL_SENDERS = {"starbucks@m.starbucks.com"}
 
 
 def promo_reason(msg: Any, subject: str, body: str) -> str:
@@ -37,6 +39,9 @@ def promo_reason(msg: Any, subject: str, body: str) -> str:
     promo_hits = len(_PROMO_CUES.findall(subject + "\n" + body))
     if bulk and promo_hits >= 1:
         return f"bulk/unsubscribe mail with promotional wording and no receipt cues ({promo_hits} hit(s))"
+    sender = parseaddr(_header(msg, "From"))[1].lower()
+    if sender in _PROMOTIONAL_SENDERS and promo_hits >= 1:
+        return f"promotional sender with promotional wording and no receipt cues ({promo_hits} hit(s))"
     if promo_hits >= 3:
         return f"promotional wording ({promo_hits} hits) and no receipt cues"
     return ""

@@ -149,7 +149,7 @@ def create_action_node(gmail_port: Any, receipts_dir: Path | None = None):
 
     def act(state: Dict[str, Any]) -> Dict[str, Any]:
         result = executor.execute(state.get("classified", []))
-        logger.info(
+        logger.debug(
             "gmail.action › marked_read=%s kept=%s receipts=%s",
             result["marked_read"],
             result["kept_unread"],

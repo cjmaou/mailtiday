@@ -51,7 +51,7 @@ class RecoveryManager:
             try:
                 with open(self._state_file, 'r') as f:
                     self._state = json.load(f)
-                logger.info(f"📋 Loaded agent state (version {self._state.get('version', 'unknown')})")
+                logger.debug(f"📋 Loaded agent state (version {self._state.get('version', 'unknown')})")
             except Exception as e:
                 logger.warning(f"Failed to load state: {e}")
                 self._state = self._get_default_state()
@@ -147,7 +147,7 @@ class RecoveryManager:
         
         try:
             shutil.copy2(backups[0], file_path)
-            logger.info(f"🔄 Restored {file_path.name} from backup: {backups[0]}")
+            logger.debug(f"🔄 Restored {file_path.name} from backup: {backups[0]}")
             return True
         except Exception as e:
             logger.warning(f"Failed to restore backup: {e}")
@@ -167,7 +167,7 @@ class RecoveryManager:
             config_path.parent.mkdir(parents=True, exist_ok=True)
             with open(config_path, 'w') as f:
                 f.write(default_content)
-            logger.info(f"📝 Created default config: {config_path}")
+            logger.debug(f"📝 Created default config: {config_path}")
             return True
         except Exception as e:
             logger.error(f"Failed to create default config: {e}")

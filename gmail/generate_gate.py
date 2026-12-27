@@ -133,7 +133,7 @@ class GenerateGate:
             item.update(action="keep", importance="important", requires_action=True,
                         needs_review=True, review_reason=note,
                         reason=f"{note} | {item.get('reason', '')}")
-            logger.info("%s id=%s", note, str(item.get("id", ""))[:10])
+            logger.debug("%s id=%s", note, str(item.get("id", ""))[:10])
         return item
 
     def approve(self, item: Dict) -> None:

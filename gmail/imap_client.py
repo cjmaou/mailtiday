@@ -195,7 +195,7 @@ class GmailIMAPClient:
                 self._credential_id = account.credential_id if account is not None else None
                 self.auth_error = None
 
-                logger.info(
+                logger.debug(
                     "Connected to Gmail IMAP: %s",
                     mask_email(self.email),
                 )
@@ -480,7 +480,7 @@ class GmailIMAPClient:
                 if not uids:
                     return []
 
-                logger.info(
+                logger.debug(
                     "[%s] UNSEEN search returned %d IDs",
                     mask_email(self.email),
                     len(uids),
@@ -498,7 +498,7 @@ class GmailIMAPClient:
                         msg["id"] = str(uid)
                         messages.append(msg)
 
-                logger.info(
+                logger.debug(
                     "[%s] Fetched %d unread messages",
                     mask_email(self.email),
                     len(messages),
@@ -582,7 +582,7 @@ class GmailIMAPClient:
                         readonly=True,
                     )
 
-                logger.info(
+                logger.debug(
                     "[%s] Marked message %s as %s",
                     mask_email(self.email),
                     msg_id,
@@ -628,7 +628,7 @@ class GmailIMAPClient:
                 just_reconnected = False
 
                 if not self.is_connected():
-                    logger.info(
+                    logger.debug(
                         "[%s] Re-establishing connection",
                         mask_email(self.email),
                     )
@@ -642,7 +642,7 @@ class GmailIMAPClient:
                     catchup_messages = self.fetch_unread()
 
                     if catchup_messages:
-                        logger.info(
+                        logger.debug(
                             "[%s] Catch-up found %d unread messages",
                             mask_email(self.email),
                             len(catchup_messages),
@@ -725,7 +725,7 @@ class GmailIMAPClient:
         self._on_message_callback = callback
         self._running = True
 
-        logger.info(
+        logger.debug(
             "[%s] Starting IMAP IDLE listener",
             mask_email(self.email),
         )
@@ -747,7 +747,7 @@ class GmailIMAPClient:
                     just_reconnected = False
 
                     if not self.is_connected():
-                        logger.info(
+                        logger.debug(
                             "[%s] Re-establishing connection",
                             mask_email(self.email),
                         )
@@ -1008,7 +1008,7 @@ def get_imap_clients(
             _imap_clients = {key: _imap_clients[key] for key in ordered_keys}
 
             if _imap_clients:
-                logger.info(
+                logger.debug(
                     "Configured %d mail accounts: %s",
                     len(_imap_clients),
                     ", ".join(

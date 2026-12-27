@@ -10,6 +10,7 @@ import time
 import asyncio  
 from utils.privacy import install_privacy_filter, mask_email
 from utils.runtime_mode import enforce_release_logging, is_compiled_release, source_trace_enabled
+from utils.logging_setup import configure_operational_handler
 logger = logging.getLogger(__name__)
 
 
@@ -25,7 +26,7 @@ def _configure_logging(settings=None, service_mode: bool = False):
     
     level_name = os.getenv("LOG_LEVEL", "INFO").strip().upper()
     level = (
-        logging.WARNING if is_compiled_release()
+        logging.INFO if is_compiled_release()
         else getattr(logging, level_name, None) or logging.INFO
     )
 
@@ -38,10 +39,7 @@ def _configure_logging(settings=None, service_mode: bool = False):
     
     console_handler = logging.StreamHandler(sys.stdout)
     console_handler.setLevel(level)
-    console_handler.setFormatter(logging.Formatter(
-        "%(asctime)s | %(levelname)-8s | %(name)s | %(message)s",
-        datefmt="%Y-%m-%d %H:%M:%S"
-    ))
+    configure_operational_handler(console_handler)
     root_logger.addHandler(console_handler)
 
     logging.getLogger("httpx").setLevel(logging.WARNING)
@@ -154,8 +152,8 @@ def main():
     active_log_file = setup_logging(settings.log_file)
     _acquire_single_instance_lock(settings)
     logger = logging.getLogger("main")
-    logger.info("Starting MailTiday - local AI email assistant")
-    logger.info("Log file: %s", active_log_file)
+    logger.debug("Starting MailTiday - local AI email assistant")
+    logger.debug("Log file: %s", active_log_file)
     if is_compiled_release():
         from utils.update_check import start_update_checks
         start_update_checks()
@@ -163,15 +161,15 @@ def main():
         if source_trace_enabled():
             logger.warning("Source AI tracing is enabled on stderr; prompts and email inputs may contain private data.")
         else:
-            logger.info("Source AI tracing is off; set GMAIL_AI_DEBUG_TRACE=1 before launch to print AI requests locally.")
+            logger.debug("Source AI tracing is off; set GMAIL_AI_DEBUG_TRACE=1 before launch to print AI requests locally.")
 
     from utils.license import get_license
     lic = get_license()
     if lic.licensed:
-        logger.info(f"🔑 Licensed to {mask_email(lic.email or '')} ({lic.license_id}), "
+        logger.debug(f"🔑 Licensed to {mask_email(lic.email or '')} ({lic.license_id}), "
                     f"updates until {lic.updates_until}")
     elif lic.local_trial:
-        logger.info("%s: %s day(s) remaining, ends %s; full Pro features and account allowances.",
+        logger.debug("%s: %s day(s) remaining, ends %s; full Pro features and account allowances.",
                     lic.display_name, lic.trial_days_remaining, lic.trial_ends_utc)
     else:
         logger.warning("Mail processing unavailable: %s", lic.reason)
@@ -197,14 +195,14 @@ def main():
         settings.telegram_token = token
         settings.telegram_user_id = user_id
         
-        logger.info("Connecting Telegram Interface Core Context...")
+        logger.debug("Connecting Telegram Interface Core Context...")
         tg_thread = threading.Thread(
             target=run_telegram_bot,
             args=(settings, _master_orchestrator),
             daemon=True
         )
         tg_thread.start()
-        logger.info("Telegram bot thread started; command readiness is not yet confirmed.")
+        logger.debug("Telegram bot thread started; command readiness is not yet confirmed.")
     else:
         logger.warning("⚠️ TELEGRAM_BOT_TOKEN absent within setup profile. Skipping chatbot engine.")
 
@@ -218,7 +216,7 @@ def main():
         result = gmail_manager.process_all(50)
         if isinstance(result, dict):
             if result.get("status") == "success":
-                logger.info(
+                logger.debug(
                     f"Initial processing cycle completed successfully.\n"
                     f"   Scanned: {result.get('scanned', 0)} | "
                     f"Receipts Saved: {result.get('receipts_saved', 0)} | "
@@ -243,7 +241,7 @@ def main():
     
     try:
         gmail_manager.start_polling()
-        logger.info("✅ Gmail polling active. Press Ctrl+C to stop.")
+        logger.debug("✅ Gmail polling active. Press Ctrl+C to stop.")
         while True:
             time.sleep(60)
     except KeyboardInterrupt:

@@ -52,7 +52,7 @@ class SenderCache:
 
     def clear(self) -> None:
         self._memory.clear("senders")
-        logger.info("Sender observations cleared")
+        logger.debug("Sender observations cleared")
 
     def get_all(self) -> Dict[str, Dict]:
         return self._memory.read("senders")

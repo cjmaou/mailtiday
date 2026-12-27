@@ -129,7 +129,7 @@ class ProcessedEmailTracker:
             self._data.clear()
             self._processed_set.clear()
             self._save()
-            logger.info("🧹 Cleared all processed email IDs")
+            logger.debug("🧹 Cleared all processed email IDs")
     
     def cleanup_old(self):
         """Remove entries older than retention_days."""
@@ -148,7 +148,7 @@ class ProcessedEmailTracker:
                     del self._data[email_id]
                     self._processed_set.remove(email_id)
                 self._save()
-                logger.info(f"🧹 Cleaned up {len(old_emails)} old processed email entries")
+                logger.debug(f"🧹 Cleaned up {len(old_emails)} old processed email entries")
 
 
 # ─── Singleton ──────────────────────────────────────────────────────────────

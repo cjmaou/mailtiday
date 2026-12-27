@@ -14,6 +14,7 @@ _INVESTMENT = re.compile(
     r"trades?|trading|market\s+alert|price\s+alert|options?|etfs?|mutual\s+funds?)\b",
     re.I,
 )
+_SCHWAB_ECONFIRM = re.compile(r"\be[\s-]?confirms?\b", re.I)
 _OTHER_BROKERAGE = re.compile(
     r"\b(?:fraud|security|suspicious|password|verification|statement|dividend|distribution|"
     r"tax|payment\s+due|invoice|receipt|card\s+purchase)\b",
@@ -45,7 +46,7 @@ def corrected_category(msg, sender: str, subject: str, body: str, category: str)
     # Security notices, statements and distributions need their own categories.
     if (domain == "schwab.com" or domain.endswith(".schwab.com")):
         text = subject + "\n" + body
-        if _INVESTMENT.search(text) and not _OTHER_BROKERAGE.search(subject):
+        if (_SCHWAB_ECONFIRM.search(subject) or _INVESTMENT.search(text)) and not _OTHER_BROKERAGE.search(subject):
             return "FINANCE_INVESTMENT", "brokerage investment activity or market alert"
     if _OTHER_BROKERAGE.search(subject):
         return category, ""

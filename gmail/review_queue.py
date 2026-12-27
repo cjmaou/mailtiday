@@ -99,8 +99,6 @@ def apply_correction_to_rule_store(
     result: Dict[str, Any] = {"ok": False, "rule_id": None, "summary": "", "reason": ""}
     try:
         from learning.rule_builder import build_rule
-        from learning.user_rule_store import UserRuleStore, get_user_rule_store, invalidate_user_rule_store
-
         action = _category_default_action(corrected_category)
 
         # Protection restricts the action, not the user's category correction.
@@ -126,6 +124,10 @@ def apply_correction_to_rule_store(
             notes="Correction via Telegram review workflow",
             raw_sender=raw_sender,
         )
+        if not rule_id:
+            result["reason"] = "No rule was created."
+            return result
+        result.update(ok=True, rule_id=rule_id, summary=f"{corrected_category} / {action}")
 
         try:
             from gmail.ml_classifier import CategoryClassifier
@@ -133,9 +135,9 @@ def apply_correction_to_rule_store(
                 raw_sender or sender, subject, body, corrected_category
             )
         except Exception as ml_exc:
-            logger.warning("Could not add confirmed correction to shadow ML: %s", ml_exc)
+            logger.warning("Could not add confirmed correction to ML: %s", ml_exc)
 
-        logger.info(f"✅ Correction applied as rule {rule_id}: {raw_sender or sender} -> {corrected_category}/{action}")
+        logger.debug(f"✅ Correction applied as rule {rule_id}: {raw_sender or sender} -> {corrected_category}/{action}")
     except Exception as exc:
         logger.error(f"Failed to apply correction to rule store: {exc}", exc_info=True)
         result["reason"] = f"internal error while saving the rule ({type(exc).__name__}: {exc})"
@@ -268,6 +270,8 @@ class ReviewQueue:
             "currency":         item.get("currency", ""),
             "receipt_saved":    item.get("receipt_saved"),
             "confidence":       item.get("confidence"),
+            "classification_source": item.get("classification_source", ""),
+            "llm_used":         bool(item.get("llm_used")),
             "reason":           reason,
             "status":           "pending",
             "flagged_at":       int(time.time()),
@@ -276,7 +280,7 @@ class ReviewQueue:
             data["items"][entry_key]["source_message_id"] = msg_id
         cls._prune(data)
         cls._save(data)
-        logger.info(f"📋 Flagged for review: {msg_id[:10]}… ({reason})")
+        logger.debug(f"📋 Flagged for review: {msg_id[:10]}… ({reason})")
 
     @classmethod
     @_lock_queue
@@ -315,6 +319,8 @@ class ReviewQueue:
                 "currency":         item.get("currency", ""),
                 "receipt_saved":    item.get("receipt_saved"),
                 "confidence":       item.get("confidence"),
+                "classification_source": item.get("classification_source", ""),
+                "llm_used":         bool(item.get("llm_used")),
                 "reason":           review_reason or item.get("reason", ""),
                 "status":           "pending" if item.get("needs_review") else "logged",
                 "flagged_at":       now,

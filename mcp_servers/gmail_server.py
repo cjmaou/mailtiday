@@ -35,13 +35,15 @@ from email.message import EmailMessage, Message
 from email.utils import parsedate_to_datetime
 from typing import Any, Dict, List, Optional, Protocol
 from utils.runtime_mode import enforce_release_logging, is_compiled_release
+from utils.logging_setup import configure_operational_handler
 from gmail.ports import message_uid
 
 enforce_release_logging()
+_log_handler = logging.StreamHandler(sys.stderr)
+configure_operational_handler(_log_handler)
 logging.basicConfig(
-    stream=sys.stderr,
+    handlers=[_log_handler],
     level="WARNING" if is_compiled_release() else os.getenv("GMAIL_MCP_LOG_LEVEL", "INFO").upper(),
-    format="%(asctime)s | %(levelname)-7s | gmail-mcp | %(message)s",
 )
 logger = logging.getLogger("gmail_mcp")
 
@@ -202,7 +204,7 @@ class ImapBackend:
         self._pending_lock = threading.Lock()
         for account, client in self._clients.items():
             client.set_message_callback(self._make_callback(account))
-        logger.info("IMAP backend ready for %d account(s)", len(self._clients))
+        logger.debug("IMAP backend ready for %d account(s)", len(self._clients))
 
     def _make_callback(self, account: str):
         def _on_new(_notification: Any) -> None:

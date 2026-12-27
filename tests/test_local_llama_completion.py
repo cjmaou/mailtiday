@@ -212,6 +212,7 @@ def test_compiled_policy_blocks_environment_and_third_party_info_overrides(monke
     import io
     import logging
     from utils import runtime_mode
+    from utils.logging_setup import configure_operational_handler
     from utils.ai_trace import trace_event, traced_request
     from utils.llm_utils import LLMClient
 
@@ -224,15 +225,19 @@ def test_compiled_policy_blocks_environment_and_third_party_info_overrides(monke
     monkeypatch.setenv("GMAIL_MCP_LOG_LEVEL", "DEBUG")
     monkeypatch.setenv("LLM_BACKEND", "ollama")
     previous_disable = logging.root.manager.disable
+    previous_level = logging.getLogger().level
     stream = io.StringIO()
     handler = logging.StreamHandler(stream)
     file_handler = logging.FileHandler(tmp_path / "release.log")
+    configure_operational_handler(handler)
+    configure_operational_handler(file_handler)
     logger = logging.Logger("third-party", logging.DEBUG)
     logger.addHandler(handler)
     logger.addHandler(file_handler)
     try:
         logging.disable(logging.NOTSET)
         runtime_mode.enforce_release_logging()
+        logging.getLogger().setLevel(logging.INFO)
         logger.setLevel(logging.DEBUG)
         logger.debug("must-not-appear")
         logger.info("info-must-not-appear")
@@ -259,6 +264,7 @@ def test_compiled_policy_blocks_environment_and_third_party_info_overrides(monke
         file_handler.close()
         handler.close()
         logging.disable(previous_disable)
+        logging.getLogger().setLevel(previous_level)
     print("RESULT: PASS - runtime environment cannot enable release tracing or bypass backend locking.")
 
 
@@ -282,11 +288,13 @@ def test_console_logging_preserves_source_levels_and_release_warnings(monkeypatc
         logger = logging.getLogger("release-test")
         logger.debug("debug-message")
         logger.info("info-message")
+        logging.getLogger("mailtiday.email").info("email-summary")
         logger.warning("warning-message")
         logger.error("error-message")
         output = capsys.readouterr().out
         assert ("debug-message" in output) is not compiled
         assert ("info-message" in output) is not compiled
+        assert "email-summary" in output
         assert "warning-message" in output and "error-message" in output
     finally:
         root.handlers[:] = previous_handlers

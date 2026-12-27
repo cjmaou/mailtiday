@@ -54,7 +54,7 @@ def check_user_rules(sender: str, subject: str, body: str, raw_sender: str = "")
     if match is None:
         return None
 
-    logger.info(
+    logger.debug(
         f"👤 User rule hit ({match.confidence}): {sender} → "
         f"{match.category}/{match.action} [rule={match.rule_id}]"
     )

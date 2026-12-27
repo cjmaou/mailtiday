@@ -46,7 +46,7 @@ class CategoryConfig:
             logger.error("Invalid category policy at %s", source, exc_info=True)
             raise
         self._loaded_from = str(source)
-        logger.info("Loaded %d categories from %s", len(self.get_categories()), source)
+        logger.debug("Loaded %d categories from %s", len(self.get_categories()), source)
 
     def validate(self) -> None:
         """Reject contradictory or dangling policy instead of silently picking an action."""

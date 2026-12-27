@@ -44,21 +44,21 @@ class BillingPeriodHandler:
         2. PDF text  — looks for statement/closing date headers
         3. Bank rule — closing day + filename date as fallback
         """
-        logger.info(f"Determining target month for: {file_path.name}")
+        logger.debug(f"Determining target month for: {file_path.name}")
 
         target = self._parse_filename(file_path)
         if target:
-            logger.info(f"  → Filename: {target[0]}-{target[1]:02d}")
+            logger.debug(f"  → Filename: {target[0]}-{target[1]:02d}")
             return target
 
         if pdf_content:
             target = self._extract_from_pdf(pdf_content)
             if target:
-                logger.info(f"  → PDF content: {target[0]}-{target[1]:02d}")
+                logger.debug(f"  → PDF content: {target[0]}-{target[1]:02d}")
                 return target
 
         target = self._calculate_from_rules(file_path)
-        logger.info(f"  → Bank rule fallback: {target[0]}-{target[1]:02d}")
+        logger.debug(f"  → Bank rule fallback: {target[0]}-{target[1]:02d}")
         return target
 
     # ------------------------------------------------------------------

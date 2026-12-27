@@ -16,12 +16,12 @@ def create_unimportant_node(gmail_agent):
     """Create node that marks unimportant/marketing emails as read."""
     
     def mark_unimportant_as_read(state: GmailState) -> Dict:
-        logger.info("gmail.unimportant › marking unimportant emails as read")
+        logger.debug("gmail.unimportant › marking unimportant emails as read")
         count = 0
         
         # Deprecated: mailbox mutation is owned by gmail.action.
         count = sum(1 for item in state.get("classified", []) if item.get("action") == "read")
-        logger.info("Unimportant count only; mailbox action delegated: %d", count)
+        logger.debug("Unimportant count only; mailbox action delegated: %d", count)
         return {"unimportant_count": count}
     
     return mark_unimportant_as_read

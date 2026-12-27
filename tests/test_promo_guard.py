@@ -24,3 +24,27 @@ def test_real_receipt_is_not_flagged():
 
 def test_plain_mail_without_promo_wording_is_not_flagged():
     assert promo_reason(_msg(False), "Payment posted", "A payment of $20.00 was posted to your account") == ""
+
+
+def test_starbucks_promotion_without_bulk_headers():
+    msg = _msg(False)
+    msg["From"] = "Starbucks <Starbucks@m.starbucks.com>"
+    assert promo_reason(msg, "Red Cup Day. Tomorrow.", "Your free reusable red cup will be waiting.")
+
+
+def test_starbucks_sender_does_not_override_real_receipt():
+    msg = _msg(False)
+    msg["From"] = "Starbucks <Starbucks@m.starbucks.com>"
+    assert not promo_reason(msg, "Your receipt", "Thank you for your purchase. Rewards members save.")
+
+
+def test_starbucks_display_name_does_not_identify_a_promotional_sender():
+    msg = _msg(False)
+    msg["From"] = "Starbucks <news@example.com>"
+    assert not promo_reason(msg, "Red Cup Day", "Your free reusable red cup will be waiting.")
+
+
+def test_starbucks_sender_alone_is_not_enough():
+    msg = _msg(False)
+    msg["From"] = "Starbucks <Starbucks@m.starbucks.com>"
+    assert not promo_reason(msg, "Your account", "Your account details have changed.")

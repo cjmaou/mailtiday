@@ -61,7 +61,7 @@ class LLMClient:
             )
             sys.exit(1)
 
-        logger.info(
+        logger.debug(
             f"🤖 LLMClient initialized: local llama.cpp  "
             f"model={os.getenv('LLAMA_MODEL_PATH', '(path from settings)')}"
         )
@@ -70,7 +70,7 @@ class LLMClient:
         """Initialise the Ollama HTTP backend."""
         self._local_client = None
         self.base_url      = "http://localhost:11434"
-        logger.info(f"🤖 LLMClient initialized: Ollama {self.base_url}  model={self.model}")
+        logger.debug(f"🤖 LLMClient initialized: Ollama {self.base_url}  model={self.model}")
 
     # ── Public API ────────────────────────────────────────────────────────
 

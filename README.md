@@ -111,6 +111,34 @@ notifications. In a private chat with the configured Telegram user, use
 scan status, or `/check_email` to start a fresh scan. The daily report uses the
 machine's local day and is not a list of all emails received today.
 
+### Classification routing
+
+MailTiday applies explicit user and system rules first, then a local ML model
+trained on user-confirmed corrections. The model predicts only with enough
+training data, known features, and a high confidence score; otherwise the LLM
+classifies the email. Explicit authentication failures and independently
+protected senders or subjects bypass ML. Safety and classification guards still apply to ML
+predictions. Receipt-eligible ML classifications can make a separate LLM call
+to extract receipt details.
+
+The per-scan `Classification routing` log reports the number of messages
+handled by rules and ML, LLM classification and extraction calls, and the
+percentage of messages using the LLM at least once. This measures progress
+toward a below-10% target, but does not impose a quota: new profiles, unfamiliar
+mail, and receipt extraction can exceed it. The model requires at least 40
+confirmed examples across at least two categories with eight examples each;
+its confidence score is not a guarantee of accuracy. Review corrections help
+train future predictions. This routing detail is logged at DEBUG level.
+
+### Logging
+
+Source runs default to `LOG_LEVEL=INFO`. At INFO, each processed email gets one
+short line with its ID, category, action, read confirmation and receipt status;
+implementation details are logged at DEBUG instead. Warnings and errors remain
+visible. Set `LOG_LEVEL=DEBUG` in the environment or source configuration to
+diagnose a problem, and treat debug logs as sensitive. Compiled releases always
+use the concise INFO policy and do not allow DEBUG logging via environment settings.
+
 ### Approve a purchase in Telegram
 
 Use `/review` for held purchases or `/recent` for previously processed emails.

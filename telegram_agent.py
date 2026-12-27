@@ -32,7 +32,7 @@ class TelegramAgent:
         self._sweep_running = False
         # Track message IDs for cleanup
         self._message_ids = set()
-        logger.info("TelegramAgent initialized successfully")
+        logger.debug("TelegramAgent initialized successfully")
 
     def _setup_application(self):
         """Setup the application with configurations."""
@@ -736,7 +736,7 @@ class TelegramAgent:
                 f"🧹 *Cleared {deleted_count} message(s).*" + 
                 (f" ({failed_count} already deleted)" if failed_count > 0 else "")
             )
-            logger.info(f"📭 Chat cleared: {deleted_count} messages deleted")
+            logger.debug(f"📭 Chat cleared: {deleted_count} messages deleted")
         elif failed_count > 0:
             await self._safe_send_message(update, "⚠️ *Messages already deleted.* Chat is clean.")
 
@@ -1002,7 +1002,7 @@ class TelegramAgent:
         max_retry_delay = 60
 
         while True:
-            logger.info("🚀 Starting Telegram bot internal lifecycle frameworks...")
+            logger.debug("🚀 Starting Telegram bot internal lifecycle frameworks...")
             try:
                 await self.application.initialize()
                 await self._setup_telegram_commands(self.application)
@@ -1023,14 +1023,14 @@ class TelegramAgent:
                 await asyncio.Event().wait()
 
             except asyncio.CancelledError:
-                logger.info("🛑 Telegram bot task cancelled")
+                logger.debug("🛑 Telegram bot task cancelled")
                 raise
 
             except Exception as e:
                 logger.error(f"⚠️ Telegram bot crashed ({e}); will rebuild and retry in {retry_delay}s...", exc_info=True)
 
             finally:
-                logger.info("🛑 Stopping Telegram bot internal lifecycle frameworks...")
+                logger.debug("🛑 Stopping Telegram bot internal lifecycle frameworks...")
                 try:
                     if self.application.updater:
                         await self.application.updater.stop()
@@ -1047,7 +1047,7 @@ class TelegramAgent:
                 except Exception as e:
                     logger.warning(f"Application shutdown warning: {e}")
 
-                logger.info("✅ Telegram bot shutdown complete")
+                logger.debug("✅ Telegram bot shutdown complete")
 
             # Only reached after a non-cancellation crash: back off, rebuild
             # a fresh Application/handlers (the old one may be in a broken

@@ -27,8 +27,7 @@ def features(sender: str, subject: str, body: str) -> List[str]:
 
 
 class CategoryClassifier:
-    # Shadow-only integration: this module predicts but callers must never act on it.
-    # Account scope should be supplied explicitly by the caller.
+    # Predictions are suggestions; callers apply category and safety policies.
     def __init__(self, *, account_id: str = "profile"):
         self._memory = MemoryStore(account_id=account_id)
         self._model = None

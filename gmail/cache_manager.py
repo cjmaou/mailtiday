@@ -195,7 +195,7 @@ class CacheManager:
             clear_fn = self._caches[name]["clear_fn"]
             if clear_fn:
                 clear_fn()
-                logger.info(f"✅ Cleared cache: {name}")
+                logger.debug(f"✅ Cleared cache: {name}")
                 return True
             else:
                 logger.warning(f"No clear function for cache: {name}")
@@ -234,7 +234,7 @@ class CacheManager:
             import_fn = self._caches[name]["import_fn"]
             if import_fn:
                 import_fn(data)
-                logger.info(f"✅ Imported data into cache: {name}")
+                logger.debug(f"✅ Imported data into cache: {name}")
                 return True
             else:
                 logger.warning(f"No import function for cache: {name}")

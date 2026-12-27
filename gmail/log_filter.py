@@ -99,7 +99,7 @@ def install_privacy_filter():
     root_logger.addFilter(privacy_filter)
     
     logger = logging.getLogger(__name__)
-    logger.info("🔒 Privacy log filter installed - personal data will be masked in logs")
+    logger.debug("🔒 Privacy log filter installed - personal data will be masked in logs")
 
 
 # ─── Convenience function ──────────────────────────────────────────────────

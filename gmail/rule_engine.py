@@ -61,7 +61,6 @@ class RuleEngine:
     def evaluate(self, facts: Facts) -> Optional[Hit]:
         for rule in self.rules:
             if all(cond(facts) for cond in rule.when):
-                logger.log(logging.INFO if rule.outcome or rule.reason else logging.DEBUG,
-                           "ruleset=%s rule=%s", self.name, rule.id)
+                logger.debug("ruleset=%s rule=%s", self.name, rule.id)
                 return Hit(rule.id, rule.outcome, rule.reason.format_map(facts))
         return None

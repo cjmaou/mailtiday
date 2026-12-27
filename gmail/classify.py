@@ -1,5 +1,5 @@
 from __future__ import annotations
-# gmail/classify.py - LLM only classifies, code decides action
+# gmail/classify.py - rules, ML, and LLM classify; code decides action
 
 import json
 import logging
@@ -28,7 +28,8 @@ from gmail.prompt_manager import get_prompt_manager, RECEIPT_EXTRACTION_POLICY
 from gmail.category_config import get_category_config
 from .prompt_learner import get_prompt_learner
 from learning.graph_integration import check_user_rules
-from .safety import coerce_confidence, enforce_read_policy, evaluate_read, government_sender_reason, dmarc_failure_reason
+from .safety import (coerce_confidence, enforce_read_policy, evaluate_read, government_sender_reason,
+                     dmarc_failure_reason, sender_protection_reason, subject_protection_reason)
 from .promo_guard import promo_reason
 from .classification_guard import corrected_category, municipal_collection_reason
 from .category_normalizer import normalize_category
@@ -104,11 +105,11 @@ def _build_classification_prompt(sender: str, subject: str, body: str, category:
     if source == 'bank':
         bank_name = prompt_data.get('bank_name', 'Unknown')
         template_id = prompt_data.get('template_id', '')
-        logger.info(f"🏦 Using bank-specific prompt: {bank_name} (template: {template_id}) for {masked_sender}")
+        logger.debug(f"🏦 Using bank-specific prompt: {bank_name} (template: {template_id}) for {masked_sender}")
     elif category is None:
-        logger.info("Using classification prompt for %s", masked_sender)
+        logger.debug("Using classification prompt for %s", masked_sender)
     else:
-        logger.info("Using generic receipt extraction prompt for %s", masked_sender)
+        logger.debug("Using generic receipt extraction prompt for %s", masked_sender)
     
     if category is None:
         system_prompt = prompt_data.get('system', '')
@@ -269,9 +270,13 @@ def create_classify_node(llm_client):
     """Create the classification node for the Gmail processing graph."""
 
     def classify_email(state: GmailState) -> Dict:
-        logger.info("gmail.classify › classifying emails")
+        logger.debug("gmail.classify › classifying emails")
         classified = []
         errors = []
+        routing = {"messages": 0, "rules": 0, "ml": 0, "llm_classification": 0,
+                   "llm_extraction": 0, "llm_messages": 0}
+        ml_classifier = None
+        ml_unavailable = False
         
         prompt_manager = get_prompt_manager()
         config = get_category_config()
@@ -280,6 +285,8 @@ def create_classify_node(llm_client):
         for msg in state.get("raw_messages", []):
             primary_category = "NEEDS_REVIEW"
             confidence = 0.0
+            routing["messages"] += 1
+            used_llm = False
             try:
                 raw_sender = get_header(msg, "From")
                 raw_subject = get_header(msg, "Subject")
@@ -303,13 +310,14 @@ def create_classify_node(llm_client):
                 # Municipal collection notices must not inherit an old sender-wide finance rule.
                 municipal_reason = municipal_collection_reason(raw_sender, subject, body)
                 if municipal_reason:
+                    routing["rules"] += 1
                     classified.append({
                         "id": msg["id"], "msg": msg, "has_attachment": has_att, "is_forwarded": is_fwd,
                         "sender": sender, "subject": subject, "importance": "important",
                         "category": "government", "primary_category": "GOVERNMENT", "subcategory": "",
                         "action": "keep", "vendor": "", "amount": 0.0, "date": "", "card_last4": "0000",
                         "description": "", "requires_action": True, "priority": "medium",
-                        "reason": municipal_reason, "confidence": 1.0,
+                        "reason": municipal_reason, "confidence": 1.0, "classification_source": "rule",
                     })
                     continue
 
@@ -320,6 +328,7 @@ def create_classify_node(llm_client):
                 if dmarc_reason:
                     logger.warning("Refusing user-rule match for explicit DMARC failure: id=%s", str(msg["id"])[-10:])
                 if user_hit:
+                    routing["rules"] += 1
                     primary_category, _how = normalize_category(user_hit["category"], config)
                     action = (config.get_forced_action(primary_category) or user_hit["action"]).lower()
                     # A learned action from an older policy must not suppress the
@@ -363,6 +372,7 @@ def create_classify_node(llm_client):
                         "date": date, "card_last4": card_last4, "description": description,
                         "requires_action": requires_action, "priority": "medium",
                         "reason": f"user_rule_hit ({user_hit['confidence']})",
+                        "classification_source": "rule",
                         # 🐛 FIX: confidence was previously only embedded inside the
                         # free-text `reason` string above (in a different format per
                         # code path), so nothing downstream could reliably read it.
@@ -377,7 +387,8 @@ def create_classify_node(llm_client):
                 # prompt learner to mis-learn, and always kept unread. User rules above still win.
                 gov_reason = government_sender_reason(raw_sender)
                 if gov_reason:
-                    logger.info(f"🏛️ Government sender ({gov_reason}) → GOVERNMENT/keep for {masked_sender}")
+                    routing["rules"] += 1
+                    logger.debug(f"🏛️ Government sender ({gov_reason}) → GOVERNMENT/keep for {masked_sender}")
                     classified.append({
                         "id": msg["id"], "msg": msg, "has_attachment": has_att, "is_forwarded": is_fwd,
                         "sender": sender, "subject": subject,
@@ -386,41 +397,54 @@ def create_classify_node(llm_client):
                         "date": "", "card_last4": "0000", "description": "",
                         "requires_action": True, "priority": "medium",
                         "reason": f"government_domain ({gov_reason})",
+                        "classification_source": "rule",
                         "confidence": 1.0,
                     })
                     continue
 
-                # Shadow ML classifier: logging and observations only. It never
-                # changes the category, action or unread policy.
-                try:
-                    from .ml_classifier import CategoryClassifier
-                    ml_prediction = CategoryClassifier().predict(sender, subject, body)
-                    if ml_prediction:
-                        ml_category, ml_probability = ml_prediction
-                        logger.info(
-                            "ML shadow prediction=%s confidence=%.3f; using LLM result",
-                            ml_category,
-                            ml_probability,
-                        )
-                except Exception:
-                    logger.exception("ML shadow classifier unavailable; continuing with LLM")
+                # Confirmed examples can classify before the LLM, except for
+                # failed authentication or independently protected mail.
+                ml_prediction = None
+                protected = (sender_protection_reason(raw_sender) or sender_protection_reason(sender)
+                             or subject_protection_reason(subject))
+                if not dmarc_reason and not protected and not ml_unavailable:
+                    try:
+                        from .ml_classifier import CategoryClassifier, THRESHOLD
+                        if ml_classifier is None:
+                            ml_classifier = CategoryClassifier(account_id="profile")
+                        prediction = ml_classifier.predict(raw_sender, subject, body)
+                        if prediction:
+                            candidate, probability = prediction
+                            if (isinstance(candidate, str) and candidate in config.get_categories()
+                                    and isinstance(probability, (int, float)) and not isinstance(probability, bool)
+                                    and math.isfinite(probability) and THRESHOLD <= probability <= 1):
+                                ml_prediction = (candidate, float(probability))
+                    except Exception:
+                        ml_unavailable = True
+                        logger.exception("ML classifier unavailable; continuing with LLM")
 
-                # Automatic patterns are not user confirmations; only explicit rules bypass inference.
-                prompt = _build_classification_prompt(sender, subject, body)
-                response = llm_client.generate(prompt)
-                
-                if isinstance(response, str):
-                    if response.strip().startswith("```json"):
-                        response = response.split("```json")[-1].split("```")[0].strip()
-                    elif response.strip().startswith("```"):
-                        response = response.split("```")[1].split("```")[0].strip()
-                
-                logger.debug("Classification response received (%d characters).", len(str(response)))
-                
-                if isinstance(response, dict):
-                    data = response
+                if ml_prediction:
+                    ml_category, ml_probability = ml_prediction
+                    routing["ml"] += 1
+                    source = "ml"
+                    data = {"category": ml_category, "confidence": ml_probability,
+                            "reason": "prediction from user-confirmed examples"}
                 else:
-                    data = parse_json_response(response)
+                    source = "llm"
+                    routing["llm_classification"] += 1
+                    routing["llm_messages"] += 1
+                    used_llm = True
+                    prompt = _build_classification_prompt(sender, subject, body)
+                    response = llm_client.generate(prompt)
+
+                    if isinstance(response, str):
+                        if response.strip().startswith("```json"):
+                            response = response.split("```json")[-1].split("```")[0].strip()
+                        elif response.strip().startswith("```"):
+                            response = response.split("```")[1].split("```")[0].strip()
+
+                    logger.debug("Classification response received (%d characters).", len(str(response)))
+                    data = response if isinstance(response, dict) else parse_json_response(response)
                     
                 primary_category = str(data.get("category") or data.get("primary_category") or "NEEDS_REVIEW").strip().upper()
                 # The LLM sometimes invents category names ("Transaction Alert"); an unknown name silently
@@ -436,7 +460,7 @@ def create_classify_node(llm_client):
                 primary_category, correction = corrected_category(msg, raw_sender, subject, body, primary_category)
                 if correction:
                     llm_reason = f"{llm_reason} | classification guard: {correction}"
-                    logger.info("Classification guard corrected category to %s: %s", primary_category, correction)
+                    logger.debug("Classification guard corrected category to %s: %s", primary_category, correction)
                 
                 # 🛡️ EXPLICIT CLEAN STATE CLEARANCE: Prevent cross-leakage from any previous loop execution 
                 amount = 0.0
@@ -447,6 +471,10 @@ def create_classify_node(llm_client):
                 policy_note = ""
 
                 if primary_category in config.get_generate_categories():
+                    routing["llm_extraction"] += 1
+                    if not used_llm:
+                        routing["llm_messages"] += 1
+                        used_llm = True
                     response = llm_client.generate(
                         _build_classification_prompt(sender, subject, body, primary_category)
                     )
@@ -512,12 +540,12 @@ def create_classify_node(llm_client):
                         requires_action = True
 
                 is_important = action in ("KEEP", "GENERATE")
-                logger.info(f"📧 {msg['id'][:10]}… → {primary_category} → {action.lower()} (conf: {confidence:.2f}) for {masked_sender}")
+                logger.debug(f"📧 {msg['id'][:10]}… → {primary_category} → {action.lower()} (conf: {confidence:.2f}) for {masked_sender}")
 
                 # Structured pattern-learning triggers (Strict filtering against boilerplate vendors)
                 if _is_learning_enabled() and amount > 0 and vendor and vendor.lower().strip() not in _INVALID_VENDOR_PHRASES:
                     if primary_category in config.get_generate_categories() or action == "GENERATE":
-                        logger.info(f"🔮 Bypassing pattern.json creation for {sender} (Forcing pure LLM pipeline).")
+                        logger.debug(f"🔮 Bypassing pattern.json creation for {sender} (Forcing pure LLM pipeline).")
                     else:
                         stats = _structured_cache.get_stats()
                         if stats.get('total_patterns', 0) < _get_max_learn_patterns():
@@ -550,7 +578,9 @@ def create_classify_node(llm_client):
                     "primary_category": primary_category, "subcategory": "", "action": action.lower(),
                     "vendor": vendor, "amount": amount, "date": date, "card_last4": card_last4,
                     "description": description, "requires_action": requires_action, "priority": "medium",
-                    "reason": f"llm: {llm_reason} (conf: {confidence:.2f})" + (f" | {policy_note}" if policy_note else ""),
+                    "reason": f"{source}: {llm_reason} (conf: {confidence:.2f})" + (f" | {policy_note}" if policy_note else ""),
+                    "classification_source": source,
+                    "llm_used": used_llm,
                     "confidence": confidence,
                     "needs_review": bool(policy_note),
                     "review_reason": policy_note,
@@ -577,6 +607,7 @@ def create_classify_node(llm_client):
                     "card_last4": "0000", "description": "", "requires_action": True, "priority": "low",
                     "reason": f"error: {e}",
                     "confidence": confidence, "needs_review": True,
+                    "llm_used": used_llm,
                     "review_reason": str(e),
                 })
 
@@ -589,12 +620,21 @@ def create_classify_node(llm_client):
             enforce_read_policy(item)
 
         pm_stats = prompt_manager.get_stats()
-        logger.info(f"📊 PromptManager: {pm_stats['lookup_size']} domains mapped, {pm_stats['template_cache_size']} templates")
+        logger.debug(f"📊 PromptManager: {pm_stats['lookup_size']} domains mapped, {pm_stats['template_cache_size']} templates")
         stats = _structured_cache.get_stats()
-        logger.info(f"📊 Cache: {stats.get('total_patterns', 0)} patterns")
+        logger.debug(f"📊 Cache: {stats.get('total_patterns', 0)} patterns")
         learner_stats = learner.get_stats()
-        logger.info(f"📚 Self-Learning: {learner_stats.get('total_domains', 0)} domains, {learner_stats.get('total_emails_learned', 0)} emails")
+        logger.debug(f"📚 Self-Learning: {learner_stats.get('total_domains', 0)} domains, {learner_stats.get('total_emails_learned', 0)} emails")
         
-        return {"classified": classified, "errors": errors}
+        routing["llm_message_fraction"] = (
+            routing["llm_messages"] / routing["messages"] if routing["messages"] else 0.0
+        )
+        logger.debug(
+            "Classification routing: messages=%d rules=%d ml=%d llm_classification=%d "
+            "llm_extraction=%d llm_messages=%d (%.1f%%)",
+            routing["messages"], routing["rules"], routing["ml"], routing["llm_classification"],
+            routing["llm_extraction"], routing["llm_messages"], 100 * routing["llm_message_fraction"],
+        )
+        return {"classified": classified, "errors": errors, "classification_routing": routing}
 
     return classify_email

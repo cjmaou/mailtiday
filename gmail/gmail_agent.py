@@ -67,7 +67,7 @@ class GmailAPI:
             receipts_dir = Path(os.getenv("GMAIL_GENERATED_RECEIPT_PATH", "gmail/receipts"))
         self.receipts_dir = Path(receipts_dir)
         self.receipts_dir.mkdir(parents=True, exist_ok=True)
-        logger.info(f"Email receipt drop folder: {self.receipts_dir}")
+        logger.debug(f"Email receipt drop folder: {self.receipts_dir}")
 
     # ------------------------------------------------------------------ #
     # Public: called by UnifiedGmailAPI after classify node runs        #
@@ -130,7 +130,7 @@ class GmailAPI:
                     raw.append(full_msg)
                 except Exception as e:
                     logger.error(f"Error fetching message {msg['id']}: {e}")
-            logger.info(f"Fetched {len(raw)} unread messages")
+            logger.debug(f"Fetched {len(raw)} unread messages")
             return raw
         except Exception as e:
             logger.error(f"Error fetching messages: {e}")

@@ -10,11 +10,15 @@ import pytest
 
 import gmail.classify as classify
 from gmail.category_config import CategoryConfig
+from gmail.ml_classifier import CategoryClassifier
 from gmail.prompt_manager import PromptManager
+
+_real_ml_predict = CategoryClassifier.predict
 
 
 @pytest.fixture
 def environment(tmp_path, monkeypatch):
+    monkeypatch.setenv("GMAIL_AGENT_DATA_DIR", str(tmp_path / "profile"))
     config = CategoryConfig(str(tmp_path))
     manager = PromptManager.__new__(PromptManager)
     manager.config_dir = tmp_path
@@ -34,6 +38,7 @@ def environment(tmp_path, monkeypatch):
     monkeypatch.setattr("gmail.category_config.get_category_config", lambda: config)
     monkeypatch.setattr(classify, "get_prompt_manager", lambda: manager)
     monkeypatch.setattr(classify, "check_user_rules", lambda *a, **kw: None)
+    monkeypatch.setattr("gmail.ml_classifier.CategoryClassifier.predict", lambda *a, **kw: None)
     monkeypatch.setattr(classify, "_structured_cache", SimpleNamespace(
         get=lambda *a: (None, None), get_stats=lambda: {},
     ))
@@ -44,7 +49,7 @@ def environment(tmp_path, monkeypatch):
     return config
 
 
-def run_email(responses, *, email_case=None):
+def run_email(responses, *, email_case=None, return_routing=False):
     calls = []
     iterator = iter(responses)
 
@@ -65,9 +70,13 @@ def run_email(responses, *, email_case=None):
         message.replace_header("From", email_case["sender"])
         message.replace_header("Subject", email_case["subject"])
         message.set_payload(email_case["body"])
+        for name, value in email_case.get("headers", {}).items():
+            message[name] = value
     result = classify.create_classify_node(SimpleNamespace(generate=generate))({
         "raw_messages": [message],
     })
+    if return_routing:
+        return result["classified"][0], calls, result["classification_routing"]
     return result["classified"][0], calls
 
 
@@ -144,6 +153,119 @@ def test_confirmed_user_rule_still_bypasses_llm(environment, monkeypatch):
     assert result["reason"].startswith("user_rule_hit")
 
 
+def test_user_rule_precedes_ml(environment, monkeypatch):
+    predict = Mock(side_effect=AssertionError("ML must not run after a user rule"))
+    monkeypatch.setattr("gmail.ml_classifier.CategoryClassifier.predict", predict)
+    monkeypatch.setattr(classify, "check_user_rules", lambda *a, **kw: {
+        "category": "ACCOUNT_SECURITY", "action": "keep", "confidence": "exact_sender",
+    })
+    item, calls, routing = run_email([], return_routing=True)
+    assert not calls and not predict.called
+    assert item["primary_category"] == "ACCOUNT_SECURITY"
+    assert (routing["rules"], routing["ml"], routing["llm_messages"]) == (1, 0, 0)
+
+
+def test_confident_ml_classifies_before_llm(environment, monkeypatch):
+    predict = Mock(return_value=("MARKETING", 0.96))
+    monkeypatch.setattr("gmail.ml_classifier.CategoryClassifier.predict", predict)
+    item, calls, routing = run_email([], email_case={
+        "sender": "Shop <offers@example.com>", "subject": "Shop news", "body": "News about the shop.",
+    }, return_routing=True)
+    assert not calls
+    assert item["primary_category"] == "MARKETING"
+    assert item["classification_source"] == "ml" and item["reason"].startswith("ml:")
+    assert predict.call_args.args[0] == "Shop <offers@example.com>"
+    assert (routing["ml"], routing["llm_classification"], routing["llm_messages"]) == (1, 0, 0)
+
+
+@pytest.mark.parametrize("prediction", [None, ("MARKETING", 0.89), ("MARKETING", float("nan")),
+                                        ("UNKNOWN_CATEGORY", 0.99), ("MARKETING", 1.1)])
+def test_abstaining_or_invalid_ml_falls_back_to_llm(environment, monkeypatch, prediction):
+    monkeypatch.setattr("gmail.ml_classifier.CategoryClassifier.predict", lambda *a, **kw: prediction)
+    item, calls, routing = run_email([
+        {"category": "MARKETING", "confidence": 0.95, "reason": "model"},
+    ], return_routing=True)
+    assert len(calls) == 1 and item["classification_source"] == "llm"
+    assert (routing["ml"], routing["llm_classification"], routing["llm_messages"]) == (0, 1, 1)
+
+
+def test_ml_expense_still_uses_llm_for_receipt_and_counts_the_message(environment, monkeypatch):
+    monkeypatch.setattr("gmail.ml_classifier.CategoryClassifier.predict", lambda *a, **kw: ("FINANCE_EXPENSE", 0.96))
+    item, calls, routing = run_email([
+        {"amount": 1200, "vendor": "ALLSTATE INS OF CANADA", "date": "2026-11-09", "card_last4": "0332"},
+    ], return_routing=True)
+    assert len(calls) == 1 and item["primary_category"] == "FINANCE_EXPENSE"
+    assert item["classification_source"] == "ml"
+    assert (routing["ml"], routing["llm_classification"], routing["llm_extraction"], routing["llm_messages"]) == (1, 0, 1, 1)
+    assert routing["llm_message_fraction"] == 1.0
+
+
+def test_llm_classification_and_extraction_count_as_one_message(environment):
+    item, calls, routing = run_email([
+        {"category": "FINANCE_EXPENSE", "confidence": 0.96, "reason": "purchase"},
+        {"amount": 1200, "vendor": "ALLSTATE INS OF CANADA", "date": "2026-11-09", "card_last4": "0332"},
+    ], return_routing=True)
+    assert len(calls) == 2 and item["llm_used"]
+    assert (routing["llm_classification"], routing["llm_extraction"], routing["llm_messages"]) == (1, 1, 1)
+
+
+def test_ml_failure_falls_back_to_llm(environment, monkeypatch):
+    monkeypatch.setattr("gmail.ml_classifier.CategoryClassifier.predict", Mock(side_effect=RuntimeError("ML offline")))
+    item, calls, routing = run_email([
+        {"category": "MARKETING", "confidence": 0.95, "reason": "model"},
+    ], return_routing=True)
+    assert len(calls) == 1 and item["classification_source"] == "llm"
+    assert routing["llm_messages"] == 1
+
+
+def test_ml_finance_prediction_still_passes_through_classification_guard(environment, monkeypatch):
+    monkeypatch.setattr("gmail.ml_classifier.CategoryClassifier.predict", lambda *a, **kw: ("FINANCE_EXPENSE", 0.96))
+    item, calls = run_email([], email_case={
+        "sender": "Schwab <alerts@schwab.com>", "subject": "Schwab eConfirms account ending in 487", "body": "",
+    })
+    assert not calls and item["primary_category"] == "FINANCE_INVESTMENT"
+    assert item["action"] != "generate"
+
+
+def test_explicit_dmarc_failure_skips_ml(environment, monkeypatch):
+    predict = Mock(side_effect=AssertionError("ML should not trust a failed sender"))
+    monkeypatch.setattr("gmail.ml_classifier.CategoryClassifier.predict", predict)
+    item, calls = run_email([
+        {"category": "MARKETING", "confidence": 0.95, "reason": "model"},
+    ], email_case={"sender": "Shop <notice@example.com>", "subject": "News", "body": "news",
+                   "headers": {"Authentication-Results": "mx.example.com; dmarc=fail header.from=example.com"}})
+    assert not predict.called and len(calls) == 1
+    assert item["classification_source"] == "llm"
+
+
+def test_protected_sender_skips_ml(environment, monkeypatch):
+    predict = Mock(side_effect=AssertionError("protected sender must bypass ML"))
+    monkeypatch.setattr("gmail.ml_classifier.CategoryClassifier.predict", predict)
+    monkeypatch.setattr(classify, "sender_protection_reason", lambda sender: "protected" if "example.com" in sender else None)
+    item, calls = run_email([
+        {"category": "ACCOUNT_SECURITY", "confidence": 0.95, "reason": "model"},
+    ], email_case={"sender": "Alert <notice@example.com>", "subject": "Update", "body": "News"})
+    assert not predict.called and len(calls) == 1
+    assert item["classification_source"] == "llm"
+
+
+def test_trained_ml_runs_before_llm(environment, monkeypatch):
+    classifier = CategoryClassifier(account_id="profile")
+    for i in range(50):
+        unique = chr(97 + i // 26) + chr(97 + i % 26) + "test"
+        classifier.add_example("news@shop.test", "rewards sale offers " + unique,
+                               "rewards promotion sale deal " * 3, "MARKETING")
+        classifier.add_example("alert@secure.test", "security fraud suspicious " + unique,
+                               "security fraud password warning " * 3, "ACCOUNT_SECURITY")
+    monkeypatch.setattr(CategoryClassifier, "predict", _real_ml_predict)
+    item, calls, routing = run_email([], email_case={
+        "sender": "news@shop.test", "subject": "rewards sale offers",
+        "body": "rewards promotion sale deal " * 3,
+    }, return_routing=True)
+    assert not calls and item["primary_category"] == "MARKETING"
+    assert item["classification_source"] == "ml" and routing["llm_messages"] == 0
+
+
 def test_municipal_cart_notice_overrides_incorrect_sender_rule(environment, monkeypatch):
     monkeypatch.setattr(classify, "check_user_rules", lambda *a, **kw: {
         "category": "FINANCE_STATEMENT", "action": "read", "confidence": "exact_sender",
@@ -171,6 +293,61 @@ def test_finance_misclassifications_corrected_before_receipt_extraction(environm
     assert item["primary_category"] == expected
     assert item["amount"] == 0
     assert item["action"] != "generate"
+
+
+@pytest.mark.parametrize("headers", [{}, {"List-Unsubscribe": "<mailto:unsubscribe@example.com>"}])
+def test_starbucks_red_cup_offer_is_marketing_before_receipt_extraction(environment, headers):
+    item, calls = run_email(
+        [{"category": "FINANCE_EXPENSE", "confidence": 0.95, "reason": "model guess"}],
+        email_case={"sender": "Starbucks <Starbucks@m.starbucks.com>",
+                    "subject": "❤️ Red Cup Day. Tomorrow. 11/17. ❤️ | ❤️ Tasse rouge. Demain. 17 novembre. ❤️",
+                    "body": "Your free reusable red cup will be waiting.", "headers": headers},
+    )
+    assert len(calls) == 1
+    assert item["primary_category"] == "MARKETING"
+    assert item["amount"] == 0
+    assert item["action"] != "generate"
+
+
+@pytest.mark.parametrize("subject,wrong", [
+    ("Schwab eConfirms account ending in 487", "FINANCE_EXPENSE"),
+    ("Your Schwab eConfirm", "FINANCE_ALERT"),
+    ("SCHWAB E-CONFIRMS", "FINANCE_STATEMENT"),
+])
+def test_schwab_econfirms_classified_as_investment_without_body(environment, subject, wrong):
+    item, calls = run_email(
+        [{"category": wrong, "confidence": 0.95, "reason": "model guess"}],
+        email_case={"sender": "Schwab Alerts <donotreply@mail.schwab.com>",
+                    "subject": subject, "body": ""},
+    )
+    assert len(calls) == 1
+    assert item["primary_category"] == "FINANCE_INVESTMENT"
+    assert item["action"] != "generate"
+    assert item["amount"] == 0
+
+
+@pytest.mark.parametrize("sender,subject,body,category", [
+    ("Alerts <notice@not-schwab.com>", "Schwab eConfirms account ending in 487", "", "FINANCE_ALERT"),
+    ("Schwab <alerts@schwab.com>", "Your statement about eConfirms", "", "FINANCE_ALERT"),
+    ("Schwab <alerts@schwab.com>", "Schwab eConfirms", "Suspicious activity on your account.", "FINANCE_ALERT"),
+    ("Schwab <alerts@schwab.com>", "Confirm your account", "", "FINANCE_ALERT"),
+])
+def test_econfirm_guard_preserves_other_messages(environment, sender, subject, body, category):
+    item, calls = run_email(
+        [{"category": category, "confidence": 0.95, "reason": "model guess"}],
+        email_case={"sender": sender, "subject": subject, "body": body},
+    )
+    assert len(calls) == 1
+    assert item["primary_category"] == category
+
+
+def test_econfirm_guard_does_not_override_statement_category():
+    from gmail.classification_guard import corrected_category
+
+    assert corrected_category(None, "Schwab <alerts@schwab.com>",
+                              "Your statement about eConfirms", "", "FINANCE_STATEMENT") == (
+        "FINANCE_STATEMENT", "",
+    )
 
 
 @pytest.mark.parametrize("subject,body", [

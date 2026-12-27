@@ -66,7 +66,7 @@ class PromptLearner:
 
         # Generate actions must continue through the pure LLM pipeline.
         if action_key == "GENERATE":
-            logger.info(f"🔮 Bypassing pattern/template compilation for {domain} (Forcing pure LLM pipeline for GENERATE actions).")
+            logger.debug(f"🔮 Bypassing pattern/template compilation for {domain} (Forcing pure LLM pipeline for GENERATE actions).")
             return
 
         # Initialize domain data
@@ -138,7 +138,7 @@ class PromptLearner:
         if data["total_emails"] >= 3 and len(data["patterns"]["amount"]) > 0:
             self._build_template(domain)
         
-        logger.info(f"📚 Learned from {domain}: {category_key}/{action_key} (total: {data['total_emails']})")
+        logger.debug(f"📚 Learned from {domain}: {category_key}/{action_key} (total: {data['total_emails']})")
     
     def _extract_domain(self, sender: str) -> str:
         """Extract domain from sender email."""
@@ -253,7 +253,7 @@ class PromptLearner:
         self._stats["templates_created"] += 1
         self._stats["last_learning"] = datetime.now().isoformat()
         
-        logger.info("Learning template saved for %s", domain)
+        logger.debug("Learning template saved for %s", domain)
         return True
     
     def get_template(self, domain: str) -> Optional[Dict]:
@@ -285,7 +285,7 @@ class PromptLearner:
         with self._edit():
             default_template = self._templates.setdefault(domain, default_template)
         
-        logger.info(f"📝 Created default template for {domain}")
+        logger.debug(f"📝 Created default template for {domain}")
         return default_template
     
     def get_stats(self) -> Dict:
@@ -311,7 +311,7 @@ class PromptLearner:
             self.learning_data = {}
             self._templates = {}
         
-        logger.info("🗑️ Cleared all learning data and templates")
+        logger.debug("🗑️ Cleared all learning data and templates")
 
 
 # ─── Singleton ──────────────────────────────────────────────────────────────

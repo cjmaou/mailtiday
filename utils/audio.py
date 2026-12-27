@@ -53,7 +53,7 @@ def generate_audio_summary(classified_emails: List[Dict], output_dir: Path) -> O
         # Generate speech
         tts = gTTS(text=text, lang='en', slow=False)
         tts.save(str(audio_path))
-        logger.info(f"🔊 Audio summary report generated at {audio_path}")
+        logger.debug(f"🔊 Audio summary report generated at {audio_path}")
         return audio_path
     except Exception as e:
         logger.error(f"❌ Failed to generate audio report: {e}")

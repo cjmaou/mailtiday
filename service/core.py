@@ -13,7 +13,8 @@ from pathlib import Path
 from typing import Optional, Any, TYPE_CHECKING
 
 from utils.env_loader import load_project_env
-from utils.runtime_mode import enforce_release_logging
+from utils.runtime_mode import enforce_release_logging, is_compiled_release
+from utils.logging_setup import configure_operational_handler, setup_logging
 
 if TYPE_CHECKING:
     from gmail.account_manager import GmailAccountManager
@@ -30,7 +31,7 @@ def configure_logging(settings) -> None:
     """Configure root logging using settings."""
     enforce_release_logging()
     level_name = os.getenv("LOG_LEVEL", "INFO").strip().upper()
-    level = getattr(logging, level_name, None)
+    level = logging.INFO if is_compiled_release() else getattr(logging, level_name, None)
 
     if not isinstance(level, int):
         level = logging.INFO
@@ -46,30 +47,15 @@ def configure_logging(settings) -> None:
     if os.getenv("SERVICE_DEBUG", "false").lower() == "true":
         console_handler = logging.StreamHandler(sys.stdout)
         console_handler.setLevel(level)
-        console_format = logging.Formatter(
-            "%(asctime)s | %(levelname)-8s | %(name)s | %(message)s",
-            datefmt="%Y-%m-%d %H:%M:%S"
-        )
-        console_handler.setFormatter(console_format)
+        configure_operational_handler(console_handler)
         root_logger.addHandler(console_handler)
 
-    # File handler
+    # Use the same bounded, redacted rotating log as interactive runs.
     try:
-        file_handler = logging.FileHandler(
-            log_file,
-            mode='a',
-            encoding='utf-8'
-        )
-        file_handler.setLevel(level)
-        file_format = logging.Formatter(
-            "%(asctime)s | %(levelname)-8s | %(name)s | %(message)s",
-            datefmt="%Y-%m-%d %H:%M:%S"
-        )
-        file_handler.setFormatter(file_format)
-        root_logger.addHandler(file_handler)
+        setup_logging(log_file)
 
-        logger.info(f"📝 Logging to: {log_file}")
-        logger.info(f"📁 App data: {settings.base_dir}")
+        logger.debug(f"📝 Logging to: {log_file}")
+        logger.debug(f"📁 App data: {settings.base_dir}")
     except Exception as e:
         logging.warning(f"⚠️ Could not create log file: {e}")
 
@@ -84,10 +70,10 @@ def ensure_imap_connection(imap_client) -> bool:
         logger.debug("✅ IMAP client already connected")
         return True
 
-    logger.info("🔌 IMAP client not connected, attempting to connect...")
+    logger.debug("🔌 IMAP client not connected, attempting to connect...")
     try:
         if imap_client.connect():
-            logger.info("✅ IMAP client connected successfully")
+            logger.debug("✅ IMAP client connected successfully")
             return True
         else:
             logger.error("❌ IMAP client connection failed")
@@ -125,20 +111,20 @@ class AgentService:
             from utils.update_check import start_update_checks
             start_update_checks()
         
-        logger.info(f"📁 App name: {self.settings.app_name}")
-        logger.info(f"📁 Base directory: {self.settings.base_dir}")
+        logger.debug(f"📁 App name: {self.settings.app_name}")
+        logger.debug(f"📁 Base directory: {self.settings.base_dir}")
         
         # Initialize LLM Client
-        logger.info("🤖 Initializing LLM client...")
+        logger.debug("🤖 Initializing LLM client...")
         try:
             self.llm_client = self._create_llm_client()
-            logger.info(f"✅ LLM client initialized (model: {self.settings.llm_model})")
+            logger.debug(f"✅ LLM client initialized (model: {self.settings.llm_model})")
         except Exception as e:
             logger.error(f"❌ Failed to initialize LLM client: {e}")
             return False
         
         # Initialize IMAP Client
-        logger.info("📡 Initializing IMAP client...")
+        logger.debug("📡 Initializing IMAP client...")
         imap_client = get_imap_client()
         
         if not imap_client:
@@ -150,12 +136,12 @@ class AgentService:
             return False
         
         # Initialize Gmail Manager
-        logger.info("📇 Initializing GmailAccountManager...")
+        logger.debug("📇 Initializing GmailAccountManager...")
         try:
             self.manager = GmailAccountManager(self.settings, self.llm_client)
             global _manager
             _manager = self.manager
-            logger.info("✅ GmailAccountManager initialized")
+            logger.debug("✅ GmailAccountManager initialized")
         except Exception as e:
             logger.error(f"❌ Failed to initialize GmailAccountManager: {e}")
             return False
@@ -195,7 +181,7 @@ class AgentService:
                 logger.error("❌ Service not initialized")
                 return
         
-        logger.info("📡 Starting Gmail polling...")
+        logger.debug("📡 Starting Gmail polling...")
         try:
             self.manager.start_polling()
         except Exception as e:
@@ -210,7 +196,7 @@ class AgentService:
         if self.manager:
             try:
                 self.manager.stop_polling()
-                logger.info("✅ Gmail polling stopped")
+                logger.debug("✅ Gmail polling stopped")
             except Exception as e:
                 logger.error(f"❌ Error stopping manager: {e}")
 
@@ -237,7 +223,7 @@ def signal_handler(sig, frame):
     
     _shutting_down = True
     print("\n🛑 Graceful shutdown initiated...")
-    logger.info("🛑 SIGINT received, initiating graceful shutdown...")
+    logger.debug("🛑 SIGINT received, initiating graceful shutdown...")
     
     service = get_service()
     service.stop()

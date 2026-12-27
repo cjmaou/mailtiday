@@ -531,7 +531,7 @@ def download_attachments(service, msg_id: str, download_dir: str = None) -> List
                         f.write(file_data)
                     
                     downloaded.append(str(filepath))
-                    logger.info(f"📎 Downloaded: {filepath.name}")
+                    logger.debug(f"📎 Downloaded: {filepath.name}")
         
         return downloaded
         

@@ -118,5 +118,5 @@ class TelegramScanNotifier:
             # HTTP errors and transport exceptions may contain the bot token or email content.
             logger.error("Automatic Telegram report delivery failed after %d message(s); report may be incomplete.", sent)
             return False
-        logger.info("Automatic Telegram report delivered (%d message(s)).", sent)
+        logger.debug("Automatic Telegram report delivered (%d message(s)).", sent)
         return True

@@ -16,7 +16,7 @@ class GmailAPI:
     def __init__(self, imap_client):
         self.imap_client = imap_client
         self.service = imap_client
-        logger.info("GmailAPI initialized with IMAP client")
+        logger.debug("GmailAPI initialized with IMAP client")
     
     def fetch_unread(self, max_results: int = 50) -> List[Dict]:
         """Fetch unread emails (READ-ONLY — does not mark messages as read)."""

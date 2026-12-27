@@ -236,7 +236,7 @@ def install_privacy_filter():
     root_logger.addFilter(privacy_filter)
     
     logger = logging.getLogger(__name__)
-    logger.info("🔒 Privacy log filter installed")
+    logger.debug("🔒 Privacy log filter installed")
 
 
 # ─── Aliases ──────────────────────────────────────────────────────────────────

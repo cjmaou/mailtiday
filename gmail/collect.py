@@ -3,12 +3,20 @@ from __future__ import annotations
 """Collect results and mark emails as processed."""
 
 import logging
+import re
 from datetime import datetime
 from typing import Dict
 from .state import GmailState
 from .fetch import received_timestamp
 
 logger = logging.getLogger(__name__)
+email_logger = logging.getLogger("mailtiday.email")
+
+
+def _log_token(value, default: str = "unknown") -> str:
+    """Keep externally supplied fields bounded and on one log line."""
+    text = str(value or "")
+    return text if re.fullmatch(r"[A-Za-z0-9_.:-]{1,80}", text) else default
 
 
 def _raw_from(msg) -> str:
@@ -29,7 +37,7 @@ def _body_for_log(msg) -> str:
 
 def collect_results(state: GmailState) -> Dict:
     """Collect and aggregate results from all nodes."""
-    logger.info("gmail.collect › collecting results")
+    logger.debug("gmail.collect › collecting results")
     
     classified = state.get("classified", [])
     generated = state.get("generated_receipts", [])
@@ -53,6 +61,13 @@ def collect_results(state: GmailState) -> Dict:
         receipt_saved = item.get("receipt_saved")
         receipt_status = item.get("receipt_status", "")
         read_status = "marked read" if marked_read else "read status not confirmed"
+        action_for_log = action.upper() if action.upper() in {"READ", "KEEP", "GENERATE", "DOWNLOAD"} else "UNKNOWN"
+        receipt_for_log = "saved" if receipt_saved is True else "not_saved" if receipt_saved is False else "n/a"
+        email_logger.info(
+            "Email id=%s category=%s action=%s read=%s receipt=%s",
+            _log_token(item.get("id")), _log_token(item.get("primary_category") or category, "UNKNOWN"),
+            action_for_log, "yes" if marked_read else "not_confirmed", receipt_for_log,
+        )
         if receipt_saved is True:
             todo = f"✅ Receipt saved: ${amount:.2f} from '{vendor}'; {read_status}."
         elif action == "generate":
@@ -87,6 +102,8 @@ def collect_results(state: GmailState) -> Dict:
             # Used by the decision log so a later correction can become a rule.
             "primary_category": item.get("primary_category") or category.upper(),
             "confidence": item.get("confidence"),
+            "classification_source": item.get("classification_source", ""),
+            "llm_used": bool(item.get("llm_used")),
             "date": item.get("date", ""),
             "card_last4": item.get("card_last4", "0000"),
             "currency": item.get("currency", ""),
@@ -108,6 +125,6 @@ def collect_results(state: GmailState) -> Dict:
         "processed_emails": processed_emails,  # Passed up to manager
     }
     
-    logger.info(f"Results: scanned={result['scanned']}, saved={result['saved']}, total=${result['total']:.2f}")
+    logger.debug("Results: scanned=%s, saved=%s, total=$%.2f", result['scanned'], result['saved'], result['total'])
 
     return result

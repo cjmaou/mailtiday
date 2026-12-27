@@ -129,7 +129,7 @@ class GmailAccountManager:
             client.set_message_callback(self._on_new_email_notification)
 
         if self.clients:
-            logger.info(f"✅ GmailAccountManager initialized with {len(self.clients)} IMAP client(s)")
+            logger.debug(f"✅ GmailAccountManager initialized with {len(self.clients)} IMAP client(s)")
         else:
             logger.warning("⚠️ GmailAccountManager initialized without any IMAP clients")
 
@@ -187,7 +187,7 @@ class GmailAccountManager:
             mutex.release()
 
     def _process_pending_emails(self, max_emails: int) -> Dict[str, Any]:
-        logger.info(f"📬 Processing up to {max_emails} pending emails across {len(self.clients)} account(s)...")
+        logger.debug(f"📬 Processing up to {max_emails} pending emails across {len(self.clients)} account(s)...")
         
         self._heal_corrupted_trackers()
         self._ensure_clients()
@@ -375,7 +375,7 @@ class GmailAccountManager:
             target=_poll_loop, name="gmail-polling", daemon=True
         )
         self._poll_thread.start()
-        logger.info("Gmail polling enabled: %s seconds between scans", interval)
+        logger.debug("Gmail polling enabled: %s seconds between scans", interval)
 
     def stop_polling(self):
         self._poll_stop.set()

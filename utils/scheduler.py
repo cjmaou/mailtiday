@@ -29,7 +29,7 @@ class AgentScheduler:
             'enabled': enabled,
             'last_run': None,
         })
-        logger.info(f"Added task: {name} ({interval_minutes}min)")
+        logger.debug(f"Added task: {name} ({interval_minutes}min)")
     
     def start(self) -> None:
         """Start the scheduler."""
@@ -39,14 +39,14 @@ class AgentScheduler:
         self.running = True
         self.thread = threading.Thread(target=self._run, daemon=True)
         self.thread.start()
-        logger.info("Scheduler started")
+        logger.debug("Scheduler started")
     
     def stop(self) -> None:
         """Stop the scheduler."""
         self.running = False
         if self.thread:
             self.thread.join(timeout=5)
-        logger.info("Scheduler stopped")
+        logger.debug("Scheduler stopped")
     
     def _run(self) -> None:
         """Main scheduler loop."""

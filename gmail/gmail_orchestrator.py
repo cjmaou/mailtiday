@@ -25,7 +25,7 @@ class UnifiedGmailAPI:
         # ✅ If gmail_agent is an IMAP client, wrap it
         if gmail_agent and hasattr(gmail_agent, 'client') and not hasattr(gmail_agent, 'fetch_unread'):
             self.gmail_agent = GmailAPI(gmail_agent)
-            logger.info("✅ IMAP client wrapped with GmailAPI")
+            logger.debug("✅ IMAP client wrapped with GmailAPI")
         else:
             self.gmail_agent = gmail_agent
         
@@ -39,7 +39,7 @@ class UnifiedGmailAPI:
         
         self._graph = build_unified_gmail_graph(self.gmail_agent, expenses_agent, llm_client, settings)
         self._lock = threading.Lock()
-        logger.info("UnifiedGmailAPI ready")
+        logger.debug("UnifiedGmailAPI ready")
 
     def run(self, max_results: int = 50) -> Dict[str, Any]:
         """Run complete Gmail processing pipeline."""
@@ -50,9 +50,9 @@ class UnifiedGmailAPI:
             if not self.gmail_agent:
                 return {"status": "error", "message": "Gmail agent not available"}
 
-            logger.info("=" * 40)
-            logger.info("MAILTIDAY GMAIL PROCESSING STARTED")
-            logger.info("=" * 40)
+            logger.debug("=" * 40)
+            logger.debug("MAILTIDAY GMAIL PROCESSING STARTED")
+            logger.debug("=" * 40)
 
             initial_state = create_initial_state(max_results)
             final_state = self._graph.invoke(initial_state)
@@ -89,14 +89,14 @@ class UnifiedGmailAPI:
                         "total", final_state.get("expenses_result", {}).get("total_amount", 0)
                     ),
                     "processed_emails": final_state.get("processed_emails", []),
+                    "classification_routing": final_state.get("classification_routing", {}),
                     "pattern_cache": {
                         "total_patterns": pattern_stats.get("total_patterns", 0),
                         "cache_hits_this_run": sum(
                             1 for c in classified if c.get("reason") == "structured_pattern_hit"
                         ),
-                        "llm_calls_this_run": sum(
-                            1 for c in classified if c.get("reason") == "llm_classification"
-                        ),
+                        "llm_calls_this_run": sum(final_state.get("classification_routing", {}).get(k, 0)
+                                                  for k in ("llm_classification", "llm_extraction")),
                     },
                     "sender_cache": triage_result.get("sender_cache_stats", {}),
                     "sender_cache_hits_this_run": triage_result.get("cache_hits", 0),
@@ -113,14 +113,14 @@ class UnifiedGmailAPI:
                     "receipts_saved": len(final_state.get("receipt_paths", [])),
                     "expenses_total": final_state.get("expenses_result", {}).get("total_amount", 0),
                     "processed_emails": [],
+                    "classification_routing": final_state.get("classification_routing", {}),
                     "pattern_cache": {
                         "total_patterns": pattern_stats.get("total_patterns", 0),
                         "cache_hits_this_run": sum(
                             1 for c in classified if c.get("reason") == "structured_pattern_hit"
                         ),
-                        "llm_calls_this_run": sum(
-                            1 for c in classified if c.get("reason") == "llm_classification"
-                        ),
+                        "llm_calls_this_run": sum(final_state.get("classification_routing", {}).get(k, 0)
+                                                  for k in ("llm_classification", "llm_extraction")),
                     },
                     "sender_cache": triage_result.get("sender_cache_stats", {}),
                     "sender_cache_hits_this_run": triage_result.get("cache_hits", 0),

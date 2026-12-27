@@ -57,7 +57,7 @@ def create_download_node(gmail_agent, settings):
                     counter += 1
 
             paths.append(str(destination))
-            logger.info(
+            logger.debug(
                 "Downloaded MCP attachment: %s",
                 destination.name,
             )
@@ -65,7 +65,7 @@ def create_download_node(gmail_agent, settings):
         return paths
 
     def download_receipts(state: GmailState) -> Dict:
-        logger.info("gmail.download: downloading attachments")
+        logger.debug("gmail.download: downloading attachments")
         paths = []
 
         for item in state.get("classified", []):
@@ -92,7 +92,7 @@ def create_download_node(gmail_agent, settings):
                 paths.extend(downloaded)
                 # Mailbox mutation is intentionally left to gmail.action.
 
-        logger.info("Downloaded %d attachments", len(paths))
+        logger.debug("Downloaded %d attachments", len(paths))
         return {"receipt_paths": paths}
 
     return download_receipts
