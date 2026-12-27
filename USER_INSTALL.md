@@ -315,3 +315,5 @@ Vault contents (file EncryptedKeyring):
   TELEGRAM_USER_ID = 87******36
   ENCRYPTION_KEY = FU****************************************o=
 ### the encryption key is in unknown state. keep it
+python3 release_main.py --connect-gmail hyaubry@gmail.com --gmail-auth app_password
+.mailtiday --connect-gmail hyaubry@gmail.com --gmail-auth app_password
