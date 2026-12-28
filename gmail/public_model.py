@@ -1,13 +1,14 @@
 """Export and load a public email classifier stored as plain JSON.
 
-Export from the examples already saved locally:
-    python -m gmail.public_model --out gmail/email_classifier_model.json --domains gmail/public_domains.txt
+Place in gmail/. Export from the examples already saved locally:
+    python -m gmail.public_model --out email_classifier.json --domains public_domains.txt
 public_domains.txt: one sender domain per line that you are willing to publish.
 Without it, no d: features are exported.
 """
 from __future__ import annotations
 
 import argparse
+import csv
 import json
 import math
 import random
@@ -18,7 +19,7 @@ from pathlib import Path
 SCHEMA_VERSION = 1
 MODEL_TYPE = "multinomial_logistic_regression"
 # Bump whenever gmail.ml_classifier.features() changes.
-FEATURE_VERSION = "mailtiday-features-1"
+FEATURE_VERSION = "mailtiday-features-2"
 
 
 def select_vocabulary(rows, allowed_domains, min_count, min_domains):
@@ -38,7 +39,16 @@ def select_vocabulary(rows, allowed_domains, min_count, min_domains):
     }
 
 
-def train(rows, vocab, epochs=300, rate=0.5, l2=0.01):
+def rows_from_csv(path):
+    """Read sender,subject,body,category rows, skipping exact duplicates."""
+    from .ml_classifier import features
+    with open(path, newline="", encoding="utf-8") as fh:
+        unique = {(r["subject"], r["body"]): r for r in csv.DictReader(fh)}
+    return [(set(features(r["sender"], r["subject"], r["body"])), r["category"])
+            for r in unique.values()]
+
+
+def train(rows, vocab, epochs=150, rate=2.0, l2=0.0005):
     """Batch gradient descent on binary features; deterministic."""
     cats = sorted({y for _, y in rows})
     weights = {c: defaultdict(float) for c in cats}
@@ -124,11 +134,17 @@ class PublicClassifier:
 
     def predict_features(self, feats):
         known = sorted(set(feats) & self.vocab)
-        if len(known) < 2:  # not enough evidence
+        if len(known) < 2:
+            self.last_prediction_trace = {
+                "reason": f"only_{len(known)}_known_features", "category": "none"}
             return None
         probs = softmax(known, self.weights, self.bias)
         best = max(probs, key=probs.get)
-        return (best, probs[best]) if probs[best] >= self.threshold else None
+        confident = probs[best] >= self.threshold
+        self.last_prediction_trace = {
+            "reason": "ok" if confident else "below_threshold",
+            "category": best, "confidence": probs[best]}
+        return (best, probs[best]) if confident else None
 
     def predict(self, sender, subject, body):
         from .ml_classifier import features
@@ -137,22 +153,26 @@ class PublicClassifier:
 
 def main():
     parser = argparse.ArgumentParser(description="Export a public classifier as JSON.")
-    parser.add_argument("--out", default=str(Path(__file__).parent / "email_classifier_model.json"))
+    parser.add_argument("--out", default="email_classifier.json")
+    parser.add_argument("--csv", help="train from this CSV instead of saved mail")
     parser.add_argument("--domains", help="file of publishable sender domains")
     parser.add_argument("--threshold", type=float, default=0.9)
     parser.add_argument("--min-count", type=int, default=3)
     parser.add_argument("--min-domains", type=int, default=2)
     args = parser.parse_args()
 
-    from utils.env_loader import load_project_env
-    from utils.runtime_paths import resolve_data_dir
-    from utils.profile_lifecycle import ensure_profile_access
-    load_project_env()
-    ensure_profile_access(resolve_data_dir())
-    from .ml_classifier import CategoryClassifier
+    if args.csv:
+        rows = rows_from_csv(args.csv)
+    else:
+        from utils.env_loader import load_project_env
+        from utils.runtime_paths import resolve_data_dir
+        from utils.profile_lifecycle import ensure_profile_access
+        load_project_env()
+        ensure_profile_access(resolve_data_dir())
+        from .ml_classifier import CategoryClassifier
 
-    stored = CategoryClassifier(account_id="profile")._memory.read("examples")
-    rows = [(set(r["f"]), r["y"]) for r in stored.values()]
+        stored = CategoryClassifier(account_id="profile")._memory.read("examples")
+        rows = [(set(r["f"]), r["y"]) for r in stored.values()]
     allowed = set()
     if args.domains:
         allowed = {x.strip().lower() for x in Path(args.domains).read_text().splitlines() if x.strip()}

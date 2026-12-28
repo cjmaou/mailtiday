@@ -12,3 +12,4 @@ paypal.com
 ebay.com
 github.com
 microsoft.com
+sample.local

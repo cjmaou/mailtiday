@@ -361,3 +361,6 @@ These references are available in the source checkout, not the customer ZIP.
 - [License wire-format contract](docs/LICENSE_CONTRACT.md)
 - [Release build instructions](docs/RELEASES.md)
 - [Project structure](docs/PROJECT_STRUCTURE.md)
+
+#########################public ML model
+$ python3 -m gmail.public_model --csv gmail/public_emails.csv --min-domains 1 --out gmail/email_classifier_model.json

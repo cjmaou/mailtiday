@@ -274,7 +274,7 @@ def _load_public_classifier():
 
     path = Path(__file__).parent / "email_classifier_model.json"
     if not path.is_file():
-        logger.debug("Public ML model not found; personal ML and LLM remain available")
+        logger.debug("Public ML model not found; continuing with rules and LLM")
         return None
     try:
         classifier = PublicClassifier.load(path)

@@ -155,13 +155,7 @@ def build_rule(
         f"body_keywords={len(bkw)}, category={category}, action={action}"
     )
     if learn_from_correction:
-        try:
-            from gmail.ml_classifier import CategoryClassifier
-            CategoryClassifier(account_id="profile").add_example(
-                raw_sender or sender, subject, body, category
-            )
-        except Exception as ml_exc:
-            logger.warning("Could not add rule correction to ML examples: %s", ml_exc)
+        logger.debug("Correction rule is learned as a user rule; account-local ML training is disabled")
     return rule_id
 
 
