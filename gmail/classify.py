@@ -6,6 +6,7 @@ import logging
 import math
 import re
 import os
+from pathlib import Path
 from typing import Dict, Optional
 
 from .state import GmailState
@@ -266,6 +267,24 @@ def _get_max_learn_patterns() -> int:
 _structured_cache = get_pattern_cache()
 _sender_cache = SenderCache()
 
+
+def _load_public_classifier():
+    """Load the optional public model without preventing personal/LLM fallback."""
+    from .public_model import PublicClassifier
+
+    path = Path(__file__).parent / "email_classifier_model.json"
+    if not path.is_file():
+        logger.debug("Public ML model not found; personal ML and LLM remain available")
+        return None
+    try:
+        classifier = PublicClassifier.load(path)
+    except Exception as exc:
+        logger.warning("Cannot load public ML model %s (%s); continuing without it", path, type(exc).__name__)
+        return None
+    logger.debug("Public ML model loaded from %s", path)
+    return classifier
+
+
 def create_classify_node(llm_client):
     """Create the classification node for the Gmail processing graph."""
     # Empty keeps ML in shadow mode. Populate with app category names to enable
@@ -275,6 +294,7 @@ def create_classify_node(llm_client):
         for category in os.getenv("GMAIL_ML_CATEGORIES", "").split(",")
         if category.strip()
     }
+    public_classifier = _load_public_classifier()
 
     def classify_email(state: GmailState) -> Dict:
         logger.debug("gmail.classify › classifying emails")
@@ -287,7 +307,7 @@ def create_classify_node(llm_client):
         config = get_category_config()
         learner = get_prompt_learner()
         from .ml_classifier import MLClassificationEngine
-        ml_engine = MLClassificationEngine(ml_decides)
+        ml_engine = MLClassificationEngine(ml_decides, public_classifier=public_classifier)
 
         raw_messages = state.get("raw_messages", [])
         if not raw_messages:
@@ -436,7 +456,7 @@ def create_classify_node(llm_client):
                     routing["ml"] += 1
                     data = {
                         "category": ml_decision.category, "confidence": ml_decision.confidence,
-                        "reason": "prediction from user-confirmed examples",
+                        "reason": f"prediction from {ml_decision.source} ML model",
                     }
                 else:
                     source = "llm"

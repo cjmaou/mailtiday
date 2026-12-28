@@ -1,0 +1,14 @@
+amazon.ca
+amazon.com
+apple.com
+google.com
+youtube.com
+linkedin.com
+facebookmail.com
+netflix.com
+spotify.com
+uber.com
+paypal.com
+ebay.com
+github.com
+microsoft.com

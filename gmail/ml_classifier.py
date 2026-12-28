@@ -119,15 +119,18 @@ class MLDecision:
     category: str
     confidence: float
     mode: str
+    source: str = "personal"
 
 
 class MLClassificationEngine:
     """Own ML eligibility, prediction validation, active routing, and diagnostics."""
 
-    def __init__(self, active_categories: set[str]):
+    def __init__(self, active_categories: set[str], *, public_classifier=None):
         self.active_categories = {category.strip().upper() for category in active_categories if category.strip()}
         self.classifier: CategoryClassifier | None = None
         self.unavailable = False
+        self.public_classifier = public_classifier
+        self.public_unavailable = False
 
     def evaluate(
         self, *, message_id: object, raw_sender: str, subject: str, body: str,
@@ -142,49 +145,63 @@ class MLClassificationEngine:
         if protection_reason:
             logger.debug("ML trace: id=%s called=no reason=protected_mail (%s)", safe_id, protection_reason)
             return None
-        if self.unavailable:
-            logger.debug("ML trace: id=%s called=no reason=classifier_unavailable", safe_id)
-            return None
+        # A confident personal prediction takes precedence; otherwise consult the
+        # independent public model. Never combine uncalibrated confidence scores.
+        for source in ("personal", "public"):
+            if source == "personal" and self.unavailable:
+                continue
+            if source == "public" and (self.public_classifier is None or self.public_unavailable):
+                continue
+            logger.debug("ML trace: id=%s called=yes stage=predict source=%s", safe_id, source)
+            try:
+                if source == "personal":
+                    if self.classifier is None:
+                        self.classifier = CategoryClassifier(account_id="profile")
+                    classifier = self.classifier
+                else:
+                    classifier = self.public_classifier
+                prediction = classifier.predict(raw_sender, subject, body)
+            except Exception:
+                if source == "personal":
+                    self.unavailable = True
+                else:
+                    self.public_unavailable = True
+                logger.exception("%s ML classifier unavailable; trying remaining classifiers", source.capitalize())
+                logger.debug("ML trace: id=%s called=yes outcome=error source=%s", safe_id, source)
+                continue
 
-        logger.debug("ML trace: id=%s called=yes stage=predict", safe_id)
-        try:
-            if self.classifier is None:
-                self.classifier = CategoryClassifier(account_id="profile")
-            prediction = self.classifier.predict(raw_sender, subject, body)
-        except Exception:
-            self.unavailable = True
-            logger.exception("ML classifier unavailable; continuing with LLM")
-            logger.debug("ML trace: id=%s called=yes outcome=error", safe_id)
-            return None
+            trace = getattr(classifier, "last_prediction_trace", {}) or {}
+            if prediction is None:
+                confidence = trace.get("confidence")
+                confidence_text = f"{confidence:.3f}" if isinstance(confidence, (int, float)) else "unavailable"
+                logger.debug(
+                    "ML trace: id=%s called=yes outcome=abstain confidence=%s category=%s reason=%s source=%s",
+                    safe_id, confidence_text, trace.get("category", "unknown"),
+                    trace.get("reason", "model_abstained"), source,
+                )
+                continue
 
-        trace = getattr(self.classifier, "last_prediction_trace", {}) or {}
-        if prediction is None:
-            confidence = trace.get("confidence")
-            confidence_text = f"{confidence:.3f}" if isinstance(confidence, (int, float)) else "unavailable"
+            if not isinstance(prediction, (tuple, list)) or len(prediction) != 2:
+                logger.debug("ML trace: id=%s called=yes outcome=rejected reason=invalid_prediction source=%s", safe_id, source)
+                continue
+            candidate, probability = prediction
+            if (not isinstance(candidate, str) or candidate not in valid_categories
+                    or not isinstance(probability, (int, float)) or isinstance(probability, bool)
+                    or not math.isfinite(probability) or not THRESHOLD <= probability <= 1):
+                logger.debug(
+                    "ML trace: id=%s called=yes outcome=rejected confidence=%s category=%s reason=invalid_prediction source=%s",
+                    safe_id, probability if isinstance(probability, (int, float)) else "unavailable", candidate, source,
+                )
+                continue
+
+            mode = "active" if candidate in self.active_categories and candidate not in generate_categories else "shadow"
             logger.debug(
-                "ML trace: id=%s called=yes outcome=abstain confidence=%s category=%s reason=%s",
-                safe_id, confidence_text, trace.get("category", "unknown"),
-                trace.get("reason", "model_abstained"),
+                "ML trace: id=%s called=yes outcome=prediction category=%s confidence=%.3f threshold=%.2f mode=%s source=%s",
+                safe_id, candidate, probability, THRESHOLD, mode, source,
             )
-            return None
-
-        candidate, probability = prediction
-        if (not isinstance(candidate, str) or candidate not in valid_categories
-                or not isinstance(probability, (int, float)) or isinstance(probability, bool)
-                or not math.isfinite(probability) or not THRESHOLD <= probability <= 1):
-            logger.debug(
-                "ML trace: id=%s called=yes outcome=rejected confidence=%s category=%s reason=invalid_prediction",
-                safe_id, probability if isinstance(probability, (int, float)) else "unavailable", candidate,
+            logger.info(
+                "ML shadow guess: id=%s category=%s confidence=%.3f mode=%s source=%s",
+                safe_id, candidate, probability, mode, source,
             )
-            return None
-
-        mode = "active" if candidate in self.active_categories and candidate not in generate_categories else "shadow"
-        logger.debug(
-            "ML trace: id=%s called=yes outcome=prediction category=%s confidence=%.3f threshold=%.2f mode=%s",
-            safe_id, candidate, probability, THRESHOLD, mode,
-        )
-        logger.info(
-            "ML shadow guess: id=%s category=%s confidence=%.3f mode=%s",
-            safe_id, candidate, probability, mode,
-        )
-        return MLDecision(candidate, float(probability), mode)
+            return MLDecision(candidate, float(probability), mode, source)
+        return None

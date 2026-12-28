@@ -21,6 +21,7 @@ _real_ml_predict = CategoryClassifier.predict
 def environment(tmp_path, monkeypatch):
     monkeypatch.setenv("GMAIL_AGENT_DATA_DIR", str(tmp_path / "profile"))
     monkeypatch.setenv("GMAIL_ML_CATEGORIES", "")
+    monkeypatch.setattr(classify, "_load_public_classifier", lambda: None)
     config = CategoryConfig(str(tmp_path))
     manager = PromptManager.__new__(PromptManager)
     manager.config_dir = tmp_path
@@ -204,6 +205,19 @@ def test_allowlisted_ml_category_takes_over_llm_classification(environment, monk
     assert item["primary_category"] == "MARKETING"
     assert item["classification_source"] == "ml"
     assert (routing["ml"], routing["ml_shadow"], routing["llm_classification"], routing["llm_messages"]) == (1, 1, 0, 0)
+
+
+def test_public_ml_fallback_is_wired_into_classification_pipeline(environment, monkeypatch):
+    monkeypatch.setenv("GMAIL_ML_CATEGORIES", "MARKETING")
+    public = SimpleNamespace(predict=Mock(return_value=("MARKETING", 0.96)))
+    monkeypatch.setattr(classify, "_load_public_classifier", lambda: public)
+    item, calls, routing = run_email([], email_case={
+        "sender": "Shop <offers@example.com>", "subject": "Shop news", "body": "News about the shop.",
+    }, return_routing=True)
+    assert not calls and public.predict.called
+    assert item["primary_category"] == "MARKETING" and item["classification_source"] == "ml"
+    assert "prediction from public ML model" in item["reason"]
+    assert (routing["ml"], routing["ml_shadow"], routing["llm_messages"]) == (1, 1, 0)
 
 
 @pytest.mark.parametrize("prediction", [None, ("MARKETING", 0.89), ("MARKETING", float("nan")),

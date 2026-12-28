@@ -114,12 +114,24 @@ machine's local day and is not a list of all emails received today.
 ### Classification routing
 
 MailTiday applies explicit user and system rules first, then a local ML model
-trained on user-confirmed corrections. The model predicts only with enough
-training data, known features, and a high confidence score; otherwise the LLM
-classifies the email. Explicit authentication failures and independently
-protected senders or subjects bypass ML. Safety and classification guards still apply to ML
-predictions. Receipt-eligible ML classifications can make a separate LLM call
-to extract receipt details.
+trained on user-confirmed corrections. If the personal model abstains or is
+unavailable, an optional public classifier is tried before the LLM. The loader
+uses `gmail/email_classifier_model.json`. Restart after
+changing the model file. Missing or invalid public models do not prevent
+personal ML or LLM classification.
+
+Both models must meet their evidence and confidence checks (at least 0.90
+confidence). A prediction only bypasses the LLM if its category is in
+`GMAIL_ML_CATEGORIES`; otherwise it runs in shadow mode. Explicit authentication
+failures and independently protected senders or subjects bypass ML. Safety and
+classification guards still apply to ML predictions. Receipt-eligible ML
+classifications can make a separate LLM call to extract receipt details. DEBUG
+traces identify the model with `source=personal` or `source=public`.
+
+The public model file is optional and is not automatically included in packaged
+releases. Models exported from personal training data can still reveal sensitive
+information through their vocabulary or weights; review and authorize them
+before sharing. The personal learning database remains local to the profile.
 
 The per-scan `Classification routing` log reports the number of messages
 handled by rules and ML, LLM classification and extraction calls, and the
