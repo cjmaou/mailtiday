@@ -112,7 +112,7 @@ def test_http_transport_requires_api_confirmation(monkeypatch, status, body, exp
 
 
 def test_manual_and_polling_scans_do_not_notify(monkeypatch, scan):
-    monkeypatch.setattr(account_manager, "get_gmail_clients", lambda **kwargs: [])
+    monkeypatch.setattr(account_manager, "get_imap_clients", lambda **kwargs: [])
     manager = account_manager.GmailAccountManager(settings=SimpleNamespace(email_check_interval=60))
     notifier = Mock()
     manager.scan_notifier = notifier
@@ -133,7 +133,7 @@ def test_manual_and_polling_scans_do_not_notify(monkeypatch, scan):
 def test_manual_telegram_sweep_uses_only_existing_reply_path(monkeypatch, scan):
     from telegram_agent import TelegramAgent
 
-    monkeypatch.setattr(account_manager, "get_gmail_clients", lambda **kwargs: [])
+    monkeypatch.setattr(account_manager, "get_imap_clients", lambda **kwargs: [])
     manager = account_manager.GmailAccountManager(settings=SimpleNamespace(email_check_interval=60))
     manager.process_pending_emails = Mock(return_value=scan)
     manager.scan_notifier = Mock()
@@ -150,7 +150,7 @@ def test_manual_telegram_sweep_uses_only_existing_reply_path(monkeypatch, scan):
 
 
 def test_polling_continues_without_automatic_notifications(monkeypatch, scan):
-    monkeypatch.setattr(account_manager, "get_gmail_clients", lambda **kwargs: [])
+    monkeypatch.setattr(account_manager, "get_imap_clients", lambda **kwargs: [])
     manager = account_manager.GmailAccountManager(settings=SimpleNamespace(email_check_interval=60))
     manager.process_pending_emails = Mock(return_value=scan)
     manager.scan_notifier = Mock(side_effect=RuntimeError("SECRET"))

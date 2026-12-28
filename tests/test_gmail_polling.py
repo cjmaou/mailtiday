@@ -14,7 +14,7 @@ from gmail.settings import Settings
 @pytest.fixture
 def manager(monkeypatch):
     client = Mock(email="test@example.com")
-    monkeypatch.setattr(account_manager, "get_gmail_clients", Mock(return_value=[client]))
+    monkeypatch.setattr(account_manager, "get_imap_clients", Mock(return_value=[client]))
     return account_manager.GmailAccountManager(
         settings=SimpleNamespace(email_check_interval=60),
     )
@@ -85,7 +85,7 @@ def test_polling_processes_all_accounts_without_callbacks(manager, monkeypatch):
 def test_provider_qualified_accounts_with_same_email_are_processed_separately(monkeypatch):
     gmail = Mock(email="same@example.com")
     imap = Mock(email="same@example.com", account_key="imap:same@example.com")
-    monkeypatch.setattr(account_manager, "get_gmail_clients", Mock(return_value=[gmail, imap]))
+    monkeypatch.setattr(account_manager, "get_imap_clients", Mock(return_value=[gmail, imap]))
     manager = account_manager.GmailAccountManager(settings=SimpleNamespace(email_check_interval=60), llm_client=Mock())
     monkeypatch.setattr(manager, "_heal_corrupted_trackers", Mock())
     from utils.license import License
@@ -110,7 +110,7 @@ def test_provider_qualified_accounts_with_same_email_are_processed_separately(mo
 def test_duplicate_account_identity_is_rejected(monkeypatch):
     first = Mock(email="same@example.com")
     second = Mock(email="same@example.com")
-    monkeypatch.setattr(account_manager, "get_gmail_clients", Mock(return_value=[first, second]))
+    monkeypatch.setattr(account_manager, "get_imap_clients", Mock(return_value=[first, second]))
     with pytest.raises(ValueError, match="Duplicate mailbox"):
         account_manager.GmailAccountManager(settings=SimpleNamespace(email_check_interval=60))
 

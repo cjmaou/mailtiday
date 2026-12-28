@@ -222,7 +222,6 @@ def test_compiled_policy_blocks_environment_and_third_party_info_overrides(monke
     monkeypatch.setenv("GMAIL_AGENT_COMPILED", "0")
     monkeypatch.setenv("GMAIL_AI_DEBUG_TRACE", "1")
     monkeypatch.setenv("LOG_LEVEL", "DEBUG")
-    monkeypatch.setenv("GMAIL_MCP_LOG_LEVEL", "DEBUG")
     monkeypatch.setenv("LLM_BACKEND", "ollama")
     previous_disable = logging.root.manager.disable
     previous_level = logging.getLogger().level

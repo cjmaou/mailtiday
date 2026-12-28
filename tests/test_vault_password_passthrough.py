@@ -13,7 +13,7 @@ def test_password_comes_from_parent_env(monkeypatch):
 
 def test_no_terminal_never_prompts(monkeypatch):
     monkeypatch.delenv(sv.KEYRING_PASSWORD_ENV, raising=False)
-    monkeypatch.setattr(sys, "stdin", io.StringIO(""))  # not a tty, like the MCP child
+    monkeypatch.setattr(sys, "stdin", io.StringIO(""))  # not a tty
     monkeypatch.setattr("getpass.getpass", lambda *a, **k: (_ for _ in ()).throw(AssertionError("prompted")))
     assert sv._obtain_password() is None
 

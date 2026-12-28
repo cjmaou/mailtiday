@@ -1,6 +1,6 @@
-from gmail.client_factory import get_gmail_clients
+from gmail.imap_client import get_imap_clients
 
-for account in get_gmail_clients():
+for account in get_imap_clients():
     if not account.ensure_connected():
         continue
     with account._lock:

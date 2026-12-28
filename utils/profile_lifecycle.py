@@ -116,7 +116,7 @@ def _check_idle(root: Path) -> None:
             try:
                 lock_stream(stream, blocking=False)
             except OSError as exc:
-                raise ProfileError("Stop all MailTiday agents, services and MCP children before wiping this profile.") from exc
+                raise ProfileError("Stop all MailTiday agents and services before wiping this profile.") from exc
         path.unlink()
 
 

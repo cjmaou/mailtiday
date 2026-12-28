@@ -24,8 +24,7 @@ class VaultError(RuntimeError):
 
 def _obtain_password() -> Optional[str]:
     """Keyring password from the parent process (env), else an interactive prompt.
-    A process with no terminal (e.g. the MCP server child, whose stdin is the protocol pipe)
-    returns None instead of prompting, so it can't hang or echo the password."""
+    A process with no terminal returns None instead of prompting, so it can't hang or echo the password."""
     global _vault_password
     pw = os.environ.get(KEYRING_PASSWORD_ENV)
     if not pw:
@@ -151,7 +150,6 @@ def _ensure_usable_backend() -> bool:
                 not _keyring_key_set(current_kr)
                 and not _vault_password_provided
             ):
-                # stdout is reserved for MCP protocol messages.
                 logger.debug(
                     "Initializing encrypted keyring context"
                 )

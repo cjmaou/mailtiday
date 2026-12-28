@@ -17,7 +17,6 @@ mailtiday/
 ├── llm/
 ├── utils/
 ├── service/
-├── mcp_servers/
 ├── config/                      # Encrypted resource inputs
 ├── secret/                      # Source policy/prompt inputs, not customer output
 ├── tests/

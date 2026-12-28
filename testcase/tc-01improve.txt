@@ -4,7 +4,7 @@ Bank templates: 100.enc–700.enc remain useful only for receipt extraction, nev
 
 Improved format: Profiles and sender mappings now live in categories.yaml, with schema version, enabled flag, receipt fields and extraction guidance. Removed invented receipt examples and impossible duplicate/fraud checks. After rebuilding, only TD is enabled among these seven because it appears in processed history; RBC keeps the tested generic extractor. Sender matching cannot guarantee accuracy.
 
-Keep MCP: Removing it alone does not achieve Python 3.9 support for the current resolved stack. Pandas and pydantic-settings require 3.11; Telegram requires 3.10. Native builds remain on Python 3.12 and bundle the interpreter.
+Python 3.9 is not supported by the current resolved stack. Pandas and pydantic-settings require 3.11; Telegram requires 3.10. Native builds remain on Python 3.12 and bundle the interpreter.
 
 LLM until confirmation: Implemented. Automatic patterns cannot bypass inference; auto-promoted sender-wide rules remain inactive suggestions. Explicitly confirmed rules still bypass the LLM. Government safeguards remain.
 

@@ -26,7 +26,7 @@ from scripts.build_prepare import prepare_source
 
 DOCUMENT_NAMES = ("USER_INSTALL.md", ".env.example")
 SETUP_NAMES = ("setup.cmd",) if sys.platform == "win32" else ("setup.sh",)
-PACKAGES = ("gmail", "utils", "learning", "llm", "service", "mcp_servers", "providers", "llama_cpp",
+PACKAGES = ("gmail", "utils", "learning", "llm", "service", "providers", "llama_cpp",
             "keyring.backends", "keyrings.alt", "google_auth_oauthlib", "google.auth", "google.oauth2", "msal")
 FORBIDDEN_NAMES = frozenset({
     ".env", "config.env", "license.lic", "pro.lic", "license.json", "credentials.json",

@@ -867,7 +867,7 @@ class GmailIMAPClient:
 
 
 def get_all_imap_credentials(*, apply_account_limit: bool = True) -> List[Dict[str, str]]:
-    """Read the credentials inside the IMAP/MCP server process."""
+    """Read credentials for configured IMAP accounts."""
     from gmail.account_auth import AccountAuthStore
 
     managed = AccountAuthStore().accounts()

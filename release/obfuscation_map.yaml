@@ -25,5 +25,4 @@ gmail/processed_tracker.py: _m20.py
 gmail/settings.py: _m21.py
 gmail/graph.py: _m22.py
 gmail/gmail_orchestrator.py: _m23.py
-gmail/mcp_gmail_client.py: _m24.py
 gmail/log_filter.py: _m25.py

@@ -128,7 +128,7 @@ class StandardImapClient(GmailIMAPClient):
                         del msg["id"]
                     reference = f"{validity}.{int(uid)}"
                     msg["id"] = reference
-                    msg.mcp_attachments = [{"index": index} for index, _ in enumerate(_attachment_parts(msg))]
+                    msg.attachment_parts = [{"index": index} for index, _ in enumerate(_attachment_parts(msg))]
                     messages.append(msg)
                     cached[reference] = msg
                 self._messages = cached

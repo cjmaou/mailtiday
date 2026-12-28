@@ -96,8 +96,8 @@ $ .venv/bin/python scripts/build_release.py --dry-run
 $ .venv/bin/python scripts/build_release.py --audit-dir build/nuitka/release_main.dist
 Use a fresh output directory for an actual native build. Current local distributions
 are incomplete placeholders, not releasable artifacts.
-Keep MCP: removing it alone does not certify Python 3.9 for the current stack.
-Installed pandas and pydantic-settings require 3.11; Telegram requires 3.10.
+Python 3.9 is not supported by the current stack. Installed pandas and
+pydantic-settings require 3.11; Telegram requires 3.10.
 Release builds remain Python 3.12 and bundle Python, so customers need no interpreter.
 
 ---------------------------------------------------------------------------------------
@@ -392,7 +392,6 @@ python3 scripts/rotatekeyring.py --list-enc
 python3 scripts/rotatekeyring.py --dump bank 
 
 ########################################## 2026-1103
-python -m unittest discover -s tests -p "test_download_mcp.py" -v
 
 ########################################## 2026-1128
 curl -L -O https://huggingface.co/bartowski/Qwen2.5-7B-Instruct-GGUF/resolve/main/Qwen2.5-7B-Instruct-Q4_K_M.gguf

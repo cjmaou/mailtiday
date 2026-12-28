@@ -1,7 +1,7 @@
 # Design: Multi-Provider Mail and Regional Catalogs
 
 Status: generic IMAP and personal Outlook provider paths are implemented with
-mocked-provider tests, including MCP routing. Experimental static regional
+mocked-provider tests. Experimental static regional
 selection is implemented; legacy remains the default. Regional bank membership,
 real-model quality and token evaluation remain unverified. An experimental
 release build can omit Google OAuth configuration; native packaging and
@@ -9,8 +9,8 @@ live-provider acceptance remain outstanding.
 
 ## Agreed scope
 
-- Add generic secure IMAP and personal Outlook.com, including provider-aware
-  MCP. Fastmail, iCloud and Proton-specific integrations are outside this
+- Add generic secure IMAP and personal Outlook.com. Fastmail, iCloud and
+  Proton-specific integrations are outside this
   implementation scope.
 - Use static user-selected core, Canada, US or Canada+US guidance and related
   banking resources. Existing profiles retain legacy behavior; new profiles
@@ -29,7 +29,7 @@ CLI / Telegram / polling
         |
 account manager -- provider-qualified account identity
         |
-mailbox port -- in-process adapter OR MCP client/server
+mailbox port -- in-process provider adapter
         |
 shared IMAP operations -- provider authentication
                          |-- Gmail (existing)
@@ -39,10 +39,9 @@ shared IMAP operations -- provider authentication
 
 Provider implementations belong in `providers/imap/` and
 `providers/outlook/`; keep Gmail entry points compatible. The factory discovers
-accounts from the shared credential store and selects an adapter. MCP must
-carry the same provider-qualified identities and expose the existing narrow
-mailbox operations; credentials and token caches stay in the server process.
-Do not silently route a non-Gmail account to Gmail or drop it in MCP mode.
+accounts from the shared credential store and selects an adapter. Provider-
+qualified identities must be preserved through all mailbox operations. Do not
+silently route a non-Gmail account to Gmail or skip configured accounts.
 
 Generic IMAP stores the password in the protected credential store. Connection
 settings need an explicit, validated per-account configuration with atomic
@@ -59,11 +58,10 @@ real personal Outlook.com account before claiming support.
 
 Message actions must retain their originating provider, account, mailbox,
 UIDVALIDITY and UID; reject stale references. This identity must survive
-in-process and MCP flows, reviews and license checks. Continue sequential
+provider flows, reviews and license checks. Continue sequential
 polling and coordinate overlapping scans; preserve Gmail behavior and
 credentials. A single account's network failure must not stop other accounts.
-Currently both `GmailAccountManager` and the MCP IMAP backend index clients by
-email, while IMAP flag changes accept bare UIDs. Those existing interfaces must
+Currently `GmailAccountManager` indexes clients by email, while IMAP flag changes accept bare UIDs. Those existing interfaces must
 be migrated together; adding a new connection class alone is insufficient and
 can target the wrong account or message.
 
@@ -107,8 +105,8 @@ are not token counts or quality results.
 
 ## Delivery checks and external prerequisites
 
-- Automated tests: provider and credential isolation, IMAP TLS/auth, MCP
-  routing, stale message identities, licensing, regional composition and
+- Automated tests: provider and credential isolation, IMAP TLS/auth,
+  stale message identities, licensing, regional composition and
   selection, receipt routing, resource signing and migration, plus existing
   Gmail regressions.
 - Live integration: a compatible IMAP account and a personal Outlook.com

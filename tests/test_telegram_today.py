@@ -87,7 +87,7 @@ def test_email_report_chunks_respect_utf16_limit():
 
 
 def test_scan_status_tracks_success_and_exceptions(tmp_path, monkeypatch):
-    monkeypatch.setattr(account_manager, "get_gmail_clients", lambda **kwargs: [])
+    monkeypatch.setattr(account_manager, "get_imap_clients", lambda **kwargs: [])
     monkeypatch.setattr(account_manager, "resolve_data_dir", lambda: tmp_path)
     manager = account_manager.GmailAccountManager(settings=SimpleNamespace(email_check_interval=60))
     manager._process_pending_emails = Mock(return_value={"status": "partial", "scanned": 3})

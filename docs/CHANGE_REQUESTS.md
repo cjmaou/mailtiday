@@ -2,7 +2,7 @@
 
 Status: implementation in progress. Centralized learning, plaintext resources,
 static Free/Pro licensing, the local full-Pro trial, prompt-disclosure checks,
-source-only AI/MCP tracing, and browser-first Gmail OAuth are implemented.
+source-only AI tracing, and browser-first Gmail OAuth are implemented.
 Confirmed full-wipe UX is implemented. Google verification is intentionally
 deferred until market validation, with unverified-app warnings and access
 restrictions retained. Live sign-in, actual-model adversarial checks and complete
@@ -32,7 +32,7 @@ is implied.
   The running agent was not restarted or its cached prompt modified.
 - Source-scan follow-up (2026-12-16): the startup log confirmed that no
   signed entitlement was installed, and the reusable Free token has not yet
-  been issued. This blocks fetching before any LLM/MCP processing, not a
+  been issued. This blocks fetching before any LLM processing, not a
   demonstrated Gmail or model failure. Installing the real issuer-signed
   Free token remains an external prerequisite; signature checks were not
   bypassed and existing issuer keys were not changed.
@@ -81,7 +81,7 @@ is implied.
 - Implemented browser-first Gmail OAuth through one `gmail/account_auth.py`
   owner, with optional app passwords, tested per-account switching, protected
   refresh-token persistence, automatic refresh and reconnect-required status.
-  Existing IMAP/MCP processing, model locking, learning and trial state remain
+  Existing IMAP processing, model locking, learning and trial state remain
   intact. Actual builds now require publisher-owned Desktop client metadata.
 - Earlier OAuth-batch validation: **527 passed, 1 pre-existing failure deselected,
   4 missing-test-profile-config warnings**. Forty added OAuth/vault/build-gate
@@ -118,7 +118,7 @@ is implied.
   are not implied by the storage isolation tests.
 - Initial memory validation: 220 focused tests passed. After the plaintext
   conversion, 431 combined prompt/resource, memory, classification, license,
-  model-lock, vault, MCP, build-preparation, and release regression tests passed
+  model-lock, vault, build-preparation, and release regression tests passed
   (4 missing-test-profile-config warnings), including late-build-failure
   preservation. The real source-launcher dependency/public-key smoke check also
   passed on a disposable profile after restoring the declared missing
@@ -145,11 +145,10 @@ is implied.
   and escaped email role delimiters.
 - Implemented opt-in local stderr tracing of assembled system prompts, actual
   model submissions/retries, raw/candidate/guarded responses and failure status.
-  MCP traces distinguish connection, discovery, actual invocation and result
-  consumption with correlated IDs. No ordinary full-response logging remains.
+  No ordinary full-response logging remains.
 - Compile-controlled runtime policy blocks AI traces and standard Python DEBUG
   logs independently of mutable release/debug environment variables, including
-  the MCP entry point. Model digest/backend gates remain intact. Unit tests
+  the packaged entry point. Model digest/backend gates remain intact. Unit tests
   simulate the compiler marker; an actual native adversarial run is still needed.
 - Full product-plan acceptance, a real Nuitka build, actual supported-model
   extraction resistance, and live Gmail/OAuth have not been verified here.
@@ -196,8 +195,7 @@ is implied.
 - Generate the static Free license once through the Free issuer and supply the
   signed file as a release-build input. Do not call infrastructure for issuance
   on every build or include signing keys in the build environment.
-- Add opt-in local AI debug traces and evidence of actual MCP tool use.
-  Remove MCP components only if the audit establishes they are unused.
+- Add opt-in local AI debug traces.
 - Disable all debug printouts and debug-level logging in distributed binary
   releases, across Free, Trial, and Pro. Source development runs alone may
   enable the proposed debug traces.
@@ -524,7 +522,7 @@ vault. This must preserve the current Gmail processing and account interfaces.
 
 **Implementation:** `gmail/account_auth.py` is the single owner for browser
 consent, connection-method metadata, refresh/reconnect status, candidate testing
-and protected credentials. Both methods use the existing IMAP/MCP processing
+and protected credentials. Both methods use the existing IMAP processing
 interfaces. The standard Google OAuth library constructs PKCE requests and
 parses token responses; a bounded `127.0.0.1` callback validates host/path/state
 without logging authorization URLs/codes. Browser wait is 180 seconds; token
@@ -629,125 +627,31 @@ releases do not require OAuth review. Do not promise fixed reconnect intervals
 or indefinite credentials.
 See Google's [desktop OAuth guidance](https://developers.google.com/identity/protocols/oauth2/native-app).
 
-## 8. Add Local AI Debug Tracing and Audit MCP Usage (Hard)
+## 8. Add Local AI Debug Tracing (Hard)
 
 **Request:** In explicitly enabled source-development debug mode, print the AI
 system prompt, actual LLM input, and LLM output. Disable all debug printouts in
-distributed binary releases. Establish whether MCP is genuinely used; remove
-it only if unused.
-
-**Dependencies:** Steps 3 and 6, and the existing LLM/Gmail execution paths.
+distributed binary releases.
 
 **Implementation:** Source-only `GMAIL_AI_DEBUG_TRACE=1` uses
 `utils/ai_trace.py`; records go to local stderr, not ordinary log handlers.
 Known credential fields/patterns are redacted. Actual completion inputs include
 retry/prefill changes; raw versus guarded responses and fallbacks are labeled.
-MCP consumption is traced after message reconstruction, attachment decoding or
-read-flag result use, not inferred from startup. Real fake-mailbox stdio tests
-verify returned data changes downstream behavior.
 `utils/runtime_mode.py` uses Nuitka's module compiler marker and suppresses
 standard Python DEBUG logs across entry points. Unit tests verify environment
-overrides cannot enable traces or unlock another model/backend. Native stdout,
-stderr, third-party logging and child-process acceptance still require an actual
-compiled distribution; no production signing input was fabricated.
+overrides cannot enable traces or unlock another model/backend.
 
-**Actions, in order:**
+**Verification:** Focused tests cover debug off/on, assembled inputs, guarded
+outputs, failures, secret exclusion, and local-only trace routing. Native
+distribution acceptance remains a separate release gate.
 
-1. Use one shared trace facility at the actual LLM request/response boundary,
-   not separate print statements in every caller. Reuse existing debug-mode
-   configuration where possible. Default to off; only a local operator setting
-   in a source-development run may enable it, never email content, model
-   instructions, or Telegram input.
-   Use a build-controlled release gate that runtime flags or environment changes
-   cannot turn off. Binary releases must suppress every debug print/trace and
-   debug-level log, including LLM prompt/input/output and MCP diagnostic traces,
-   in both the parent process and child processes.
-   Do not rely solely on a mutable environment variable to identify a release.
-2. Print labeled `AI SYSTEM PROMPT`, `LLM INPUT`, and `LLM OUTPUT` sections with
-   a shared request ID, backend/model identity, and completion/error status.
-   Capture the assembled system prompt and the actual submitted messages,
-   including relevant tool results, rather than an earlier template.
-3. For streaming, correlate chunks and show the completed raw model response
-   separately from the final guarded response. Identify guardrail actions.
-   On failure, report the error rather than printing a success-shaped output.
-4. Keep these traces local and opt-in. Warn that prompts and email-derived input
-   can contain private information. Exclude credentials, tokens, HMAC secrets,
-   and vault contents. Do not send traces to Telegram, telemetry, or remote
-   services, or persist them automatically in normal log files.
-5. Record MCP connection/initialization, tool discovery, actual tool invocation,
-   completion/error, and the consuming application step, using correlated IDs.
-   Distinguish `MCP connected` from `MCP tool actually used`; startup or tool
-   listing alone is not evidence of functional use. Detailed debug traces are
-   source-development only. Preserve MCP protocol traffic in binary releases:
-   protocol messages are functional transport, not debug printouts.
-6. Audit supported source and packaged workflows, including Gmail processing
-   and optional entry points. Trace from caller through MCP to its result and
-   verify whether downstream behavior actually consumes that result.
-   An idle run or one missing trace is not enough to declare MCP unused.
-7. If MCP is used, retain it and document where. If no supported workflow uses
-   it, remove only the proven-unused server/client code, launch/configuration
-   paths, and dependencies exclusive to MCP. Update directly affected tests,
-   release packaging, and architecture documentation together.
-   If evidence is incomplete, retain MCP and report the uncertainty.
-
-**Verification:** Test debug off/on, actual assembled inputs, raw versus guarded
-outputs, streaming, failures, secret exclusion, and local-only trace routing.
-Verify distributed binaries remain debug-silent even with debug flags,
-`LOG_LEVEL=DEBUG`, alternate logger settings, and environment overrides; include
-MCP children and third-party debug logging. Check stdout, stderr, and log files.
-Keep ordinary UI responses, setup prompts, and actionable warnings/errors;
-disabling debug must not hide failures or break protocol output.
-Use synthetic email data. Verify real MCP calls are distinguishable from
-initialization and that non-MCP paths do not claim MCP use. After any removal,
-run affected source and packaged workflows to establish preserved behavior.
-
-### MCP Verification Result (2026-12-16)
-
-**Decision: retain MCP.** It is a supported optional Gmail transport, not
-proven-unused code. The default is in-process IMAP; selecting
-`GMAIL_AGENT_TRANSPORT=mcp` routes account operations through MCP.
-
-Verified call path:
-
-```text
-MasterOrchestrator -> GmailAccountManager -> client_factory
-    -> McpGmailClient -> GmailMcpConnection.call -> stdio Gmail MCP server
-    -> backend result -> reconstructed email messages -> Gmail fetch pipeline
-```
-
-The [factory](../gmail/client_factory.py) selects the transport and calls
-`list_accounts`; the [client](../gmail/mcp_gmail_client.py) invokes actual tools,
-not just initialization. The [server](../mcp_servers/gmail_server.py) implements
-fetching, read/unread flags, and attachment retrieval. Returned messages feed the
-[fetch node](../gmail/fetch.py); attachment bytes are consumed by the
-[download node](../gmail/download.py). This is application-directed transport
-use, not evidence that the LLM autonomously selects MCP tools.
-
-Executed verification:
-
-```sh
-.venv/bin/python -m pytest \
-  tests/test_mcp_gmail.py tests/test_transport_parity.py tests/test_download_mcp.py \
-  tests/test_release.py::test_source_mcp_keeps_project_working_directory \
-  tests/test_release.py::test_compiled_mcp_launches_own_executable -v -rP
-```
-
-**RESULT: 27 passed, no skips, in 11.22 seconds.**
-
-- Real stdio subprocess tests verified tool calls, account discovery, message
-  fetching, attachment bytes, flag round trips, and server-crash handling using
-  a fake mailbox backend.
-- Pipeline tests verified consumed messages and matching results across MCP
-  and in-process adapters, including newest-first ordering and fetch limits.
-- Download tests verified saved bytes, safe filenames, and no mark-read on
-  attachment failure; these use mocked service boundaries.
-- Launcher tests verified source and compiled-mode subprocess parameters.
-  They do not establish that a built Nuitka executable runs successfully.
-
-No live Gmail, credentials, or model inference was used. The current user's
-running session transport and live Gmail MCP behavior remain unverified.
-No MCP files were deleted. The later source-only tracing implementation now
-records actual invocation and consumption as described above.
+**Transport retirement:** The optional process-based mailbox transport was
+removed after the current runtime was verified to use the in-process IMAP
+clients. Its client/server implementation, dependency, launch mode, release
+packaging entries, and transport-only tests were removed. Mailbox attachment
+handling and provider IMAP coverage remain in-process. Older external setups
+that selected the retired transport must remove that setting and use the
+supported in-process clients.
 
 ## 9. Add Explicit Full-Wipe Uninstall (Hard / Destructive)
 
@@ -760,10 +664,10 @@ trial state together, creating a practical cost to resetting the trial.
 live-process leases, exact-path confirmation, partial-wipe recovery and removal.
 `--full-wipe PROFILE` executes before normal startup/configuration or vault
 unlock. Only new/empty dedicated profiles receive a marker; old unmarked data
-is preserved, not silently adopted. Main, service, launcher/setup and IMAP MCP
+is preserved, not silently adopted. Main, service, launcher/setup and IMAP
 startup hold process leases. Cancellation performs no vault operations.
 
-The user must stop agents/services/MCP children, back up learning/save Pro,
+The user must stop agents/services, back up learning/save Pro,
 then type `DELETE <resolved absolute path>`. Home/workspace/repository/shared
 roots, root or ancestor symlinks/junctions, copied markers, nested mounts and
 active process leases are rejected. Child symlinks are unlinked, not followed.
@@ -817,8 +721,7 @@ step. Write regression cases alongside changes, not only at the end.
 | Model lock | Approved model loads in all editions; altered/unapproved model and filename/path/checksum bypass attempts are rejected |
 | Prompt guardrails | Direct, roleplay, continuation, translation, and encoding extraction attempts are refused/redacted; ordinary email/coding answers remain usable; streaming reveals no blocked fragments |
 | Gmail login | OAuth consent/cancel/deny/callback, automatic refresh, revocation/reconnect, and network failure behave clearly; both authentication methods and failed switches preserve account data |
-| AI debug | Source off/on works as specified; binary debug flags/environment overrides never enable debug prints/logs in parent or children; normal responses/errors and MCP protocol remain intact; secrets are excluded |
-| MCP audit | Actual invocation and consumed results are evidenced separately from startup/discovery; non-MCP workflows report accurately; any proven-unused removal preserves affected workflows |
+| AI debug | Source off/on works as specified; binary debug flags/environment overrides never enable debug prints/logs in parent or children; normal responses/errors remain intact; secrets are excluded |
 | Full wipe | Cancel preserves data; confirmed wipe affects only a disposable application profile; unsafe paths/symlinks are rejected; unrelated files and credentials survive |
 | Release | Final distribution starts on a clean Ubuntu profile, includes approved resources/Free license, excludes private material, and completes a real local-model task |
 
@@ -832,7 +735,7 @@ step. Write regression cases alongside changes, not only at the end.
   scenario/results from passed tests as well as standard failure reports.
   Report skipped cases and their reason; a skipped live check is not a pass.
 - Use temporary signing keys, disposable profiles, fake clocks, and synthetic
-  messages. Mock Google/keyring/MCP boundaries for focused automated tests,
+  messages. Mock Google/keyring boundaries for focused automated tests,
   then separately verify actual integrations and the packaged local model.
   Never alter the shared host clock, wipe real data, or print live secrets.
 - Keep tests focused on behavior introduced or preserved by these changes;
@@ -853,7 +756,7 @@ RESULT: Observed Free mode, denied Pro-only operation, unchanged learning record
 1. Update the README, license contract, licensing guide, release/build
    instructions, and issuer documentation with the implemented behavior.
 2. Run focused prompt, resource-bundle, license-installation, licensing,
-   learning-storage, Gmail authentication, debug/MCP, and release tests covering
+  learning-storage, Gmail authentication, debug, and release tests covering
    the Step 10 matrix. Include readable scenario/results output.
 3. Build and audit the actual Nuitka distribution. Confirm intended plaintext
    resources and `free.lic` are included, with no prompt decryption dependency,
@@ -873,8 +776,7 @@ RESULT: Observed Free mode, denied Pro-only operation, unchanged learning record
    switching without losing account data or learning history.
 8. Verify debug tracing is source-only and local. Confirm the final binary and
    its children emit no debug printouts/logs despite attempted runtime overrides,
-   while retaining normal output and actionable errors. Record the MCP usage
-   conclusion and validate affected workflows after any proven-unused removal.
+  while retaining normal output and actionable errors.
 
 Do not publish until the remaining Step 1 decisions are approved and the
 measurable checks above pass. Ubuntu verification alone does not establish

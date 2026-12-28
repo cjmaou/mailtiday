@@ -64,7 +64,7 @@ the absence of configured remotes. The original source-file hashes, Git refs,
 HEAD and working-tree status were verified unchanged.
 
 Application migration validation covers cleanup boundaries, polling/configuration,
-source staging, release setup, licensing/bundles, imports and isolated MCP
+source staging, release setup, licensing/bundles and imports
 subprocesses. Test dependencies were restored in this repository's fresh `.venv`.
 This does not certify a native customer build or install the complete local-model
 toolchain; follow [native release preparation](RELEASES.md) to restore the full

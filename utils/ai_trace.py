@@ -1,4 +1,4 @@
-"""Opt-in local stderr diagnostics; never normal log files or MCP stdout."""
+"""Opt-in local stderr diagnostics; never written to normal log files."""
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass

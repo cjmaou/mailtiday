@@ -3,12 +3,8 @@ from __future__ import annotations
 """
 The surface the agent needs from "a Gmail account", independent of HOW it is reached.
 
-Two adapters implement it:
-    gmail.imap_client.GmailIMAPClient      - in-process IMAP (today's behaviour)
-    gmail.mcp_gmail_client.McpGmailClient  - the same calls routed through the Gmail MCP server
-
-GmailAccountManager, _SingleAccountView and the pipeline nodes only use this surface, so switching
-transport is a configuration change (GMAIL_AGENT_TRANSPORT=mcp), not a rewrite.
+The in-process Gmail and provider IMAP clients implement this surface. Account management and
+pipeline nodes depend on these mailbox operations rather than a concrete provider implementation.
 """
 
 import re

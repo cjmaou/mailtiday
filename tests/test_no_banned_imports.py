@@ -47,10 +47,9 @@ def test_ui_package_and_launcher_are_gone():
     assert not (ROOT / "run_ui.py").exists()
 
 
-def test_requirements_do_not_list_removed_dependencies():
+def test_requirements_do_not_list_langchain_dependencies():
     lines = [l.split("#")[0].strip().lower() for l in (ROOT / "requirements.txt").read_text().splitlines()]
     assert not [l for l in lines if l.startswith(("langgraph", "langchain"))]
-    assert any(l.startswith("mcp>=2,<3") for l in lines)
 
 
 def test_requirements_have_no_duplicate_packages():

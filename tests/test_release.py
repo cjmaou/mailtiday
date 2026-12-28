@@ -481,7 +481,6 @@ def test_build_command_only_includes_allowlisted_resources(tmp_path):
     assert not any(option.endswith("=.env") or "config.env" in option or "license.lic" in option or "/secret/" in option for option in command)
     assert not any("/config/" in option for option in data_options)
     assert "--include-package=llama_cpp" in command
-    assert "--include-package=mcp_servers" in command
     assert not any("llama.nuitka-package.config.yml" in option for option in command)
     assert "--lto=yes" in command
     assert "--python-flag=no_docstrings" in command
@@ -700,29 +699,6 @@ def test_release_audit_allows_only_certifi_public_bundle(monkeypatch, tmp_path):
     (tmp_path / "private.pem").write_text("private key", encoding="utf-8")
     with pytest.raises(RuntimeError, match="private.pem"):
         audit_distribution(tmp_path)
-
-
-def test_source_mcp_keeps_project_working_directory(monkeypatch, tmp_path):
-    from gmail import mcp_gmail_client
-
-    monkeypatch.delenv("GMAIL_AGENT_COMPILED", raising=False)
-    monkeypatch.setenv("GMAIL_AGENT_DATA_DIR", str(tmp_path))
-    params = mcp_gmail_client.default_server_params()
-    assert params.args == ["-m", "mcp_servers.gmail_server"]
-    assert params.cwd == str(mcp_gmail_client.PROJECT_ROOT)
-
-
-def test_compiled_mcp_launches_own_executable(monkeypatch, tmp_path):
-    from gmail import mcp_gmail_client
-
-    monkeypatch.setenv("GMAIL_AGENT_COMPILED", "1")
-    monkeypatch.setenv("GMAIL_AGENT_DATA_DIR", str(tmp_path))
-    monkeypatch.setattr(mcp_gmail_client, "application_executable", lambda: "/release/mailtiday")
-    params = mcp_gmail_client.default_server_params()
-    assert params.command == "/release/mailtiday"
-    assert params.args == ["--mcp-server"]
-    assert params.cwd == str(tmp_path)
-    assert params.env["GMAIL_AGENT_COMPILED"] == "1"
 
 
 def test_mailtiday_cli_help(monkeypatch, capsys):
@@ -1329,34 +1305,6 @@ def test_build_rejects_missing_or_private_oauth_before_compiling(
     compile_.assert_not_called()
     assert not (tmp_path / "output").exists()
     print("RESULT: PASS - no unusable or token-contaminated client configuration reaches the native builder.")
-
-
-def test_mcp_release_startup_keeps_vault_diagnostics_off_protocol_stdout(monkeypatch, tmp_path, capsys):
-    import sys
-    from mcp_servers import gmail_server
-
-    print("TEST: A compiled MCP launch emits a vault diagnostic during trial-state access.")
-    print("EXPECTED: Only protocol output reaches stdout; diagnostics go to stderr.")
-    monkeypatch.chdir(tmp_path)
-    monkeypatch.setenv("GMAIL_AGENT_COMPILED", "1")
-    monkeypatch.setattr(release_main, "configure_runtime", lambda **kwargs: tmp_path)
-    monkeypatch.setattr(release_main, "stage_prompts", Mock())
-    monkeypatch.setattr(release_main, "validate_release_resources", Mock())
-    trial = License(False, "trial", "", trial_valid=True, local_trial=True)
-
-    def get_license():
-        print("vault diagnostic")
-        return trial
-
-    monkeypatch.setattr(licensing, "get_license", get_license)
-    monkeypatch.setattr(gmail_server, "main", lambda args: print("protocol-only"))
-    monkeypatch.setattr(sys, "argv", ["mailtiday", "--mcp-server", "--backend", "fake"])
-    capsys.readouterr()
-    release_main.main()
-    captured = capsys.readouterr()
-    assert captured.out == "protocol-only\n"
-    assert "vault diagnostic" in captured.err
-    print("RESULT: PASS - trial initialization cannot corrupt MCP protocol stdout.")
 
 
 def test_install_sets_up_user_environment_before_vault(monkeypatch, tmp_path, capsys):

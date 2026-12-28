@@ -16,7 +16,7 @@ def create_download_node(gmail_agent, settings):
     receipts_dir = Path(settings.receipts_dir)
     receipts_dir.mkdir(parents=True, exist_ok=True)
 
-    def _download_mcp_attachments(
+    def _download_client_attachments(
         service,
         msg_id: str,
         message,
@@ -26,7 +26,7 @@ def create_download_node(gmail_agent, settings):
         if not callable(get_attachment):
             return download_attachments(service, msg_id, receipts_dir)
 
-        attachments = getattr(message, "mcp_attachments", [])
+        attachments = getattr(message, "attachment_parts", [])
         paths: List[str] = []
 
         for attachment in attachments:
@@ -58,7 +58,7 @@ def create_download_node(gmail_agent, settings):
 
             paths.append(str(destination))
             logger.debug(
-                "Downloaded MCP attachment: %s",
+                "Downloaded attachment: %s",
                 destination.name,
             )
 
@@ -76,7 +76,7 @@ def create_download_node(gmail_agent, settings):
                 continue
 
             try:
-                downloaded = _download_mcp_attachments(
+                downloaded = _download_client_attachments(
                     gmail_agent.service,
                     item["id"],
                     item.get("msg"),

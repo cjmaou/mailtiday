@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import asyncio
 import imaplib
 import json
 from email.message import EmailMessage
@@ -124,6 +123,7 @@ def test_denied_or_mismatched_microsoft_account_does_not_replace_credentials(sto
     with pytest.raises(AccountAuthError):
         setup.connect_account(EMAIL, CLIENT_ID, store=store)
     assert store.accounts("outlook")[0] == previous
+    assert store.accounts("outlook")[0].status == "ready"
 
 
 def test_outlook_transient_failure_preserves_state_but_revocation_requires_reconnect(store, fake_outlook, fake_msal):
@@ -163,33 +163,4 @@ def test_imap_rejection_preserves_previous_outlook_connection(store, fake_outloo
     with pytest.raises(AccountAuthError):
         setup.connect_account(EMAIL, CLIENT_ID, store=store)
     assert store.accounts("outlook")[0] == previous
-
-
-def test_outlook_discovery_and_actions_through_mcp(store, fake_outlook, fake_msal, monkeypatch):
-    from gmail import imap_client
-    from mcp import Client
-    from mcp_servers.gmail_server import ImapBackend, build_server
-    import utils.credential_store as credential_store
-
-    setup.connect_account(EMAIL, CLIENT_ID, store=store)
-    monkeypatch.setattr(credential_store, "CredentialStore", lambda: store)
-    monkeypatch.setattr(imap_client, "get_all_imap_credentials", lambda **kwargs: [])
-    imap_client.reset_imap_clients()
-    try:
-        backend = ImapBackend()
-        key = "outlook:" + ACCOUNT_ID
-
-        async def run():
-            async with Client(build_server(backend)) as connection:
-                listing = await connection.call_tool("list_accounts", {})
-                fetched = await connection.call_tool("fetch_unread", {"account": key})
-                marked = await connection.call_tool("mark_as_read", {"account": key, "message_id": "123.42"})
-                return [json.loads(result.content[0].text) for result in (listing, fetched, marked)]
-
-        listing, fetched, marked = asyncio.run(run())
-        assert listing["account_emails"] == {key: EMAIL}
-        assert fetched["messages"][0]["id"] == "123.42"
-        assert marked["done"]
-        fake_outlook[-1].add_flags.assert_called_once_with([42], [b"\\Seen"])
-    finally:
-        imap_client.reset_imap_clients()
+    assert store.accounts("outlook")[0].status == "ready"

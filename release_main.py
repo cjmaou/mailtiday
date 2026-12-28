@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import argparse
-import contextlib
 import hashlib
 import importlib
 import json
@@ -165,16 +164,13 @@ def main() -> None:
     mode.add_argument("--smoke-test", action="store_true", help="Check packaged dependencies without credentials")
     mode.add_argument("--verify-google-oauth", choices=("enabled", "disabled"), help=argparse.SUPPRESS)
     mode.add_argument("--verify-embedded-resources", action="store_true", help=argparse.SUPPRESS)
-    mode.add_argument("--mcp-server", action="store_true", help=argparse.SUPPRESS)
     mode.add_argument("--install-resource-bundle", type=Path, metavar="FILE",
                       help="Install signature-verified plaintext prompt resources")
-    args, remaining = parser.parse_known_args()
+    args = parser.parse_args()
     if args.gmail_auth and args.connect_gmail is None:
         parser.error("--gmail-auth requires --connect-gmail")
     if (args.update_data_dir or args.update_license_file) and not args.check_updates:
         parser.error("Update task paths require --check-updates")
-    if remaining and not args.mcp_server:
-        parser.error("unrecognized arguments: " + " ".join(remaining))
     if args.verify_embedded_resources:
         from utils.runtime_mode import is_compiled_release
         if not is_compiled_release():
@@ -303,7 +299,7 @@ def main() -> None:
             print(f"Installation complete. User data: {data_dir}")
         return
     if args.smoke_test:
-        for module in ("llama_cpp", "keyring", "keyrings.alt.file", "imapclient", "telegram", "mcp",
+        for module in ("llama_cpp", "keyring", "keyrings.alt.file", "imapclient", "telegram",
                        "google_auth_oauthlib.flow", "google.auth.transport.requests", "msal",
                        "providers.imap.client", "providers.outlook.client"):
             importlib.import_module(module)
@@ -335,16 +331,12 @@ def main() -> None:
     if os.getenv("GMAIL_AGENT_COMPILED") == "1" and not args.setup:
         validate_release_resources(data_dir)
         from utils.license import get_license
-        with contextlib.redirect_stdout(sys.stderr) if args.mcp_server else contextlib.nullcontext():
-            license_ = get_license()
-        if args.mcp_server and not license_.processing_allowed:
-            parser.exit(1, f"No valid license entitlement: {license_.reason}\n")
-        if not args.mcp_server:
-            print(f"License: {license_.display_name}")
-            if not license_.processing_allowed:
-                print(f"Processing unavailable: {license_.reason}")
-            if license_.local_trial:
-                print(f"Trial: {license_.trial_days_remaining} day(s) remaining; ends {license_.trial_ends_utc}")
+        license_ = get_license()
+        print(f"License: {license_.display_name}")
+        if not license_.processing_allowed:
+            print(f"Processing unavailable: {license_.reason}")
+        if license_.local_trial:
+            print(f"Trial: {license_.trial_days_remaining} day(s) remaining; ends {license_.trial_ends_utc}")
     os.chdir(data_dir)
     if args.setup:
         from utils.secrets_vault import VaultError, setup_vault
@@ -352,9 +344,6 @@ def main() -> None:
             setup_vault()
         except VaultError as exc:
             parser.exit(1, f"Credential setup failed: {exc}\n")
-    elif args.mcp_server:
-        from mcp_servers.gmail_server import main as server_main
-        server_main(remaining)
     else:
         from main import main as agent_main
         agent_main()

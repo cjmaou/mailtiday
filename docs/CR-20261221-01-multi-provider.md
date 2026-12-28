@@ -1,7 +1,7 @@
 # Change Request: Multi-Provider / Non-Gmail Launch
 
 Status: **generic IMAP and personal Outlook implemented experimentally,
-including provider-aware MCP and a non-Google release-build option;
+with a non-Google release-build option;
 live-provider and native packaged-release acceptance remain outstanding**.
 
 ## Goal
@@ -81,10 +81,8 @@ Recheck provider settings and plan requirements before shipping.
   folder. Keep the existing `gmail/` entry points and integrations compatible;
   moving Gmail is not required for the initial milestone.
 - [`gmail/ports.py`](../gmail/ports.py) defines the mailbox-facing port;
-  [`gmail/client_factory.py`](../gmail/client_factory.py) selects in-process
-  Gmail IMAP or the Gmail MCP transport. Extend the mailbox boundary and
-  factory to route by provider without duplicating classification, download,
-  expense generation, review or licensing logic.
+  provider clients should route by account type without duplicating
+  classification, download, expense generation, review or licensing logic.
 - [`gmail/imap_client.py`](../gmail/imap_client.py) already implements IMAP
   `UNSEEN`, `BODY.PEEK`, message fetching and flag changes, but is coupled to
   Gmail authentication, host assumptions, implicit TLS and Gmail account
@@ -112,11 +110,8 @@ Recheck provider settings and plan requirements before shipping.
   build requires Google client configuration; make non-Gmail-only packaging
   possible without it, while requiring valid Google configuration whenever
   Gmail OAuth is offered. Test source and packaged setup, not just adapters.
-- Preserve `GMAIL_AGENT_TRANSPORT=mcp` for Gmail. For non-Gmail accounts,
-  either add equivalent provider-aware MCP routing in this milestone or
-  explicitly report that the selected transport does not support them; never
-  silently skip accounts, downgrade transport, or send their credentials to
-  the Gmail MCP server. In-process IMAP is the recommended first pilot.
+- Keep mailbox access in the in-process provider clients. Never silently skip
+  accounts or route credentials to a different provider.
 - Review current shared learning behavior before deciding whether any new
   isolation is required: the memory store supports account scopes, but existing
   compatibility callers may use profile-wide learning. Do not promise
@@ -200,13 +195,13 @@ compatibility.
    Complete live consent and reconnection tests before calling Outlook supported.
 6. Exercise mixed Gmail/non-Gmail operation, polling/manual/Telegram overlap,
    startup and shutdown, account removal and wipe, profile upgrade/rollback,
-   account limits, existing Gmail in-process and MCP flows, and actual release
+  account limits, existing Gmail in-process flows, and actual release
    packaging. A failure in one account must be visible and not prevent other
    accounts from being attempted. Document provider-specific setup, paid-plan
    prerequisites, troubleshooting, compatibility and known limitations.
 
 Run focused automated regressions for each slice and the relevant existing
-Gmail, credential, license, MCP and packaging suites before release. Record
+Gmail, credential, license and packaging suites before release. Record
 the commands and results, including untested providers or platforms.
 
 ## Willingness-to-pay validation and decisions
@@ -220,8 +215,8 @@ success threshold **before** interpreting results; do not invent conversion
 numbers. Existing Trial/Pro licensing must remain intact; actual payment
 collection, price changes, telemetry and outreach require separate approval.
 
-The owner selected generic IMAP and personal Outlook, with provider-aware MCP,
-for implementation. Before launch, decide:
+The owner selected generic IMAP and personal Outlook for implementation.
+Before launch, decide:
 
 1. What is the actual Gmail cost and its source, and what spending is approved
    for test accounts, registration, distribution and payments?
@@ -229,5 +224,5 @@ for implementation. Before launch, decide:
    willingness-to-pay validation?
 
 The owner subsequently authorized implementation for generic IMAP and
-personal Outlook, with provider-aware MCP. This does not authorize purchases
+personal Outlook. This does not authorize purchases
 or access to live accounts without consent.

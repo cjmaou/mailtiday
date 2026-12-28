@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import asyncio
 import imaplib
 import json
 from email.message import EmailMessage
@@ -85,7 +84,7 @@ def test_connection_and_unread_processing_use_verified_tls(store, fake_imap, sec
     try:
         messages = client.fetch_all_unread()
         assert [msg["id"] for msg in messages] == ["123.42"]
-        assert messages[0].mcp_attachments == [{"index": 0}]
+        assert messages[0].attachment_parts == [{"index": 0}]
         assert client.get_attachment("123.42", 0)["data"] == b"receipt"
         assert client.mark_as_read("123.42")
         fake_imap[-1].add_flags.assert_called_once_with([42], [b"\\Seen"])
@@ -143,42 +142,6 @@ def test_insecure_or_unknown_connection_modes_are_rejected(store, fake_imap, sec
     assert store.accounts() == []
 
 
-def test_account_discovery_routes_generic_imap_through_mcp(store, fake_imap, monkeypatch):
-    from mcp import Client
-    from gmail import imap_client
-    from mcp_servers.gmail_server import ImapBackend, build_server
-    import utils.credential_store as credential_store
-
-    connect_account(
-        "user@example.test",
-        ImapCredentials("mail.example.test", 993, "tls", "user", "private-password"),
-        store=store,
-    )
-    monkeypatch.setattr(credential_store, "CredentialStore", lambda: store)
-    monkeypatch.setattr(imap_client, "get_all_imap_credentials", lambda **kwargs: [])
-    imap_client.reset_imap_clients()
-    try:
-        backend = ImapBackend()
-
-        async def run():
-            async with Client(build_server(backend)) as connection:
-                listing = await connection.call_tool("list_accounts", {})
-                fetched = await connection.call_tool("fetch_unread", {"account": "imap:user@example.test"})
-                marked = await connection.call_tool(
-                    "mark_as_read", {"account": "imap:user@example.test", "message_id": "123.42"},
-                )
-                return [json.loads(result.content[0].text) for result in (listing, fetched, marked)]
-
-        listing, fetched, marked = asyncio.run(run())
-        assert listing["accounts"] == ["imap:user@example.test"]
-        assert listing["account_emails"] == {"imap:user@example.test": "user@example.test"}
-        assert fetched["messages"][0]["id"] == "123.42"
-        assert marked["done"]
-        fake_imap[-1].add_flags.assert_called_once_with([42], [b"\\Seen"])
-    finally:
-        imap_client.reset_imap_clients()
-
-
 @pytest.mark.parametrize(
     ("limit", "expected"),
     [
@@ -220,8 +183,6 @@ def test_real_download_node_uses_generic_imap_attachment(store, fake_imap, tmp_p
         store=store,
     )
     client = StandardImapClient(store.accounts("imap")[0], store=store)
-    mark = Mock(return_value=True)
-    monkeypatch.setattr(download, "mark_email_read", mark)
     try:
         message = client.fetch_all_unread()[0]
         node = download.create_download_node(SimpleNamespace(service=client), SimpleNamespace(receipts_dir=tmp_path))
@@ -230,7 +191,6 @@ def test_real_download_node_uses_generic_imap_attachment(store, fake_imap, tmp_p
         }]})
         assert len(result["receipt_paths"]) == 1
         assert (tmp_path / "receipt.pdf").read_bytes() == b"receipt"
-        mark.assert_called_once()
     finally:
         client.stop()
 

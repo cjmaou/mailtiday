@@ -2,8 +2,6 @@
 
 Overview of MailTiday and its currently supported Gmail flows. Internal `gmail`
 modules and legacy data/vault identifiers are retained for compatibility.
-For the MCP transport details see
-[ARCHITECTURE_MCP.md](ARCHITECTURE_MCP.md).
 
 ## Principle: the mailbox is the single source of truth
 
@@ -73,11 +71,9 @@ flowchart TD
         MO[master_orchestrator.py]
     end
 
-    subgraph Transport["Gmail transport (GMAIL_AGENT_TRANSPORT)"]
-        IMAP[GmailIMAPClient<br/>INBOX, UNSEEN only]
-        MCP[McpGmailClient]
-        SRV[mcp_servers/gmail_server.py]
-        MCP --> SRV --> IMAP
+    subgraph Transport["Mailbox clients"]
+        IMAP[Gmail IMAP client<br/>INBOX, UNSEEN only]
+        PROVIDER[Provider IMAP clients]
     end
 
     subgraph Mgr["gmail/account_manager.py"]
@@ -99,6 +95,7 @@ flowchart TD
     TG -->|run / IDLE callback| GAM
     GAM --> Pipe
     VIEW -->|fetch unread| IMAP
+    VIEW -->|provider mailbox operations| PROVIDER
     C --> LLM
     C --> RS
     COL -->|processed_emails| GAM

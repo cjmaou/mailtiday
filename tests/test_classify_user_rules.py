@@ -101,7 +101,7 @@ class CountingLLMClient:
 
 
 def build_fake_msg(sender: str, subject: str, body: str, msg_id: str = "test-msg-1"):
-    """Use the native Message shape returned by the IMAP/MCP transport."""
+    """Use the native Message shape returned by the IMAP client."""
     msg = Message()
     msg["id"], msg["From"], msg["Subject"] = msg_id, sender, subject
     msg.set_payload(body)

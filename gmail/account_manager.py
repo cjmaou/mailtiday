@@ -10,7 +10,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Callable, Dict, Any, Iterable, Optional, List, Set
 from typing import TYPE_CHECKING
-from .client_factory import get_gmail_clients, reset_gmail_clients   # in-process IMAP or MCP, see GMAIL_AGENT_TRANSPORT
+from .imap_client import get_imap_clients, reset_imap_clients
 from .gmail_orchestrator import UnifiedGmailAPI
 from .ports import mailbox_key
 from .review_queue import ReviewQueue
@@ -20,7 +20,7 @@ from utils.file_lock import profile_file_lock
 from utils.runtime_paths import resolve_data_dir
 from utils.trial_usage import remaining_trial_emails, reserve_trial_emails
 
-if TYPE_CHECKING:                       # only for annotations: keeps imap_client/keyring out of the agent process in MCP mode
+if TYPE_CHECKING:                       # only for annotations; avoid runtime client imports here
     from .imap_client import GmailIMAPClient
 
 try:
@@ -121,7 +121,7 @@ class GmailAccountManager:
         self._last_scan: Optional[Dict[str, Any]] = None
 
         self.clients: Dict[str, GmailIMAPClient] = {}
-        for client in get_gmail_clients(force_reconnect=True):
+        for client in get_imap_clients(force_reconnect=True):
             key = mailbox_key(client)
             if key in self.clients:
                 raise ValueError("Duplicate mailbox account identity.")
@@ -153,7 +153,7 @@ class GmailAccountManager:
 
     def _ensure_clients(self):
         if not self.clients:
-            for client in get_gmail_clients(force_reconnect=True):
+            for client in get_imap_clients(force_reconnect=True):
                 key = mailbox_key(client)
                 if key in self.clients:
                     raise ValueError("Duplicate mailbox account identity.")
@@ -202,7 +202,7 @@ class GmailAccountManager:
         }
 
         if not self.clients:
-            reset_gmail_clients()
+            reset_imap_clients()
             self._ensure_clients()
             if not self.clients:
                 logger.error("❌ IMAP client connection failed during processing")
