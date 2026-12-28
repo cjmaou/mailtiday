@@ -66,7 +66,7 @@ Bank template usage (current plaintext implementation):
 - Experimental catalog profiles are selected with --catalog-profile and take
   effect after restart. Legacy retains TD routing. All regional profiles
   currently use generic extraction for all banks: no regional bank membership
-  has been verified. See CHANGE_REQUEST_REGIONAL_CATALOGS.md.
+  has been verified. See CR-20261221-02-regional-catalogs.md.
   Do not silently enable unverified banks.
 - Restart the agent to reload cached resources. Signed release resources must
   be rebuilt, signed and installed as a complete bundle; do not edit an

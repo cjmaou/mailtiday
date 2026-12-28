@@ -33,8 +33,9 @@ testable slices, rather than holding all providers until Outlook is ready:
    certificate flow, then test it separately. It requires the user to run
    Bridge and have an eligible paid Proton plan.
 3. **Personal Outlook.com:** use browser OAuth with MSAL, as proposed in
-   [CHANGE_REQUEST_OUTLOOK.md](CHANGE_REQUEST_OUTLOOK.md). Recommend OAuth
-   IMAP to reuse the common transport; verify Microsoft registration, consent,
+   [CR-20261220-03-outlook.md](CR-20261220-03-outlook.md). Recommend OAuth
+   IMAP to reuse the common transport;
+   verify Microsoft registration, consent,
    scopes, and live behavior before committing to it. Reconsider Graph only if
    OAuth IMAP proves blocked or unsuitable. Business/school accounts and shared
    mailboxes remain a separate phase.
@@ -195,7 +196,7 @@ compatibility.
    refresh with personal Outlook.com. Define protected cache ownership and
    cross-process locking, including token rotation, failed persistence and
    confirmed revocation, per
-   [CHANGE_REQUEST_PROVIDER_CREDENTIAL_STORE.md](CHANGE_REQUEST_PROVIDER_CREDENTIAL_STORE.md).
+   [CR-20261220-04-provider-credential-store.md](CR-20261220-04-provider-credential-store.md).
    Complete live consent and reconnection tests before calling Outlook supported.
 6. Exercise mixed Gmail/non-Gmail operation, polling/manual/Telegram overlap,
    startup and shutdown, account removal and wipe, profile upgrade/rollback,

@@ -19,8 +19,8 @@ live-provider acceptance remain outstanding.
   token or model-quality acceptance gate has passed without agreed thresholds.
 
 The original requests provide the detailed behavioral and testing requirements:
-[multi-provider](CHANGE_REQUEST_MULTI_PROVIDER.md) and
-[regional catalogs](CHANGE_REQUEST_REGIONAL_CATALOGS.md).
+[multi-provider](CR-20261221-01-multi-provider.md) and
+[regional catalogs](CR-20261221-02-regional-catalogs.md).
 
 ## Mail architecture
 
