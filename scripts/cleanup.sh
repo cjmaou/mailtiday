@@ -3,10 +3,37 @@
 set -euo pipefail
 
 project_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
-if [[ ! -f "$project_root/main.py" || ! -d "$project_root/gmail" ]]; then
-    printf 'Refusing cleanup: not a MailTiday application repository: %s\n' "$project_root" >&2
-    exit 1
-fi
+required_files=(
+    "main.py"
+    "__init__.py"
+)
+required_directories=(
+    "gmail"
+)
+required_package_markers=(
+    "gmail/__init__.py"
+    "learning/__init__.py"
+    "providers/__init__.py"
+    "providers/imap/__init__.py"
+    "providers/outlook/__init__.py"
+    "service/__init__.py"
+    "tests/__init__.py"
+    "utils/__init__.py"
+)
+
+for relative_path in "${required_files[@]}" "${required_package_markers[@]}"; do
+    if [[ ! -f "$project_root/$relative_path" ]]; then
+        printf 'Refusing cleanup: required file missing: %s\n' "$relative_path" >&2
+        exit 1
+    fi
+done
+
+for relative_path in "${required_directories[@]}"; do
+    if [[ ! -d "$project_root/$relative_path" ]]; then
+        printf 'Refusing cleanup: required directory missing: %s\n' "$relative_path" >&2
+        exit 1
+    fi
+done
 
 printf 'Cleaning generated caches and temporary files across repository: %s\n' "$project_root"
 

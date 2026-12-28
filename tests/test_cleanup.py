@@ -11,6 +11,20 @@ def cleanup_project(tmp_path):
     (root / "scripts").mkdir(parents=True)
     (root / "gmail").mkdir()
     (root / "main.py").touch()
+    (root / "__init__.py").touch()
+    for relative in (
+        "gmail/__init__.py",
+        "learning/__init__.py",
+        "providers/__init__.py",
+        "providers/imap/__init__.py",
+        "providers/outlook/__init__.py",
+        "service/__init__.py",
+        "tests/__init__.py",
+        "utils/__init__.py",
+    ):
+        path = root / relative
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.touch()
     source = Path(__file__).resolve().parents[1] / "scripts" / "cleanup.sh"
     shutil.copy2(source, root / "scripts" / "cleanup.sh")
     return root
@@ -117,3 +131,60 @@ def test_cleanup_does_not_touch_sibling_repositories(cleanup_project, tmp_path):
 
     assert all((root / relative).is_file() for relative in preserved)
     assert (outside / "keep.tmp").is_file()
+
+
+def test_cleanup_refuses_missing_package_markers(cleanup_project):
+    root = cleanup_project
+    marker = root / "providers" / "outlook" / "__init__.py"
+    marker.unlink()
+    temporary = root / "keep.tmp"
+    temporary.touch()
+
+    result = subprocess.run(["bash", str(root / "scripts" / "cleanup.sh")],
+                            capture_output=True, text=True)
+
+    assert result.returncode != 0
+    assert "required file missing: providers/outlook/__init__.py" in result.stderr
+    assert temporary.exists()
+
+
+def test_userhome_cleanup_dry_run_then_apply(tmp_path):
+    root = tmp_path / ".gmail_agent"
+    (root / "templates").mkdir(parents=True)
+    (root / "cache").mkdir()
+    (root / "learning").mkdir()
+    (root / "templates" / "learning_data.json").write_text("legacy", encoding="utf-8")
+    (root / "cache" / "processed_emails.json").write_text("{}", encoding="utf-8")
+    tracker = root / "cache" / "tracker_email.json"
+    tracker.write_text('{"emails": {}}', encoding="utf-8")
+    memory = root / "learning" / "memory.db"
+    memory.write_text("sqlite", encoding="utf-8")
+
+    script = Path(__file__).resolve().parents[1] / "scripts" / "userhome_cleanup.sh"
+
+    dry_run = subprocess.run(["bash", str(script), "--root", str(root)],
+                             capture_output=True, text=True)
+    assert dry_run.returncode == 0
+    assert "Dry run" in dry_run.stdout
+    assert (root / "templates" / "learning_data.json").exists()
+
+    applied = subprocess.run(["bash", str(script), "--root", str(root), "--apply", "--yes"],
+                             capture_output=True, text=True)
+    assert applied.returncode == 0
+    assert not (root / "templates").exists()
+    assert not (root / "cache" / "processed_emails.json").exists()
+    assert tracker.exists()
+    assert memory.exists()
+
+
+def test_userhome_cleanup_refuses_apply_without_confirmation(tmp_path):
+    root = tmp_path / ".gmail_agent"
+    (root / "templates").mkdir(parents=True)
+    script = Path(__file__).resolve().parents[1] / "scripts" / "userhome_cleanup.sh"
+
+    result = subprocess.run(["bash", str(script), "--root", str(root), "--apply"],
+                            input="n\n", capture_output=True, text=True)
+
+    assert result.returncode != 0
+    assert "without --yes in a non-interactive shell" in result.stderr
+    assert (root / "templates").exists()
