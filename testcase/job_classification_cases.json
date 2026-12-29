@@ -17,14 +17,14 @@
     "sender": "Alex Recruiter <alex@hiring.example>",
     "subject": "Interview invitation: Integrations Consultant",
     "body": "Thank you for applying for the Integrations Consultant position. Our hiring manager would like to interview you. Please reply with your availability for a 30-minute interview this week.",
-    "category": "JOB",
+    "category": "CAREER",
     "action": "keep"
   },
   {
     "sender": "Indeed <donotreply@indeed.com>",
     "subject": "Interview invitation from Example Consulting",
     "body": "Example Consulting has reviewed your application and invited you to an interview for Integrations Consultant. Please confirm your availability for the interview on November 16. This invitation was sent by the hiring team through Indeed.",
-    "category": "JOB",
+    "category": "CAREER",
     "action": "keep"
   },
   {

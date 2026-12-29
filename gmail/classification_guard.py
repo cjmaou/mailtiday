@@ -37,17 +37,17 @@ def corrected_category(msg, sender: str, subject: str, body: str, category: str)
 
     Explicit user rules are handled separately and remain authoritative.
     """
-    if category not in {"FINANCE_EXPENSE", "FINANCE_ALERT", "FINANCE_STATEMENT", "FINANCE_INVESTMENT"}:
+    if category not in {"FINANCE_EXPENSE", "FINANCE_ALERT"}:
         return category, ""
     address = parseaddr(sender)[1].lower()
     domain = address.rpartition("@")[2]
     if _SECURITY_WARNING.search(subject + "\n" + body):
         return category, ""
-    # Security notices, statements and distributions need their own categories.
+    # Security notices and non-purchase account activity are FINANCE_ALERT.
     if (domain == "schwab.com" or domain.endswith(".schwab.com")):
         text = subject + "\n" + body
         if (_SCHWAB_ECONFIRM.search(subject) or _INVESTMENT.search(text)) and not _OTHER_BROKERAGE.search(subject):
-            return "FINANCE_INVESTMENT", "brokerage investment activity or market alert"
+            return "FINANCE_ALERT", "brokerage investment activity or market alert"
     if _OTHER_BROKERAGE.search(subject):
         return category, ""
     promo = promo_reason(msg, subject, body)

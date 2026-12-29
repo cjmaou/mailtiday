@@ -30,10 +30,17 @@ def test_plaintext_policy_preserves_yaml_actions(tmp_path, monkeypatch):
     assert policy.get_forced_action("LIBRARY_ACCOUNT") == "KEEP"
     assert policy.get_default_action("JOB_SEARCH") == "READ"
     assert policy.get_default_action("JOB") == "KEEP"
+    assert normalize_category("JOB", policy) == ("CAREER", "legacy")
+    assert normalize_category("WORK_IMPORTANT", policy) == ("CAREER", "legacy")
+    assert normalize_category("FINANCE_BILL", policy) == ("FINANCE_ALERT", "legacy")
+    assert normalize_category("FINANCE_TAX", policy) == ("GOVERNMENT", "legacy")
+    assert normalize_category("PERSONAL_ADMIN", policy) == ("PERSONAL", "legacy")
+    assert normalize_category("SOFTWARE_SUBSCRIPTIONS", policy) == ("PERSONAL", "legacy")
+    assert normalize_category("HEALTHCARE", policy) == ("PERSONAL", "legacy")
     assert normalize_category("JOB_SEARCH", policy) == ("JOB_SEARCH", "exact")
     assert normalize_category("FINANCE_TRANSACTION", policy) == ("FINANCE_EXPENSE", "legacy")
     assert normalize_category("FINANCE_TRANSACTION_ALERT", policy) == ("FINANCE_ALERT", "legacy")
-    assert normalize_category("FINANCE_BILL_DUE", policy) == ("FINANCE_BILL", "legacy")
+    assert normalize_category("FINANCE_BILL_DUE", policy) == ("FINANCE_ALERT", "legacy")
     assert normalize_category("FINANCE_INVESTMENT_ALERT", policy) == ("FINANCE_ALERT", "legacy")
     assert policy.get_generate_categories() == ["FINANCE_EXPENSE"]
     assert policy.get_default_action("FINANCE_BILL") == "KEEP"
@@ -66,8 +73,8 @@ def test_normalizer_uses_only_current_yaml_catalog():
 @pytest.mark.parametrize("raw,expected,how", [
     ("Security", "ACCOUNT_SECURITY", "alias"),
     ("Delivery", "ORDER_CONFIRMATION", "alias"),
-    ("Medical Notice", "HEALTHCARE", "keyword"),
-    ("Career Reminder", "JOB", "keyword"),
+    ("Medical Notice", "PERSONAL", "keyword"),
+    ("Career Reminder", "CAREER", "keyword"),
     ("PERSNAL", "PERSONAL", "fuzzy"),
 ])
 def test_migrated_yaml_normalization_preserves_existing_behavior(raw, expected, how):

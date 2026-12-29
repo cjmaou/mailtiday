@@ -318,8 +318,16 @@ def subject_protection_reason(subject: str) -> Optional[str]:
 def protection_reason(category: Optional[str] = None, sender: str = "", subject: str = "") -> Optional[str]:
     """First reason this mail must never be auto-read, or None."""
     from .category_config import get_category_config
-    if get_category_config().get_forced_action(category or "") == "READ":
+    config = get_category_config()
+    forced_action = config.get_forced_action(category or "")
+    if forced_action == "READ":
         return None
+    if forced_action == "KEEP":
+        name = str(category or "").strip().upper()
+        name = config.get_legacy_category_mappings().get(
+            name, config.get_category_aliases().get(name, name),
+        )
+        return f"category:{name}"
     if category and str(category).upper() in _never_read_categories():
         return f"category:{str(category).upper()}"
     return sender_protection_reason(sender) or subject_protection_reason(subject)

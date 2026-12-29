@@ -48,7 +48,7 @@ def rows_from_csv(path):
             for r in unique.values()]
 
 
-def train(rows, vocab, epochs=150, rate=2.0, l2=0.0005):
+def train(rows, vocab, epochs=400, rate=2.0, l2=0.0005):
     """Batch gradient descent on binary features; deterministic."""
     cats = sorted({y for _, y in rows})
     weights = {c: defaultdict(float) for c in cats}

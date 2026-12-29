@@ -1,0 +1,21 @@
+from,subject,body,category
+recruiter.talent@gmail.com,Application received - Data Analyst,"Thank you for applying for the Data Analyst position. Our team is reviewing your resume and will reach out within five business days.",JOB_SEARCH
+sarah.jenkins@yahoo.com,Interview invitation: Lab Technician,"Hi, we were impressed with your background. Are you available this Thursday at 2:00 PM for a 30-minute video interview?",JOB_SEARCH
+careers.updates@outlook.com,Status update on your application,"Thank you for your interest in the Software Engineer role. While we will not be moving forward at this time, we encourage you to apply for future openings.",JOB_SEARCH
+m.rodriguez@hotmail.com,Quick question about your resume,"I noticed your experience with Python and SQL on your application. Could you share a brief example of a recent project you led?",JOB_SEARCH
+talent.ops@icloud.com,Reference check request,"As the final step before extending an offer, please provide contact details for two professional references who can speak to your recent work.",JOB_SEARCH
+hiring.team@aol.com,Rescheduling tomorrow's phone screen,"Something urgent came up on the hiring manager's calendar. Would you be able to move our call from 10:00 AM to 3:00 PM?",JOB_SEARCH
+alex.chen.recruiting@gmail.com,Reaching out about a Senior QA role,"I came across your profile and thought you would be a strong fit for a Senior QA Engineer opening we are trying to fill this month. Open to chatting?",JOB_SEARCH
+hr.onboarding@yahoo.com,Background check authorization needed,"Congratulations again on accepting the offer. Please complete the enclosed background verification form before Friday so we can finalize your start date.",JOB_SEARCH
+jessica.lee@proton.me,Technical assessment link,"Attached is the link to the take-home coding exercise for the Backend Developer role. You will have 48 hours to submit your solution once you begin.",JOB_SEARCH
+david.kim@live.com,Follow-up on your final round interview,"The panel enjoyed speaking with you yesterday. We expect to wrap up remaining interviews early next week and will update you shortly.",JOB_SEARCH
+careers@zoho.com,Invitation to onsite panel interview,"We would like to invite you to our office next Tuesday from 9:30 AM to 12:30 PM to meet with the engineering team. Please confirm your attendance.",JOB_SEARCH
+nina.patel@ymail.com,Salary expectations for Project Manager,"Before we schedule the next round with the director, could you confirm your target base salary range for this position?",JOB_SEARCH
+recruiting.desk@gmx.com,Job alert: New openings matching your profile,"Based on your saved search, three new positions in healthcare IT were posted today. Click through to review the descriptions and apply.",JOB_SEARCH
+tom.wilson.hr@outlook.com,Updated offer letter attached,"Per our conversation, we have revised the signing bonus and start date in your offer letter. Please review and return the signed copy by Wednesday.",JOB_SEARCH
+elena.gomez@gmail.com,Withdrawal confirmation,"We have received your request to withdraw your application for the Systems Administrator role. Best of luck with your search.",JOB_SEARCH
+chris.taylor@mail.com,Networking chat / informational interview,"A mutual colleague suggested I reach out regarding your opening in clinical informatics. Do you have 15 minutes next week for a quick call?",JOB_SEARCH
+hr.coordinator@icloud.com,Parking and check-in details for your interview,"Looking forward to seeing you tomorrow morning. Please check in at the main lobby desk and ask for visitor parking validation.",JOB_SEARCH
+karen.white@yahoo.com,Part-time consulting opportunity,"We have a short-term contract opening for an integration specialist that matches your skill set. Let me know if you are currently taking on contract work.",JOB_SEARCH
+b.oconnor@fastmail.com,Second interview scheduled,"Your interview with the VP of Operations is confirmed for Monday at 11:00 AM. A calendar invite with the meeting link will follow shortly.",JOB_SEARCH
+apply.notify@hotmail.com,Action required: Complete your candidate profile,"Your application draft for the Research Coordinator position is still incomplete. Please upload your cover letter to finish submitting.",JOB_SEARCH

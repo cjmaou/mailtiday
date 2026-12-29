@@ -409,10 +409,13 @@ def test_gmail_api_apply_classification_respects_policy():
 def test_category_defaults_cover_protected_categories():
     from gmail.category_config import CategoryConfig
     cfg = CategoryConfig(config_dir="/nonexistent")
-    for cat in ("HEALTHCARE", "GOVERNMENT_HEALTH", "GOVERNMENT_LEGAL", "IDENTITY_CREDIT", "FINANCE_TAX"):
+    for cat in ("PERSONAL", "GOVERNMENT", "FINANCE_ALERT", "ACCOUNT_SECURITY",
+                "URGENT_ACTION_REQUIRED", "NEEDS_REVIEW"):
         assert cfg.get_default_action(cat) == "KEEP", cat
         assert cat in cfg.get_force_keep_categories(), cat
         assert cat in cfg.get_never_read_categories(), cat
+    for legacy in ("HEALTHCARE", "PERSONAL_ADMIN", "FINANCE_TAX", "FINANCE_BILL"):
+        assert cfg.get_default_action(legacy) == "KEEP", legacy
     assert cfg.get_default_action("TOTALLY_UNKNOWN") == "KEEP"       # unknown stays fail-safe
 
 

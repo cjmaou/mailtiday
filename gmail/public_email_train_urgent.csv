@@ -1,0 +1,21 @@
+from,subject,body,category
+billing@sample.local,Card declined for phone plan,"Hi, your payment didn't go through. Service stops Friday unless you update your card.",URGENT_ACTION_REQUIRED
+j.miller88@gmail.com,Final notice: utility disconnection scheduled,"Your overdue balance of $184.20 must be paid by 5:00 PM tomorrow to avoid service interruption.",URGENT_ACTION_REQUIRED
+hr-payroll@acme-corp.com,Action needed: W-2 tax form mismatch,"Please log in to the employee portal and confirm your mailing address before Friday's payroll cutoff.",URGENT_ACTION_REQUIRED
+security@outlook.com,Unusual sign-in attempt blocked,"We detected a login from an unrecognized device in Madrid. Verify this activity immediately to keep your account secure.",URGENT_ACTION_REQUIRED
+alerts@yahoo.com,Immediate response required: lease renewal deadline,"Your signed lease renewal must be returned by midnight tonight or the unit will be listed as available.",URGENT_ACTION_REQUIRED
+support@icloud.com,Storage full — email delivery suspended in 24 hours,"Your mailbox has exceeded its quota. Free up space or upgrade your plan today to avoid bounced messages.",URGENT_ACTION_REQUIRED
+claims@hotmail.com,Missing documentation for insurance claim #40892,"We cannot process your payout without the signed repair estimate. Upload it by 3:00 PM tomorrow to avoid claim closure.",URGENT_ACTION_REQUIRED
+admin@proton.me,Password expires in 12 hours,"For security compliance, you must reset your account password before 9:00 AM tomorrow or you will be locked out.",URGENT_ACTION_REQUIRED
+billing@live.com,Second notice: unpaid invoice #INV-7741,"Payment is now 30 days past due. Remit $420.00 within 48 hours to prevent your account from being sent to collections.",URGENT_ACTION_REQUIRED
+noreply@aol.com,Flight change requires your confirmation,"Your departing flight has been rescheduled by 4 hours. Confirm acceptance or select an alternate flight before check-in closes.",URGENT_ACTION_REQUIRED
+compliance@fastmail.com,Mandatory NDA signature overdue,"Legal cannot grant you repository access until the updated NDA is signed. Please complete DocuSign today.",URGENT_ACTION_REQUIRED
+service@zoho.com,Domain expiration warning: action needed today,"Your domain registration expires in 24 hours. Renew now to prevent website downtime and email loss.",URGENT_ACTION_REQUIRED
+ops-desk@enron-corp.com,Approval needed before 2 PM wire cutoff,"Please sign off on the revised vendor settlement sheet so treasury can release the funds before the bank deadline.",URGENT_ACTION_REQUIRED
+accounts@bank-alerts.org,Suspicious card charge of $849.99,"Was this you? Reply YES or NO within 2 hours to confirm the transaction and unlock your debit card.",URGENT_ACTION_REQUIRED
+registrations@gov-portal.ca,Driver's license renewal overdue,"Your license expires in 3 days. Complete your online renewal immediately to avoid driving with an invalid credential.",URGENT_ACTION_REQUIRED
+it-helpdesk@company.net,Mandatory MFA enrollment deadline tonight,"Users who have not enrolled in multi-factor authentication by 11:59 PM will lose VPN and email access tomorrow.",URGENT_ACTION_REQUIRED
+student-services@uni.edu,Registration hold placed on your account,"An unpaid lab fee of $65.00 is blocking you from enrolling in winter classes. Clear the balance by Friday.",URGENT_ACTION_REQUIRED
+clinic-desk@medcenter.org,Urgent: reschedule tomorrow's appointment,"Dr. Patel is unavailable tomorrow morning. Call our desk before 5:00 PM today to confirm a new time slot.",URGENT_ACTION_REQUIRED
+shipping@freightexpress.com,Customs clearance held — action required,"Your international parcel is held at the border pending tax payment. Pay the $38.50 duty within 72 hours or it will be returned.",URGENT_ACTION_REQUIRED
+landlord.office@comcast.net,Water shutoff notice for Building B tomorrow,"Maintenance will shut off water from 9 AM to 3 PM tomorrow. Move vehicles from the south alley by 8 AM for access.",URGENT_ACTION_REQUIRED

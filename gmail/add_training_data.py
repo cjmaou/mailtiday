@@ -23,7 +23,7 @@ T = {
   ["Receipt for your {buy}", "You paid for {buy}", "Order paid: {buy}", "Invoice settled"],
   ["We charged {amt} to your card for the {buy}.", "Your purchase of the {buy} totalled {amt}.", "Payment of {amt} for the {buy} was successful."],
   ["Keep this for your expense claim.", "Nothing more is due.", "Tax is included in the total."]),
- "JOB_OFFER": (
+ "CAREER": (
   ["Offer of employment: {role}", "Welcome aboard, {role}", "Your offer letter", "We would like to hire you"],
   ["We are pleased to offer you the {role} position.", "You have been selected for the {role} role.", "Attached is your contract for the {role} job."],
   ["Please sign and return it {when}.", "Your salary and start date are enclosed.", "Reply to accept the offer."]),
@@ -31,7 +31,7 @@ T = {
   ["New {role} openings", "Jobs matching your profile", "Application received: {role}", "Your weekly job alert"],
   ["Several employers are hiring for {role} positions near you.", "We received your application for the {role} vacancy.", "A recruiter viewed your resume for a {role} opening."],
   ["Apply before the listing closes.", "We will contact shortlisted candidates.", "Update your profile to see more matches."]),
- "SOCIAL": (
+ "PERSONAL": (
   ["You are invited: {event}", "Join us for the {event}", "{event} this weekend", "RSVP for the {event}"],
   ["Everyone is getting together for a {event} {when}.", "Our club is hosting a {event} {when}.", "Come along to the neighbourhood {event} {when}."],
   ["Bring a friend.", "Tell us if you can make it.", "Food and music provided."]),
@@ -39,10 +39,6 @@ T = {
   ["Official notice: {gov}", "Your {gov} status", "{gov} reminder", "Municipal update on your {gov}"],
   ["The agency has reviewed your {gov}.", "Your {gov} has been processed by the ministry.", "Residents must confirm their {gov} with the city office."],
   ["Sign in to the government portal for details.", "Quote your reference number.", "This notice is for your records."]),
- "CUSTOMER_SUPPORT": (
-  ["Ticket update: {issue}", "Re: your support request", "We are looking into your {issue}", "Case resolved: {issue}"],
-  ["A support agent replied about your {issue}.", "We opened a ticket for the {issue} you reported.", "Our help desk has resolved the {issue}."],
-  ["Reply to this message to add information.", "Tell us if the problem continues.", "Please rate the help you received."]),
 }
 SLOTS = {
  "thing": ["insurance policy", "phone plan", "domain name", "account", "membership"],
@@ -75,7 +71,7 @@ def load(path, known):
             r = {k.strip().lower(): (v or "").strip() for k, v in raw.items() if k}
             r["sender"] = r.get("sender") or r.get("from", "")
             if r.get("category") not in known or not (r.get("subject") or r.get("body")):
-                print(f"skipped line {i}: unknown/missing category or empty text")
+                print(f"skipped line {i}: category={r.get('category')!r}, columns={list(r)}")
                 continue
             yield {f: r.get(f, "") for f in FIELDS}
 
@@ -85,11 +81,12 @@ def main():
     ap.add_argument("--out", default="gmail/public_emails_augmented.csv")
     ap.add_argument("--import", dest="imp", help="labelled CSV of real mail")
     ap.add_argument("--generate", type=int, default=0, help="synthetic rows per weak category")
+    ap.add_argument("--allow", nargs="+", default=[], help="new category names to accept")
     a = ap.parse_args()
     with open(a.base, newline="", encoding="utf-8-sig") as fh:
         rows = list(csv.DictReader(fh))
     seen = {key(r): r["category"] for r in rows}
-    new = list(load(a.imp, set(seen.values()))) if a.imp else []
+    new = list(load(a.imp, set(seen.values()) | set(a.allow))) if a.imp else []
     new += list(generate(a.generate))
     added = Counter()
     for r in new:

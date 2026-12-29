@@ -81,8 +81,8 @@ def test_classification_prompt_loader_and_logs_use_the_new_name(enc_mod, workspa
     _build_all(enc_mod, ctx)
     expected = (ctx.config_dir / "classification_prompt.txt").read_text()
     (ctx.config_dir / "fallback.txt").write_text("OBSOLETE PROMPT MUST NOT BE USED")
-    info = Mock()
-    monkeypatch.setattr(prompt_manager.logger, "info", info)
+    debug = Mock()
+    monkeypatch.setattr(prompt_manager.logger, "debug", debug)
 
     manager = PromptManager(str(ctx.config_dir))
     prompt = manager.compose_prompt("sender@example.invalid", "Current email", "Subject")
@@ -93,7 +93,7 @@ def test_classification_prompt_loader_and_logs_use_the_new_name(enc_mod, workspa
     stats = manager.get_stats()
     assert stats["has_classification_prompt"]
     assert stats["classification_prompt_chars"] == len(expected)
-    messages = [call.args[0] % call.args[1:] for call in info.call_args_list]
+    messages = [call.args[0] % call.args[1:] for call in debug.call_args_list]
     assert any("Loading classification prompt from:" in message for message in messages)
     assert any(f"Categories: {len(manager.get_categories())} loaded" in message for message in messages)
     assert not any("fallback" in message.lower() for message in messages)
@@ -259,10 +259,10 @@ def test_requested_insurance_quote_guidance_is_in_compiled_prompt(enc_mod, works
     shutil.copy(ROOT / "secret" / "prompt_template.txt", tmp / "secret" / "prompt_template.txt")
     _build_all(enc_mod, ctx, only=["prompt_template", "categories", "classification"])
     policy = yaml.safe_load(ctx.categories_yaml_path.read_text())["categories"]
-    assert policy["HOME_SERVICES"]["default_action"] == "KEEP"
-    assert policy["HOME_SERVICES"]["is_purchase"] is False
-    assert "requested home insurance quotes belong to HOME_SERVICES" in policy["MARKETING"]["description"]
-    assert "requested home insurance quotes" in policy["HOME_SERVICES"]["description"]
+    assert policy["PERSONAL"]["default_action"] == "KEEP"
+    assert policy["PERSONAL"]["is_purchase"] is False
+    assert "requested home insurance quotes belong to PERSONAL" in policy["MARKETING"]["description"]
+    assert "home/property quotes" in policy["PERSONAL"]["description"]
     manager = PromptManager.__new__(PromptManager)
     manager._classification_prompt = (ctx.config_dir / "classification_prompt.txt").read_text()
     manager._lookup_table = {}
@@ -276,8 +276,8 @@ def test_requested_insurance_quote_guidance_is_in_compiled_prompt(enc_mod, works
         "Your property insurance quote UCKX60D6",
     )
     assert prompt["source"] == "classification"
-    assert "Home services and requested home insurance quotes" in prompt["system"]
-    assert "Unsolicited insurance sales offers remain MARKETING" in prompt["system"]
+    assert "home services and requested home/property quotes" in prompt["system"]
+    assert "unsolicited new-policy sales/discount offers belong to MARKETING" in prompt["system"]
     assert "a quote validity period alone is not an urgent" in prompt["system"]
     assert "Output exactly category, confidence, reason as JSON" in prompt["system"]
     intact_prompt = manager.compose_prompt(
@@ -300,14 +300,14 @@ def test_job_board_matches_are_distinct_from_direct_job_correspondence(enc_mod, 
     _build_all(enc_mod, ctx, only=["prompt_template", "categories", "classification"])
     policy = yaml.safe_load(ctx.categories_yaml_path.read_text())["categories"]
     assert policy["JOB_SEARCH"]["default_action"] == "READ"
-    assert policy["JOB"]["default_action"] == "KEEP"
+    assert policy["CAREER"]["default_action"] == "KEEP"
     prompt = (ctx.config_dir / "classification_prompt.txt").read_text()
     assert "JOB_SEARCH" in prompt
     assert "strong match" in prompt
     assert "a platform recommends an advertised opening at ANOTHER" in prompt
-    assert "Interview invitations, interview scheduling" in prompt
-    assert "existing workplace relationship" in prompt
-    assert "Interview invitations relayed by Indeed" in prompt or "interview invitations relayed by Indeed" in prompt
+    assert "interview invitations, interview scheduling" in prompt
+    assert "Routine activity in the recipient's current job" in prompt
+    assert "invitations relayed by Indeed" in prompt
     guidance = yaml.safe_load(ctx.categories_yaml_path.read_text())["classification_guidance"]
     assert prompt.count(guidance.strip()) == 1
 
@@ -418,18 +418,18 @@ def test_insurance_cancellation_guidance_is_in_compiled_category_prompt(enc_mod,
     shutil.copy(ROOT / "secret" / "prompt_template.txt", tmp / "secret" / "prompt_template.txt")
     _build_all(enc_mod, ctx, only=["prompt_template", "categories", "classification"])
     policy = yaml.safe_load(ctx.categories_yaml_path.read_text())
-    for name in ("FINANCE_BILL", "URGENT_ACTION_REQUIRED", "LIBRARY_ACCOUNT"):
+    for name in ("FINANCE_ALERT", "URGENT_ACTION_REQUIRED", "PERSONAL"):
         assert policy["categories"][name]["default_action"] == "KEEP"
         assert name in policy["overrides"]["force_keep"]
     prompt = (ctx.config_dir / "classification_prompt.txt").read_text()
     assert "Insurance policy cancellation letters" in prompt
-    assert "takes priority over FINANCE_BILL" in prompt
+    assert "takes priority over FINANCE_ALERT" in prompt
     assert "A demand for money already owed is NOT a discount" in prompt
     assert "Exclude existing-policy renewal" in prompt
     assert "Automated/Please Do Not Reply" in prompt
     assert "Default Action:" not in prompt
     assert "--------------------------------------------------" not in prompt
-    assert "successful automatic renewals" in prompt
+    assert "Successful automatic library renewals" in prompt
     assert "contact us as soon as possible" in prompt
     assert "No payment details" in prompt
 

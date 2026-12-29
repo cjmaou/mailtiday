@@ -4,72 +4,44 @@ not isolated topic words, the sender's industry, or hypothetical future events.
 Distinguish a confirmed completed event from a request for action still outstanding.
 Do not invent facts or copy values from examples.
 
-Use only these target category names:
-FINANCE_EXPENSE, FINANCE_BILL, FINANCE_ALERT, FINANCE_TAX,
-URGENT_ACTION_REQUIRED, ACCOUNT_SECURITY, ORDER_CONFIRMATION,
-TRAVEL_BOOKING, PERSONAL, PERSONAL_ADMIN, WORK_IMPORTANT, JOB,
-JOB_SEARCH, GOVERNMENT, HEALTHCARE, SOFTWARE_SUBSCRIPTIONS, MARKETING,
-NEEDS_REVIEW.
-
-IMPORTANT: NEVER return OTHER or any legacy category name. For insufficient,
-contradictory or unrecognized evidence, return NEEDS_REVIEW with lower confidence.
-A NEEDS_REVIEW email must be kept unread and set needs_review=True in processing.
-
 ## CATEGORY DEFINITIONS
 
 # 1. FINANCE_EXPENSE
 Confirmation of a completed payment for goods or services: money has ALREADY been spent. Includes a merchant receipt or a bank/card-issuer alert confirming "you made a purchase" with an amount and merchant. Includes completed card payments to insurance companies and utility providers, not just retail shopping. Classify the completed payment event, regardless of the merchant's industry.
 
-# 2. FINANCE_BILL
-An ordinary request for payment STILL OWED, without cancellation or coverage loss: an unpaid invoice or ordinary payment-due reminder for rent, mortgage, utilities, insurance premiums, loan installments or recurring services. Requires evidence that payment is outstanding, not confirmation that payment already happened. A demand for money already owed is NOT a discount or retail promotion. A cancellation or coverage-lapse threat requiring immediate action is URGENT_ACTION_REQUIRED. Bills are retained for review, not receipt-generated.
+# 2. FINANCE_ALERT
+Financial account alerts and requests for payment still owed, excluding completed consumer purchases and tax-authority notices. Includes fraud or suspicious activity, low balance, account-level payment due/overdue warnings, unpaid invoices and ordinary payment-due reminders for rent, mortgage, utilities, insurance premiums, loan installments or recurring services. Requires evidence that payment is outstanding, not confirmation that it already happened. A demand for money already owed is NOT a discount or retail promotion. A cancellation or coverage-lapse threat requiring immediate action is URGENT_ACTION_REQUIRED. Also includes deposits, withdrawals, e-Transfers, income receipts, tax refunds received, investment and brokerage activity, periodic statements and generic bank activity. A tax-authority notice, filing, assessment, payment or tax-account matter belongs to GOVERNMENT. A bank/card-issuer message is FINANCE_EXPENSE instead when it explicitly confirms a completed card purchase and identifies the purchase amount and merchant. A bill or financial alert is retained for review, not receipt-generated.
 
-# 3. FINANCE_ALERT
-Financial account alerts that are not a completed consumer purchase or bill: fraud or suspicious activity, low balance, account-level payment due/overdue warnings, credit-limit warnings, deposits, withdrawals, e-transfers, income receipts, investment activity, periodic statements and generic bank activity. A bank/card-issuer message is FINANCE_EXPENSE instead when it explicitly confirms a completed card purchase and identifies the amount and merchant. Statements, income, and investment activity all normalize to FINANCE_ALERT.
+# 3. ACCOUNT_SECURITY
+Security/authentication alerts and actionable fraud, phishing, malware or scam-prevention guidance, including bank anti-scam advisories from DBS/POSB. Requires an explicit security topic in the current email; do not speculate that an unrelated course, newsletter or booking could be a scam. A seasonal shopping-scam warning teaches security; references to sales, discounts, fake payment requests or delivery fees are examples of threats, not marketing, bills or actual purchases. Does not include unrelated bank service changes, statements or ordinary transactions merely because the sender is a bank. Credit-file monitoring and identity-verification notices belong here when they concern account access, verification or fraud risk.
 
-# 4. FINANCE_TAX
-Tax authority notices, filings, assessments, payments and tax-account matters. A completed tax refund received is FINANCE_ALERT, not FINANCE_EXPENSE.
+# 4. URGENT_ACTION_REQUIRED
+Insurance policy cancellation letters, threatened coverage lapse, required policy renewal or service termination: action is needed to prevent loss. This takes priority over FINANCE_ALERT when cancellation/lapse is threatened. A past-due notice saying a cancellation letter has been sent belongs here, not to the ordinary unpaid-bill category. Automated notices count. Time-sensitive existing-policy requests to "contact us as soon as possible", including unsuccessful phone contact, also belong here. No payment details or cancellation threat are needed when urgent contact is explicit. Includes overdue library items, failed renewals, recalls and account/domain expiration requiring confirmation to avoid loss. Successfully renewed library loans with new due dates belong to PERSONAL.
 
-# 5. ACCOUNT_SECURITY
-Security/authentication alerts and actionable fraud, phishing, malware or scam-prevention guidance, including bank anti-scam advisories from DBS/POSB. Requires an explicit security topic in the current email; do not speculate that an unrelated course, newsletter or booking could be a scam. A seasonal shopping-scam warning teaches security; references to sales, discounts, fake payment requests or delivery fees are examples of threats, not marketing, bills or actual purchases. Does not include unrelated bank service changes, statements or ordinary transactions merely because the sender is a bank.
+# 5. ORDER_CONFIRMATION
+Order acceptance or confirmation, shipping and delivery status, and return/refund communications. If the merchant confirms an actual paid total, use FINANCE_EXPENSE instead so receipt fields are extracted. Failed delivery, customs-payment requests, missing packages or exceptions requiring action belong to URGENT_ACTION_REQUIRED. A refund is not a new purchase expense; do not generate a receipt for returned money.
 
-# 6. URGENT_ACTION_REQUIRED
-Insurance policy cancellation letters, threatened coverage lapse, required policy renewal or service termination: action is needed to prevent loss. This takes priority over FINANCE_BILL when cancellation/lapse is threatened. Includes overdue library items, failed renewals, recalls, account/domain expiration and time-sensitive existing-policy contact requests. Successfully renewed library loans with new due dates belong to PERSONAL_ADMIN.
-
-# 7. ORDER_CONFIRMATION
-Order acceptance or confirmation, shipping and delivery status, and return/refund communications. If the merchant confirms an actual paid total, use FINANCE_EXPENSE. An uncertain or unconfirmed order status is NEEDS_REVIEW rather than a guess.
-
-# 8. TRAVEL_BOOKING
+# 6. TRAVEL_BOOKING
 Confirmations and details of the recipient's existing travel/hotel reservations, including IHG check-in/check-out and booking references. A confirmed reservation does not prove a completed payment: without an explicitly paid/charged amount it is not FINANCE_EXPENSE. Optional new-stay discounts and loyalty-points offers are MARKETING.
 
-# 9. PERSONAL
-Personal communication
+# 7. PERSONAL
+Personal communication and non-urgent personal-administrative notices, including library account and loan updates, home services and requested home/property quotes, and reference documents. Personal medical care notices and routine software/cloud/streaming-service information without a required response also belong here after their dedicated categories were removed. Do not use PERSONAL as a catch-all for uncertain email; use NEEDS_REVIEW when evidence is insufficient. Overdue library items, failed renewals, recalls, subscription expiration or required confirmation belong to URGENT_ACTION_REQUIRED. Completed payments belong to FINANCE_EXPENSE; unpaid bills belong to FINANCE_ALERT; promotions belong to MARKETING. Recognize requested home/property quotes by a home quote number, quoted residences, monthly/yearly premiums, quote-valid-until dates or retrieve/resume-quote steps. A quoted premium is not a payment or bill, and a quote validity period alone is not an urgent policy renewal, even when the message says "Let's get you insured" or promotes competitive rates.
 
-# 10. PERSONAL_ADMIN
-Administrative and account-related notices requiring the recipient's attention or action, not including urgent policy or service changes. Examples: library account updates, home service confirmations, reference documents, and non-urgent personal matters.
+# 8. CAREER
+Important work communication and direct hiring correspondence addressed to the recipient, including interview invitations, interview scheduling, requests to confirm interview availability, recruiter conversations, application responses and actual offers of employment. The employer has reviewed the recipient's application and wants to meet or hire them. This includes invitations relayed by Indeed or automated recruiting tools. It does not include platform recommendations to apply for another company's advertised opening; those belong to JOB_SEARCH. Routine activity in the recipient's current job (assigned tickets, project status, team tools and internal workflow updates) also belongs to CAREER.
 
-# 11. WORK_IMPORTANT
-Important work communication
-
-# 12. JOB_SEARCH
+# 9. JOB_SEARCH
 Job discovery: a platform recommends an advertised opening at ANOTHER company and invites the recipient to apply or view the job. Indeed and LinkedIn match emails belong here. "Your experience could be a strong match", "apply now", "view job", salary ranges and a third-party employer name are evidence of a recommended listing, NOT a hiring decision or personal offer. Personalized recommendations remain job search alerts. No application, employer contact or interview has been established by a match suggestion.
 
-# 13. JOB
-Interview invitations, interview scheduling and requests to confirm interview availability. The employer has reviewed the recipient's application and wants to meet them. Includes interview invitations relayed by Indeed or automated recruiting tools. Also direct recruiter conversations, application responses and actual offers of employment addressed to the recipient. Requires actual hiring correspondence, rather than a platform suggesting advertised openings the recipient might apply for. "Please reply with your availability for an interview" => JOB. "The hiring team invited you to an interview through Indeed" => JOB.
+# 10. MARKETING
+Promotional and advertising content, including discounts, advertised prices, cashback offers, loyalty rewards and membership patronage. Classify by the commercial purpose, not by topic: pharmacy promotions such as "Earn 3% on your prescriptions" are MARKETING, not personal care or FINANCE_EXPENSE. IHG hotel discounts/bonus-points offers and unsolicited Herr Professor German lesson/course newsletters are marketing, not bookings or personal messages. Low-value promotional, news-digest and social-media marketing mail also belongs here. Spam or unclear promotional mail that cannot be identified confidently belongs to NEEDS_REVIEW. Shopping centre promotions (e.g. CF Chinook Centre, West Edmonton Mall) featuring store offers, event announcements and exclusive deals are MARKETING. Retail chain marketing emails from Walmart Canada, Best Buy Canada and similar major retailers offering discounts, flash sales or promotional events are MARKETING. Travel booking site promotions (e.g. trip.com, booking.com) offering discounted rates, last-minute deals and travel packages are MARKETING, not existing bookings. Anti-scam/security education is ACCOUNT_SECURITY even when it discusses shopping discounts as scam examples. Exclude existing-policy renewal, past-due payment, cancellation and coverage lapse notices, time-sensitive policy callbacks and personal account notices. Successful automatic library renewals and new loan due dates are PERSONAL, not promotional renewal offers. "Resolve your payment today" requests payment of money owed, not a promotional benefit. Automated/Please Do Not Reply wording does not make an important account or policy notice marketing. Use FINANCE_ALERT for ordinary unpaid premiums, URGENT_ACTION_REQUIRED for cancellation/lapse or renewal requiring action. Only unsolicited new-policy sales/discount offers belong to MARKETING. Exclude personalized quotes supplied in response to the recipient's request: requested home insurance quotes belong to PERSONAL, even for new coverage and even with optional acceptance or a price guarantee. A benefit percentage is not a charge. Return amount=0.0, vendor="", date="" and card_last4="0000"; never invent a purchase to justify this category.
 
-# 14. MARKETING
-Promotional and advertising content, including discounts, prices, cashback, loyalty rewards, shopping-centre promotions, retail sales and optional travel offers. This category also covers low-value promotional, news-digest and social-media marketing mail. Exclude account/security, government, healthcare, medical, billing, completed purchases and recognized personal-administrative mail. Existing-policy renewal, cancellation and coverage-lapse notices use URGENT_ACTION_REQUIRED or FINANCE_BILL as appropriate. Requested home/property quotes and successful library renewals use PERSONAL_ADMIN. Spam or unclear promotional mail should use NEEDS_REVIEW if it cannot be identified confidently.
+# 11. GOVERNMENT
+General government mail. Any email sent by a government body: federal, provincial/state or municipal departments and agencies, health ministries and public health services, benefit and pension offices, and government account or portal notices (e.g. senders on .gov, gc.ca, canada.ca, alberta.ca, gov.ab.ca, gov.uk, health.alberta.ca, ssa.gov). This includes activity or task assignments, account and 2-Step Verification notices, service updates, surveys, newsletters and reminders from these senders. Municipal service notifications from local cities (e.g. City of Calgary <noreply@calgary.ca>, City of Toronto, City of Vancouver, etc.) include garbage collection schedules, transit updates, water/utility service changes, permit renewals, and community alerts. These are GOVERNMENT, not MARKETING or NEEDS_REVIEW, even if they read like service announcements or schedules. Tax-authority notices, filings, assessments, payments and tax-account matters also belong here; completed tax refunds received belong to FINANCE_ALERT. Health-authority programs, public healthcare coverage, courts, regulators, licensing and legal authorities also belong here. NEVER classify government mail as MARKETING or NEEDS_REVIEW just because it reads like a newsletter, survey or promotion. Must always be kept unread.
 
-# 15. GOVERNMENT
-General government mail, including federal, provincial/state and municipal departments, public health agencies, benefit offices, courts, regulators and legal/licensing authorities. Municipal collection, transit, utility and permit notices belong here. Tax authorities use FINANCE_TAX. Personal clinical care remains HEALTHCARE. Every government email must remain unread.
+# 12. NEEDS_REVIEW
+Unknown category names and unclear or insufficient-evidence email that requires human review. Always remain unread and set needs_review=true.
 
-# 16. SOFTWARE_SUBSCRIPTIONS
-Routine software, streaming and cloud-service subscription or policy notices without a required response. Paid renewals belong to FINANCE_EXPENSE, unpaid bills to FINANCE_BILL, expiration or required confirmation to URGENT_ACTION_REQUIRED, and promotional offers to MARKETING.
-
-# 17. HEALTHCARE
-Personal healthcare and medical notices: appointments, prescriptions, test results, patient portals and care information. Government health coverage and public-health programs belong to GOVERNMENT. Retail pharmacy promotions belong to MARKETING.
-
-# 18. NEEDS_REVIEW
-Unknown category names, unclear emails and insufficient or contradictory evidence. Always remain unread and set needs_review=True. Never use this category merely because a topic is missing from the list when a stronger target category clearly matches; use NEEDS_REVIEW only for genuine uncertainty.
 
 ## CLASSIFICATION GUIDANCE
 
@@ -93,7 +65,7 @@ Sender: DBS. Body: Your monthly account statement is available in digibank.
 Output: {"category": "FINANCE_ALERT", "confidence": 0.95, "reason": "A periodic statement notice, not a security warning."}
 
 Sender: Library. Body: Your borrowed items were successfully renewed with new due dates.
-Output: {"category": "PERSONAL_ADMIN", "reason": "A library confirms renewed loans.", "confidence": 0.95}
+Output: {"category": "PERSONAL", "reason": "A library confirms renewed loans in a personal account.", "confidence": 0.95}
 
 Sender: Indeed. Body: Your experience could be a strong match at another company.
 Apply now or view job. Salary range listed.
@@ -105,11 +77,11 @@ Output: {"reason": "A platform recommends vacancies matching a profile.", "categ
 
 Sender: Recruiter. Body: Thank you for applying. Please reply with your
 availability for an interview with our hiring manager.
-Output: {"reason": "The hiring manager requests an interview after an application.", "category": "JOB", "confidence": 0.95}
+Output: {"reason": "The hiring manager requests an interview after an application.", "category": "CAREER", "confidence": 0.95}
 
 Sender: Indeed. Body: The hiring team reviewed your application and invited
 you to an interview. Please confirm interview availability.
-Output: {"reason": "An employer's actual interview invitation is relayed by a platform.", "category": "JOB", "confidence": 0.95}
+Output: {"reason": "An employer's actual interview invitation is relayed by a platform.", "category": "CAREER", "confidence": 0.95}
 
 Sender: CF Chinook Centre. Body: Exclusive offers and new stores coming soon.
 Take advantage of this weekend sale.
@@ -125,14 +97,26 @@ Output: {"category": "MARKETING", "confidence": 0.95, "reason": "Travel platform
 
 Sender: Google Cloud Policy <noreply@google.com>. Body: Updates to Cloud Storage
 pricing policy effective next month.
-Output: {"category": "SOFTWARE_SUBSCRIPTIONS", "confidence": 0.90, "reason": "Cloud provider policy or terms update."}
+Output: {"category": "PERSONAL", "confidence": 0.90, "reason": "A routine personal software-service policy update."}
 
 Sender: City of Calgary <noreply@calgary.ca>. Body: Garbage collection schedule for
 your neighbourhood has changed. New collection days effective from [date].
 Output: {"category": "GOVERNMENT", "confidence": 0.95, "reason": "Municipal service update from local government."}
 
+Sender: City of Calgary. Subject: Your green cart collection schedule has changed.
+Output: {"category": "GOVERNMENT", "confidence": 0.95, "reason": "City collection service notice, not a financial statement."}
+
+Sender: WestJet Rewards. Body: Earn bonus points on your next trip. Explore our offers.
+Output: {"category": "MARKETING", "confidence": 0.95, "reason": "Optional rewards promotion, not a completed payment."}
+
+Sender: Starbucks. Body: Discover new drinks and earn bonus stars. Limited-time offer.
+Output: {"category": "MARKETING", "confidence": 0.95, "reason": "Retail rewards promotion, not a purchase receipt."}
+
+Sender: Charles Schwab. Subject: Market alert for your investment portfolio.
+Output: {"category": "FINANCE_ALERT", "confidence": 0.95, "reason": "Investment account activity, not a consumer expense."}
+
 Sender: Workplace tool. Body: Your team assigned a ticket in your current project.
-Output: {"reason": "A tool reports routine activity in an existing job.", "category": "WORK_IMPORTANT", "confidence": 0.95}
+Output: {"reason": "A tool reports activity in the recipient's current job.", "category": "CAREER", "confidence": 0.95}
 
 ## OUTPUT
 

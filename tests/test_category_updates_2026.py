@@ -2,7 +2,7 @@
 Test cases for category updates (2026-11-28)
 
 Tests the following improvements:
-1. New CLOUD_POLICY category for Google Cloud, AWS, Azure policies
+1. Cloud-provider policy labels normalize to PERSONAL
 2. GOVERNMENT category clarifications for municipal services (Calgary garbage collection)
 3. MARKETING clarifications for shopping centres (CF Chinook) and retail (Walmart Canada)
 4. MARKETING clarifications for travel sites (trip.com)
@@ -13,7 +13,7 @@ import pytest
 
 
 class TestCloudPolicyCategory:
-    """Tests for new CLOUD_POLICY category"""
+    """Legacy cloud policy labels normalize into the smaller taxonomy."""
 
     def test_cloud_policy_exists(self):
         """CLOUD_POLICY category should be defined"""
@@ -22,16 +22,16 @@ class TestCloudPolicyCategory:
         assert config.get_category('CLOUD_POLICY') is not None
 
     def test_cloud_policy_default_action(self):
-        """CLOUD_POLICY default action should be READ"""
+        """Cloud policy labels use the surviving PERSONAL action."""
         from gmail.category_config import CategoryConfig
         config = CategoryConfig('secret')
-        assert config.get_default_action('CLOUD_POLICY') == 'READ'
+        assert config.get_default_action('CLOUD_POLICY') == 'KEEP'
 
     def test_cloud_policy_requires_action(self):
-        """CLOUD_POLICY should not require action"""
+        """Cloud policy labels normalize to personal account notices."""
         from gmail.category_config import CategoryConfig
         config = CategoryConfig('secret')
-        assert config.get_requires_action('CLOUD_POLICY') is False
+        assert config.get_requires_action('CLOUD_POLICY') is True
 
     def test_cloud_policy_not_purchase(self):
         """CLOUD_POLICY should not be marked as purchase"""
@@ -44,7 +44,7 @@ class TestCloudPolicyCategory:
         from gmail.category_config import CategoryConfig
         config = CategoryConfig('secret')
         rules = config.get_category_keyword_rules()
-        cloud_rule = next((r for r in rules if r['category'] == 'SOFTWARE_SUBSCRIPTIONS'), None)
+        cloud_rule = next((r for r in rules if r['category'] == 'PERSONAL'), None)
         
         assert cloud_rule is not None
         assert 'CLOUD' in cloud_rule['keywords']
@@ -55,7 +55,7 @@ class TestCloudPolicyCategory:
         assert 'PRICING' in cloud_rule['keywords']
 
     def test_cloud_policy_examples_in_category(self):
-        """CLOUD_POLICY legacy name maps to SOFTWARE_SUBSCRIPTIONS."""
+        """CLOUD_POLICY is accepted as a legacy name for PERSONAL."""
         from gmail.category_config import CategoryConfig
         config = CategoryConfig('secret')
         category = config.get_category('CLOUD_POLICY')
@@ -64,13 +64,12 @@ class TestCloudPolicyCategory:
         assert 'cloud' in str(category.get('description', '')).lower()
 
     def test_cloud_policy_description_keywords(self):
-        """SOFTWARE_SUBSCRIPTIONS covers cloud policy notices."""
+        """PERSONAL includes routine software and cloud-service notices."""
         from gmail.category_config import CategoryConfig
         config = CategoryConfig('secret')
         category = config.get_category('CLOUD_POLICY')
 
         assert category is not None
-        assert 'software' in str(category.get('description', '')).lower()
         assert 'cloud' in str(category.get('description', '')).lower()
 
 
@@ -239,13 +238,13 @@ class TestClassificationGuidanceExamples:
     """Tests for classification guidance examples"""
 
     def test_guidance_includes_cloud_policy_example(self):
-        """Guidance should include Google Cloud policy example"""
+        """Guidance should route routine Google Cloud policy mail to PERSONAL."""
         from gmail.category_config import CategoryConfig
         config = CategoryConfig('secret')
         guidance = config.config.get('classification_guidance', '')
         
         assert 'Google Cloud Policy' in guidance
-        assert 'CLOUD_POLICY' in guidance
+        assert 'PERSONAL' in guidance
 
     def test_guidance_includes_calgary_garbage_example(self):
         """Guidance should include Calgary garbage collection example"""
@@ -284,12 +283,22 @@ class TestCategoryValidation:
         # If we got here, validation passed
         assert config.get_categories() is not None
 
-    def test_category_count_increased(self):
-        """Adding CLOUD_POLICY should increase category count"""
+    def test_category_count_is_smaller_after_consolidation(self):
+        """The consolidated category taxonomy omits retired category names."""
         from gmail.category_config import CategoryConfig
         config = CategoryConfig('secret')
-        # Previously there were 34 categories, now should be 35+
-        assert len(config.get_categories()) >= 35
+        categories = config.get_categories()
+        assert len(categories) == 12
+        assert set(categories) == {
+            'FINANCE_EXPENSE', 'FINANCE_ALERT', 'ACCOUNT_SECURITY',
+            'URGENT_ACTION_REQUIRED', 'ORDER_CONFIRMATION', 'TRAVEL_BOOKING',
+            'PERSONAL', 'CAREER', 'JOB_SEARCH', 'MARKETING', 'GOVERNMENT',
+            'NEEDS_REVIEW',
+        }
+        assert not ({
+            'FINANCE_BILL', 'FINANCE_TAX', 'PERSONAL_ADMIN', 'WORK_IMPORTANT',
+            'JOB', 'SOFTWARE_SUBSCRIPTIONS', 'HEALTHCARE',
+        } & set(categories))
 
     def test_no_conflicting_overrides(self):
         """No conflicting READ/KEEP overrides"""
@@ -318,24 +327,22 @@ class TestCategoryValidation:
 class TestClassificationDecisions:
     """Integration-style tests for classification decisions"""
 
-    def test_cloud_policy_distinct_from_marketing(self):
-        """Cloud provider policy should be CLOUD_POLICY, not MARKETING"""
+    def test_cloud_policy_uses_personal_after_category_removal(self):
+        """Routine cloud-provider policy notices use the surviving PERSONAL category."""
         # This documents the decision: a Google Cloud pricing email
-        # announcing changes is CLOUD_POLICY, not MARKETING,
+        # announcing changes is PERSONAL, not MARKETING,
         # even if it has promotional language
         from gmail.category_config import CategoryConfig
         config = CategoryConfig('secret')
         
-        # Both categories should exist
+        # The removed category remains accepted as a legacy input only.
         cloud_policy = config.get_category('CLOUD_POLICY')
         marketing = config.get_category('MARKETING')
+        personal = config.get_category('PERSONAL')
         
-        assert cloud_policy is not None
+        assert cloud_policy == personal
         assert marketing is not None
-        
-        # They should have different actions
-        # (CLOUD_POLICY=READ, MARKETING=READ - but conceptually different)
-        assert cloud_policy['default_action'] == 'READ'
+        assert cloud_policy['default_action'] == 'KEEP'
         assert marketing['default_action'] == 'READ'
 
     def test_municipal_service_distinct_from_marketing(self):

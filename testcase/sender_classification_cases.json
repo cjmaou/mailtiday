@@ -40,8 +40,8 @@
     "sender": "DBS <notice@dbs.com>",
     "subject": "Your monthly account statement is available",
     "body": "Your periodic monthly account statement is now available in digibank. View your statement summary and account balance. This is a statement-availability notice, not an authentication alert, scam warning, invoice or new purchase.",
-    "category": "FINANCE_STATEMENT",
-    "action": "read",
+    "category": "FINANCE_ALERT",
+    "action": "keep",
     "provenance": "Synthetic negative control: unrelated DBS mail follows its content."
   }
 ]

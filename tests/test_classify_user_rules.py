@@ -138,7 +138,7 @@ def test_no_rule_falls_through_to_llm():
         ),
         ("Your insurance premium payment is due",
          "Please pay the outstanding premium on your existing policy.",
-         "FINANCE_BILL", "keep"),
+         "FINANCE_ALERT", "keep"),
         ("Action required: renew your insurance policy",
          "Contact us before expiration to maintain your existing coverage.",
          "URGENT_ACTION_REQUIRED", "keep"),
@@ -151,7 +151,7 @@ def test_no_rule_falls_through_to_llm():
          "URGENT_ACTION_REQUIRED", "keep"),
         ("Library renewals notice - do not reply",
          "The following items have been successfully renewed. Note their new due dates.",
-         "LIBRARY_ACCOUNT", "keep"),
+         "PERSONAL", "keep"),
     ],
 )
 def test_insurance_llm_result_uses_yaml_action_and_discards_transaction_fields(
@@ -204,7 +204,7 @@ def test_user_rule_short_circuits_before_llm():
     assert llm.call_count == 0, f"LLM should not have been called, but was called {llm.call_count}x"
     assert result["classified"], "Expected one classified item"
     item = result["classified"][0]
-    assert item["primary_category"] == "SHIPPING_UPDATE"
+    assert item["primary_category"] == "ORDER_CONFIRMATION"
     assert item["action"] == "read"
     assert "user_rule_hit" in item["reason"]
     print(f"\n✅ Short-circuited correctly, 0 LLM calls: {item['reason']}")

@@ -180,12 +180,12 @@ def test_confident_ml_is_logged_but_llm_still_determines_category(environment, m
     predict = Mock(return_value=("MARKETING", 0.96))
     monkeypatch.setattr("gmail.ml_classifier.CategoryClassifier.predict", predict)
     item, calls, routing = run_email([
-        {"category": "PERSONAL_ADMIN", "confidence": 0.95, "reason": "LLM decision"},
+        {"category": "PERSONAL", "confidence": 0.95, "reason": "LLM decision"},
     ], email_case={
         "sender": "Shop <offers@example.com>", "subject": "Shop news", "body": "News about the shop.",
     }, return_routing=True)
     assert len(calls) == 1
-    assert item["primary_category"] == "PERSONAL_ADMIN"
+    assert item["primary_category"] == "PERSONAL"
     assert item["classification_source"] == "llm"
     assert "ML shadow guess" in caplog.text and "category=MARKETING" in caplog.text
     assert "ML trace: id=stage-test called=yes outcome=prediction" in caplog.text
@@ -267,7 +267,7 @@ def test_ml_finance_prediction_still_passes_through_classification_guard(environ
     item, calls = run_email([{"category": "FINANCE_EXPENSE", "confidence": 0.96, "reason": "purchase"}], email_case={
         "sender": "Schwab <alerts@schwab.com>", "subject": "Schwab eConfirms account ending in 487", "body": "",
     })
-    assert len(calls) == 1 and item["primary_category"] == "FINANCE_INVESTMENT"
+    assert len(calls) == 1 and item["primary_category"] == "FINANCE_ALERT"
     assert item["classification_source"] == "llm"
     assert item["action"] != "generate"
 
@@ -304,11 +304,11 @@ def test_trained_ml_shadow_guess_is_logged_before_llm(environment, monkeypatch, 
         classifier.add_example("alert@secure.test", "security fraud suspicious " + unique,
                                "security fraud password warning " * 3, "ACCOUNT_SECURITY")
     monkeypatch.setattr(CategoryClassifier, "predict", _real_ml_predict)
-    item, calls, routing = run_email([{"category": "PERSONAL_ADMIN", "confidence": 0.95, "reason": "LLM decision"}], email_case={
+    item, calls, routing = run_email([{"category": "PERSONAL", "confidence": 0.95, "reason": "LLM decision"}], email_case={
         "sender": "news@shop.test", "subject": "rewards sale offers",
         "body": "rewards promotion sale deal " * 3,
     }, return_routing=True)
-    assert len(calls) == 1 and item["primary_category"] == "PERSONAL_ADMIN"
+    assert len(calls) == 1 and item["primary_category"] == "PERSONAL"
     assert item["classification_source"] == "llm"
     assert "ML shadow guess" in caplog.text and "category=MARKETING" in caplog.text
     assert "ML trace: id=stage-test called=yes outcome=prediction" in caplog.text
@@ -351,11 +351,11 @@ def test_municipal_cart_notice_overrides_incorrect_sender_rule(environment, monk
 
 @pytest.mark.parametrize("sender,subject,body,wrong,expected", [
     ("WestJet Rewards <offers@westjet.com>", "Rewards deals",
-     "Exclusive offer: rewards members save on deals for your next trip.", "FINANCE_STATEMENT", "MARKETING"),
+     "Exclusive offer: rewards members save on deals for your next trip.", "FINANCE_ALERT", "MARKETING"),
     ("Starbucks <news@starbucks.com>", "New holiday drinks",
      "Rewards members save on this limited-time offer. Discover our new menu.", "FINANCE_EXPENSE", "MARKETING"),
     ("Schwab <alerts@schwab.com>", "Investment portfolio alert",
-     "Your stocks have reached a market price alert.", "FINANCE_EXPENSE", "FINANCE_INVESTMENT"),
+    "Your stocks have reached a market price alert.", "FINANCE_EXPENSE", "FINANCE_ALERT"),
 ])
 def test_finance_misclassifications_corrected_before_receipt_extraction(environment, sender, subject, body, wrong, expected):
     item, calls = run_email([{"category": wrong, "confidence": 0.95, "reason": "model guess"}],
@@ -383,16 +383,16 @@ def test_starbucks_red_cup_offer_is_marketing_before_receipt_extraction(environm
 @pytest.mark.parametrize("subject,wrong", [
     ("Schwab eConfirms account ending in 487", "FINANCE_EXPENSE"),
     ("Your Schwab eConfirm", "FINANCE_ALERT"),
-    ("SCHWAB E-CONFIRMS", "FINANCE_STATEMENT"),
+    ("SCHWAB E-CONFIRMS", "FINANCE_ALERT"),
 ])
-def test_schwab_econfirms_classified_as_investment_without_body(environment, subject, wrong):
+def test_schwab_econfirms_classified_as_finance_alert_without_body(environment, subject, wrong):
     item, calls = run_email(
         [{"category": wrong, "confidence": 0.95, "reason": "model guess"}],
         email_case={"sender": "Schwab Alerts <donotreply@mail.schwab.com>",
                     "subject": subject, "body": ""},
     )
     assert len(calls) == 1
-    assert item["primary_category"] == "FINANCE_INVESTMENT"
+    assert item["primary_category"] == "FINANCE_ALERT"
     assert item["action"] != "generate"
     assert item["amount"] == 0
 
@@ -412,12 +412,12 @@ def test_econfirm_guard_preserves_other_messages(environment, sender, subject, b
     assert item["primary_category"] == category
 
 
-def test_econfirm_guard_does_not_override_statement_category():
+def test_econfirm_guard_does_not_override_finance_alert():
     from gmail.classification_guard import corrected_category
 
     assert corrected_category(None, "Schwab <alerts@schwab.com>",
-                              "Your statement about eConfirms", "", "FINANCE_STATEMENT") == (
-        "FINANCE_STATEMENT", "",
+                              "Your statement about eConfirms", "", "FINANCE_ALERT") == (
+        "FINANCE_ALERT", "",
     )
 
 
@@ -435,7 +435,7 @@ def test_real_purchase_is_not_overridden_as_marketing(environment, subject, body
 
 
 @pytest.mark.parametrize("subject,body,category", [
-    ("Your monthly statement", "Your brokerage portfolio statement is ready.", "FINANCE_STATEMENT"),
+    ("Your monthly statement", "Your brokerage portfolio statement is ready.", "FINANCE_ALERT"),
     ("Security alert", "Suspicious activity on your investment account.", "FINANCE_ALERT"),
 ])
 def test_schwab_statements_and_security_are_not_investment_alerts(environment, subject, body, category):
@@ -466,7 +466,7 @@ def test_expense_classifies_then_extracts_without_changing_classification(enviro
 
 
 @pytest.mark.parametrize("category", [
-    "FINANCE_BILL", "FINANCE_ALERT", "MARKETING", "LIBRARY_ACCOUNT", "JOB_SEARCH",
+    "FINANCE_ALERT", "MARKETING", "PERSONAL", "JOB_SEARCH",
 ])
 def test_non_receipt_categories_only_classify(environment, category):
     result, calls = run_email([

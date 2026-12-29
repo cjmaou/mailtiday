@@ -16,10 +16,9 @@
 - **IHG confirmation** (reservation details without payment proof) → TRAVEL_BOOKING
 
 ### Cloud Services ☁️
-- **Google Cloud Platform** policy updates → CLOUD_POLICY
-- **AWS** (Amazon Web Services) announcements → CLOUD_POLICY
-- **Microsoft Azure** infrastructure updates → CLOUD_POLICY
-- **GCP** pricing changes → CLOUD_POLICY
+- Routine **Google Cloud**, **AWS**, and **Microsoft Azure** policy notices → PERSONAL
+- Paid renewals → FINANCE_EXPENSE; unpaid bills → FINANCE_ALERT
+- Required confirmation or service expiration → URGENT_ACTION_REQUIRED
 
 ### Municipal Services 🏛️
 - **City of Calgary** garbage collection → GOVERNMENT
@@ -41,22 +40,20 @@
 ```
 Is it from a government body?
 ├─ YES: GOVERNMENT
-│  └─ Is it legal/court/regulatory? → GOVERNMENT_LEGAL
-│  └─ Is it health authority? → GOVERNMENT_HEALTH
-│  └─ Is it tax? → FINANCE_TAX
+│  └─ Is it legal/court/regulatory, health authority, or tax? → GOVERNMENT
 ├─ NO: Continue...
 
 Is it a promotional offer or discount?
 ├─ YES: MARKETING
-│  └─ Cloud provider policy (not promotional)? → CLOUD_POLICY
+│  └─ Routine personal software/service policy? → PERSONAL
 ├─ NO: Continue...
 
 Is it a completed purchase/payment?
 ├─ YES: FINANCE_EXPENSE
 ├─ NO: Continue...
 
-Is it an outstanding bill/invoice?
-├─ YES: FINANCE_BILL
+Is it an outstanding bill/invoice or financial account alert?
+├─ YES: FINANCE_ALERT
 ├─ NO: Continue...
 
 Is it a travel/hotel booking confirmation?
@@ -65,11 +62,11 @@ Is it a travel/hotel booking confirmation?
 ├─ NO: Continue...
 
 Is it a shipping/delivery update?
-├─ YES: SHIPPING_UPDATE
+├─ YES: ORDER_CONFIRMATION
 ├─ NO: Continue...
 
-Is it work-related?
-├─ YES: WORK_NOTIFICATION or JOB (if interview/hiring)
+Is it work or direct hiring correspondence?
+├─ YES: CAREER (job-board recommendations remain JOB_SEARCH)
 ├─ NO: Continue...
 
 Default → KEEP or READ depending on importance
@@ -85,7 +82,7 @@ Default → KEEP or READ depending on importance
 | Walmart Canada discount | OTHER | MARKETING | Added Walmart keyword |
 | trip.com flash deal | TRAVEL_BOOKING | MARKETING | Promotional offer, not booking |
 | Calgary garbage schedule | OTHER | GOVERNMENT | Municipal service |
-| Google Cloud pricing update | OTHER | CLOUD_POLICY | New category for cloud policies |
+| Google Cloud pricing update | OTHER | PERSONAL | Routine service policy notice |
 | City of Toronto water alert | OTHER | GOVERNMENT | Municipal service |
 | trip.com booking confirmation | MARKETING | FINANCE_EXPENSE* | Actual purchase with payment |
 
@@ -99,18 +96,20 @@ Default → KEEP or READ depending on importance
 |---|---|---|---|
 | MARKETING | READ | ❌ | ❌ |
 | GOVERNMENT | KEEP | ✅ | ❌ |
-| CLOUD_POLICY | READ | ❌ | ❌ |
 | FINANCE_EXPENSE | GENERATE | ✅ | ❌ |
 | TRAVEL_BOOKING | KEEP | ✅ | ❌ |
-| SHIPPING_UPDATE | READ | ❌ | ❌ |
-| WORK_NOTIFICATION | READ | ❌ | ❌ |
+| ORDER_CONFIRMATION | KEEP | ✅ | ❌ |
+| CAREER | KEEP | ✅ | ❌ |
+| FINANCE_ALERT | KEEP | ✅ | ❌ |
+| PERSONAL | KEEP | ✅ | ❌ |
+| JOB_SEARCH | READ | ❌ | ❌ |
 
 ---
 
 ## Keyword Triggers
 
-### CLOUD_POLICY
-- Cloud Platform, GCP, AWS, Azure, Pricing Policy
+### PERSONAL
+- Personal administrative notices, routine software/cloud service policies, and personal medical care notices
 
 ### GOVERNMENT
 - Calgary, Toronto, Vancouver, Edmonton, Garbage, Municipal, Provincial
@@ -170,7 +169,7 @@ Expected: GOVERNMENT ✓
 From: Google Cloud <noreply@google.com>
 Subject: Important: Cloud Storage Pricing Changes
 Body: Effective next quarter, storage pricing will update. See details...
-Expected: CLOUD_POLICY ✓
+Expected: PERSONAL ✓
 ```
 
 ---
@@ -181,7 +180,7 @@ When updating prompts, emphasize:
 1. **Shopping centres** are commercial establishments → classify their promotions as MARKETING
 2. **Retail chains** (Walmart, Best Buy, etc.) → promotions are MARKETING
 3. **Travel sites** (trip.com, booking.com) → promotions are MARKETING, confirmations with payment are FINANCE_EXPENSE
-4. **Cloud providers** (Google, AWS, Azure) → policy updates are CLOUD_POLICY, not MARKETING
+4. **Cloud providers** (Google, AWS, Azure) → routine policy updates are PERSONAL
 5. **Local cities** (Calgary, Toronto, Vancouver, Edmonton) → service updates are GOVERNMENT, never MARKETING or OTHER
 6. **Garbage collection** schedules from municipalities → GOVERNMENT
 
@@ -210,7 +209,7 @@ When updating prompts, emphasize:
 
 ### Federal Agencies
 - Social Security (SSA) → GOVERNMENT
-- IRS / Tax Authority → FINANCE_TAX
+- IRS / Tax Authority → GOVERNMENT
 - Local city services → GOVERNMENT
 
 ### Major Retailers
@@ -232,4 +231,4 @@ When updating prompts, emphasize:
 - Booking confirmation = TRAVEL_BOOKING (unless payment confirmed)
 - Actual purchase = FINANCE_EXPENSE (payment + merchant + amount)
 - Government service = GOVERNMENT (regardless of topic)
-- Cloud policy = CLOUD_POLICY (not MARKETING, even if sales-y)
+- Routine cloud-service policy = PERSONAL; paid renewals, unpaid bills, and required action use FINANCE_EXPENSE, FINANCE_ALERT, and URGENT_ACTION_REQUIRED respectively
