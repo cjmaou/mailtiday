@@ -13,6 +13,7 @@ def test_staged_project_imports_renamed_modules_without_changing_sources(tmp_pat
     original = ROOT / "gmail" / "prompt_manager.py"
     original_contents = original.read_bytes()
     renames = prepare_source(ROOT, source)
+    assert not (source / "training").exists()
     for module, replacement in renames.items():
         old = source.joinpath(*module.split(".")).with_suffix(".py")
         assert not old.exists()

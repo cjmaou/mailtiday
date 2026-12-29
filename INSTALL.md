@@ -26,25 +26,25 @@ does not include this publisher guide.
   --clean \
   --clean-artifacts
 
+
+
 ## train ML public model
 
 # start from a copy of the original
-cp gmail/public_emails.csv gmail/public_emails_augmented.csv
+cp training/public_emails.csv training/public_emails_augmented.csv
 
 # add each AI-drafted file
-for f in gmail/public_email_train*.csv; do
-  python3 -m gmail.add_training_data --base gmail/public_emails_augmented.csv --import "$f"
-done
+for f in training/public_email_train*.csv; do
+  python3 -m gmail.add_training_data --base training/public_emails_augmented.csv --import "$f" --allow ACCOUNT_SECURITY 
 
 # rebuild the model once, after all imports
-cp gmail/email_classifier_model.json gmail/email_classifier_model.backup.json
-python3 -m gmail.public_model --csv gmail/public_emails_augmented.csv --min-domains 1 --out gmail/email_classifier_model.json
 
-###### to add a new category 
-To add a new category, say HEALTH:
+##python3 -m gmail.public_model --csv training/public_emails_augmented.csv --min-domains 1 --out gmail/email_classifier_model.json
+python3 -m gmail.embed_model train --csv training/public_emails_augmented.csv
 
-Create a CSV such as gmail/public_email_train_health.csv, with the header from,subject,body,category. Use at least 20 varied rows (50 is better), and quote any subject or body containing commas.
-Add the name to --allow in your shell script. Keep the earlier names and append HEALTH.
-Run the shell script, then rebuild the model with the same export command.
-Add HEALTH to your app's valid_categories, and to active_categories if it should act on mail.
+
+## testing
+python3 -m gmail.embed_model test --csv training/holdout/holdout.csv
+
+
 

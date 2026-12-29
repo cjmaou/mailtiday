@@ -488,7 +488,7 @@ def test_build_command_only_includes_allowlisted_resources(tmp_path):
     assert any(option.endswith("=.env.example") for option in data_options)
     assert any(option.endswith("=resources.bundle") for option in data_options)
     assert not any("=docs/" in option or "=doc/" in option for option in data_options)
-    assert "--nofollow-import-to=tests,testcase,pytest,scripts,secret,doc,docs" in command
+    assert "--nofollow-import-to=tests,testcase,pytest,scripts,secret,doc,docs,training" in command
     assert not any("readme-agent.txt" in option for option in data_options)
 
 

@@ -34,7 +34,7 @@ FORBIDDEN_NAMES = frozenset({
     "accounts.json", CLIENT_FILENAME, "resources.bundle", "install.md", "readme.md", *RESOURCE_NAMES,
 })
 FORBIDDEN_SUFFIXES = frozenset({".py", ".pyc", ".pyo", ".gguf", ".pem", ".key", ".enc"})
-FORBIDDEN_DIRECTORIES = frozenset({"tests", "testcase", "scripts", "secret", "doc", "docs"})
+FORBIDDEN_DIRECTORIES = frozenset({"tests", "testcase", "scripts", "secret", "doc", "docs", "training"})
 
 RELEASE_METADATA = {
     "company_name": "cyzm.ca",
@@ -52,7 +52,7 @@ def build_command(output_dir: Path, jobs: int, source_dir: Path = ROOT, lto: boo
         "--output-filename=mailtiday.exe" if sys.platform == "win32" else "--output-filename=mailtiday",
         f"--output-dir={output_dir}", f"--jobs={jobs}",
         f"--report={output_dir / 'compilation-report.xml'}",
-        "--nofollow-import-to=tests,testcase,pytest,scripts,secret,doc,docs",
+        "--nofollow-import-to=tests,testcase,pytest,scripts,secret,doc,docs,training",
         f"--lto={'yes' if lto else 'no'}", "--python-flag=no_docstrings",
         "--include-module=main", "--include-module=master_orchestrator", "--include-module=telegram_agent",
     ]

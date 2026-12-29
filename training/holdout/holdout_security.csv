@@ -1,0 +1,11 @@
+from,subject,body,category
+sender@example.com,Password changed,"The password for your library login was updated this morning. If that was you, there's nothing to do.",ACCOUNT_SECURITY
+sender@example.com,is this you?,Someone just signed in from a tablet we haven't seen before. Tap yes or no in the app.,ACCOUNT_SECURITY
+sender@example.com,Two-step verification is on,You'll now be asked for a code when you log in on a new device.,ACCOUNT_SECURITY
+sender@example.com,Your one-time passcode,000000 is your passcode. We will never phone you to ask for it.,ACCOUNT_SECURITY
+sender@example.com,New email address added,A backup email was added to your profile. Remove it in settings if you don't recognise it.,ACCOUNT_SECURITY
+sender@example.com,We locked your account,After several wrong password attempts we paused sign-ins. Reset your password to get back in.,ACCOUNT_SECURITY
+sender@example.com,Reset link requested,Here's the link to choose a new password. Didn't ask for it? Your old one still works.,ACCOUNT_SECURITY
+sender@example.com,App connected to your account,A photo printing app can now see your albums. You can revoke its access at any time.,ACCOUNT_SECURITY
+sender@example.com,Passkey created,A passkey was set up on a phone for quicker sign-in.,ACCOUNT_SECURITY
+sender@example.com,Security checkup,You have 2 old devices still signed in. Take a minute to review them.,ACCOUNT_SECURITY
