@@ -32,12 +32,12 @@ sender@example.com,Licence renewal reminder,Your driver's licence expires next m
 sender@example.com,Re: broken kettle,Sorry about that! I've arranged a replacement. Can you confirm your postal code?,CUSTOMER_SUPPORT
 sender@example.com,Ticket #5521 updated,Our technician replied about your internet dropping. Reply here if it still happens.,CUSTOMER_SUPPORT
 sender@example.com,How did we do?,Your chat about the double charge is closed. Rate the help you got.,CUSTOMER_SUPPORT
-sender@example.com,board games at ours,"Saturday from 7, bring snacks. Dana's bringing the weird one with the tiny sheep.",SOCIAL
-sender@example.com,You're invited: block party,"The street is closed Sunday afternoon for food, music and a bouncy castle. RSVP to flat 4.",SOCIAL
-sender@example.com,Sam commented on your post,Open the app to see the reply and 6 new reactions.,SOCIAL
-sender@example.com,Q2 budget draft,Please send your department numbers by Thursday so I can consolidate before the board meets.,Business
-sender@example.com,minutes + actions,"Notes from the vendor call are attached. Priya to revise the scope, Leo to confirm pricing.",Business
-sender@example.com,Contract redlines,Legal has two changes to clause 8. Can we go through them before the client meeting?,Business
+sender@example.com,board games at ours,"Saturday from 7, bring snacks. Dana's bringing the weird one with the tiny sheep.",PERSONAL
+sender@example.com,You're invited: block party,"The street is closed Sunday afternoon for food, music and a bouncy castle. RSVP to flat 4.",PERSONAL
+sender@example.com,Sam commented on your post,Open the app to see the reply and 6 new reactions.,MARKETING
+sender@example.com,Q2 budget draft,Please send your department numbers by Thursday so I can consolidate before the board meets.,CAREER
+sender@example.com,minutes + actions,"Notes from the vendor call are attached. Priya to revise the scope, Leo to confirm pricing.",CAREER
+sender@example.com,Contract redlines,Legal has two changes to clause 8. Can we go through them before the client meeting?,CAREER
 sender@example.com,fwd,see below?? not sure if this is for us,NEEDS_REVIEW
 sender@example.com,that,ok do the second one then. or whatever he said,NEEDS_REVIEW
 sender@example.com,(no subject),did it go,NEEDS_REVIEW

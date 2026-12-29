@@ -269,20 +269,39 @@ _sender_cache = SenderCache()
 
 
 def _load_public_classifier():
-    """Load the optional public model without preventing personal/LLM fallback."""
-    from .public_model import PublicClassifier
+    """Load the embedding classifier first; retain lexical-model and LLM fallback."""
+    model_dir = Path(__file__).parent
+    embedding_path = model_dir / "email_embedding_model.json"
+    legacy_path = model_dir / "email_classifier_model.json"
 
-    path = Path(__file__).parent / "email_classifier_model.json"
-    if not path.is_file():
-        logger.debug("Public ML model not found; continuing with rules and LLM")
-        return None
-    try:
-        classifier = PublicClassifier.load(path)
-    except Exception as exc:
-        logger.warning("Cannot load public ML model %s (%s); continuing without it", path, type(exc).__name__)
-        return None
-    logger.debug("Public ML model loaded from %s", path)
-    return classifier
+    if embedding_path.is_file():
+        try:
+            from .embed_model import EmbeddingClassifier
+            classifier = EmbeddingClassifier.load(embedding_path)
+        except Exception as exc:
+            logger.warning(
+                "Cannot load embedding classifier %s (%s); trying the legacy public model",
+                embedding_path, type(exc).__name__,
+            )
+        else:
+            logger.debug("Embedding classifier loaded from %s", embedding_path)
+            return classifier
+
+    if legacy_path.is_file():
+        try:
+            from .public_model import PublicClassifier
+            classifier = PublicClassifier.load(legacy_path)
+        except Exception as exc:
+            logger.warning(
+                "Cannot load legacy public classifier %s (%s); continuing without it",
+                legacy_path, type(exc).__name__,
+            )
+            return None
+        logger.debug("Legacy public classifier loaded from %s", legacy_path)
+        return classifier
+
+    logger.debug("Public classifier model not found; continuing with rules and LLM")
+    return None
 
 
 def create_classify_node(llm_client):

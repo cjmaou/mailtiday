@@ -43,6 +43,25 @@ def test_loader_uses_public_model_filename(tmp_path, monkeypatch):
     assert prediction[0] == "MARKETING"
 
 
+def test_loader_prefers_embedding_model(tmp_path, monkeypatch):
+    from gmail.embed_model import EmbeddingClassifier
+
+    monkeypatch.setattr(classify, "__file__", str(tmp_path / "classify.py"))
+    embedding_path = tmp_path / "email_embedding_model.json"
+    embedding_path.write_text("{}", encoding="utf-8")
+    _write_model(tmp_path / "email_classifier_model.json")
+    expected = Mock(name="embedding_classifier")
+    loaded = []
+
+    def load_embedding(path):
+        loaded.append(path)
+        return expected
+
+    monkeypatch.setattr(EmbeddingClassifier, "load", load_embedding)
+    assert classify._load_public_classifier() is expected
+    assert loaded == [embedding_path]
+
+
 def test_loader_does_not_use_legacy_filename(tmp_path, monkeypatch):
     monkeypatch.setattr(classify, "__file__", str(tmp_path / "classify.py"))
     _write_model(tmp_path / "models" / "email_classifier.json")
