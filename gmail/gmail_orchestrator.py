@@ -41,7 +41,7 @@ class UnifiedGmailAPI:
         self._lock = threading.Lock()
         logger.debug("UnifiedGmailAPI ready")
 
-    def run(self, max_results: int = 50) -> Dict[str, Any]:
+    def run(self, max_results: int | None = 50, *, reprocess_since: float | None = None) -> Dict[str, Any]:
         """Run complete Gmail processing pipeline."""
         if not self._lock.acquire(blocking=False):
             return {"status": "skipped", "reason": "already running"}
@@ -54,7 +54,7 @@ class UnifiedGmailAPI:
             logger.debug("MAILTIDAY GMAIL PROCESSING STARTED")
             logger.debug("=" * 40)
 
-            initial_state = create_initial_state(max_results)
+            initial_state = create_initial_state(max_results, reprocess_since=reprocess_since)
             final_state = self._graph.invoke(initial_state)
 
             if not isinstance(final_state, dict):

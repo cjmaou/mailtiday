@@ -6,6 +6,7 @@ import os
 import socket
 import threading
 import time
+from datetime import datetime, timedelta, timezone
 from email.header import decode_header
 from typing import Any, Callable, Dict, List, Optional
 
@@ -538,6 +539,41 @@ class GmailIMAPClient:
 
     def fetch_all_unread(self) -> List[Dict[str, Any]]:
         return self.fetch_unread()
+
+    def fetch_recent(self, since: float) -> List[Dict[str, Any]]:
+        """Fetch read and unread INBOX messages received since an epoch timestamp."""
+        with self._lock:
+            if not self.is_connected() and not self.connect():
+                raise RuntimeError("IMAP connection unavailable for recent-mail reprocessing.")
+            try:
+                mailbox_status = self.client.select_folder("INBOX", readonly=True)
+                uidvalidity = mailbox_status.get(b"UIDVALIDITY", mailbox_status.get("UIDVALIDITY", ""))
+                since_date = datetime.fromtimestamp(float(since), timezone.utc).date() - timedelta(days=1)
+                uids = self.client.search(["SINCE", since_date])
+                if not uids:
+                    return []
+                responses = self.client.fetch(uids, [_PEEK_FETCH_ITEM, "INTERNALDATE"])
+                messages = []
+                for uid, data in responses.items():
+                    raw_bytes = data.get(_PEEK_RESPONSE_KEY)
+                    if not isinstance(raw_bytes, bytes):
+                        continue
+                    msg = email.message_from_bytes(raw_bytes)
+                    if "id" in msg:
+                        del msg["id"]
+                    msg["id"] = str(uid)
+                    msg._mailtiday_uidvalidity = str(uidvalidity or "")
+                    internal_date = data.get(b"INTERNALDATE", data.get("INTERNALDATE"))
+                    if internal_date is not None:
+                        try:
+                            msg._mailtiday_received_at = internal_date.timestamp()
+                        except (AttributeError, TypeError, ValueError, OverflowError):
+                            pass
+                    messages.append(msg)
+                return messages
+            except Exception as error:
+                logger.error("Recent-mail fetch failed for %s: %s", mask_email(self.email), error)
+                raise RuntimeError("Could not fetch recent INBOX messages.") from error
 
     def _set_seen_flag(
         self,

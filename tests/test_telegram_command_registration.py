@@ -1,6 +1,7 @@
 import asyncio
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
+from time import time
 
 import pytest
 
@@ -61,6 +62,8 @@ def test_clear_chat_command_is_registered_during_manual_startup():
 
     commands = {command.command for command in agent.application.bot.commands}
     assert "clear_chat" in commands
+    assert "reprocess_24h" in commands
+    assert "check_email" not in commands
     assert "today" in commands
     assert agent.application.events.index("set_commands") < agent.application.events.index("start_polling")
 
@@ -80,9 +83,35 @@ def test_clear_chat_refreshes_slash_command_menu(monkeypatch):
 
     commands = {command.command for command in agent.application.bot.commands}
     assert "clear_chat" in commands
+    assert "reprocess_24h" in commands
     assert "set_commands" in agent.application.events
 
 
+def test_reprocess_24h_telegram_command_bypasses_tracker_and_reports_scope():
+    agent = TelegramAgent.__new__(TelegramAgent)
+    agent.settings = SimpleNamespace(telegram_user_id="")
+    agent.application = FakeApplication()
+    agent.gmail_manager = SimpleNamespace(process_all=Mock(return_value={
+        "status": "success", "processed_emails": [],
+    }))
+    agent.master_agent = None
+    agent._sweep_running = False
+    agent._background_tasks = set()
+    agent._safe_send_message = AsyncMock(return_value=True)
+    agent._send_audio_summary = AsyncMock()
+    update = SimpleNamespace(message=SimpleNamespace(text="/reprocess_24h"))
+
+    async def run():
+        await agent.check_email_command(update, SimpleNamespace(args=[]))
+        await asyncio.gather(*list(agent._background_tasks))
+
+    asyncio.run(run())
+
+    args, kwargs = agent.gmail_manager.process_all.call_args
+    assert args == (None,)
+    assert 0 < time() - kwargs["reprocess_since"] < 24 * 60 * 60 + 5
+    assert any("read and unread" in call.args[1] for call in agent._safe_send_message.await_args_list)
+    assert not agent._sweep_running
 @pytest.mark.parametrize("command", ["monthly_expenses_command", "yearly_expenses_command"])
 @pytest.mark.parametrize("user_id,configured_id,chat_type,chat_id", [
     (2, "1", "private", 2),

@@ -73,7 +73,7 @@ Bank template usage (current plaintext implementation):
   installed signed resource in place. See RELEASES.md.
 Without --deployed, the checker tests authoring sources only. Neither mode accesses
 mailboxes or saves learned rules. Restart the agent to clear its cached prompts,
-then run /check_email; the checker does not restart the running agent.
+then run /reprocess_24h; the checker does not restart the running agent.
 
 IHG promotional offers and Herr Professor newsletters: MARKETING / READ.
 DBS/POSB scam-prevention advice: ACCOUNT_SECURITY / KEEP, not all DBS mail.

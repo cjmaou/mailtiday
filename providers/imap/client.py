@@ -7,6 +7,7 @@ import imaplib
 import logging
 import re
 import ssl
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from imapclient import IMAPClient
@@ -135,6 +136,45 @@ class StandardImapClient(GmailIMAPClient):
                 return messages
             except (OSError, ValueError, imaplib.IMAP4.error) as exc:
                 raise AccountAuthError("Could not fetch unread IMAP messages.") from exc
+
+    def fetch_recent(self, since: float) -> list:
+        """Fetch read and unread INBOX messages received since an epoch timestamp."""
+        with self._lock:
+            if not self.ensure_connected():
+                raise AccountAuthError(self.auth_error or "IMAP connection unavailable.")
+            try:
+                validity = _uidvalidity(self.client.select_folder("INBOX", readonly=True))
+                since_date = datetime.fromtimestamp(float(since), timezone.utc).date() - timedelta(days=1)
+                uids = self.client.search(["SINCE", since_date])
+                if any(type(uid) is not int or uid <= 0 for uid in uids):
+                    raise ValueError("IMAP server returned invalid message identifiers.")
+                response = self.client.fetch(uids, ["BODY.PEEK[]", "INTERNALDATE"]) if uids else {}
+                if set(response) != set(uids):
+                    raise ValueError("IMAP search and fetch results differ; retry the scan.")
+                messages, cached = [], {}
+                for uid, data in response.items():
+                    raw = data.get(b"BODY[]")
+                    if not isinstance(raw, bytes):
+                        raise ValueError("IMAP server returned a message without its body.")
+                    msg = email.message_from_bytes(raw)
+                    if "id" in msg:
+                        del msg["id"]
+                    reference = f"{validity}.{int(uid)}"
+                    msg["id"] = reference
+                    msg._mailtiday_uidvalidity = str(validity)
+                    msg.attachment_parts = [{"index": index} for index, _ in enumerate(_attachment_parts(msg))]
+                    internal_date = data.get(b"INTERNALDATE", data.get("INTERNALDATE"))
+                    if internal_date is not None:
+                        try:
+                            msg._mailtiday_received_at = internal_date.timestamp()
+                        except (AttributeError, TypeError, ValueError, OverflowError):
+                            pass
+                    messages.append(msg)
+                    cached[reference] = msg
+                self._messages = cached
+                return messages
+            except (AccountAuthError, OSError, ValueError, imaplib.IMAP4.error) as exc:
+                raise AccountAuthError("Could not fetch recent IMAP messages.") from exc
 
     def _set_seen_flag(self, msg_id: Any, add: bool) -> bool:
         with self._lock:

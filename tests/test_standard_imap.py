@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import imaplib
 import json
+from datetime import datetime, timezone
 from email.message import EmailMessage
 from types import SimpleNamespace
 from unittest.mock import Mock
@@ -40,6 +41,7 @@ def fake_imap(monkeypatch):
             self.host, self.port, self.ssl, self.context = host, port, ssl, ssl_context
             self.timeout = timeout
             self.validity = 123
+            self.internal_date = datetime.now(timezone.utc)
             self.starttls = Mock()
             self.login = Mock()
             self.noop = Mock()
@@ -55,13 +57,16 @@ def fake_imap(monkeypatch):
             return {b"UIDVALIDITY": self.validity}
 
         def search(self, criteria):
-            assert criteria == ["UNSEEN"]
+            assert criteria == ["UNSEEN"] or criteria[0] == "SINCE"
             return [42]
 
         def fetch(self, uids, fields):
             assert uids == [42]
-            assert fields == ["BODY.PEEK[]"]
-            return {42: {b"BODY[]": message.as_bytes()}}
+            assert fields in (["BODY.PEEK[]"], ["BODY.PEEK[]", "INTERNALDATE"])
+            result = {b"BODY[]": message.as_bytes()}
+            if "INTERNALDATE" in fields:
+                result[b"INTERNALDATE"] = self.internal_date
+            return {42: result}
 
     monkeypatch.setattr(imap_module, "IMAPClient", FakeIMAP)
     return instances
@@ -85,6 +90,9 @@ def test_connection_and_unread_processing_use_verified_tls(store, fake_imap, sec
         messages = client.fetch_all_unread()
         assert [msg["id"] for msg in messages] == ["123.42"]
         assert messages[0].attachment_parts == [{"index": 0}]
+        recent = client.fetch_recent(datetime.now(timezone.utc).timestamp() - 86400)
+        assert [msg["id"] for msg in recent] == ["123.42"]
+        assert abs(recent[0]._mailtiday_received_at - fake_imap[-1].internal_date.timestamp()) < 1
         assert client.get_attachment("123.42", 0)["data"] == b"receipt"
         assert client.mark_as_read("123.42")
         fake_imap[-1].add_flags.assert_called_once_with([42], [b"\\Seen"])

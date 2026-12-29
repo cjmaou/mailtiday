@@ -83,6 +83,21 @@ def test_tracker_keeps_terminal_records_when_cleanup_runs(tmp_path, monkeypatch)
     assert not tracker.should_process("a@example.com", "1", now=10_000_000)
 
 
+def test_force_claim_reprocesses_terminal_record_but_respects_active_lease(tmp_path, monkeypatch):
+    from gmail import processed_tracker
+    monkeypatch.setattr(processed_tracker, "get_settings", lambda: SimpleNamespace(
+        processed_emails=tmp_path / "tracker.json"
+    ))
+    tracker = ProcessedEmailTracker()
+    assert tracker.claim("a@example.com", "1", now=100)
+    tracker.mark_done("a@example.com", "1", now=101)
+    assert not tracker.claim("a@example.com", "1", now=102)
+    assert tracker.claim("a@example.com", "1", now=103, force=True)
+
+    assert tracker.claim("a@example.com", "2", now=200)
+    assert not tracker.claim("a@example.com", "2", now=201, force=True)
+
+
 def test_fetch_and_collect_skip_already_completed_unread_message(tmp_path, monkeypatch):
     from gmail import processed_tracker
     monkeypatch.setattr(processed_tracker, "get_settings", lambda: SimpleNamespace(
@@ -125,6 +140,30 @@ def test_fetch_claim_waiting_review_message_only_once(tmp_path, monkeypatch):
         }],
     })
     assert fetch({"max_results": 10})["raw_messages"] == []
+
+
+def test_recent_reprocess_filters_window_and_force_claims_tracked_mail(tmp_path, monkeypatch):
+    from gmail import processed_tracker
+    monkeypatch.setattr(processed_tracker, "get_settings", lambda: SimpleNamespace(
+        processed_emails=tmp_path / "tracker.json"
+    ))
+    monkeypatch.setattr(processed_tracker, "_tracker", None)
+    tracker = ProcessedEmailTracker()
+    assert tracker.claim("a@example.com", "recent", now=100)
+    tracker.mark_done("a@example.com", "recent", now=101)
+
+    cutoff = 1_700_000_000.0
+    recent = {"id": "recent", "_mailtiday_received_at": cutoff + 30}
+    old = {"id": "old", "_mailtiday_received_at": cutoff - 1}
+    adapter = SimpleNamespace(email="a@example.com", fetch_recent=lambda since: [recent, old])
+    fetched = create_fetch_node(adapter)({"max_results": 10, "reprocess_since": cutoff})
+
+    assert [item["id"] for item in fetched["raw_messages"]] == ["recent"]
+    assert fetched["tracker_account"] == "a@example.com"
+    tracker._load()
+    key = tracker._key("a@example.com", "INBOX", "", "recent")
+    assert tracker._entries[key]["state"] == "processing"
+    assert tracker._entries[key]["attempts"] == 2
 
 
 def test_tracker_filter_runs_before_fetch_limit(tmp_path, monkeypatch):

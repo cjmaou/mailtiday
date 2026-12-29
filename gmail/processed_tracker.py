@@ -145,9 +145,12 @@ class ProcessedEmailTracker:
 
     def claim(
         self, account: str, email_id: str, *, folder: str = "INBOX",
-        uidvalidity: str = "", now: float | None = None,
+        uidvalidity: str = "", now: float | None = None, force: bool = False,
     ) -> bool:
-        """Atomically claim work and count an attempt; false means skip for now."""
+        """Atomically claim work; force permits explicit reprocessing of terminal records.
+
+        A live processing lease is never overridden, even for a forced reprocess.
+        """
         key = self._record_key(account, email_id, folder, uidvalidity)
         now = time.time() if now is None else now
         with self._lock, profile_file_lock(self.cache_file.with_suffix(self.cache_file.suffix + ".lock")):
@@ -155,13 +158,13 @@ class ProcessedEmailTracker:
             entry = self._entries.get(key, {})
             state = entry.get("state")
             attempts = int(entry.get("attempts", 0))
-            if state in self.TERMINAL_STATES:
+            if state in self.TERMINAL_STATES and not force:
                 return False
             if state == "processing" and float(entry.get("lease_until", 0)) > now:
                 return False
-            if state == "failed" and float(entry.get("next_retry_at", 0)) > now:
+            if state == "failed" and float(entry.get("next_retry_at", 0)) > now and not force:
                 return False
-            if attempts >= self.MAX_ATTEMPTS:
+            if attempts >= self.MAX_ATTEMPTS and not force:
                 entry.update(state="waiting_review", updated_at=now, next_retry_at=0)
                 self._entries[key] = entry
                 self._save()

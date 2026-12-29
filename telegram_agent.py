@@ -28,7 +28,7 @@ class TelegramAgent:
         self._setup_application()
         # Track background tasks firmly to prevent silent garbage collection mid-execution
         self._background_tasks = set()
-        # Guards against overlapping /check_email sweeps (concurrent_updates is on)
+        # Guards against overlapping manual mailbox scans (concurrent_updates is on)
         self._sweep_running = False
         # Track message IDs for cleanup
         self._message_ids = set()
@@ -59,7 +59,9 @@ class TelegramAgent:
         self.application.add_handler(CommandHandler("help", self.start_command))
         
         # Clickable Explicit Slash Commands
-        self.application.add_handler(CommandHandler(["check_email", "checkemail", "check"], self.check_email_command))
+        self.application.add_handler(CommandHandler(
+            ["reprocess_24h", "check_email", "checkemail", "check"], self.check_email_command,
+        ))
         self.application.add_handler(CommandHandler("today", self.today_command))
         self.application.add_handler(CommandHandler("monthly_expenses", self.monthly_expenses_command))
         self.application.add_handler(CommandHandler("yearly_expenses", self.yearly_expenses_command))
@@ -82,7 +84,7 @@ class TelegramAgent:
         from telegram import BotCommand
         commands = [
             BotCommand("start", "Start the bot and show help"),
-            BotCommand("check_email", "Sweep mailbox & process items"),
+            BotCommand("reprocess_24h", "Reprocess Inbox mail received in the last 24 hours"),
             BotCommand("today", "Today's processed emails and agent status"),
             BotCommand("monthly_expenses", "View 3-month expense reports"),
             BotCommand("yearly_expenses", "View current year summary"),
@@ -176,7 +178,7 @@ class TelegramAgent:
 
     def _build_email_detail_report(self, processed_emails: list, max_chars_per_message: int = 3500) -> list:
         """Builds a human-readable, chunked breakdown of who each email was from,
-        what was done with it, and why - so /check_email is actionable, not just a count.
+        what was done with it, and why - so recent reprocessing is actionable, not just a count.
         Returns a list of pre-formatted message strings (chunked to respect Telegram limits)."""
         if not processed_emails:
             return ["📭 *No new emails matched during this sweep.*"]
@@ -241,7 +243,7 @@ class TelegramAgent:
         welcome = (
             "🤖 *MailTiday Dashboard Started*\n\n"
             "Tap any quick action command below directly:\n"
-            "🔹 /check\\_email — Sweep mailbox & process items\n"
+            "🔹 /reprocess\\_24h — Reprocess Inbox mail received in the last 24 hours\n"
             "🔹 /today — Today's processed emails and agent status\n"
             "🔹 /monthly\\_expenses — View 3-month expense reports\n"
             "🔹 /yearly\\_expenses — View current year summary\n"
@@ -258,7 +260,7 @@ class TelegramAgent:
             return
             
         text = update.message.text.lower().strip().replace("  ", " ")
-        if text == "check email":
+        if text in ("check email", "reprocess last 24 hours", "repeat last 24 hours"):
             await self.check_email_command(update, context)
         elif text in ("today", "today's emails", "todays emails"):
             await self.today_command(update, context)
@@ -269,7 +271,7 @@ class TelegramAgent:
         else:
             await self._safe_send_message(
                 update, 
-                "❓ *Unknown instruction.*\nUse quick links: /check\\_email, /monthly\\_expenses, or /yearly\\_expenses"
+                "❓ *Unknown instruction.*\nUse quick links: /reprocess\\_24h, /monthly\\_expenses, or /yearly\\_expenses"
             )
 
     async def today_command(self, update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -309,7 +311,7 @@ class TelegramAgent:
             update,
             f"📅 *Processed today ({today.isoformat()}, local time):* {len(rows)} email(s)\n"
             f"🤖 *Agent update:* {self._escape_markdown(status_text)}\n"
-            "This shows recorded decisions, not all mail received today. Use /check\\_email for a fresh scan.",
+            "This shows recorded decisions, not all mail received today. Use /reprocess\\_24h to reprocess recent Inbox mail.",
         )
         if rows:
             from utils.privacy import mask_email
@@ -330,13 +332,12 @@ class TelegramAgent:
         if not self._is_authorized(update):
             return
 
-        # "/check" is accepted as an alias for people typing "/check email"; anything
-        # else after it is almost certainly a different request.
+        # Keep legacy command aliases; all now request explicit last-24-hour reprocessing.
         if update.message and update.message.text:
             cmd = update.message.text.split()[0].lstrip("/").split("@")[0].lower()
             args = [a.lower() for a in (context.args or [])]
             if cmd == "check" and args not in ([], ["email"]):
-                await self._safe_send_message(update, "❓ Did you mean /check\\_email ?")
+                await self._safe_send_message(update, "❓ Did you mean /reprocess\\_24h ?")
                 return
 
         manager = self.gmail_manager or getattr(self.master_agent, 'gmail_manager', None)
@@ -347,14 +348,19 @@ class TelegramAgent:
         # Check-and-set with no await in between, so two quick taps can't both pass.
         if self._sweep_running:
             await self._safe_send_message(
-                update, "⏳ *A mailbox sweep is already running.* I'll send the report when it finishes."
+                update, "⏳ *A mailbox scan is already running.* I'll send the report when it finishes."
             )
             return
         self._sweep_running = True
 
         try:
-            await self._safe_send_message(update, "🔎 *Initiating fresh Gmail mailbox sweep scan in background...*")
-            task = asyncio.create_task(self._run_background_email_sweep(update, manager))
+            await self._safe_send_message(
+                update,
+                "🔁 *Reprocessing Inbox mail received in the last 24 hours* (read and unread). "
+                "This bypasses the processed-email tracker; existing saved receipts are not duplicated.",
+            )
+            reprocess_since = datetime.now().astimezone().timestamp() - 24 * 60 * 60
+            task = asyncio.create_task(self._run_background_email_sweep(update, manager, reprocess_since))
         except Exception:
             self._sweep_running = False
             raise
@@ -363,11 +369,18 @@ class TelegramAgent:
         self._background_tasks.add(task)
         task.add_done_callback(self._background_tasks.discard)
 
-    async def _run_background_email_sweep(self, update: Update, manager):
+    async def _run_background_email_sweep(
+        self, update: Update, manager, reprocess_since: float | None = None,
+    ):
         """Worker: runs the sweep regardless of duration, reporting back when finished."""
         try:
             # Heavy synchronous work runs off the event loop
-            result = await asyncio.to_thread(manager.process_all, 50)
+            if reprocess_since is None:
+                result = await asyncio.to_thread(manager.process_all, 50)
+            else:
+                result = await asyncio.to_thread(
+                    manager.process_all, None, reprocess_since=reprocess_since,
+                )
             if not isinstance(result, dict):
                 raise RuntimeError(f"process_all returned {type(result).__name__}, expected a dict")
 
@@ -377,8 +390,8 @@ class TelegramAgent:
             processed_emails = result.get('processed_emails') or []
 
             status = result.get('status', 'unknown')
-            heading = "✅ *Mail Check Complete!*" if status == "success" else (
-                f"⚠️ *Mail Check Status:* {self._escape_markdown(str(status))}"
+            heading = "✅ *Recent Reprocessing Complete!*" if status == "success" else (
+                f"⚠️ *Recent Reprocessing Status:* {self._escape_markdown(str(status))}"
             )
             summary = (
                 f"{heading}\n\n"
@@ -395,7 +408,7 @@ class TelegramAgent:
 
             await self._safe_send_message(
                 update,
-                "Quick Shortcuts: /check\\_email | /monthly\\_expenses | /yearly\\_expenses | /review"
+                "Quick Shortcuts: /reprocess\\_24h | /monthly\\_expenses | /yearly\\_expenses | /review"
             )
 
             await self._send_audio_summary(

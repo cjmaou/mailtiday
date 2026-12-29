@@ -5,7 +5,8 @@ from typing import Any, Dict, List, TypedDict
 
 
 class GmailState(TypedDict):
-    max_results: int
+    max_results: int | None
+    reprocess_since: float | None
     raw_messages: List[Dict]
     classified: List[Dict]
     receipt_paths: List[str]
@@ -22,10 +23,11 @@ class GmailState(TypedDict):
     processed_emails: List[Dict]
 
 
-def create_initial_state(max_results: int = 50) -> GmailState:
+def create_initial_state(max_results: int | None = 50, *, reprocess_since: float | None = None) -> GmailState:
     """Create initial state for Gmail processing."""
     return {
         "max_results": max_results,
+        "reprocess_since": reprocess_since,
         "raw_messages": [],
         "classified": [],
         "receipt_paths": [],

@@ -15,11 +15,19 @@ logger = logging.getLogger(__name__)
 
 
 def received_timestamp(msg) -> float:
-    """Best-effort 'when was this email sent' as a UTC epoch (0.0 if unknown).
+    """Best-effort email arrival timestamp as a UTC epoch (0.0 if unknown).
 
-    Reads the Date header from an email.message.Message-like object or a
-    Gmail-API style dict. Dates more than a day in the future are treated as unknown so
-    a bad Date header can't pin an email to the top of the list."""
+    Prefers IMAP INTERNALDATE, falling back to the Date header from an
+    email.message.Message-like object or Gmail-API style dict. Future Date
+    headers are treated as unknown so malformed values cannot skew recency."""
+    internal_date = getattr(msg, "_mailtiday_received_at", None)
+    if internal_date is None and isinstance(msg, dict):
+        internal_date = msg.get("_mailtiday_received_at")
+    if internal_date is not None:
+        try:
+            return float(internal_date)
+        except (TypeError, ValueError, OverflowError):
+            pass
     raw = None
     try:
         raw = msg.get("Date")
@@ -63,6 +71,7 @@ def create_fetch_node(gmail_agent):
     
     def fetch_emails(state: GmailState) -> Dict:
         logger.debug("gmail.fetch › fetching unread emails")
+        reprocess_since = state.get("reprocess_since")
         
         # 🐛 FIX: the original logic here was tautological when GMAIL_MAX_FETCH
         # was unset (looked up state["max_results"] via two different code
@@ -76,8 +85,11 @@ def create_fetch_node(gmail_agent):
         else:
             max_results = state.get("max_results", 50)
         
+        # Explicit recent reprocessing fetches read and unread messages alike.
+        if reprocess_since is not None and callable(getattr(gmail_agent, "fetch_recent", None)):
+            raw_messages = gmail_agent.fetch_recent(reprocess_since)
         # Query explicit adapter endpoints safely
-        if hasattr(gmail_agent, 'fetch_all_unread'):
+        elif hasattr(gmail_agent, 'fetch_all_unread'):
             raw_messages = gmail_agent.fetch_all_unread()
         elif hasattr(gmail_agent, 'fetch_unread'):
             # 🐛 FIX: GmailIMAPClient.fetch_unread() takes no arguments
@@ -102,24 +114,27 @@ def create_fetch_node(gmail_agent):
             return {"raw_messages": [], "total_emails": 0}
         
         new_messages = [m for m in raw_messages if m.get("id")]
+        if reprocess_since is not None:
+            new_messages = [m for m in new_messages if received_timestamp(m) >= reprocess_since]
 
         account = str(getattr(gmail_agent, "email", "") or "")
         tracker = None
         if account:
             from .processed_tracker import get_processed_tracker
             tracker = get_processed_tracker()
-            new_messages = [
-                message for message in new_messages
-                if tracker.should_process(
-                    account, str(message.get("id", "")), folder="INBOX",
-                    uidvalidity=str(getattr(message, "_mailtiday_uidvalidity", "") or ""),
-                )
-            ]
+            if reprocess_since is None:
+                new_messages = [
+                    message for message in new_messages
+                    if tracker.should_process(
+                        account, str(message.get("id", "")), folder="INBOX",
+                        uidvalidity=str(getattr(message, "_mailtiday_uidvalidity", "") or ""),
+                    )
+                ]
 
         # Newest first, and BEFORE the max_results cap so the cap keeps the most
         # recent emails instead of whatever order the IMAP search happened to return.
         new_messages = sort_newest_first(new_messages)
-        if len(new_messages) > max_results:
+        if max_results is not None and len(new_messages) > max_results:
             new_messages = new_messages[:max_results]
 
         authorize = getattr(gmail_agent, "authorize_fetched_messages", None)
@@ -131,7 +146,10 @@ def create_fetch_node(gmail_agent):
             for message in new_messages:
                 message_id = str(message.get("id", "") or "")
                 uidvalidity = str(getattr(message, "_mailtiday_uidvalidity", "") or "")
-                if tracker.claim(account, message_id, folder="INBOX", uidvalidity=uidvalidity):
+                if tracker.claim(
+                    account, message_id, folder="INBOX", uidvalidity=uidvalidity,
+                    force=reprocess_since is not None,
+                ):
                     claimed.append(message)
             new_messages = claimed
             state_account = account

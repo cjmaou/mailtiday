@@ -85,6 +85,20 @@ class _SingleAccountView:
             messages = sort_newest_first([m for m in messages if m.get("id")])[:self._trial_limit]
         return messages
 
+    def fetch_recent(self, since: float) -> List[Dict]:
+        """Fetch read and unread mail from the recent window for explicit reprocessing."""
+        lic = self._current_license()
+        fetch_recent = getattr(self._client, "fetch_recent", None)
+        if callable(fetch_recent):
+            messages = fetch_recent(since) or []
+        else:
+            # Compatibility for injected clients; production IMAP adapters expose fetch_recent.
+            messages = self._client.fetch_all_unread() or []
+        if lic is not None and lic.daily_email_limit is not None:
+            from .fetch import sort_newest_first
+            messages = sort_newest_first([m for m in messages if m.get("id")])[:self._trial_limit]
+        return messages
+
     def authorize_fetched_messages(self, messages: List[Dict]) -> List[Dict]:
         lic = self._current_license()
         if lic is None or lic.daily_email_limit is None:
@@ -160,7 +174,9 @@ class GmailAccountManager:
                 self.clients[key] = client
                 client.set_message_callback(self._on_new_email_notification)
 
-    def process_pending_emails(self, max_emails: int = 50) -> Dict[str, Any]:
+    def process_pending_emails(
+        self, max_emails: Optional[int] = 50, *, reprocess_since: Optional[float] = None,
+    ) -> Dict[str, Any]:
         """Runs the orchestrator graph for all accounts and returns flat aggregated stats for Telegram."""
         lock_path = resolve_data_dir() / "mailbox-scan.lock"
         with _scan_registry_lock:
@@ -169,7 +185,10 @@ class GmailAccountManager:
             return {"status": "skipped", "reason": "A mailbox scan is already running."}
         try:
             with profile_file_lock(lock_path):
-                result = self._process_pending_emails(max_emails)
+                if reprocess_since is None:
+                    result = self._process_pending_emails(max_emails)
+                else:
+                    result = self._process_pending_emails(max_emails, reprocess_since=reprocess_since)
             self._last_scan = {
                 "completed_at": datetime.now().astimezone().isoformat(timespec="seconds"),
                 "status": result.get("status", "unknown"),
@@ -186,7 +205,9 @@ class GmailAccountManager:
         finally:
             mutex.release()
 
-    def _process_pending_emails(self, max_emails: int) -> Dict[str, Any]:
+    def _process_pending_emails(
+        self, max_emails: Optional[int], *, reprocess_since: Optional[float] = None,
+    ) -> Dict[str, Any]:
         logger.debug(f"📬 Processing up to {max_emails} pending emails across {len(self.clients)} account(s)...")
         
         self._heal_corrupted_trackers()
@@ -272,7 +293,7 @@ class GmailAccountManager:
                                    combined_summary["status"], combined_summary["message"],
                                    combined_summary["scanned"])
                     break
-                account_limit = min(max_emails, trial_remaining)
+                account_limit = trial_remaining if max_emails is None else min(max_emails, trial_remaining)
             else:
                 account_limit = max_emails
             masked = mask_email(client.email)
@@ -292,7 +313,10 @@ class GmailAccountManager:
                     llm_client=self.llm_client,
                 )
 
-                result = orchestrator.run(max_results=account_limit)
+                if reprocess_since is None:
+                    result = orchestrator.run(max_results=account_limit)
+                else:
+                    result = orchestrator.run(max_results=account_limit, reprocess_since=reprocess_since)
                 combined_summary["accounts"][email] = result
                 if not isinstance(result, dict) or result.get("status") not in {"success", "partial"}:
                     logger.error("Processing failed for %s: %s", masked, result)
@@ -344,9 +368,11 @@ class GmailAccountManager:
             combined_summary["status"] = "success" if any_success else "error"
         return combined_summary
 
-    def process_all(self, max_emails: int = 50) -> Dict[str, Any]:
+    def process_all(self, max_emails: Optional[int] = 50, *, reprocess_since: Optional[float] = None) -> Dict[str, Any]:
         """Alias for process_pending_emails."""
-        return self.process_pending_emails(max_emails)
+        if reprocess_since is None:
+            return self.process_pending_emails(max_emails)
+        return self.process_pending_emails(max_emails, reprocess_since=reprocess_since)
 
     def get_scan_status(self) -> Dict[str, Any]:
         """Return the latest completed scan and polling state for on-demand reports."""

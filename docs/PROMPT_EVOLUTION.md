@@ -170,7 +170,7 @@ configuration through the library client and reports a fallback SHA256 fingerpri
 It does not replace production files, access mailboxes or write learned rules.
 For compiled releases, install a newly signed bundle instead of editing resources.
 
-Restart the agent after rebuilding, then run `/check_email` again: its in-memory
+Restart the agent after rebuilding, then run `/reprocess_24h` again: its in-memory
 prompt/category caches do not reload automatically. A successful deployed check
 tests a fresh process, not the already-running agent. Learned user rules still
 take precedence over the LLM; an older JOB rule must be corrected separately if

@@ -266,6 +266,8 @@ def test_coop_correction_survives_repeated_check_email(isolated_cache_dir, encod
             "cost of prescriptions, even the portion covered by your insurance plan? "
             "*Some restrictions apply. Visit calgarycoop.com/patronage for more details.")
     msg = build_fake_msg(sender, subject, body, "TEST_coop")
+    from email.utils import formatdate
+    msg["Date"] = formatdate(localtime=True)
     if encoded_subject:
         msg.replace_header("Subject", Header(subject, "utf-8").encode())
     ReviewQueue.enqueue(
