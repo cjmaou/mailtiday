@@ -2426,6 +2426,26 @@ it-alerts@juniperworks.local,Potential malware in an invoice email,"A message cl
 support@trustmarkcredit.local,Credit monitoring access attempt needs review,"We detected an unsuccessful attempt to access your credit monitoring profile using details that did not pass verification. If this was not you, contact our identity protection team and consider reviewing your credit report for unfamiliar activity. Use the contact information published on our official website.",ACCOUNT_SECURITY
 security@cloudgrove.local,Your backup codes were viewed,"The backup-code section of your CloudGrove account was opened. If you accessed it, keep the codes private and regenerate them if they were stored somewhere insecure. If you did not, update your password, revoke unfamiliar sessions, and contact support.",ACCOUNT_SECURITY
 alerts@seasidebank.local,Scam advisory: fake tax refund notifications,"Messages claiming that a tax refund is waiting often direct recipients to counterfeit government or bank pages. Do not enter identity or banking information through an unsolicited link. Check refund status through the relevant agency's official website, reached independently.",ACCOUNT_SECURITY
+billing@paypal.com,Receipt for your payment,You sent a payment of $45.00 USD to Acme Hosting Ltd. Transaction ID: 8X92014K. Thank you for using PayPal.,FINANCE_EXPENSE
+orders@amazon.com,Your Amazon.com order 112-4920193,Thanks for shopping with us! Your total charged today is $64.99 for your wireless mouse and mousepad. No further action is required.,FINANCE_EXPENSE
+receipts@uber.com,Your Tuesday evening trip with Uber,Total: $18.42. Paid via Visa ending in 4012. Thanks for riding in Calgary!,FINANCE_EXPENSE
+noreply@netflix.com,Your monthly membership receipt,We've processed your monthly payment of $16.49 CAD for the Standard plan. Your next billing date is January 28.,FINANCE_EXPENSE
+billing@spotify.com,Spotify Premium receipt,Payment received: $11.99 for your Individual plan. Enjoy ad-free music!,FINANCE_EXPENSE
+payments@apple.com,Your receipt from Apple,Receipt for iCloud+ 200GB plan. Amount charged: $3.99. Billed to your primary payment method on file.,FINANCE_EXPENSE
+auto-confirm@costco.ca,Costco.ca Order Receipt,"Thank you for your order. Subtotal: $112.50, Tax: $5.63, Total Paid: $118.13. Your payment was authorized.",FINANCE_EXPENSE
+no-reply@doordash.com,Order confirmation and receipt,Your order from Thai Basil is confirmed! Final total including tip and delivery fee: $38.75.,FINANCE_EXPENSE
+billing@cloudflare.com,Invoice Paid - Cloudflare,We have successfully charged $20.00 USD to your card ending in 9912 for your monthly Pro subscription.,FINANCE_EXPENSE
+receipts@starbucks.com,Your Starbucks eReceipt,Thank you for your reload! $25.00 has been added to your Starbucks Card ending in 5501.,FINANCE_EXPENSE
+alerts@enmax.com,Thank you for your payment,We received your pre-authorized payment of $142.80 for account #882910. Your current balance is $0.00.,FINANCE_EXPENSE
+noreply@steam.com,Thank you for your Steam purchase!,Your purchase of Portal 2 and Hades totaling $27.48 has been completed. Keep this email as your receipt.,FINANCE_EXPENSE
+service@telus.com,Payment Confirmation - TELUS,Thank you! Your payment of $85.00 has been applied to your mobility account. Nothing else is due this cycle.,FINANCE_EXPENSE
+confirmation@airbnb.com,Receipt for your reservation,Total paid: $310.00 CAD for your 2-night stay in Banff. Enjoy your trip!,FINANCE_EXPENSE
+billing@github.com,GitHub payment receipt,Thank you for subscribing to GitHub Pro. We charged $4.00 USD to your Visa card.,FINANCE_EXPENSE
+j.smith1984@gmail.com,Re: Dinner split last night,"Hey, just sent you $32.50 via e-Transfer to cover my half of the Thai food and the tip. Thanks for picking it up!",FINANCE_EXPENSE
+sarah.m@yahoo.com,Paid you back for the concert tickets,Sent the $90.00 over through PayPal just now for the tickets next Friday. Let me know when it hits your account.,FINANCE_EXPENSE
+mike.chen@outlook.com,Receipt for the shared supplies,"I bought the printer paper and toner for the project today—total came to $54.20. I put it on my card, here is the amount for the expense sheet.",FINANCE_EXPENSE
+elena.r@protonmail.com,Deposit received - thank you!,Confirming that I received your $50.00 deposit for the weekend workshop. You are all set and nothing else is due until Saturday.,FINANCE_EXPENSE
+treasurer@hotmail.com,2027 Membership Dues Receipt,Thanks for renewing! This confirms we received your $40.00 annual dues payment by check.,FINANCE_EXPENSE
 alerts@northstarbank.example,Suspicious sign-in attempt on your account,"We blocked a sign-in attempt from a new device in Chicago at 02:14 AM. If this wasn't you, reset your password immediately or call the number on the back of your card.",FINANCE_ALERT
 security@crestviewcu.example,Unusual activity detected on debit card ending 4821,We noticed an attempted withdrawal of $600 at an ATM outside your usual area. Reply YES if you recognize this attempt or NO to lock your card.,FINANCE_ALERT
 notifications@mapletrust.example,Low balance alert: Chequing Account *3390,Your balance has fallen below your $500 threshold. Current available balance is $184.62 as of today at 09:05 AM.,FINANCE_ALERT
@@ -2506,6 +2526,14 @@ alerts@bankofamerica.com,Monthly Checking Summary Available,"Your Advantage Chec
 noreply@etrade.com,Options Order Status: Cancelled,Your good-til-cancelled limit order to sell 1 covered call contract has been cancelled as requested. No shares or cash balances were affected.,FINANCE_ALERT
 communications@tangerine.ca,Your December e-Statement is ready,Your Tangerine Chequing and Savings statements are ready to view. Sign in to review your periodic transaction listing and current balances.,FINANCE_ALERT
 reports@nbdb.ca,Quarterly Portfolio & Asset Mix Report,"Your Q4 2026 asset allocation report is now available through National Bank Direct Brokerage. Review your equities, bonds, and cash weightings.",FINANCE_ALERT
+deals@sofa.local,"Last chance, sofa fans",Final hours for 30% off sectionals. Promo code SAVE30 ends tonight.,MARKETING
+noreply@shop.local,we miss your feet,Come back for free shipping on slippers this weekend.,MARKETING
+support@homegoods.local,Re: broken kettle,Thanks for the photos. Our replacement team is reviewing your claim.,CUSTOMER_SUPPORT
+support@helpdesk.local,Ticket #5521 updated,A technician added a note to your support ticket. No action needed.,CUSTOMER_SUPPORT
+surveys@retail.local,How did we do?,Tell us about your recent support chat in a 1-minute survey.,CUSTOMER_SUPPORT
+auth@service.local,Your verification code,Use code 482910 to sign in. Do not share this code.,ACCOUNT_SECURITY
+rail@europass.local,Rail e-ticket,Your seat reservation and QR boarding pass are attached for tomorrow.,TRAVEL
+friend@mail.local,See you Friday!,Looking forward to catching up for coffee at 3pm.,PERSONAL
 talent.acquisition@northstarhealth.org,Formal Offer: Senior Data Analyst,"We are pleased to extend an offer for the Senior Data Analyst position at $95,000 per year. Please review the attached contract and return a signed copy by Friday.",CAREER
 no-reply@workday.myworkdayjobs.com,Welcome aboard - Job Offer Letter,"Congratulations on completing the interviews! Log in to your candidate portal to view your official offer letter for the Project Coordinator role, starting on the 1st of next month.",CAREER
 hr.manager@redwoodsoftware.io,Offer of Employment - Software Engineer,"Thank you for your time during the interview process. We would like to offer you the full-time Software Engineer role with full benefits and a $5,000 signing bonus.",CAREER
@@ -2546,43 +2574,283 @@ hr.coordinator@icloud.com,Parking and check-in details for your interview,Lookin
 karen.white@yahoo.com,Part-time consulting opportunity,We have a short-term contract opening for an integration specialist that matches your skill set. Let me know if you are currently taking on contract work.,JOB_SEARCH
 b.oconnor@fastmail.com,Second interview scheduled,Your interview with the VP of Operations is confirmed for Monday at 11:00 AM. A calendar invite with the meeting link will follow shortly.,JOB_SEARCH
 apply.notify@hotmail.com,Action required: Complete your candidate profile,Your application draft for the Research Coordinator position is still incomplete. Please upload your cover letter to finish submitting.,JOB_SEARCH
+newsletter@harborandhearth.example,This month's home edit,"Our monthly shop newsletter rounds up new desk accessories, reading lamps, and storage ideas. Browse the featured collection online, with subscriber prices through Sunday.",MARKETING
+hello@sketchsuite.example,A bonus when you switch to annual,Move your design subscription to an annual plan by Friday and we'll include two extra months at no charge. Compare plans and see the offer terms on our site.,MARKETING
+digest@fieldnotes.example,Fresh finds for the long weekend,"This week's shop guide features canvas totes, picnic blankets, and insulated bottles. Members get 20% off the featured range through Monday.",MARKETING
+deals@streamandstory.example,Your monthly reads and listening picks,Explore this month's staff picks in audiobooks and magazines. Start a new membership today and get the first month for half price.,MARKETING
+offers@footwear.local,We miss your feet,Come back this weekend for 20% off running shoes with code STEP20.,MARKETING
+newsletter@homeclub.local,3 ideas for dull weeknights,"Easy sheet-pan dinners, movie picks, and a printable checklist.",MARKETING
+updates@community.local,Sam commented on your post,See what others are saying in the thread and join the discussion.,MARKETING
+promos@livingroom.local,"Last chance, sofa fans",Final hours to save on modular couches before the sale ends.,MARKETING
+deals@gearshop.local,Member-only flash deal,Save up to 35% on travel packs through midnight tonight.,MARKETING
+ren.park@example.net,Herb pots while I'm away,Could you give the basil and mint on my balcony a small drink on Saturday? I left the watering can beside the sliding door. I'll be back Sunday evening.,PERSONAL
+cora.mills@example.org,Spare key for the allotment,"I borrowed the community garden key from you last month. I can leave it in your mailbox after my shift, unless you'd rather I bring it by.",PERSONAL
+liam.wells@example.com,The seedlings are doing well,The tomato seedlings you gave me have finally taken off. I'll bring a few back when I come over for lunch next week.,PERSONAL
+nina.ross@example.net,Could you bring in the porch plants?,"The forecast says it may get windy tonight. If you're passing by, would you move the two pots near the front steps against the wall? Thanks!",PERSONAL
+gabe.flores@example.org,Gate is open at the community plot,"I got there early and unlocked the allotment entrance. The spare key is back in the little tin by the shed, as usual.",PERSONAL
+mila.chen@example.com,Thanks for looking after the place,We made it home safely. The mail is on the kitchen counter and the plants look fine. I'll return your house key after work tomorrow.,PERSONAL
+maya.patel@mail.local,Saturday brunch at the corner cafe?,Hey! Are you still free this Saturday around 10:30? I was thinking we could try that new bakery on Elm Street before the park gets too crowded. Let me know if that works for you or if you'd rather push it to Sunday.,PERSONAL
+daniel.brooks@home.local,Photos from Thanksgiving,"Hi everyone,
+
+I finally sorted through the photos from Thanksgiving dinner and put the best ones in a shared folder on our family drive. There are some great candid shots of the kids carving the pumpkin pie.
+
+Hope you all have a relaxing rest of the week!
+Dan",PERSONAL
+elena.gomez@neighbor.local,Borrowing a ladder this weekend,"Hi there, hope your week is going well. Would it be alright if I borrowed your tall stepladder on Sunday afternoon to clear out a few leaves from the porch gutter? I can bring it right back before dinner.",PERSONAL
+sam.kim@mail.local,Book club pick for next month,"Just finished reading the sci-fi novel we picked for January and honestly couldn't put it down. Has anyone else reached the third act yet? No spoilers, of course, I just want to see who else is ready to discuss it at our next meetup.",PERSONAL
+claire.nguyen@family.local,Grandpa's birthday card,I picked up a card for Grandpa's 80th birthday and left it on the hall table at Mom's house. Stop by whenever you have a spare minute this week to sign it before we mail it out on Friday.,PERSONAL
+marcus.reed@club.local,Trail run schedule change,"Hey runners, since the lower loop is still pretty muddy from Tuesday's rain, we're moving this weekend's Saturday 7 AM run to the paved greenway path starting at the north trailhead. Bring a light jacket—looks like it'll be chilly early on.",PERSONAL
+hannah.ostrowski@mail.local,Thanks for the soup!,Thank you so much for dropping off that pot of chicken noodle soup last night. It was exactly what we needed while getting over this cold. I'll wash the container and return it to your porch once we're feeling better.,PERSONAL
+tom.henderson@home.local,Checking in from Portland,"Made it out to Oregon safely after a smooth flight. The rain has held off so far, and the hotel is right next to the riverfront. I'll give you a call on Thursday evening once I'm done catching up with my cousin.",PERSONAL
+priya.nair@mail.local,Recipe for the roasted carrots,"You asked about the glaze I used on the carrots last weekend! It's just two tablespoons of maple syrup, one tablespoon of olive oil, a teaspoon of cumin, and a pinch of flaky salt. Roast them at 425°F for about 25 minutes until the edges caramelize.",PERSONAL
+owen.fletcher@neighbor.local,Lost garden glove,Found a single blue canvas gardening glove near the hedge between our driveways after the windstorm yesterday. I set it on top of your mailbox in case it's yours.,PERSONAL
+sofia.rossi@family.local,Flight details for March visit,"Hi! I booked my train and flight for the spring visit.
+
+Arriving: Thursday, March 12 at 4:15 PM (Terminal B)
+Departing: Monday, March 16 at 11:20 AM
+
+No rush to pick me up if you're stuck in traffic—I can easily grab a cab from the arrivals curb.",PERSONAL
+ben.carter@mail.local,Board game night?,Are you up for hosting or joining board game night next Friday? I picked up a cooperative strategy game that plays well with three or four people. Snacks are on me this time.,PERSONAL
+rachel.lee@mail.local,Good luck with the move!,Just wanted to send a quick note wishing you an easy move into the new apartment this weekend. Let me know once you're unpacked and settled in—I'd love to bring over a housewarming plant.,PERSONAL
+kevin.morales@hobby.local,Extra sourdough starter,"My sourdough starter is super active right now after the morning feed. If you still want a jar to try baking your own loaves, swing by anytime after 5 PM today and I'll have some ready for you.",PERSONAL
+laura.jenkins@family.local,Aunt Carol's old address,Do you happen to still have Aunt Carol's old street address in Ohio? I'm putting together a family timeline for the reunion scrapbook and noticed I'm missing the years they lived there.,PERSONAL
+nate.wilson@mail.local,Concert tickets arrived,Good news—the digital tickets for the acoustic show in April are now in my account wallet. I'll transfer your seat over closer to the date once we figure out where we're grabbing dinner beforehand.,PERSONAL
+amira.hassan@neighbor.local,Package held for you,"Hi, the delivery driver left a small brown box addressed to you on my covered porch while it was drizzling earlier. I brought it inside so it wouldn't get soggy. Feel free to knock whenever you get home.",PERSONAL
+derek.shaw@club.local,Woodworking workshop recap,Thanks for showing everyone how to tune up those hand planes yesterday. I spent an hour practicing on some scrap walnut this morning and the shavings finally came out paper thin.,PERSONAL
+julie.chen@mail.local,Catching up over coffee,"It's been ages since we properly caught up! If your schedule opens up next week, let's grab a quick coffee near the library on Tuesday or Wednesday afternoon.",PERSONAL
+victor.alvarez@home.local,Dog sitting confirmation,Just confirming that I'll be over at 8 AM Saturday to feed Barnaby and take him for his morning walk while you're at the wedding. I still have the spare key from last summer.,PERSONAL
+notices@citylibrary.local,Hold Ready for Pickup: The Silent Horizon,"Hello,
+
+Your requested item, 'The Silent Horizon' (Hardcover, Call #FIC HAR), is now available on the hold shelf at the Main Branch.
+
+Please pick up your item at your convenience during regular branch hours. It will remain on the hold shelf under your last name for the next seven days.",PERSONAL
+circulation@metro-lib.local,Loan Checkout Receipt - 3 Items,"Thank you for visiting Metro Public Library.
+
+Items checked out today:
+1. Practical Carpentry Basics (Due: January 19, 2027)
+2. Nordic Coastal Recipes (Due: January 19, 2027)
+3. Jazz Masters Vol. 4 - CD (Due: January 12, 2027)
+
+You can view your current loans anytime through the online patron portal.",PERSONAL
+noreply@countyreads.local,Courtesy Renewal Confirmation,"Your borrowed book, 'A History of Urban Parks', has been automatically renewed by our system. Your new due date is February 2, 2027. No further action is required on your part.",PERSONAL
+digital@citylibrary.local,eBook Hold Available to Borrow,"An item on your digital wish list, 'Cloud Architecture Patterns', is ready to download through our eReader app. Open the library app whenever you're ready to start reading.",PERSONAL
+info@eastsidebranch.local,Return Receipt Confirmation,"This automated message confirms that the following item was checked in at the Eastside Branch book drop:
+
+- Title: Introductory Botany Lab Manual
+- Returned on: December 28, 2026
+
+Thank you for returning your library materials.",PERSONAL
+events@metro-lib.local,Registration Confirmed: Evening Pottery Talk,"Hi there, your seat for the free community talk 'Local Ceramics Through the Decades' on Thursday, January 14 at 6:30 PM in Meeting Room B is confirmed. No printed ticket is needed.",PERSONAL
+interlibrary@countyreads.local,Interlibrary Loan Request Submitted,We have received your interlibrary loan request for 'Regional Railways of the 1920s'. We will notify you by email once a partner branch ships the copy to your preferred pickup desk.,PERSONAL
+noreply@citylibrary.local,Reading List Export Ready,The bibliography you saved to your patron account has been formatted and attached to your profile dashboard for easy reference. You currently have 14 titles saved in 'Winter Reading'.,PERSONAL
+circulation@westbranch.local,Upcoming Due Date Courtesy Reminder,"Just a friendly note that 'Modern Watercolor Techniques' is scheduled to be due in 5 days on January 3, 2027. If you're still enjoying it, you may request a renewal online if no other patrons are waiting.",PERSONAL
+digital@countyreads.local,Audiobook Returned Successfully,"Your digital audiobook loan, 'Letters from the Observatory', has finished its lending period and was automatically returned to the catalog. No late fees apply to digital titles.",PERSONAL
+notices@metro-lib.local,Branch Pickup Location Updated,"As requested in your account preferences, your default hold pickup location has been changed from Downtown Central to Riverview Neighborhood Branch for all future holds.",PERSONAL
+archive@citylibrary.local,Microfilm Room Reservation,"Your two-hour study reservation for Microfilm Reader #3 on Tuesday, January 5 from 10:00 AM to 12:00 PM is confirmed. Please check in at the second-floor reference desk when you arrive.",PERSONAL
+info@countyreads.local,Library Card Renewal Summary,"Your annual patron membership record has been reviewed and remains active in good standing through December 2027. You continue to have full access to physical loans, museum passes, and digital databases.",PERSONAL
+notices@westbranch.local,Hold Position Update,You are currently #2 in the queue for the print edition of 'The Botanical Sketchbook'. We will send another email once the book is checked in and placed on the hold shelf for you.,PERSONAL
+museum-pass@citylibrary.local,Pass Reservation Confirmed: Botanical Conservatory,"Your digital library pass for the Botanical Conservatory on Sunday, January 17, 2027 is reserved. Present the confirmation code from your account dashboard at the garden entrance desk.",PERSONAL
+quotes@hearthstoneinsure.local,Your Home Insurance Quote #HQ-884210,"Hello,
+
+Thank you for requesting a homeowners insurance estimate for your property at 418 Maplewood Terrace.
+
+Quote Number: HQ-884210
+Dwelling Coverage: $420,000
+Personal Property: $210,000
+Estimated Monthly Premium: $148.50 ($1,782.00/year)
+
+This quote is valid until January 28, 2027. Let's get you insured when you're ready—simply use your quote number online to retrieve and resume your quote at your own pace.",PERSONAL
+estimates@harborproperty.local,Requested Condo Quote Summary (Ref: CP-30291),"Hi there,
+
+We've saved the condo insurance quote you requested for Unit 4B, 750 Harborview Avenue.
+
+- Quote ID: CP-30291
+- Annual Premium Estimate: $612.00/year ($51.00/month)
+- Deductible: $1,000
+- Quote Valid Until: February 12, 2027
+
+Take your time reviewing the coverage options. You can resume your quote anytime through the Harbor Property portal.",PERSONAL
+advisor@oakridgecoverage.local,Property Quote #OR-55194 for 192 Birch Lane,"Thank you for comparing competitive rates with Oakridge Coverage. Attached to your online dashboard is the requested homeowners quote for 192 Birch Lane:
+
+Estimated Annual Premium: $1,945.00
+Liability Limit: $300,000
+Quote Valid Through: January 20, 2027
+
+To pick up where you left off or customize your deductible, visit our portal and enter reference OR-55194.",PERSONAL
+quotes@summitmutual.local,Your Saved Homeowners Quote - SM-77402,"Here is a summary of the home quote you started earlier today for your primary residence at 880 Cedar Ridge Rd.
+
+Quote Number: SM-77402
+Monthly Estimate: $132.00/month
+Quote Valid Until: January 31, 2027
+
+Whenever you'd like to retrieve this quote or ask a question about wind/hail coverage, just reply to this email or log back in.",PERSONAL
+homequotes@beaconshield.local,Renters Insurance Estimate #RQ-11938,"Hi,
+
+Thanks for checking out BeaconShield! Here is the requested renters quote for 224 Oak Street, Apt 2C:
+
+- Personal Property Limit: $35,000
+- Loss of Use: $10,500
+- Estimated Monthly Premium: $19.40 ($232.80/year)
+- Quote Valid Until: February 15, 2027
+
+Let's get you insured on your timeline—use the Resume Quote link in your account whenever you're ready.",PERSONAL
+quotes@prairiehome.local,Home Quote Confirmation: PH-66014,"We prepared the property insurance estimate you requested for 305 Meadowbrook Drive.
+
+Quote Number: PH-66014
+Yearly Premium: $1,650.00 (or $137.50/month)
+Valid Until: January 25, 2027
+
+You are welcome to review the dwelling replacement cost breakdown in your online account and resume the quote if you decide to move forward.",PERSONAL
+service@keystoneinsure.local,Follow-up on Your Property Quote #KS-49208,"Hello,
+
+Just sharing the reference details for the townhouse insurance quote you generated on our website for 611 Elmwood Court:
+
+Quote #: KS-49208
+Estimated Premium: $1,180.00/year
+Deductible: $1,500
+Quote Expiration Date: February 5, 2027
+
+If you want to retrieve your saved quote later or adjust the personal property limit, just enter KS-49208 on our quote lookup page.",PERSONAL
+estimates@northstarhome.local,Saved Multi-Line Home Quote #NS-90812,"Thank you for requesting a homeowners quote with Northstar Home. For your residence at 1420 Pinecrest Ave, your estimated monthly premium is $156.25 ($1,875.00 yearly). This quote remains valid until January 29, 2027. Visit our portal anytime to resume your quote.",PERSONAL
+quotes@vermontmutual.local,Your Requested Vacation Home Quote (VH-20319),"Hi,
+
+Here are the figures from the seasonal cabin quote you requested for 77 Lakefront Path:
+
+- Quote ID: VH-20319
+- Dwelling Coverage: $285,000
+- Annual Premium Estimate: $1,340.00
+- Quote Valid Until: February 18, 2027
+
+Log in to your saved quotes page anytime to retrieve or adjust these numbers.",PERSONAL
+info@crestlineinsure.local,Homeowners Estimate Ready: Ref CL-88103,"We've finalized the requested homeowners insurance quote for 509 Sycamore Way.
+
+Estimated Monthly Rate: $141.00/month
+Estimated Yearly Rate: $1,692.00/year
+Quote Valid Until: January 22, 2027
+
+Competitive rates are locked into this estimate through the validity date. Use reference CL-88103 to resume your quote whenever convenient.",PERSONAL
+quotes@riversideproperty.local,Condo Coverage Quote #RC-44715,"Thanks for your interest in Riverside Property Insurance. Your requested quote for 128 River Road, Unit 10A is saved under reference RC-44715.
+
+Monthly Premium: $46.80
+Annual Premium: $561.60
+Valid Through: February 10, 2027
+
+Follow the retrieve-quote steps in your customer portal if you'd like to review the HOA loss assessment rider.",PERSONAL
+advisor@bluejayinsure.local,Saved Property Estimate: BJ-51904,"Hello, your requested quote for the single-family residence at 930 Willow Creek Blvd is ready to view online. Estimated premium: $1,590.00 per year ($132.50/month). This estimate stays valid until January 27, 2027. Use your quote ID BJ-51904 to pick up right where you left off.",PERSONAL
+quotes@atlasproperty.local,Your Home Quote Breakdown (AP-73290),"Hi there,
+
+Below is a summary of the property quote you asked for covering 215 Chestnut Street:
+
+Quote Number: AP-73290
+Coverage A (Dwelling): $390,000
+Estimated Monthly Premium: $129.00
+Quote Valid Until: February 3, 2027
+
+Let's get you insured when it fits your schedule—you can retrieve this quote directly on our homepage using your email address and quote number.",PERSONAL
+estimates@redwoodhome.local,Requested Homeowner Quote #RW-33418,"Here is the copy of your homeowner insurance quote for 88 Aspen Court.
+
+Quote Reference: RW-33418
+Annual Estimate: $1,820.00/year
+Monthly Estimate: $151.67/month
+Quote Valid Through: February 1, 2027
+
+Visit your saved quotes folder whenever you're ready to compare deductible tiers or resume the quote.",PERSONAL
+quotes@clearviewmutual.local,Property Insurance Quote Summary (CV-60129),"Thank you for requesting a quote from Clearview Mutual for 1044 Highland Drive.
+
+- Quote Number: CV-60129
+- Estimated Yearly Premium: $2,010.00
+- Estimated Monthly Premium: $167.50
+- Valid Until: February 14, 2027
+
+This is a non-binding estimate. You can return to our site at any time before February 14 to retrieve your saved details.",PERSONAL
+scheduling@greenleaf-lawn.local,Winter Lawn Care Summary,"Hi,
+
+Our crew stopped by 418 Maplewood Terrace earlier today for the scheduled winter debris blow-off and perimeter edge check. Everything looked healthy and dry. We'll reach back out in early spring before the first mowing cycle.",PERSONAL
+dispatch@comfortair-hvac.local,Appointment Confirmed: Annual Furnace Tune-Up,"Your routine seasonal furnace inspection is scheduled for Wednesday, January 6, 2027 between 1:00 PM and 4:00 PM. Our technician will call 20 minutes before arrival. Please ensure the basement utility closet is clear.",PERSONAL
+service@clearpane-windows.local,Thank you for booking your gutter cleaning,"This email confirms your gutter cleaning appointment for Friday, January 8. Since this is an exterior service, you do not need to be home as long as the side backyard gate is unlocked.",PERSONAL
+updates@cityutilities.local,Planned Neighborhood Water Main Flushing,"Dear Resident,
+
+City Public Works will conduct routine hydrant flushing along Oak and Elm Streets on Tuesday, January 5 from 9:00 AM to 3:00 PM. You may notice brief cloudiness in cold tap water; simply run the tap for a few minutes until it clears.",PERSONAL
+support@brighthome-pest.local,Seasonal Service Visit Notes,Technician Mark completed your exterior perimeter inspection today at 11:15 AM. No signs of indoor rodent or insect activity were observed. The garage door weather stripping looks slightly worn—just something to keep an eye on before spring.,PERSONAL
+hello@tidyhouseclean.local,Cleaning Schedule Reminder,"Hi there, just a friendly note that Maya and Elena are scheduled to arrive for your regular biweekly home cleaning this Thursday at 9:30 AM. Let us know if you have any special focus areas for the kitchen or living room.",PERSONAL
+recycling@municipal.local,Holiday Tree & Recycling Pickup Schedule,"As a reminder for residents in Zone 4, regular recycling collection continues on Wednesdays. Natural holiday trees stripped of ornaments can be placed at the curb during the first two weeks of January for municipal composting.",PERSONAL
+info@riverbend-plumbing.local,Installation Checklist for New Faucet,"Thanks for scheduling your kitchen faucet installation next week. Here is the quick checklist we promised:
+- Verify the new faucet is unboxed under the sink
+- Clear cleaning supplies from the lower cabinet
+- Confirm where your main water shutoff valve is located",PERSONAL
+alerts@hoa-maplewood.local,Snow Removal Guidelines for Driveway Parking,"Hello neighbors, just a quick reminder from the Maplewood HOA that whenever snowfall exceeds 2 inches, keeping cars pulled fully into driveways helps the plow contractor clear the cul-de-sac curbs cleanly.",PERSONAL
+service@oakwoodtree.local,Arborist Pruning Estimate Sent,"Hi, thanks for meeting with our arborist yesterday to look at the silver maple in your backyard. We posted the written pruning scope and work diagram to your customer portal for your review whenever you have time.",PERSONAL
+support@homeguard-alarm.local,System Battery Status Report,Your monthly automated health check for the home security panel completed successfully on December 28. All window sensors and smoke detectors reported normal connectivity and strong battery levels.,PERSONAL
+info@sunshine-solar.local,Monthly Solar Production Summary,"Your rooftop solar array generated 412 kWh in November, offsetting an estimated 62% of your household daytime usage. View your daily generation chart anytime in your homeowner dashboard.",PERSONAL
+scheduling@apex-chimney.local,Chimney Sweep Inspection Report,Attached to your online account is the photo summary from yesterday's chimney sweep. The flue liner is clear and in good condition for normal fireplace use this winter.,PERSONAL
+care@pawsandwalk.local,Walk Report: Barnaby's Afternoon Stroll,"Hi! Barnaby had a great 30-minute walk around the park loop today. He sniffed every maple tree on the block, drank plenty of fresh water when we got back, and settled right onto his rug.",PERSONAL
+notifications@postalservice.local,Informed Delivery: Today's Mail Preview,"You have 3 letter-sized mailpieces scheduled to arrive in your mailbox today, December 29, 2026. No signature-required packages are listed for today's route.",PERSONAL
+reminders@oakclinic.local,Upcoming Annual Physical Appointment,"Hello,
+
+This is a courtesy reminder of your scheduled annual wellness exam:
+
+Provider: Dr. Hannah Lin, MD
+Date: Tuesday, January 12, 2027
+Time: 9:30 AM
+Location: Oak Street Medical Center, Suite 210
+
+Please bring your photo ID and current list of vitamins or medications.",PERSONAL
+portal@metrohealth.local,New Visit Summary Available in Patient Portal,Your after-visit summary from your December 22 appointment is now available to view inside your secure patient portal. This message is for informational purposes only; no response is needed.,PERSONAL
+noreply@brightsmiledental.local,Dental Cleaning Scheduled for February,"We look forward to seeing you for your routine six-month dental cleaning and checkup on Thursday, February 11, 2027 at 2:15 PM with hygienist Sarah.",PERSONAL
+records@clearvisionoptometry.local,Your Updated Eyeglass Prescription,Thank you for visiting ClearVision Optometry yesterday. Your updated single-vision eyeglass prescription has been saved to your patient record and is ready to download anytime from the portal.,PERSONAL
+pharmacy@cornerdrug.local,Prescription Ready Summary - Routine Maintenance,"Hello, your routine 90-day maintenance prescription is ready to be picked up at your convenience during regular pharmacy hours (Mon-Fri 8 AM - 8 PM, Sat 9 AM - 5 PM).",PERSONAL
+labs@wellcareclinic.local,Routine Blood Panel Results Posted,Your routine lab results from your recent checkup have been reviewed by your care team and posted to your online portal. Everything is within normal expected ranges.,PERSONAL
+scheduling@eastsidept.local,Physical Therapy Session Confirmed,"Your follow-up mobility session with Mark Torres, PT is confirmed for Monday, January 4, 2027 at 4:00 PM. Please wear comfortable athletic clothing.",PERSONAL
+info@pediatriccare.local,School Immunization Form Copy Ready,"Hi, the signed copy of the annual immunization record you requested for camp/school paperwork is ready for pickup at our front desk or available to download via the family portal.",PERSONAL
+updates@metrohealth.local,Holiday Clinic Hours Notice,"Please note that our outpatient primary care offices will close early at 3:00 PM on December 31 and remain closed on New Year's Day. Regular clinic hours resume Monday, January 4.",PERSONAL
+care@dermatologyassoc.local,Post-Visit Skincare Sheet,"Thank you for coming in for your annual skin check today. As discussed during your visit, we've uploaded the gentle winter moisturizer guide and daily SPF checklist to your patient documents.",PERSONAL
+appointments@cityortho.local,Check-in Instructions for Next Week,"Ahead of your consultation on January 9, we recommend arriving about 10 minutes early so you have time to park in the west garage. Free patient validation is available at the reception desk.",PERSONAL
+wellness@oakclinic.local,Seasonal Flu Shot Clinic Dates,Our primary care clinic is hosting walk-in flu shot hours every Wednesday morning in January from 8:00 AM to 11:00 AM for established patients. No appointment is required.,PERSONAL
+portal@horizonhealth.local,Care Team Message Copy,You have a new informational note in your patient portal regarding your nutritionist's general meal-prep handout from Tuesday's session. Log in whenever convenient to read it.,PERSONAL
+info@sleepcenter.local,Sleep Study Equipment Pickup Guide,"When you stop by the clinic next Monday to pick up your home sleep monitor, a respiratory technician will spend about 10 minutes walking you through how the wristband sensor attaches.",PERSONAL
+records@metrohealth.local,Medical Record Copy Request Completed,The PDF copy of your past vaccination and physical exam history that you requested for your personal files is now ready in the Document Center of your portal.,PERSONAL
+updates@streambox.local,New Documentaries Added This Month,Here is a look at the nature and history documentaries arriving on StreamBox in January. Browse the new collection anytime from your living room app.,PERSONAL
+noreply@cloudvault.local,Monthly Cloud Storage Summary,Your CloudVault account summary for December 2026: You are currently using 142 GB of your 500 GB personal backup plan. All automatic photo backups from your mobile device completed normally.,PERSONAL
+info@musicflow.local,Your 2026 Listening Recap is Here,"Take a look back at your most-played acoustic playlists, favorite podcasts, and top artists from the past year inside the MusicFlow app.",PERSONAL
+changelog@noteweave.local,Release Notes: Version 4.8,"NoteWeave 4.8 introduces faster offline search, improved dark mode contrast, and cleaner PDF export formatting for your personal notebooks. Your app will update automatically the next time you restart.",PERSONAL
+archive@taxprep-docs.local,Copy of Your 2025 Archived PDF Summary,"For your personal records, a read-only archive copy of your completed 2025 return summary has been organized inside your Documents vault under the 2025 folder.",PERSONAL
+noreply@photostream.local,Shared Album Created: Winter Hike,Elena added 18 new photos to the shared album 'Winter Hike 2026'. Open the PhotoStream app on your phone or tablet whenever you'd like to view or download them.,PERSONAL
+info@readlater-app.local,Your Weekly Saved Articles Digest,"Here are the 5 long-form articles you bookmarked this week about urban gardening, sourdough fermentation, and classic architecture. Enjoy reading them offline whenever you have a spare moment.",PERSONAL
+updates@homeos.local,Routine Router Firmware Update Completed,Your home mesh router completed a scheduled overnight stability update to firmware v2.14.6 at 3:14 AM. All connected devices reconnected automatically with no issues.,PERSONAL
+docs@carcare-app.local,Vehicle Maintenance Log Export,"Attached to your app profile is the PDF export of your 2026 oil changes, tire rotations, and inspection logs that you generated for your personal glovebox reference.",PERSONAL
+noreply@fitnesssync.local,Weekly Activity Summary: Dec 21 - Dec 27,"You walked 42,800 steps and logged 3 outdoor runs last week. Keep up the steady pace as we head into January!",PERSONAL
+info@podsphere.local,New Episode Available: History of Bridges,"The podcast you follow, 'Engineering Wonders', just published a new 42-minute episode exploring the construction of stone arch bridges.",PERSONAL
+noreply@recipebox.local,Recipe Collection Backed Up,"Your personal collection of 87 saved recipes and meal notes was successfully backed up to your cloud profile on December 28, 2026.",PERSONAL
+updates@weatherhub.local,Monthly Climate Summary for Midtown,"Curious how this December compared to last year? Average afternoon temperatures were two degrees milder than normal, with three light snow events recorded.",PERSONAL
+info@ebook-cloud.local,Highlights & Notes Synced,Your reading highlights from 'The Architecture of Everyday Things' have been synced across your tablet and desktop reader apps.,PERSONAL
+noreply@maptrack.local,2026 Year in Travel Summary,Take a glance at your saved road-trip pins and favorite coffee shop bookmarks from 2026 in your private timeline view.,PERSONAL
+support@smartthermostat.local,Monthly Home Energy Report,Your thermostat kept your home comfortable while using 6% less heating runtime compared to last December's colder snap. No settings changes are required.,PERSONAL
+info@traveldocs.local,Airline Loyalty Statement Summary,"Your year-end mileage statement is available to view in your account. You currently have 18,450 reward miles on file that do not expire.",PERSONAL
+noreply@backupmate.local,Weekly Laptop Backup Successful,"Your personal laptop completed its encrypted weekly backup on Sunday, December 27, 2026 at 11:40 PM (3.4 GB of changed files synced).",PERSONAL
+updates@audiobookshelf.local,Wishlist Title Price & Availability Note,A quick heads-up that the unabridged edition of 'Voyages of the Northern Sea' from your saved wishlist is now available in the standard catalog.,PERSONAL
+docs@warrantyvault.local,Stored Manual Added: Espresso Machine,The PDF owner's manual and descaling guide for your countertop espresso machine have been filed in your personal Appliance Reference folder.,PERSONAL
+support@acmecorp.local,Re: order delay,Our logistics team is investigating your shipment and will reply within 24 hours.,CUSTOMER_SUPPORT
+helpdesk@saasapp.local,Ticket #8841 status update,A support agent posted a resolution note. Reply if you still need assistance.,CUSTOMER_SUPPORT
+surveys@vendor.local,How was your support experience?,Please rate our agent's response on your recent helpdesk ticket.,CUSTOMER_SUPPORT
+care@appliance.local,Warranty claim #319 received,We logged your repair request; no payment or account action is required.,CUSTOMER_SUPPORT
+billing@cloudtool.local,Seat count inquiry follow-up,Confirmed your team plan question with account support.,CUSTOMER_SUPPORT
 billing@sample.local,Card declined for phone plan,"Hi, your payment didn't go through. Service stops Friday unless you update your card.",URGENT_ACTION_REQUIRED
 j.miller88@gmail.com,Final notice: utility disconnection scheduled,Your overdue balance of $184.20 must be paid by 5:00 PM tomorrow to avoid service interruption.,URGENT_ACTION_REQUIRED
-hr-payroll@acme-corp.com,Action needed: W-2 tax form mismatch,Please log in to the employee portal and confirm your mailing address before Friday's payroll cutoff.,URGENT_ACTION_REQUIRED
-security@outlook.com,Unusual sign-in attempt blocked,We detected a login from an unrecognized device in Madrid. Verify this activity immediately to keep your account secure.,URGENT_ACTION_REQUIRED
+hr-payroll@acme-corp.com,Action needed: W-2 tax form mismatch,Please log in to the employee portal and confirm your mailing address before Friday's payroll cutoff.,CAREER
+security@outlook.com,Unusual sign-in attempt blocked,We detected a login from an unrecognized device in Madrid. Verify this activity immediately to keep your account secure.,ACCOUNT_SECURITY
 alerts@yahoo.com,Immediate response required: lease renewal deadline,Your signed lease renewal must be returned by midnight tonight or the unit will be listed as available.,URGENT_ACTION_REQUIRED
 support@icloud.com,Storage full — email delivery suspended in 24 hours,Your mailbox has exceeded its quota. Free up space or upgrade your plan today to avoid bounced messages.,URGENT_ACTION_REQUIRED
 claims@hotmail.com,Missing documentation for insurance claim #40892,We cannot process your payout without the signed repair estimate. Upload it by 3:00 PM tomorrow to avoid claim closure.,URGENT_ACTION_REQUIRED
-admin@proton.me,Password expires in 12 hours,"For security compliance, you must reset your account password before 9:00 AM tomorrow or you will be locked out.",URGENT_ACTION_REQUIRED
-billing@live.com,Second notice: unpaid invoice #INV-7741,Payment is now 30 days past due. Remit $420.00 within 48 hours to prevent your account from being sent to collections.,URGENT_ACTION_REQUIRED
-noreply@aol.com,Flight change requires your confirmation,Your departing flight has been rescheduled by 4 hours. Confirm acceptance or select an alternate flight before check-in closes.,URGENT_ACTION_REQUIRED
-compliance@fastmail.com,Mandatory NDA signature overdue,Legal cannot grant you repository access until the updated NDA is signed. Please complete DocuSign today.,URGENT_ACTION_REQUIRED
+admin@proton.me,Password expires in 12 hours,"For security compliance, you must reset your account password before 9:00 AM tomorrow or you will be locked out.",ACCOUNT_SECURITY
+billing@live.com,Second notice: unpaid invoice #INV-7741,Payment is now 30 days past due. Remit $420.00 within 48 hours to prevent your account from being sent to collections.,FINANCE_ALERT
+noreply@aol.com,Flight change requires your confirmation,Your departing flight has been rescheduled by 4 hours. Confirm acceptance or select an alternate flight before check-in closes.,TRAVEL
+compliance@fastmail.com,Mandatory NDA signature overdue,Legal cannot grant you repository access until the updated NDA is signed. Please complete DocuSign today.,CAREER
 service@zoho.com,Domain expiration warning: action needed today,Your domain registration expires in 24 hours. Renew now to prevent website downtime and email loss.,URGENT_ACTION_REQUIRED
-ops-desk@enron-corp.com,Approval needed before 2 PM wire cutoff,Please sign off on the revised vendor settlement sheet so treasury can release the funds before the bank deadline.,URGENT_ACTION_REQUIRED
-accounts@bank-alerts.org,Suspicious card charge of $849.99,Was this you? Reply YES or NO within 2 hours to confirm the transaction and unlock your debit card.,URGENT_ACTION_REQUIRED
-registrations@gov-portal.ca,Driver's license renewal overdue,Your license expires in 3 days. Complete your online renewal immediately to avoid driving with an invalid credential.,URGENT_ACTION_REQUIRED
-it-helpdesk@company.net,Mandatory MFA enrollment deadline tonight,Users who have not enrolled in multi-factor authentication by 11:59 PM will lose VPN and email access tomorrow.,URGENT_ACTION_REQUIRED
-student-services@uni.edu,Registration hold placed on your account,An unpaid lab fee of $65.00 is blocking you from enrolling in winter classes. Clear the balance by Friday.,URGENT_ACTION_REQUIRED
-clinic-desk@medcenter.org,Urgent: reschedule tomorrow's appointment,Dr. Patel is unavailable tomorrow morning. Call our desk before 5:00 PM today to confirm a new time slot.,URGENT_ACTION_REQUIRED
+ops-desk@enron-corp.com,Approval needed before 2 PM wire cutoff,Please sign off on the revised vendor settlement sheet so treasury can release the funds before the bank deadline.,FINANCE_ALERT
+accounts@bank-alerts.org,Suspicious card charge of $849.99,Was this you? Reply YES or NO within 2 hours to confirm the transaction and unlock your debit card.,ACCOUNT_SECURITY
+registrations@gov-portal.ca,Driver's license renewal overdue,Your license expires in 3 days. Complete your online renewal immediately to avoid driving with an invalid credential.,GOVERNMENT
+it-helpdesk@company.net,Mandatory MFA enrollment deadline tonight,Users who have not enrolled in multi-factor authentication by 11:59 PM will lose VPN and email access tomorrow.,ACCOUNT_SECURITY
+student-services@uni.edu,Registration hold placed on your account,An unpaid lab fee of $65.00 is blocking you from enrolling in winter classes. Clear the balance by Friday.,FINANCE_ALERT
+clinic-desk@medcenter.org,Urgent: reschedule tomorrow's appointment,Dr. Patel is unavailable tomorrow morning. Call our desk before 5:00 PM today to confirm a new time slot.,PERSONAL
 shipping@freightexpress.com,Customs clearance held — action required,Your international parcel is held at the border pending tax payment. Pay the $38.50 duty within 72 hours or it will be returned.,URGENT_ACTION_REQUIRED
-landlord.office@comcast.net,Water shutoff notice for Building B tomorrow,Maintenance will shut off water from 9 AM to 3 PM tomorrow. Move vehicles from the south alley by 8 AM for access.,URGENT_ACTION_REQUIRED
-billing@paypal.com,Receipt for your payment,You sent a payment of $45.00 USD to Acme Hosting Ltd. Transaction ID: 8X92014K. Thank you for using PayPal.,FINANCE_EXPENSE
-orders@amazon.com,Your Amazon.com order #112-4920193,Thanks for shopping with us! Your total charged today is $64.99 for your wireless mouse and mousepad. No further action is required.,FINANCE_EXPENSE
-receipts@uber.com,Your Tuesday evening trip with Uber,Total: $18.42. Paid via Visa ending in 4012. Thanks for riding in Calgary!,FINANCE_EXPENSE
-noreply@netflix.com,Your monthly membership receipt,We've processed your monthly payment of $16.49 CAD for the Standard plan. Your next billing date is January 28.,FINANCE_EXPENSE
-billing@spotify.com,Spotify Premium receipt,Payment received: $11.99 for your Individual plan. Enjoy ad-free music!,FINANCE_EXPENSE
-payments@apple.com,Your receipt from Apple,Receipt for iCloud+ 200GB plan. Amount charged: $3.99. Billed to your primary payment method on file.,FINANCE_EXPENSE
-auto-confirm@costco.ca,Costco.ca Order Receipt,"Thank you for your order. Subtotal: $112.50, Tax: $5.63, Total Paid: $118.13. Your payment was authorized.",FINANCE_EXPENSE
-no-reply@doordash.com,Order confirmation and receipt,Your order from Thai Basil is confirmed! Final total including tip and delivery fee: $38.75.,FINANCE_EXPENSE
-billing@cloudflare.com,Invoice Paid - Cloudflare,We have successfully charged $20.00 USD to your card ending in 9912 for your monthly Pro subscription.,FINANCE_EXPENSE
-receipts@starbucks.com,Your Starbucks eReceipt,Thank you for your reload! $25.00 has been added to your Starbucks Card ending in 5501.,FINANCE_EXPENSE
-alerts@enmax.com,Thank you for your payment,We received your pre-authorized payment of $142.80 for account #882910. Your current balance is $0.00.,FINANCE_EXPENSE
-noreply@steam.com,Thank you for your Steam purchase!,Your purchase of Portal 2 and Hades totaling $27.48 has been completed. Keep this email as your receipt.,FINANCE_EXPENSE
-service@telus.com,Payment Confirmation - TELUS,Thank you! Your payment of $85.00 has been applied to your mobility account. Nothing else is due this cycle.,FINANCE_EXPENSE
-confirmation@airbnb.com,Receipt for your reservation,Total paid: $310.00 CAD for your 2-night stay in Banff. Enjoy your trip!,FINANCE_EXPENSE
-billing@github.com,GitHub payment receipt,Thank you for subscribing to GitHub Pro. We charged $4.00 USD to your Visa card.,FINANCE_EXPENSE
-j.smith1984@gmail.com,Re: Dinner split last night,"Hey, just sent you $32.50 via e-Transfer to cover my half of the Thai food and the tip. Thanks for picking it up!",FINANCE_EXPENSE
-sarah.m@yahoo.com,Paid you back for the concert tickets,Sent the $90.00 over through PayPal just now for the tickets next Friday. Let me know when it hits your account.,FINANCE_EXPENSE
-mike.chen@outlook.com,Receipt for the shared supplies,"I bought the printer paper and toner for the project today—total came to $54.20. I put it on my card, here is the amount for the expense sheet.",FINANCE_EXPENSE
-elena.r@protonmail.com,Deposit received - thank you!,Confirming that I received your $50.00 deposit for the weekend workshop. You are all set and nothing else is due until Saturday.,FINANCE_EXPENSE
-treasurer@hotmail.com,2027 Membership Dues Receipt,Thanks for renewing! This confirms we received your $40.00 annual dues payment by check.,FINANCE_EXPENSE
+landlord.office@comcast.net,Water shutoff notice for Building B tomorrow,Maintenance will shut off water from 9 AM to 3 PM tomorrow. Move vehicles from the south alley by 8 AM for access.,PERSONAL

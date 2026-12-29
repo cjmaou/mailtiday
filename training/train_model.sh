@@ -8,6 +8,10 @@ BASE="training/public_emails.csv"
 DATA="training/public_emails_augmented.csv"
 ALLOW="ACCOUNT_SECURITY"
 DRY_RUN=0
+PYTHON="${PYTHON:-python3}"
+if [[ "$PYTHON" == "python3" && -x ".venv/bin/python" ]]; then
+  PYTHON=".venv/bin/python"
+fi
 
 usage() {
   cat <<EOF
@@ -47,15 +51,15 @@ run cp "$BASE" "$DATA"
 # 1. import each AI-drafted file (duplicates are skipped)
 for f in training/public_email_train*.csv; do
   echo "Importing $f"
-  run python3 -m gmail.add_training_data \
+  run "$PYTHON" -m gmail.add_training_data \
     --base "$DATA" --out "$DATA" --import "$f" --allow "$ALLOW"
 done
 
 # 2. train the embedding model once, after all imports
-run python3 -m gmail.embed_model train --csv "$DATA"
+run "$PYTHON" -m gmail.embed_model train --csv "$DATA"
 
 # 3. test
 echo "--- main holdout"
-run python3 -m gmail.embed_model test --csv training/holdout/holdout.csv
+run "$PYTHON" -m gmail.embed_model test --csv training/holdout/holdout.csv
 echo "--- security holdout"
-run python3 -m gmail.embed_model test --csv training/holdout/holdout_security.csv
+run "$PYTHON" -m gmail.embed_model test --csv training/holdout/holdout_security.csv

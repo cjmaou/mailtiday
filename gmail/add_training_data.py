@@ -53,6 +53,69 @@ SLOTS = {
 }
 OPENERS = ["", "Hello, ", "Hi there, ", "Good morning. ", "Dear customer, "]
 
+
+class DatasetGuardrails:
+    """Modular, toggleable data-quality guardrails for email training CSVs."""
+
+    def __init__(
+        self,
+        enabled: bool = True,
+        min_rows: int = 25,
+        min_domains: int = 3,
+        max_synthetic_share: float = 0.40,
+        synthetic_domains: tuple[str, ...] = ("sample.local",),
+        strict: bool = False,
+    ):
+        self.enabled = enabled
+        self.min_rows = min_rows
+        self.min_domains = min_domains
+        self.max_synthetic_share = max_synthetic_share
+        self.synthetic_domains = tuple(d.lower() for d in synthetic_domains)
+        self.strict = strict
+
+    @staticmethod
+    def _domain(sender: str) -> str:
+        s = (sender or "").strip().lower()
+        m = re.search(r"@([a-z0-9.-]+\.[a-z]{2,})", s)
+        return m.group(1) if m else ""
+
+    def check(self, rows: list[dict], conflicts: list[str] | None = None) -> list[str]:
+        if not self.enabled:
+            return []
+
+        warnings: list[str] = []
+        if conflicts:
+            warnings.append(f"label_conflicts={len(conflicts)} (sample: {conflicts[0]})")
+
+        by_cat: dict[str, list[dict]] = {}
+        for r in rows:
+            by_cat.setdefault(r.get("category", ""), []).append(r)
+
+        for cat, items in sorted(by_cat.items()):
+            if cat == "NEEDS_REVIEW":
+                continue
+            n = len(items)
+            domains = {self._domain(r.get("sender", "")) for r in items} - {""}
+            synth_n = sum(1 for r in items if self._domain(r.get("sender", "")) in self.synthetic_domains)
+            synth_share = synth_n / n if n else 0.0
+
+            if n < self.min_rows:
+                warnings.append(f"{cat}: thin class (rows={n} < {self.min_rows})")
+            if len(domains) < self.min_domains:
+                warnings.append(f"{cat}: low domain diversity (domains={len(domains)} < {self.min_domains})")
+            if synth_share > self.max_synthetic_share:
+                warnings.append(
+                    f"{cat}: high synthetic share ({synth_share:.0%} > {self.max_synthetic_share:.0%})"
+                )
+
+        for w in warnings:
+            print(f"GUARDRAIL WARNING: {w}")
+
+        if self.strict and warnings:
+            raise SystemExit(f"Guardrails failed with {len(warnings)} issue(s) (--strict).")
+        return warnings
+
+
 def key(r):
     return tuple(re.sub(r"\W+", " ", r[f].lower()).strip() for f in ("subject", "body"))
 
@@ -82,6 +145,8 @@ def main():
     ap.add_argument("--import", dest="imp", help="labelled CSV of real mail")
     ap.add_argument("--generate", type=int, default=0, help="synthetic rows per weak category")
     ap.add_argument("--allow", nargs="+", default=[], help="new category names to accept")
+    ap.add_argument("--no-guardrails", action="store_true", help="skip DatasetGuardrails checks")
+    ap.add_argument("--strict", action="store_true", help="exit non-zero on guardrail warnings")
     a = ap.parse_args()
     with open(a.base, newline="", encoding="utf-8-sig") as fh:
         rows = list(csv.DictReader(fh))
@@ -89,15 +154,24 @@ def main():
     new = list(load(a.imp, set(seen.values()) | set(a.allow))) if a.imp else []
     new += list(generate(a.generate))
     added = Counter()
+    conflicts = []
     for r in new:
         k = key(r)
         if k in seen:
             if seen[k] != r["category"]:
-                print(f"label conflict, skipped: {r['subject']!r} ({seen[k]} vs {r['category']})")
+                msg = f"{r['subject']!r} ({seen[k]} vs {r['category']})"
+                print(f"label conflict, skipped: {msg}")
+                conflicts.append(msg)
             continue
         seen[k] = r["category"]
         rows.append(r)
         added[r["category"]] += 1
+
+    DatasetGuardrails(
+        enabled=not a.no_guardrails,
+        strict=a.strict,
+    ).check(rows, conflicts=conflicts)
+
     with open(a.out, "w", newline="", encoding="utf-8") as fh:
         w = csv.DictWriter(fh, FIELDS, extrasaction="ignore")
         w.writeheader()

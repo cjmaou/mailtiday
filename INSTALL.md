@@ -35,7 +35,8 @@ cp training/public_emails.csv training/public_emails_augmented.csv
 
 # add each AI-drafted file
 for f in training/public_email_train*.csv; do
-  python3 -m gmail.add_training_data --base training/public_emails_augmented.csv --import "$f" --allow ACCOUNT_SECURITY 
+  python3 -m gmail.add_training_data --base training/public_emails_augmented.csv --import "$f" --allow PERSONAL 
+done
 
 # rebuild the model once, after all imports
 

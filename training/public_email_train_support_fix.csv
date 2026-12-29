@@ -1,0 +1,6 @@
+from,subject,body,category
+support@acmecorp.local,"Re: order delay","Our logistics team is investigating your shipment and will reply within 24 hours.",CUSTOMER_SUPPORT
+helpdesk@saasapp.local,"Ticket #8841 status update","A support agent posted a resolution note. Reply if you still need assistance.",CUSTOMER_SUPPORT
+surveys@vendor.local,"How was your support experience?","Please rate our agent's response on your recent helpdesk ticket.",CUSTOMER_SUPPORT
+care@appliance.local,"Warranty claim #319 received","We logged your repair request; no payment or account action is required.",CUSTOMER_SUPPORT
+billing@cloudtool.local,"Seat count inquiry follow-up","Confirmed your team plan question with account support.",CUSTOMER_SUPPORT

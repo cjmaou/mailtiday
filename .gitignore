@@ -42,7 +42,11 @@ logs/
 /output/
 config.bak_*
 *.backup
+*.backup.*
+*.bak
+*.bak.*
 *.bak_*
+**/backup/
 secret/secret-dump.txt
 
 # Editor and operating-system metadata

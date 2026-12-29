@@ -133,6 +133,16 @@ def test(args):
         if label != r["category"]:
             print(f"WRONG {conf:.2f} {r['category']} -> {label}: {r['subject']}")
     print(f"best guess correct: {sum(g == r['category'] for r, g, _ in out)}/{len(out)}")
+    actual = Counter(r["category"] for r, _, _ in out)
+    predicted = Counter(label for _, label, _ in out)
+    correct = Counter(r["category"] for r, label, _ in out if label == r["category"])
+    print("per-class best-guess metrics (label: support, predicted, precision, recall, F1)")
+    for label in sorted(set(actual) | set(predicted)):
+        support, predicted_count, true_positive = actual[label], predicted[label], correct[label]
+        precision = true_positive / predicted_count if predicted_count else 0.0
+        recall = true_positive / support if support else 0.0
+        f1 = 2 * precision * recall / (precision + recall) if precision + recall else 0.0
+        print(f"{label}: {support}, {predicted_count}, {precision:.3f}, {recall:.3f}, {f1:.3f}")
     for t in (0.5, 0.7, 0.8, 0.9):
         said = [(r, g) for r, g, p in out if p >= t]
         print(f"threshold {t}: answered {len(said)}/{len(out)}, correct {sum(g == r['category'] for r, g in said)}")

@@ -1,0 +1,9 @@
+from,subject,body,category
+deals@sofa.local,"Last chance, sofa fans","Final hours for 30% off sectionals. Promo code SAVE30 ends tonight.",MARKETING
+noreply@shop.local,"we miss your feet","Come back for free shipping on slippers this weekend.",MARKETING
+support@homegoods.local,"Re: broken kettle","Thanks for the photos. Our replacement team is reviewing your claim.",CUSTOMER_SUPPORT
+support@helpdesk.local,"Ticket #5521 updated","A technician added a note to your support ticket. No action needed.",CUSTOMER_SUPPORT
+surveys@retail.local,"How did we do?","Tell us about your recent support chat in a 1-minute survey.",CUSTOMER_SUPPORT
+auth@service.local,"Your verification code","Use code 482910 to sign in. Do not share this code.",ACCOUNT_SECURITY
+rail@europass.local,"Rail e-ticket","Your seat reservation and QR boarding pass are attached for tomorrow.",TRAVEL
+friend@mail.local,"See you Friday!","Looking forward to catching up for coffee at 3pm.",PERSONAL

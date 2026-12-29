@@ -1,6 +1,6 @@
 from,subject,body,category
 billing@paypal.com,Receipt for your payment,"You sent a payment of $45.00 USD to Acme Hosting Ltd. Transaction ID: 8X92014K. Thank you for using PayPal.",FINANCE_EXPENSE
-orders@amazon.com,Your Amazon.com order #112-4920193,"Thanks for shopping with us! Your total charged today is $64.99 for your wireless mouse and mousepad. No further action is required.",FINANCE_EXPENSE
+orders@amazon.com,Your Amazon.com order 112-4920193,"Thanks for shopping with us! Your total charged today is $64.99 for your wireless mouse and mousepad. No further action is required.",FINANCE_EXPENSE
 receipts@uber.com,Your Tuesday evening trip with Uber,"Total: $18.42. Paid via Visa ending in 4012. Thanks for riding in Calgary!",FINANCE_EXPENSE
 noreply@netflix.com,Your monthly membership receipt,"We've processed your monthly payment of $16.49 CAD for the Standard plan. Your next billing date is January 28.",FINANCE_EXPENSE
 billing@spotify.com,Spotify Premium receipt,"Payment received: $11.99 for your Individual plan. Enjoy ad-free music!",FINANCE_EXPENSE
