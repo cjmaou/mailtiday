@@ -6,16 +6,15 @@ noreply@netflix.com,Your monthly membership receipt,"We've processed your monthl
 billing@spotify.com,Spotify Premium receipt,"Payment received: $11.99 for your Individual plan. Enjoy ad-free music!",FINANCE_EXPENSE
 payments@apple.com,Your receipt from Apple,"Receipt for iCloud+ 200GB plan. Amount charged: $3.99. Billed to your primary payment method on file.",FINANCE_EXPENSE
 auto-confirm@costco.ca,Costco.ca Order Receipt,"Thank you for your order. Subtotal: $112.50, Tax: $5.63, Total Paid: $118.13. Your payment was authorized.",FINANCE_EXPENSE
-no-reply@doordash.com,Order confirmation and receipt,"Your order from Thai Basil is confirmed! Final total including tip and delivery fee: $38.75.",FINANCE_EXPENSE
 billing@cloudflare.com,Invoice Paid - Cloudflare,"We have successfully charged $20.00 USD to your card ending in 9912 for your monthly Pro subscription.",FINANCE_EXPENSE
-receipts@starbucks.com,Your Starbucks eReceipt,"Thank you for your reload! $25.00 has been added to your Starbucks Card ending in 5501.",FINANCE_EXPENSE
+receipts@starbucks.com,Your Starbucks eReceipt,"Thank you for your reload! $25.00 has been added to your Starbucks Card ending in 5501.",FINANCE_ALERT
 alerts@enmax.com,Thank you for your payment,"We received your pre-authorized payment of $142.80 for account #882910. Your current balance is $0.00.",FINANCE_EXPENSE
 noreply@steam.com,Thank you for your Steam purchase!,"Your purchase of Portal 2 and Hades totaling $27.48 has been completed. Keep this email as your receipt.",FINANCE_EXPENSE
 service@telus.com,Payment Confirmation - TELUS,"Thank you! Your payment of $85.00 has been applied to your mobility account. Nothing else is due this cycle.",FINANCE_EXPENSE
 confirmation@airbnb.com,Receipt for your reservation,"Total paid: $310.00 CAD for your 2-night stay in Banff. Enjoy your trip!",FINANCE_EXPENSE
 billing@github.com,GitHub payment receipt,"Thank you for subscribing to GitHub Pro. We charged $4.00 USD to your Visa card.",FINANCE_EXPENSE
-j.smith1984@gmail.com,Re: Dinner split last night,"Hey, just sent you $32.50 via e-Transfer to cover my half of the Thai food and the tip. Thanks for picking it up!",FINANCE_EXPENSE
-sarah.m@yahoo.com,Paid you back for the concert tickets,"Sent the $90.00 over through PayPal just now for the tickets next Friday. Let me know when it hits your account.",FINANCE_EXPENSE
+j.smith1984@gmail.com,Re: Dinner split last night,"Hey, just sent you $32.50 via e-Transfer to cover my half of the Thai food and the tip. Thanks for picking it up!",FINANCE_ALERT
+sarah.m@yahoo.com,Paid you back for the concert tickets,"Sent the $90.00 over through PayPal just now for the tickets next Friday. Let me know when it hits your account.",FINANCE_ALERT
 mike.chen@outlook.com,Receipt for the shared supplies,"I bought the printer paper and toner for the project today—total came to $54.20. I put it on my card, here is the amount for the expense sheet.",FINANCE_EXPENSE
-elena.r@protonmail.com,Deposit received - thank you!,"Confirming that I received your $50.00 deposit for the weekend workshop. You are all set and nothing else is due until Saturday.",FINANCE_EXPENSE
+elena.r@protonmail.com,Deposit received - thank you!,"Confirming that I received your $50.00 deposit for the weekend workshop. You are all set and nothing else is due until Saturday.",FINANCE_ALERT
 treasurer@hotmail.com,2027 Membership Dues Receipt,"Thanks for renewing! This confirms we received your $40.00 annual dues payment by check.",FINANCE_EXPENSE

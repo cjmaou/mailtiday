@@ -1,0 +1,201 @@
+from,subject,body,category
+service@venmo.example,"Transfer on its way: $1,249.84","You sent $1,249.84 CAD to your linked bank account. It should arrive in 1-2 business days.",FINANCE_ALERT
+alerts@cibc.example,Credit limit warning,"Your balance on card ending 6383 is now $6,348.53 CAD, close to your limit.",FINANCE_ALERT
+billing@directenergy.example,Upcoming auto-pay: $136.38,"Your automatic payment of $136.38 CAD is set to run on January 14, 2027.",FINANCE_ALERT
+billing@bell.example,Your bill is ready - $72.21,"This month's wireless charges total $72.21 CAD. Nothing has been withdrawn yet; payment is due January 8, 2027.",FINANCE_ALERT
+alerts@wealthsimple.example,Margin call warning,"Account ending 3273 needs $10,532.26 CAD in additional equity by January 31, 2027.",FINANCE_ALERT
+statements@fortisbc.example,"New energy bill: $205.92 due January 18, 2027","Your latest power and gas bill is ready. $205.92 CAD is payable by January 18, 2027.",FINANCE_ALERT
+alerts@mbna.example,Credit limit warning,"Your balance on card ending 4846 is now $6,057.14 CAD, close to your limit.",FINANCE_ALERT
+noreply@tangerine.example,Scheduled transfer coming up,"$2,812.46 CAD will move from chequing to your savings account on January 9, 2027.",FINANCE_ALERT
+alerts@rbcbank.example,"Deposit posted: $1,331.53","A deposit of $1,331.53 CAD posted to your savings account on December 16, 2026.",FINANCE_ALERT
+noreply@tdcanadatrust.example,"Money in: $6,220.22","Your pay of $6,220.22 CAD has landed in your chequing account ending 8251.",FINANCE_ALERT
+alerts@scotiabank.example,Overdraft used: $426.79,Overdraft protection covered $426.79 CAD on account ending 9167. Add funds to avoid interest.,FINANCE_ALERT
+alerts@tdcanadatrust.example,Low balance on account ending 4404,"Your available balance is $455.89 CAD, below your $500 alert threshold.",FINANCE_ALERT
+noreply@atb.example,"Mortgage payment of $3,295.60 on January 5, 2027","Your regular mortgage instalment of $3,295.60 CAD will be debited on January 5, 2027.",FINANCE_ALERT
+notifications@cibc.example,Deposit posted: $789.60,"A deposit of $789.60 CAD posted to your savings account on December 28, 2026.",FINANCE_ALERT
+alerts@scotiabank.example,Maturity proceeds deposited,"$22,695.38 CAD from your matured GIC is now in account ending 4178.",FINANCE_ALERT
+brokerage@rbcdirect.example,Dividend received from CNR.TO,A dividend of $437.16 CAD from CNR.TO was credited to account ending 7730.,FINANCE_ALERT
+billing@daycare.example,Invoice 1514 awaiting payment,"Invoice 1514 for $245.69 CAD has been issued and remains unpaid. Please pay by January 3, 2027.",FINANCE_ALERT
+alerts@tdcanadatrust.example,Low balance on account ending 4241,"Your available balance is $382.40 CAD, below your $500 alert threshold.",FINANCE_ALERT
+brokerage@wealthsimple.example,Dividend received from XEQT.TO,A dividend of $246.42 CAD from XEQT.TO was credited to account ending 3500.,FINANCE_ALERT
+alerts@cibc.example,"Statement balance $3,770.94 due January 5, 2027","Your monthly credit card statement is ready. Pay at least the minimum by January 5, 2027.",FINANCE_ALERT
+statements@wealthsimple.example,Your investment statement is ready,"Your December statement is online. Closing portfolio value: $122,821.32 CAD.",FINANCE_ALERT
+noreply@scotiabank.example,"Mortgage payment of $3,290.62 on January 15, 2027","Your regular mortgage instalment of $3,290.62 CAD will be debited on January 15, 2027.",FINANCE_ALERT
+noreply@tdcanadatrust.example,Loan instalment reminder,"$1,085.25 CAD for your loan ending 4394 is scheduled for January 27, 2027.",FINANCE_ALERT
+notify@interac.example,Interac e-Transfer received: $899.92,Sara Ali sent you $899.92 CAD. It was deposited automatically into account ending 6733.,FINANCE_ALERT
+alerts@rbcbank.example,"GIC maturing on January 14, 2027","Your GIC of $4,893.93 CAD matures on January 14, 2027. Choose a renewal option.",FINANCE_ALERT
+notifications@tdinvest.example,Price alert: BCE.TO,BCE.TO reached your target price of $167.96.,FINANCE_ALERT
+alerts@atb.example,Balance warning: $222.01 remaining,Chequing account ending 8679 has fallen to $222.01 CAD.,FINANCE_ALERT
+alerts@qtrade.example,Buying power update,"Settled cash available in account ending 7878 is now $1,001.92 CAD.",FINANCE_ALERT
+alerts@servus.example,Overdraft used: $743.95,Overdraft protection covered $743.95 CAD on account ending 8178. Add funds to avoid interest.,FINANCE_ALERT
+service@tdinvest.example,Your investment statement is ready,"Your December statement is online. Closing portfolio value: $113,737.24 CAD.",FINANCE_ALERT
+noreply@bmo.example,"Payroll deposit of $3,307.37 received","A direct deposit of $3,307.37 CAD was credited to account ending 6279 on December 20, 2026.",FINANCE_ALERT
+noreply@scotiabank.example,Insufficient funds for scheduled debit,A pre-authorized debit of $655.51 CAD could not be paid from account ending 1601.,FINANCE_ALERT
+noreply@qtrade.example,Contribution posted: $733.13,"Your TFSA contribution of $733.13 CAD was received on December 14, 2026.",FINANCE_ALERT
+notify@venmo.example,"Transfer on its way: $1,007.09","You sent $1,007.09 CAD to your linked bank account. It should arrive in 1-2 business days.",FINANCE_ALERT
+alerts@mbna.example,Spending threshold reached,"Card ending 2293 has passed your $2,029.85 CAD monthly alert amount.",FINANCE_ALERT
+notify@wise.example,"Transfer on its way: $1,247.74","You sent $1,247.74 CAD to your linked bank account. It should arrive in 1-2 business days.",FINANCE_ALERT
+alerts@rbcbank.example,Spending threshold reached,"Card ending 3588 has passed your $6,598.50 CAD monthly alert amount.",FINANCE_ALERT
+statements@questtrade.example,Portfolio summary available,"Account ending 9624 was valued at $162,477.35 CAD on December 18, 2026.",FINANCE_ALERT
+notify@wise.example,"Your transfer of $1,730.01 was accepted","Marc Roy accepted your e-Transfer of $1,730.01 CAD.",FINANCE_ALERT
+alerts@tangerine.example,Cash withdrawn from account ending 4826,"An ATM withdrawal of $303.03 CAD was completed on December 21, 2026.",FINANCE_ALERT
+alerts@servus.example,Interest credited: $91.42,You earned $91.42 CAD in savings interest for December.,FINANCE_ALERT
+alerts@eqbank.example,Interest credited: $39.48,You earned $39.48 CAD in savings interest for December.,FINANCE_ALERT
+alerts@eqbank.example,"Money in: $4,323.13","Your pay of $4,323.13 CAD has landed in your chequing account ending 2193.",FINANCE_ALERT
+alerts@cibc.example,Credit limit warning,"Your balance on card ending 5906 is now $4,493.11 CAD, close to your limit.",FINANCE_ALERT
+invoices@insurance-co.example,Invoice 2612 awaiting payment,"Invoice 2612 for $1,645.47 CAD has been issued and remains unpaid. Please pay by January 29, 2027.",FINANCE_ALERT
+alerts@chasecard.example,Your card statement is available,"Card ending 2697 closed with a balance of $4,480.62 CAD. Payment is due January 28, 2027.",FINANCE_ALERT
+alerts@bmo.example,"Statement balance $1,562.65 due January 6, 2027","Your monthly credit card statement is ready. Pay at least the minimum by January 6, 2027.",FINANCE_ALERT
+service@bmo.example,Maturity proceeds deposited,"$7,841.51 CAD from your matured GIC is now in account ending 3626.",FINANCE_ALERT
+invoices@daycare.example,"Balance due: $2,174.64","Your account shows $2,174.64 CAD outstanding. Kindly send payment before January 8, 2027.",FINANCE_ALERT
+brokerage@manulife.example,Dividend received from SU.TO,A dividend of $67.28 CAD from SU.TO was credited to account ending 7105.,FINANCE_ALERT
+collections@propertymgmt.example,Past due: $278.17 outstanding,"We have not received your payment of $278.17 CAD that was due December 28, 2026. A late fee may apply.",FINANCE_ALERT
+billing@telus.example,Payment due soon: $73.38,"A reminder that $73.38 CAD for your mobile and internet services is due on January 14, 2027.",FINANCE_ALERT
+alerts@atb.example,Cash withdrawn from account ending 3492,"An ATM withdrawal of $217.60 CAD was completed on December 26, 2026.",FINANCE_ALERT
+notify@wise.example,Priya Singh is requesting $105.18,Priya Singh has asked you for $105.18 CAD. No money has moved; you can accept or decline.,FINANCE_ALERT
+statements@cibc.example,Interest credited: $7.27,You earned $7.27 CAD in savings interest for December.,FINANCE_ALERT
+billing@daycare.example,Balance due: $529.38,"Your account shows $529.38 CAD outstanding. Kindly send payment before January 9, 2027.",FINANCE_ALERT
+alerts@bell.example,"Pre-authorized payment scheduled for January 13, 2027","We will withdraw $158.66 CAD from account ending 9689 on January 13, 2027. No action is needed.",FINANCE_ALERT
+noreply@rbcbank.example,Loan instalment reminder,"$1,063.49 CAD for your loan ending 5520 is scheduled for January 19, 2027.",FINANCE_ALERT
+statements@northstarbank.example,Cash back deposited: $137.90,A reward of $137.90 CAD was credited to account ending 7511.,FINANCE_ALERT
+alerts@servus.example,Low balance on account ending 3564,"Your available balance is $273.92 CAD, below your $500 alert threshold.",FINANCE_ALERT
+alerts@tangerine.example,"Transfer complete: $1,611.96","You moved $1,611.96 CAD from chequing to savings account ending 9779 on December 20, 2026.",FINANCE_ALERT
+noreply@rbcbank.example,"Payroll deposit of $5,344.92 received","A direct deposit of $5,344.92 CAD was credited to account ending 3780 on December 29, 2026.",FINANCE_ALERT
+alerts@eqbank.example,ATM withdrawal: $127.68,"$127.68 CAD in cash was withdrawn using debit card ending 9327 on December 26, 2026.",FINANCE_ALERT
+no-reply@manulife.example,Sell order executed: XEQT.TO,"Your XEQT.TO shares were sold. Net proceeds of $4,514.37 CAD will settle on T+1.",FINANCE_ALERT
+collections@dentalclinic.example,Second notice for account 4346,Your balance of $843.19 CAD is overdue. Please pay to avoid service interruption.,FINANCE_ALERT
+alerts@bmoinvest.example,Margin call warning,"Account ending 6727 needs $12,305.54 CAD in additional equity by January 4, 2027.",FINANCE_ALERT
+statements@tdinvest.example,Portfolio summary available,"Account ending 2388 was valued at $35,303.64 CAD on December 26, 2026.",FINANCE_ALERT
+noreply@chasecard.example,Minimum payment reminder: $170.28,"The minimum of $170.28 CAD on card ending 2889 is due January 28, 2027.",FINANCE_ALERT
+service@qtrade.example,"GIC maturing on January 13, 2027","Your GIC of $5,326.31 CAD matures on January 13, 2027. Choose a renewal option.",FINANCE_ALERT
+mortgage@cibc.example,Loan instalment reminder,"$1,486.63 CAD for your loan ending 8285 is scheduled for January 3, 2027.",FINANCE_ALERT
+notify@venmo.example,Your transfer of $450.30 was accepted,Omar Haddad accepted your e-Transfer of $450.30 CAD.,FINANCE_ALERT
+alerts@bmo.example,ATM withdrawal: $198.76,"$198.76 CAD in cash was withdrawn using debit card ending 9903 on December 29, 2026.",FINANCE_ALERT
+alerts@servus.example,Scheduled transfer coming up,"$1,521.90 CAD will move from chequing to your savings account on January 31, 2027.",FINANCE_ALERT
+billing@insurance-co.example,Second notice for account 2188,Your balance of $427.79 CAD is overdue. Please pay to avoid service interruption.,FINANCE_ALERT
+statements@tdcanadatrust.example,Cash back deposited: $29.75,A reward of $29.75 CAD was credited to account ending 3165.,FINANCE_ALERT
+alerts@northstarbank.example,Balance warning: $221.37 remaining,Chequing account ending 1653 has fallen to $221.37 CAD.,FINANCE_ALERT
+alerts@bmo.example,Low balance on account ending 5720,"Your available balance is $35.01 CAD, below your $500 alert threshold.",FINANCE_ALERT
+alerts@mbna.example,Minimum payment reminder: $75.95,"The minimum of $75.95 CAD on card ending 4728 is due January 8, 2027.",FINANCE_ALERT
+billing@fortisbc.example,Amount owing on your utility account,"Account ending 9785: a balance of $249.73 CAD must be received by January 10, 2027.",FINANCE_ALERT
+billing@epcor.example,"Pre-authorized payment scheduled for January 26, 2027","We will withdraw $151.69 CAD from account ending 2743 on January 26, 2027. No action is needed.",FINANCE_ALERT
+alerts@rbcdirect.example,Distribution reinvested: RY.TO,Your $397.80 CAD distribution from RY.TO was used to buy additional units.,FINANCE_ALERT
+notifications@bmoinvest.example,Price alert: BCE.TO,BCE.TO reached your target price of $369.25.,FINANCE_ALERT
+risk@wealthsimple.example,Buying power update,"Settled cash available in account ending 7825 is now $3,836.29 CAD.",FINANCE_ALERT
+alerts@rbcdirect.example,Margin call warning,"Account ending 6493 needs $12,635.89 CAD in additional equity by January 31, 2027.",FINANCE_ALERT
+alerts@tangerine.example,"Money in: $1,181.22","Your pay of $1,181.22 CAD has landed in your chequing account ending 5082.",FINANCE_ALERT
+notifications@bmo.example,"Deposit posted: $4,105.62","A deposit of $4,105.62 CAD posted to your savings account on December 29, 2026.",FINANCE_ALERT
+invoices@trades-co.example,Invoice 8062 awaiting payment,"Invoice 8062 for $313.91 CAD has been issued and remains unpaid. Please pay by January 8, 2027.",FINANCE_ALERT
+no-reply@bmoinvest.example,Sell order executed: VGRO.TO,"Your VGRO.TO shares were sold. Net proceeds of $4,230.77 CAD will settle on T+1.",FINANCE_ALERT
+statements@rbcbank.example,Your card statement is available,"Card ending 4450 closed with a balance of $1,394.59 CAD. Payment is due January 25, 2027.",FINANCE_ALERT
+alerts@mbna.example,Missed payment on card ending 6139,"We did not receive the $75.31 CAD minimum due December 27, 2026. Please pay now to limit interest.",FINANCE_ALERT
+service@tdinvest.example,Your investment statement is ready,"Your December statement is online. Closing portfolio value: $14,198.40 CAD.",FINANCE_ALERT
+notify@wise.example,Your transfer of $844.80 was accepted,Nora Diaz accepted your e-Transfer of $844.80 CAD.,FINANCE_ALERT
+statements@atcoenergy.example,Amount owing on your utility account,"Account ending 7227: a balance of $285.29 CAD must be received by January 29, 2027.",FINANCE_ALERT
+noreply@tangerine.example,"Transfer complete: $3,207.45","You moved $3,207.45 CAD from chequing to savings account ending 9042 on December 18, 2026.",FINANCE_ALERT
+alerts@qtrade.example,XEQT.TO moved past your alert level,The current bid for XEQT.TO is $109.83 CAD.,FINANCE_ALERT
+no-reply@qtrade.example,Sell order executed: CNR.TO,"Your CNR.TO shares were sold. Net proceeds of $1,310.49 CAD will settle on T+1.",FINANCE_ALERT
+notifications@tdcanadatrust.example,Cheque deposit on hold: $358.32,"Your mobile cheque of $358.32 CAD was received. Part of the funds will be available January 15, 2027.",FINANCE_ALERT
+noreply@sunlife.example,"RRSP deposit of $3,531.96 confirmed","$3,531.96 CAD is now in your RRSP and ready to invest.",FINANCE_ALERT
+noreply@atb.example,Overdraft used: $382.62,Overdraft protection covered $382.62 CAD on account ending 2924. Add funds to avoid interest.,FINANCE_ALERT
+billing@shaw.example,Your bill is ready - $71.66,"This month's wireless charges total $71.66 CAD. Nothing has been withdrawn yet; payment is due January 13, 2027.",FINANCE_ALERT
+alerts@tangerine.example,Insufficient funds for scheduled debit,A pre-authorized debit of $734.96 CAD could not be paid from account ending 3973.,FINANCE_ALERT
+notifications@venmo.example,Nora Diaz is requesting $600.45,Nora Diaz has asked you for $600.45 CAD. No money has moved; you can accept or decline.,FINANCE_ALERT
+alerts@cibc.example,Spending threshold reached,"Card ending 5161 has passed your $2,589.70 CAD monthly alert amount.",FINANCE_ALERT
+noreply@manulife.example,"RRSP deposit of $3,735.85 confirmed","$3,735.85 CAD is now in your RRSP and ready to invest.",FINANCE_ALERT
+billing@calgarycity.example,"Balance due: $2,110.06","Your account shows $2,110.06 CAD outstanding. Kindly send payment before January 16, 2027.",FINANCE_ALERT
+statements@atcoenergy.example,"New energy bill: $257.29 due January 10, 2027","Your latest power and gas bill is ready. $257.29 CAD is payable by January 10, 2027.",FINANCE_ALERT
+billing@bell.example,Second notice for account 9900,Your balance of $411.22 CAD is overdue. Please pay to avoid service interruption.,FINANCE_ALERT
+noreply@bmo.example,Minimum payment reminder: $158.30,"The minimum of $158.30 CAD on card ending 5573 is due January 12, 2027.",FINANCE_ALERT
+notify@interac.example,Omar Haddad is requesting $527.14,Omar Haddad has asked you for $527.14 CAD. No money has moved; you can accept or decline.,FINANCE_ALERT
+noreply@wealthsimple.example,"Contribution posted: $1,984.85","Your TFSA contribution of $1,984.85 CAD was received on December 27, 2026.",FINANCE_ALERT
+alerts@tdcanadatrust.example,ATM withdrawal: $417.45,"$417.45 CAD in cash was withdrawn using debit card ending 5634 on December 22, 2026.",FINANCE_ALERT
+noreply@rbcbank.example,Missed payment on card ending 6409,"We did not receive the $171.82 CAD minimum due December 16, 2026. Please pay now to limit interest.",FINANCE_ALERT
+alerts@atb.example,"Transfer complete: $3,554.69","You moved $3,554.69 CAD from chequing to savings account ending 3073 on December 14, 2026.",FINANCE_ALERT
+noreply@manulife.example,"Contribution posted: $4,750.38","Your TFSA contribution of $4,750.38 CAD was received on December 15, 2026.",FINANCE_ALERT
+statements@rbcbank.example,Your card statement is available,"Card ending 5291 closed with a balance of $3,728.84 CAD. Payment is due January 2, 2027.",FINANCE_ALERT
+alerts@wealthsimple.example,Distribution reinvested: BCE.TO,Your $231.41 CAD distribution from BCE.TO was used to buy additional units.,FINANCE_ALERT
+noreply@amex.example,Minimum payment reminder: $62.69,"The minimum of $62.69 CAD on card ending 2771 is due January 23, 2027.",FINANCE_ALERT
+notifications@sunlife.example,Price alert: BCE.TO,BCE.TO reached your target price of $339.35.,FINANCE_ALERT
+alerts@northstarbank.example,"Payroll deposit of $4,667.66 received","A direct deposit of $4,667.66 CAD was credited to account ending 4680 on December 21, 2026.",FINANCE_ALERT
+noreply@freedom.example,Payment due soon: $204.94,"A reminder that $204.94 CAD for your mobile and internet services is due on January 16, 2027.",FINANCE_ALERT
+alerts@capitalone.example,Missed payment on card ending 8144,"We did not receive the $60.76 CAD minimum due December 20, 2026. Please pay now to limit interest.",FINANCE_ALERT
+alerts@koodo.example,Upcoming auto-pay: $201.02,"Your automatic payment of $201.02 CAD is set to run on January 4, 2027.",FINANCE_ALERT
+noreply@shaw.example,Payment due soon: $173.61,"A reminder that $173.61 CAD for your mobile and internet services is due on January 6, 2027.",FINANCE_ALERT
+service@manulife.example,"GIC maturing on January 23, 2027","Your GIC of $24,270.13 CAD matures on January 23, 2027. Choose a renewal option.",FINANCE_ALERT
+statements@rbcbank.example,Cash back deposited: $154.85,A reward of $154.85 CAD was credited to account ending 5835.,FINANCE_ALERT
+notify@paypal.example,Nora Diaz is requesting $426.56,Nora Diaz has asked you for $426.56 CAD. No money has moved; you can accept or decline.,FINANCE_ALERT
+billing@freedom.example,Your bill is ready - $63.60,"This month's wireless charges total $63.60 CAD. Nothing has been withdrawn yet; payment is due January 25, 2027.",FINANCE_ALERT
+noreply@tangerine.example,Insufficient funds for scheduled debit,A pre-authorized debit of $283.31 CAD could not be paid from account ending 2713.,FINANCE_ALERT
+noreply@eqbank.example,Insufficient funds for scheduled debit,A pre-authorized debit of $776.89 CAD could not be paid from account ending 7622.,FINANCE_ALERT
+brokerage@bmoinvest.example,Distribution reinvested: SHOP.TO,Your $230.82 CAD distribution from SHOP.TO was used to buy additional units.,FINANCE_ALERT
+noreply@shaw.example,Payment due soon: $165.37,"A reminder that $165.37 CAD for your mobile and internet services is due on January 6, 2027.",FINANCE_ALERT
+alerts@koodo.example,"Pre-authorized payment scheduled for January 12, 2027","We will withdraw $104.57 CAD from account ending 3591 on January 12, 2027. No action is needed.",FINANCE_ALERT
+statements@cibc.example,"Statement balance $4,245.03 due January 27, 2027","Your monthly credit card statement is ready. Pay at least the minimum by January 27, 2027.",FINANCE_ALERT
+alerts@manulife.example,Order filled: SU.TO,"Your order to buy SU.TO has executed for a total of $4,716.49 CAD.",FINANCE_ALERT
+alerts@cibc.example,Cash withdrawn from account ending 3529,"An ATM withdrawal of $228.59 CAD was completed on December 18, 2026.",FINANCE_ALERT
+billing@fortisbc.example,Upcoming auto-pay: $156.09,"Your automatic payment of $156.09 CAD is set to run on January 7, 2027.",FINANCE_ALERT
+notifications@northstarinvest.example,"Contribution posted: $2,653.37","Your TFSA contribution of $2,653.37 CAD was received on December 19, 2026.",FINANCE_ALERT
+alerts@northstarbank.example,Interest credited: $36.60,You earned $36.60 CAD in savings interest for December.,FINANCE_ALERT
+service@tdinvest.example,Portfolio summary available,"Account ending 3463 was valued at $71,774.54 CAD on December 26, 2026.",FINANCE_ALERT
+notifications@interac.example,Interac e-Transfer received: $261.26,Liam Ng sent you $261.26 CAD. It was deposited automatically into account ending 7906.,FINANCE_ALERT
+invoices@trades-co.example,"Balance due: $2,328.38","Your account shows $2,328.38 CAD outstanding. Kindly send payment before January 22, 2027.",FINANCE_ALERT
+no-reply@qtrade.example,Order filled: XEQT.TO,Your order to buy XEQT.TO has executed for a total of $661.11 CAD.,FINANCE_ALERT
+collections@telus.example,Past due: $680.74 outstanding,"We have not received your payment of $680.74 CAD that was due December 15, 2026. A late fee may apply.",FINANCE_ALERT
+no-reply@questtrade.example,Order filled: BCE.TO,"Your order to buy BCE.TO has executed for a total of $1,359.87 CAD.",FINANCE_ALERT
+noreply@tdinvest.example,"RRSP deposit of $1,510.52 confirmed","$1,510.52 CAD is now in your RRSP and ready to invest.",FINANCE_ALERT
+notifications@wealthsimple.example,RY.TO moved past your alert level,The current bid for RY.TO is $275.64 CAD.,FINANCE_ALERT
+alerts@rbcbank.example,Credit limit warning,"Your balance on card ending 8056 is now $3,726.17 CAD, close to your limit.",FINANCE_ALERT
+risk@questtrade.example,Buying power update,"Settled cash available in account ending 4963 is now $9,589.74 CAD.",FINANCE_ALERT
+alerts@servus.example,Balance warning: $400.25 remaining,Chequing account ending 2169 has fallen to $400.25 CAD.,FINANCE_ALERT
+alerts@scotiaitrade.example,Distribution reinvested: RY.TO,Your $231.81 CAD distribution from RY.TO was used to buy additional units.,FINANCE_ALERT
+service@tdinvest.example,Portfolio summary available,"Account ending 6543 was valued at $96,042.89 CAD on December 23, 2026.",FINANCE_ALERT
+alerts@tdcanadatrust.example,"Money in: $2,266.31","Your pay of $2,266.31 CAD has landed in your chequing account ending 1090.",FINANCE_ALERT
+billing@dentalclinic.example,Past due: $381.28 outstanding,"We have not received your payment of $381.28 CAD that was due December 21, 2026. A late fee may apply.",FINANCE_ALERT
+noreply@telus.example,Your bill is ready - $75.08,"This month's wireless charges total $75.08 CAD. Nothing has been withdrawn yet; payment is due January 12, 2027.",FINANCE_ALERT
+service@eqbank.example,Maturity proceeds deposited,"$2,252.32 CAD from your matured GIC is now in account ending 8873.",FINANCE_ALERT
+alerts@tangerine.example,"Cheque deposit on hold: $8,171.67","Your mobile cheque of $8,171.67 CAD was received. Part of the funds will be available January 21, 2027.",FINANCE_ALERT
+alerts@tdinvest.example,Margin call warning,"Account ending 2337 needs $3,765.94 CAD in additional equity by January 18, 2027.",FINANCE_ALERT
+noreply@rbcbank.example,Scheduled transfer coming up,"$416.71 CAD will move from chequing to your savings account on January 14, 2027.",FINANCE_ALERT
+alerts@northstarbank.example,Cash withdrawn from account ending 8213,"An ATM withdrawal of $440.06 CAD was completed on December 24, 2026.",FINANCE_ALERT
+no-reply@northstarinvest.example,Order filled: SU.TO,"Your order to buy SU.TO has executed for a total of $2,640.02 CAD.",FINANCE_ALERT
+billing@atcoenergy.example,"New energy bill: $213.53 due January 23, 2027","Your latest power and gas bill is ready. $213.53 CAD is payable by January 23, 2027.",FINANCE_ALERT
+service@wise.example,Your transfer of $339.58 was accepted,Nora Diaz accepted your e-Transfer of $339.58 CAD.,FINANCE_ALERT
+service@servus.example,Maturity proceeds deposited,"$19,674.98 CAD from your matured GIC is now in account ending 9239.",FINANCE_ALERT
+service@paypal.example,Transfer on its way: $642.98,You sent $642.98 CAD to your linked bank account. It should arrive in 1-2 business days.,FINANCE_ALERT
+noreply@rbcbank.example,"Mortgage payment of $1,215.03 on January 22, 2027","Your regular mortgage instalment of $1,215.03 CAD will be debited on January 22, 2027.",FINANCE_ALERT
+statements@fortisbc.example,Amount owing on your utility account,"Account ending 7224: a balance of $86.57 CAD must be received by January 8, 2027.",FINANCE_ALERT
+billing@strata-office.example,Second notice for account 3170,Your balance of $470.12 CAD is overdue. Please pay to avoid service interruption.,FINANCE_ALERT
+alerts@wealthsimple.example,Price alert: BNS.TO,BNS.TO reached your target price of $349.50.,FINANCE_ALERT
+billing@rogers.example,Past due: $79.49 outstanding,"We have not received your payment of $79.49 CAD that was due December 19, 2026. A late fee may apply.",FINANCE_ALERT
+alerts@atb.example,ATM withdrawal: $231.13,"$231.13 CAD in cash was withdrawn using debit card ending 8905 on December 22, 2026.",FINANCE_ALERT
+alerts@bmoinvest.example,Dividend received from XEQT.TO,A dividend of $538.69 CAD from XEQT.TO was credited to account ending 7532.,FINANCE_ALERT
+alerts@scotiabank.example,"Payroll deposit of $4,346.88 received","A direct deposit of $4,346.88 CAD was credited to account ending 5930 on December 19, 2026.",FINANCE_ALERT
+alerts@scotiabank.example,"Cheque deposit on hold: $7,695.69","Your mobile cheque of $7,695.69 CAD was received. Part of the funds will be available January 26, 2027.",FINANCE_ALERT
+alerts@mbna.example,"Statement balance $472.14 due January 2, 2027","Your monthly credit card statement is ready. Pay at least the minimum by January 2, 2027.",FINANCE_ALERT
+billing@shaw.example,"Pre-authorized payment scheduled for January 2, 2027","We will withdraw $244.40 CAD from account ending 6038 on January 2, 2027. No action is needed.",FINANCE_ALERT
+statements@enmax.example,Amount owing on your utility account,"Account ending 2139: a balance of $210.11 CAD must be received by January 11, 2027.",FINANCE_ALERT
+noreply@bmo.example,Missed payment on card ending 5844,"We did not receive the $72.19 CAD minimum due December 27, 2026. Please pay now to limit interest.",FINANCE_ALERT
+notifications@interac.example,Interac e-Transfer received: $757.72,Sara Ali sent you $757.72 CAD. It was deposited automatically into account ending 3496.,FINANCE_ALERT
+billing@enmax.example,"New energy bill: $66.50 due January 22, 2027","Your latest power and gas bill is ready. $66.50 CAD is payable by January 22, 2027.",FINANCE_ALERT
+alerts@scotiaitrade.example,BNS.TO moved past your alert level,The current bid for BNS.TO is $216.94 CAD.,FINANCE_ALERT
+alerts@bmo.example,Cash back deposited: $73.86,A reward of $73.86 CAD was credited to account ending 5295.,FINANCE_ALERT
+alerts@cibc.example,Spending threshold reached,"Card ending 8484 has passed your $6,712.82 CAD monthly alert amount.",FINANCE_ALERT
+service@manulife.example,Your investment statement is ready,"Your December statement is online. Closing portfolio value: $13,837.70 CAD.",FINANCE_ALERT
+notifications@scotiabank.example,"Cheque deposit on hold: $7,724.92","Your mobile cheque of $7,724.92 CAD was received. Part of the funds will be available January 14, 2027.",FINANCE_ALERT
+notifications@bmoinvest.example,"RRSP deposit of $3,551.81 confirmed","$3,551.81 CAD is now in your RRSP and ready to invest.",FINANCE_ALERT
+noreply@scotiabank.example,"Mortgage payment of $2,572.78 on January 17, 2027","Your regular mortgage instalment of $2,572.78 CAD will be debited on January 17, 2027.",FINANCE_ALERT
+statements@chasecard.example,Your card statement is available,"Card ending 1832 closed with a balance of $4,356.97 CAD. Payment is due January 17, 2027.",FINANCE_ALERT
+noreply@rbcbank.example,Overdraft used: $575.08,Overdraft protection covered $575.08 CAD on account ending 6091. Add funds to avoid interest.,FINANCE_ALERT
+noreply@tdcanadatrust.example,"Transfer complete: $4,903.53","You moved $4,903.53 CAD from chequing to savings account ending 4180 on December 23, 2026.",FINANCE_ALERT
+notifications@wise.example,Interac e-Transfer received: $245.24,Sara Ali sent you $245.24 CAD. It was deposited automatically into account ending 6363.,FINANCE_ALERT
+billing@freedom.example,Upcoming auto-pay: $44.63,"Your automatic payment of $44.63 CAD is set to run on January 4, 2027.",FINANCE_ALERT
+mortgage@tdcanadatrust.example,Loan instalment reminder,"$2,632.60 CAD for your loan ending 1349 is scheduled for January 23, 2027.",FINANCE_ALERT
+service@servus.example,"GIC maturing on January 6, 2027","Your GIC of $2,851.96 CAD matures on January 6, 2027. Choose a renewal option.",FINANCE_ALERT
+alerts@rbcbank.example,Scheduled transfer coming up,"$1,736.49 CAD will move from chequing to your savings account on January 17, 2027.",FINANCE_ALERT
+alerts@tdcanadatrust.example,Balance warning: $462.48 remaining,Chequing account ending 1339 has fallen to $462.48 CAD.,FINANCE_ALERT
+no-reply@scotiaitrade.example,Sell order executed: CNR.TO,"Your CNR.TO shares were sold. Net proceeds of $1,072.77 CAD will settle on T+1.",FINANCE_ALERT
+alerts@eqbank.example,"Deposit posted: $3,044.84","A deposit of $3,044.84 CAD posted to your savings account on December 27, 2026.",FINANCE_ALERT
+invoices@dentalclinic.example,Invoice 3167 awaiting payment,"Invoice 3167 for $584.89 CAD has been issued and remains unpaid. Please pay by January 23, 2027.",FINANCE_ALERT
+risk@scotiaitrade.example,Buying power update,"Settled cash available in account ending 3449 is now $3,470.12 CAD.",FINANCE_ALERT
+alerts@rbcdirect.example,BNS.TO moved past your alert level,The current bid for BNS.TO is $256.24 CAD.,FINANCE_ALERT

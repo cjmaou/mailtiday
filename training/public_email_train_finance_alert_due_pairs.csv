@@ -1,0 +1,201 @@
+from,subject,body,category
+noreply@enmax.example,Your electricity bill is ready,"A bill of $230.83 CAD is now available for account #EN-83370. Payment is due January 19, 2027.",FINANCE_ALERT
+receipts@enmax.example,Due soon: $414.05 for electricity,"Your electricity charge of $414.05 CAD is due on January 18, 2027 and has not been paid.",FINANCE_ALERT
+billing@enmax.example,Balance owing on your account,"$311.60 CAD remains outstanding on electricity account #EN-34402. Please pay by January 12, 2027.",FINANCE_ALERT
+service@enmax.example,Pre-authorized payment scheduled,"Your automatic payment of $89.52 CAD for electricity will be withdrawn on January 22, 2027.",FINANCE_ALERT
+service@enmax.example,Electricity invoice #EN-69374 awaiting payment,"Invoice #EN-69374 is unpaid. Amount due: $471.90 CAD by January 23, 2027.",FINANCE_ALERT
+accounts@enmax.example,Action needed for your electricity payment,"We could not charge $96.66 CAD to your card. Please update it before January 4, 2027.",FINANCE_ALERT
+accounts@enmax.example,Upcoming bill payment,"The $41.22 CAD for electricity will be due on January 27, 2027. Nothing has been collected yet.",FINANCE_ALERT
+accounts@enmax.example,Auto-pay reminder: $236.09,"Auto-pay is set for January 19, 2027 on your electricity account. No money has been taken yet.",FINANCE_ALERT
+noreply@atcoenergy.example,Action needed for your natural gas payment,"We could not charge $131.31 CAD to your card. Please update it before January 24, 2027.",FINANCE_ALERT
+payments@atcoenergy.example,Upcoming bill payment,"The $63.67 CAD for natural gas will be due on January 20, 2027. Nothing has been collected yet.",FINANCE_ALERT
+service@atcoenergy.example,Auto-pay reminder: $478.04,"Auto-pay is set for January 13, 2027 on your natural gas account. No money has been taken yet.",FINANCE_ALERT
+payments@atcoenergy.example,Payment not yet received,"We have not received your $369.89 CAD payment for natural gas, which was due December 10, 2026.",FINANCE_ALERT
+noreply@atcoenergy.example,Account #AT-24146: payment required,"Please submit $281.23 CAD for natural gas no later than January 30, 2027.",FINANCE_ALERT
+billing@atcoenergy.example,Natural gas: amount now overdue,"The $157.36 CAD owing since December 14, 2026 is still unpaid.",FINANCE_ALERT
+noreply@atcoenergy.example,Monthly natural gas fee coming up,"We will bill $120.42 CAD to your card on file on January 25, 2027.",FINANCE_ALERT
+accounts@atcoenergy.example,Your natural gas bill is ready,"A bill of $205.83 CAD is now available for account #AT-19573. Payment is due January 27, 2027.",FINANCE_ALERT
+billing@epcor.example,Water and drainage: amount now overdue,"The $332.08 CAD owing since December 18, 2026 is still unpaid.",FINANCE_ALERT
+billing@epcor.example,Monthly water and drainage fee coming up,"We will bill $31.89 CAD to your card on file on January 10, 2027.",FINANCE_ALERT
+billing@epcor.example,Your water and drainage bill is ready,"A bill of $346.69 CAD is now available for account #EP-11435. Payment is due January 28, 2027.",FINANCE_ALERT
+accounts@epcor.example,Due soon: $246.50 for water and drainage,"Your water and drainage charge of $246.50 CAD is due on January 17, 2027 and has not been paid.",FINANCE_ALERT
+noreply@epcor.example,Balance owing on your account,"$256.53 CAD remains outstanding on water and drainage account #EP-27166. Please pay by January 6, 2027.",FINANCE_ALERT
+billing@epcor.example,Pre-authorized payment scheduled,"Your automatic payment of $204.66 CAD for water and drainage will be withdrawn on January 30, 2027.",FINANCE_ALERT
+payments@epcor.example,Water and drainage invoice #EP-87691 awaiting payment,"Invoice #EP-87691 is unpaid. Amount due: $466.77 CAD by January 9, 2027.",FINANCE_ALERT
+service@epcor.example,Action needed for your water and drainage payment,"We could not charge $110.22 CAD to your card. Please update it before January 6, 2027.",FINANCE_ALERT
+receipts@calgarycity.example,Pre-authorized payment scheduled,"Your automatic payment of $44.16 CAD for municipal utility will be withdrawn on January 11, 2027.",FINANCE_ALERT
+payments@calgarycity.example,Municipal utility invoice #CA-89997 awaiting payment,"Invoice #CA-89997 is unpaid. Amount due: $29.36 CAD by January 15, 2027.",FINANCE_ALERT
+receipts@calgarycity.example,Action needed for your municipal utility payment,"We could not charge $58.40 CAD to your card. Please update it before January 23, 2027.",FINANCE_ALERT
+payments@calgarycity.example,Upcoming bill payment,"The $135.57 CAD for municipal utility will be due on January 22, 2027. Nothing has been collected yet.",FINANCE_ALERT
+noreply@calgarycity.example,Auto-pay reminder: $231.21,"Auto-pay is set for January 7, 2027 on your municipal utility account. No money has been taken yet.",FINANCE_ALERT
+service@calgarycity.example,Payment not yet received,"We have not received your $419.27 CAD payment for municipal utility, which was due December 17, 2026.",FINANCE_ALERT
+receipts@calgarycity.example,Account #CA-90012: payment required,"Please submit $438.33 CAD for municipal utility no later than January 8, 2027.",FINANCE_ALERT
+receipts@calgarycity.example,Municipal utility: amount now overdue,"The $361.44 CAD owing since December 23, 2026 is still unpaid.",FINANCE_ALERT
+billing@fortisbc.example,Payment not yet received,"We have not received your $299.61 CAD payment for home heating, which was due December 11, 2026.",FINANCE_ALERT
+receipts@fortisbc.example,Account #FO-43446: payment required,"Please submit $42.61 CAD for home heating no later than January 11, 2027.",FINANCE_ALERT
+noreply@fortisbc.example,Home heating: amount now overdue,"The $216.47 CAD owing since December 24, 2026 is still unpaid.",FINANCE_ALERT
+receipts@fortisbc.example,Monthly home heating fee coming up,"We will bill $104.82 CAD to your card on file on January 18, 2027.",FINANCE_ALERT
+accounts@fortisbc.example,Your home heating bill is ready,"A bill of $279.51 CAD is now available for account #FO-90723. Payment is due January 11, 2027.",FINANCE_ALERT
+service@fortisbc.example,Due soon: $121.64 for home heating,"Your home heating charge of $121.64 CAD is due on January 5, 2027 and has not been paid.",FINANCE_ALERT
+receipts@fortisbc.example,Balance owing on your account,"$147.48 CAD remains outstanding on home heating account #FO-68419. Please pay by January 4, 2027.",FINANCE_ALERT
+accounts@fortisbc.example,Pre-authorized payment scheduled,"Your automatic payment of $105.20 CAD for home heating will be withdrawn on January 7, 2027.",FINANCE_ALERT
+noreply@telus.example,Due soon: $66.95 for home internet,"Your home internet charge of $66.95 CAD is due on January 24, 2027 and has not been paid.",FINANCE_ALERT
+accounts@telus.example,Balance owing on your account,"$358.47 CAD remains outstanding on home internet account #TE-78411. Please pay by January 21, 2027.",FINANCE_ALERT
+noreply@telus.example,Pre-authorized payment scheduled,"Your automatic payment of $40.96 CAD for home internet will be withdrawn on January 25, 2027.",FINANCE_ALERT
+billing@telus.example,Home internet invoice #TE-14396 awaiting payment,"Invoice #TE-14396 is unpaid. Amount due: $166.87 CAD by January 23, 2027.",FINANCE_ALERT
+service@telus.example,Action needed for your home internet payment,"We could not charge $59.05 CAD to your card. Please update it before January 13, 2027.",FINANCE_ALERT
+billing@telus.example,Upcoming bill payment,"The $87.16 CAD for home internet will be due on January 20, 2027. Nothing has been collected yet.",FINANCE_ALERT
+service@telus.example,Auto-pay reminder: $192.34,"Auto-pay is set for January 28, 2027 on your home internet account. No money has been taken yet.",FINANCE_ALERT
+payments@telus.example,Payment not yet received,"We have not received your $463.34 CAD payment for home internet, which was due December 23, 2026.",FINANCE_ALERT
+billing@shaw.example,Upcoming bill payment,"The $434.88 CAD for cable internet will be due on January 21, 2027. Nothing has been collected yet.",FINANCE_ALERT
+noreply@shaw.example,Auto-pay reminder: $31.61,"Auto-pay is set for January 21, 2027 on your cable internet account. No money has been taken yet.",FINANCE_ALERT
+billing@shaw.example,Payment not yet received,"We have not received your $30.66 CAD payment for cable internet, which was due December 11, 2026.",FINANCE_ALERT
+service@shaw.example,Account #SH-64558: payment required,"Please submit $476.96 CAD for cable internet no later than January 15, 2027.",FINANCE_ALERT
+noreply@shaw.example,Cable internet: amount now overdue,"The $450.08 CAD owing since December 22, 2026 is still unpaid.",FINANCE_ALERT
+accounts@shaw.example,Monthly cable internet fee coming up,"We will bill $406.46 CAD to your card on file on January 3, 2027.",FINANCE_ALERT
+noreply@shaw.example,Your cable internet bill is ready,"A bill of $166.16 CAD is now available for account #SH-21499. Payment is due January 10, 2027.",FINANCE_ALERT
+noreply@shaw.example,Due soon: $460.62 for cable internet,"Your cable internet charge of $460.62 CAD is due on January 24, 2027 and has not been paid.",FINANCE_ALERT
+billing@teksavvy.example,Monthly internet service fee coming up,"We will bill $443.81 CAD to your card on file on January 12, 2027.",FINANCE_ALERT
+receipts@teksavvy.example,Your internet service bill is ready,"A bill of $90.17 CAD is now available for account #TE-90184. Payment is due January 8, 2027.",FINANCE_ALERT
+service@teksavvy.example,Due soon: $367.97 for internet service,"Your internet service charge of $367.97 CAD is due on January 18, 2027 and has not been paid.",FINANCE_ALERT
+noreply@teksavvy.example,Balance owing on your account,"$430.74 CAD remains outstanding on internet service account #TE-52855. Please pay by January 9, 2027.",FINANCE_ALERT
+receipts@teksavvy.example,Pre-authorized payment scheduled,"Your automatic payment of $313.55 CAD for internet service will be withdrawn on January 10, 2027.",FINANCE_ALERT
+receipts@teksavvy.example,Internet service invoice #TE-51482 awaiting payment,"Invoice #TE-51482 is unpaid. Amount due: $290.31 CAD by January 7, 2027.",FINANCE_ALERT
+service@teksavvy.example,Action needed for your internet service payment,"We could not charge $250.89 CAD to your card. Please update it before January 11, 2027.",FINANCE_ALERT
+noreply@teksavvy.example,Upcoming bill payment,"The $398.95 CAD for internet service will be due on January 11, 2027. Nothing has been collected yet.",FINANCE_ALERT
+noreply@rogers.example,Mobile phone invoice #RO-64261 awaiting payment,"Invoice #RO-64261 is unpaid. Amount due: $446.21 CAD by January 18, 2027.",FINANCE_ALERT
+noreply@rogers.example,Action needed for your mobile phone payment,"We could not charge $330.83 CAD to your card. Please update it before January 5, 2027.",FINANCE_ALERT
+accounts@rogers.example,Upcoming bill payment,"The $402.07 CAD for mobile phone will be due on January 24, 2027. Nothing has been collected yet.",FINANCE_ALERT
+payments@rogers.example,Auto-pay reminder: $347.43,"Auto-pay is set for January 23, 2027 on your mobile phone account. No money has been taken yet.",FINANCE_ALERT
+service@rogers.example,Payment not yet received,"We have not received your $385.14 CAD payment for mobile phone, which was due December 20, 2026.",FINANCE_ALERT
+payments@rogers.example,Account #RO-13240: payment required,"Please submit $231.95 CAD for mobile phone no later than January 27, 2027.",FINANCE_ALERT
+service@rogers.example,Mobile phone: amount now overdue,"The $89.10 CAD owing since December 22, 2026 is still unpaid.",FINANCE_ALERT
+service@rogers.example,Monthly mobile phone fee coming up,"We will bill $74.60 CAD to your card on file on January 5, 2027.",FINANCE_ALERT
+noreply@freedom.example,Account #FR-36128: payment required,"Please submit $336.44 CAD for wireless service no later than January 8, 2027.",FINANCE_ALERT
+accounts@freedom.example,Wireless service: amount now overdue,"The $349.97 CAD owing since December 13, 2026 is still unpaid.",FINANCE_ALERT
+accounts@freedom.example,Monthly wireless service fee coming up,"We will bill $128.04 CAD to your card on file on January 19, 2027.",FINANCE_ALERT
+noreply@freedom.example,Your wireless service bill is ready,"A bill of $304.57 CAD is now available for account #FR-30865. Payment is due January 5, 2027.",FINANCE_ALERT
+receipts@freedom.example,Due soon: $211.77 for wireless service,"Your wireless service charge of $211.77 CAD is due on January 17, 2027 and has not been paid.",FINANCE_ALERT
+noreply@freedom.example,Balance owing on your account,"$114.58 CAD remains outstanding on wireless service account #FR-10881. Please pay by January 21, 2027.",FINANCE_ALERT
+payments@freedom.example,Pre-authorized payment scheduled,"Your automatic payment of $321.97 CAD for wireless service will be withdrawn on January 13, 2027.",FINANCE_ALERT
+billing@freedom.example,Wireless service invoice #FR-36855 awaiting payment,"Invoice #FR-36855 is unpaid. Amount due: $321.35 CAD by January 9, 2027.",FINANCE_ALERT
+billing@intact.example,Balance owing on your account,"$135.24 CAD remains outstanding on home insurance account #IN-61147. Please pay by January 20, 2027.",FINANCE_ALERT
+payments@intact.example,Pre-authorized payment scheduled,"Your automatic payment of $469.42 CAD for home insurance will be withdrawn on January 14, 2027.",FINANCE_ALERT
+noreply@intact.example,Home insurance invoice #IN-14867 awaiting payment,"Invoice #IN-14867 is unpaid. Amount due: $254.65 CAD by January 20, 2027.",FINANCE_ALERT
+noreply@intact.example,Action needed for your home insurance payment,"We could not charge $216.74 CAD to your card. Please update it before January 9, 2027.",FINANCE_ALERT
+noreply@intact.example,Upcoming bill payment,"The $393.16 CAD for home insurance will be due on January 8, 2027. Nothing has been collected yet.",FINANCE_ALERT
+receipts@intact.example,Auto-pay reminder: $267.57,"Auto-pay is set for January 7, 2027 on your home insurance account. No money has been taken yet.",FINANCE_ALERT
+service@intact.example,Payment not yet received,"We have not received your $479.92 CAD payment for home insurance, which was due December 23, 2026.",FINANCE_ALERT
+receipts@intact.example,Account #IN-21275: payment required,"Please submit $288.42 CAD for home insurance no later than January 19, 2027.",FINANCE_ALERT
+service@wawanesa.example,Auto-pay reminder: $279.24,"Auto-pay is set for January 19, 2027 on your tenant insurance account. No money has been taken yet.",FINANCE_ALERT
+payments@wawanesa.example,Payment not yet received,"We have not received your $258.97 CAD payment for tenant insurance, which was due December 20, 2026.",FINANCE_ALERT
+receipts@wawanesa.example,Account #WA-89879: payment required,"Please submit $459.43 CAD for tenant insurance no later than January 30, 2027.",FINANCE_ALERT
+accounts@wawanesa.example,Tenant insurance: amount now overdue,"The $89.22 CAD owing since December 26, 2026 is still unpaid.",FINANCE_ALERT
+accounts@wawanesa.example,Monthly tenant insurance fee coming up,"We will bill $251.43 CAD to your card on file on January 19, 2027.",FINANCE_ALERT
+billing@wawanesa.example,Your tenant insurance bill is ready,"A bill of $27.25 CAD is now available for account #WA-59418. Payment is due January 4, 2027.",FINANCE_ALERT
+accounts@wawanesa.example,Due soon: $259.79 for tenant insurance,"Your tenant insurance charge of $259.79 CAD is due on January 6, 2027 and has not been paid.",FINANCE_ALERT
+billing@wawanesa.example,Balance owing on your account,"$248.42 CAD remains outstanding on tenant insurance account #WA-31859. Please pay by January 17, 2027.",FINANCE_ALERT
+payments@tdinsurance.example,Your auto insurance bill is ready,"A bill of $213.27 CAD is now available for account #TD-62973. Payment is due January 18, 2027.",FINANCE_ALERT
+noreply@tdinsurance.example,Due soon: $249.33 for auto insurance,"Your auto insurance charge of $249.33 CAD is due on January 19, 2027 and has not been paid.",FINANCE_ALERT
+noreply@tdinsurance.example,Balance owing on your account,"$169.33 CAD remains outstanding on auto insurance account #TD-35093. Please pay by January 3, 2027.",FINANCE_ALERT
+service@tdinsurance.example,Pre-authorized payment scheduled,"Your automatic payment of $446.00 CAD for auto insurance will be withdrawn on January 4, 2027.",FINANCE_ALERT
+billing@tdinsurance.example,Auto insurance invoice #TD-39787 awaiting payment,"Invoice #TD-39787 is unpaid. Amount due: $113.32 CAD by January 13, 2027.",FINANCE_ALERT
+accounts@tdinsurance.example,Action needed for your auto insurance payment,"We could not charge $354.24 CAD to your card. Please update it before January 6, 2027.",FINANCE_ALERT
+billing@tdinsurance.example,Upcoming bill payment,"The $252.35 CAD for auto insurance will be due on January 22, 2027. Nothing has been collected yet.",FINANCE_ALERT
+service@tdinsurance.example,Auto-pay reminder: $139.00,"Auto-pay is set for January 16, 2027 on your auto insurance account. No money has been taken yet.",FINANCE_ALERT
+noreply@bluecross.example,Action needed for your health insurance payment,"We could not charge $35.58 CAD to your card. Please update it before January 22, 2027.",FINANCE_ALERT
+service@bluecross.example,Upcoming bill payment,"The $97.68 CAD for health insurance will be due on January 23, 2027. Nothing has been collected yet.",FINANCE_ALERT
+accounts@bluecross.example,Auto-pay reminder: $124.35,"Auto-pay is set for January 21, 2027 on your health insurance account. No money has been taken yet.",FINANCE_ALERT
+service@bluecross.example,Payment not yet received,"We have not received your $414.83 CAD payment for health insurance, which was due December 13, 2026.",FINANCE_ALERT
+receipts@bluecross.example,Account #BL-51286: payment required,"Please submit $168.72 CAD for health insurance no later than January 27, 2027.",FINANCE_ALERT
+receipts@bluecross.example,Health insurance: amount now overdue,"The $479.25 CAD owing since December 12, 2026 is still unpaid.",FINANCE_ALERT
+noreply@bluecross.example,Monthly health insurance fee coming up,"We will bill $355.59 CAD to your card on file on January 16, 2027.",FINANCE_ALERT
+accounts@bluecross.example,Your health insurance bill is ready,"A bill of $403.64 CAD is now available for account #BL-65263. Payment is due January 9, 2027.",FINANCE_ALERT
+billing@manulife.example,Life insurance: amount now overdue,"The $208.26 CAD owing since December 14, 2026 is still unpaid.",FINANCE_ALERT
+payments@manulife.example,Monthly life insurance fee coming up,"We will bill $284.30 CAD to your card on file on January 25, 2027.",FINANCE_ALERT
+accounts@manulife.example,Your life insurance bill is ready,"A bill of $255.08 CAD is now available for account #MA-55022. Payment is due January 28, 2027.",FINANCE_ALERT
+billing@manulife.example,Due soon: $57.10 for life insurance,"Your life insurance charge of $57.10 CAD is due on January 27, 2027 and has not been paid.",FINANCE_ALERT
+accounts@manulife.example,Balance owing on your account,"$276.01 CAD remains outstanding on life insurance account #MA-77479. Please pay by January 7, 2027.",FINANCE_ALERT
+receipts@manulife.example,Pre-authorized payment scheduled,"Your automatic payment of $111.25 CAD for life insurance will be withdrawn on January 29, 2027.",FINANCE_ALERT
+service@manulife.example,Life insurance invoice #MA-47105 awaiting payment,"Invoice #MA-47105 is unpaid. Amount due: $96.90 CAD by January 21, 2027.",FINANCE_ALERT
+noreply@manulife.example,Action needed for your life insurance payment,"We could not charge $53.19 CAD to your card. Please update it before January 27, 2027.",FINANCE_ALERT
+noreply@petsecure.example,Pre-authorized payment scheduled,"Your automatic payment of $69.00 CAD for pet insurance will be withdrawn on January 19, 2027.",FINANCE_ALERT
+accounts@petsecure.example,Pet insurance invoice #PE-37536 awaiting payment,"Invoice #PE-37536 is unpaid. Amount due: $186.33 CAD by January 3, 2027.",FINANCE_ALERT
+receipts@petsecure.example,Action needed for your pet insurance payment,"We could not charge $313.47 CAD to your card. Please update it before January 16, 2027.",FINANCE_ALERT
+noreply@petsecure.example,Upcoming bill payment,"The $231.55 CAD for pet insurance will be due on January 22, 2027. Nothing has been collected yet.",FINANCE_ALERT
+billing@petsecure.example,Auto-pay reminder: $100.11,"Auto-pay is set for January 5, 2027 on your pet insurance account. No money has been taken yet.",FINANCE_ALERT
+noreply@petsecure.example,Payment not yet received,"We have not received your $389.78 CAD payment for pet insurance, which was due December 27, 2026.",FINANCE_ALERT
+payments@petsecure.example,Account #PE-86626: payment required,"Please submit $111.88 CAD for pet insurance no later than January 11, 2027.",FINANCE_ALERT
+noreply@petsecure.example,Pet insurance: amount now overdue,"The $439.64 CAD owing since December 18, 2026 is still unpaid.",FINANCE_ALERT
+noreply@brightsmile.example,Payment not yet received,"We have not received your $425.33 CAD payment for dental treatment, which was due December 20, 2026.",FINANCE_ALERT
+billing@brightsmile.example,Account #BR-34224: payment required,"Please submit $119.11 CAD for dental treatment no later than January 12, 2027.",FINANCE_ALERT
+payments@brightsmile.example,Dental treatment: amount now overdue,"The $238.32 CAD owing since December 9, 2026 is still unpaid.",FINANCE_ALERT
+payments@brightsmile.example,Monthly dental treatment fee coming up,"We will bill $130.61 CAD to your card on file on January 9, 2027.",FINANCE_ALERT
+receipts@brightsmile.example,Your dental treatment bill is ready,"A bill of $325.19 CAD is now available for account #BR-84655. Payment is due January 5, 2027.",FINANCE_ALERT
+service@brightsmile.example,Due soon: $202.27 for dental treatment,"Your dental treatment charge of $202.27 CAD is due on January 25, 2027 and has not been paid.",FINANCE_ALERT
+accounts@brightsmile.example,Balance owing on your account,"$79.42 CAD remains outstanding on dental treatment account #BR-61822. Please pay by January 6, 2027.",FINANCE_ALERT
+payments@brightsmile.example,Pre-authorized payment scheduled,"Your automatic payment of $305.01 CAD for dental treatment will be withdrawn on January 15, 2027.",FINANCE_ALERT
+service@physioworks.example,Due soon: $254.67 for physiotherapy,"Your physiotherapy charge of $254.67 CAD is due on January 3, 2027 and has not been paid.",FINANCE_ALERT
+payments@physioworks.example,Balance owing on your account,"$69.79 CAD remains outstanding on physiotherapy account #PH-42884. Please pay by January 20, 2027.",FINANCE_ALERT
+accounts@physioworks.example,Pre-authorized payment scheduled,"Your automatic payment of $270.92 CAD for physiotherapy will be withdrawn on January 30, 2027.",FINANCE_ALERT
+noreply@physioworks.example,Physiotherapy invoice #PH-93625 awaiting payment,"Invoice #PH-93625 is unpaid. Amount due: $477.77 CAD by January 20, 2027.",FINANCE_ALERT
+noreply@physioworks.example,Action needed for your physiotherapy payment,"We could not charge $296.88 CAD to your card. Please update it before January 15, 2027.",FINANCE_ALERT
+noreply@physioworks.example,Upcoming bill payment,"The $239.65 CAD for physiotherapy will be due on January 22, 2027. Nothing has been collected yet.",FINANCE_ALERT
+noreply@physioworks.example,Auto-pay reminder: $296.44,"Auto-pay is set for January 12, 2027 on your physiotherapy account. No money has been taken yet.",FINANCE_ALERT
+payments@physioworks.example,Payment not yet received,"We have not received your $264.67 CAD payment for physiotherapy, which was due December 24, 2026.",FINANCE_ALERT
+payments@littlesprouts.example,Upcoming bill payment,"The $155.02 CAD for childcare will be due on January 12, 2027. Nothing has been collected yet.",FINANCE_ALERT
+billing@littlesprouts.example,Auto-pay reminder: $326.93,"Auto-pay is set for January 27, 2027 on your childcare account. No money has been taken yet.",FINANCE_ALERT
+service@littlesprouts.example,Payment not yet received,"We have not received your $136.49 CAD payment for childcare, which was due December 21, 2026.",FINANCE_ALERT
+billing@littlesprouts.example,Account #LI-61112: payment required,"Please submit $368.36 CAD for childcare no later than January 26, 2027.",FINANCE_ALERT
+service@littlesprouts.example,Childcare: amount now overdue,"The $205.99 CAD owing since December 10, 2026 is still unpaid.",FINANCE_ALERT
+noreply@littlesprouts.example,Monthly childcare fee coming up,"We will bill $387.90 CAD to your card on file on January 11, 2027.",FINANCE_ALERT
+billing@littlesprouts.example,Your childcare bill is ready,"A bill of $467.79 CAD is now available for account #LI-41943. Payment is due January 6, 2027.",FINANCE_ALERT
+receipts@littlesprouts.example,Due soon: $451.46 for childcare,"Your childcare charge of $451.46 CAD is due on January 22, 2027 and has not been paid.",FINANCE_ALERT
+accounts@sparkleclean.example,Monthly house cleaning fee coming up,"We will bill $346.41 CAD to your card on file on January 17, 2027.",FINANCE_ALERT
+payments@sparkleclean.example,Your house cleaning bill is ready,"A bill of $78.67 CAD is now available for account #SP-16823. Payment is due January 7, 2027.",FINANCE_ALERT
+receipts@sparkleclean.example,Due soon: $81.57 for house cleaning,"Your house cleaning charge of $81.57 CAD is due on January 17, 2027 and has not been paid.",FINANCE_ALERT
+accounts@sparkleclean.example,Balance owing on your account,"$298.48 CAD remains outstanding on house cleaning account #SP-93832. Please pay by January 14, 2027.",FINANCE_ALERT
+receipts@sparkleclean.example,Pre-authorized payment scheduled,"Your automatic payment of $378.97 CAD for house cleaning will be withdrawn on January 26, 2027.",FINANCE_ALERT
+billing@sparkleclean.example,House cleaning invoice #SP-73059 awaiting payment,"Invoice #SP-73059 is unpaid. Amount due: $83.64 CAD by January 12, 2027.",FINANCE_ALERT
+payments@sparkleclean.example,Action needed for your house cleaning payment,"We could not charge $381.86 CAD to your card. Please update it before January 11, 2027.",FINANCE_ALERT
+service@sparkleclean.example,Upcoming bill payment,"The $302.46 CAD for house cleaning will be due on January 9, 2027. Nothing has been collected yet.",FINANCE_ALERT
+receipts@greenyard.example,Lawn and snow care invoice #GR-41383 awaiting payment,"Invoice #GR-41383 is unpaid. Amount due: $313.06 CAD by January 19, 2027.",FINANCE_ALERT
+service@greenyard.example,Action needed for your lawn and snow care payment,"We could not charge $470.77 CAD to your card. Please update it before January 23, 2027.",FINANCE_ALERT
+payments@greenyard.example,Upcoming bill payment,"The $52.66 CAD for lawn and snow care will be due on January 3, 2027. Nothing has been collected yet.",FINANCE_ALERT
+receipts@greenyard.example,Auto-pay reminder: $308.62,"Auto-pay is set for January 11, 2027 on your lawn and snow care account. No money has been taken yet.",FINANCE_ALERT
+service@greenyard.example,Payment not yet received,"We have not received your $57.98 CAD payment for lawn and snow care, which was due December 25, 2026.",FINANCE_ALERT
+noreply@greenyard.example,Account #GR-58913: payment required,"Please submit $131.81 CAD for lawn and snow care no later than January 14, 2027.",FINANCE_ALERT
+noreply@greenyard.example,Lawn and snow care: amount now overdue,"The $120.84 CAD owing since December 10, 2026 is still unpaid.",FINANCE_ALERT
+accounts@greenyard.example,Monthly lawn and snow care fee coming up,"We will bill $390.02 CAD to your card on file on January 17, 2027.",FINANCE_ALERT
+noreply@reliableplumbing.example,Account #RE-43826: payment required,"Please submit $218.08 CAD for plumbing repair no later than January 14, 2027.",FINANCE_ALERT
+payments@reliableplumbing.example,Plumbing repair: amount now overdue,"The $94.83 CAD owing since December 25, 2026 is still unpaid.",FINANCE_ALERT
+noreply@reliableplumbing.example,Monthly plumbing repair fee coming up,"We will bill $370.34 CAD to your card on file on January 21, 2027.",FINANCE_ALERT
+billing@reliableplumbing.example,Your plumbing repair bill is ready,"A bill of $69.14 CAD is now available for account #RE-52487. Payment is due January 5, 2027.",FINANCE_ALERT
+noreply@reliableplumbing.example,Due soon: $221.55 for plumbing repair,"Your plumbing repair charge of $221.55 CAD is due on January 12, 2027 and has not been paid.",FINANCE_ALERT
+billing@reliableplumbing.example,Balance owing on your account,"$399.69 CAD remains outstanding on plumbing repair account #RE-11218. Please pay by January 9, 2027.",FINANCE_ALERT
+billing@reliableplumbing.example,Pre-authorized payment scheduled,"Your automatic payment of $439.36 CAD for plumbing repair will be withdrawn on January 18, 2027.",FINANCE_ALERT
+payments@reliableplumbing.example,Plumbing repair invoice #RE-52984 awaiting payment,"Invoice #RE-52984 is unpaid. Amount due: $354.87 CAD by January 10, 2027.",FINANCE_ALERT
+payments@securehome.example,Balance owing on your account,"$187.80 CAD remains outstanding on alarm monitoring account #SE-52869. Please pay by January 13, 2027.",FINANCE_ALERT
+accounts@securehome.example,Pre-authorized payment scheduled,"Your automatic payment of $347.72 CAD for alarm monitoring will be withdrawn on January 17, 2027.",FINANCE_ALERT
+noreply@securehome.example,Alarm monitoring invoice #SE-49946 awaiting payment,"Invoice #SE-49946 is unpaid. Amount due: $266.25 CAD by January 10, 2027.",FINANCE_ALERT
+receipts@securehome.example,Action needed for your alarm monitoring payment,"We could not charge $206.81 CAD to your card. Please update it before January 14, 2027.",FINANCE_ALERT
+payments@securehome.example,Upcoming bill payment,"The $401.98 CAD for alarm monitoring will be due on January 21, 2027. Nothing has been collected yet.",FINANCE_ALERT
+service@securehome.example,Auto-pay reminder: $201.35,"Auto-pay is set for January 14, 2027 on your alarm monitoring account. No money has been taken yet.",FINANCE_ALERT
+receipts@securehome.example,Payment not yet received,"We have not received your $387.67 CAD payment for alarm monitoring, which was due December 26, 2026.",FINANCE_ALERT
+noreply@securehome.example,Account #SE-21762: payment required,"Please submit $105.67 CAD for alarm monitoring no later than January 28, 2027.",FINANCE_ALERT
+billing@registry.example,Auto-pay reminder: $35.11,"Auto-pay is set for January 8, 2027 on your vehicle registration account. No money has been taken yet.",FINANCE_ALERT
+service@registry.example,Payment not yet received,"We have not received your $283.20 CAD payment for vehicle registration, which was due December 10, 2026.",FINANCE_ALERT
+accounts@registry.example,Account #RE-50039: payment required,"Please submit $289.79 CAD for vehicle registration no later than January 13, 2027.",FINANCE_ALERT
+payments@registry.example,Vehicle registration: amount now overdue,"The $62.16 CAD owing since December 8, 2026 is still unpaid.",FINANCE_ALERT
+billing@registry.example,Monthly vehicle registration fee coming up,"We will bill $313.53 CAD to your card on file on January 10, 2027.",FINANCE_ALERT
+accounts@registry.example,Your vehicle registration bill is ready,"A bill of $349.05 CAD is now available for account #RE-74095. Payment is due January 27, 2027.",FINANCE_ALERT
+payments@registry.example,Due soon: $233.88 for vehicle registration,"Your vehicle registration charge of $233.88 CAD is due on January 24, 2027 and has not been paid.",FINANCE_ALERT
+accounts@registry.example,Balance owing on your account,"$87.21 CAD remains outstanding on vehicle registration account #RE-73968. Please pay by January 25, 2027.",FINANCE_ALERT
+noreply@cityfitness.example,Your fitness membership bill is ready,"A bill of $306.26 CAD is now available for account #CI-16060. Payment is due January 30, 2027.",FINANCE_ALERT
+billing@cityfitness.example,Due soon: $26.76 for fitness membership,"Your fitness membership charge of $26.76 CAD is due on January 20, 2027 and has not been paid.",FINANCE_ALERT
+payments@cityfitness.example,Balance owing on your account,"$316.32 CAD remains outstanding on fitness membership account #CI-78662. Please pay by January 28, 2027.",FINANCE_ALERT
+receipts@cityfitness.example,Pre-authorized payment scheduled,"Your automatic payment of $75.02 CAD for fitness membership will be withdrawn on January 26, 2027.",FINANCE_ALERT
+noreply@cityfitness.example,Fitness membership invoice #CI-93254 awaiting payment,"Invoice #CI-93254 is unpaid. Amount due: $98.83 CAD by January 13, 2027.",FINANCE_ALERT
+accounts@cityfitness.example,Action needed for your fitness membership payment,"We could not charge $117.99 CAD to your card. Please update it before January 11, 2027.",FINANCE_ALERT
+noreply@cityfitness.example,Upcoming bill payment,"The $466.24 CAD for fitness membership will be due on January 26, 2027. Nothing has been collected yet.",FINANCE_ALERT
+receipts@cityfitness.example,Auto-pay reminder: $77.24,"Auto-pay is set for January 4, 2027 on your fitness membership account. No money has been taken yet.",FINANCE_ALERT

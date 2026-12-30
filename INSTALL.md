@@ -46,22 +46,37 @@ The key directory must contain the release `private_key.pem` that matches the ap
 
 ## train ML public model
 
-# start from a copy of the original
-cp training/public_emails.csv training/public_emails_augmented.csv
+Training is deliberately split into two explicit steps. Both scripts default to
+dry-run; use `--execute` to make changes or train:
 
-# add each AI-drafted file
-for f in training/public_email_train*.csv; do
-  python3 -m gmail.add_training_data --base training/public_emails_augmented.csv --import "$f" --allow PERSONAL 
-done
+```sh
+# 1. Rebuild the augmented CSV from the baseline and supplemental samples.
+./training/prepare_training_data.sh --execute
 
-# rebuild the model once, after all imports
+# 2. Train the model from that prepared CSV and run both holdout suites.
+./training/train_model.sh --execute
+```
 
-##python3 -m gmail.public_model --csv training/public_emails_augmented.csv --min-domains 1 --out gmail/email_classifier_model.json
-python3 -m gmail.embed_model train --csv training/public_emails_augmented.csv
+`training/public_emails.csv` is the durable baseline. The reviewed
+`ACCOUNT_SECURITY` samples have been added there. For a future category, first
+review and label its source CSV, then add it to the baseline using the extension
+utility (repeat `--source` for additional files):
 
+```sh
+python3 training/add_category_to_baseline.py \
+  --category NEW_CATEGORY \
+  --source training/public_email_train_new_category.csv
 
-## testing
-python3 -m gmail.embed_model test --csv training/holdout/holdout.csv
+# After reviewing the dry-run summary, persist the category and back up the baseline.
+python3 training/add_category_to_baseline.py \
+  --category NEW_CATEGORY \
+  --source training/public_email_train_new_category.csv \
+  --execute
+```
+
+Then run the prepare and train steps above. The extension utility validates
+labels and duplicate conflicts and creates a timestamped baseline backup before
+writing.
 
 
 

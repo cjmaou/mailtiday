@@ -1,0 +1,231 @@
+### training 1
+--- main holdout
+WRONG 0.78 TRAVEL -> PERSONAL: See you Friday!
+WRONG 0.39 URGENT_ACTION_REQUIRED -> CAREER: Form missing, enrolment at risk
+WRONG 0.59 JOB_SEARCH -> CAREER: Someone viewed your profile
+WRONG 0.47 GOVERNMENT -> JOB_SEARCH: Jury summons information
+WRONG 0.66 CAREER -> PERSONAL: Q2 budget draft
+WRONG 0.49 CAREER -> FINANCE_ALERT: minutes + actions
+best guess correct: 33/39
+per-class best-guess metrics (label: support, predicted, precision, recall, F1)
+ACCOUNT_SECURITY: 3, 3, 1.000, 1.000, 1.000
+CAREER: 6, 6, 0.667, 0.667, 0.667
+CUSTOMER_SUPPORT: 3, 3, 1.000, 1.000, 1.000
+FINANCE_ALERT: 3, 4, 0.750, 1.000, 0.857
+FINANCE_EXPENSE: 3, 3, 1.000, 1.000, 1.000
+GOVERNMENT: 3, 2, 1.000, 0.667, 0.800
+JOB_SEARCH: 3, 3, 0.667, 0.667, 0.667
+MARKETING: 4, 4, 1.000, 1.000, 1.000
+PERSONAL: 5, 7, 0.714, 1.000, 0.833
+TRAVEL: 3, 2, 1.000, 0.667, 0.800
+URGENT_ACTION_REQUIRED: 3, 2, 1.000, 0.667, 0.800
+threshold 0.5: answered 35/39, correct 32
+threshold 0.7: answered 29/39, correct 28
+threshold 0.8: answered 23/39, correct 23
+threshold 0.9: answered 17/39, correct 17
+--- security holdout
+WRONG 0.51 ACCOUNT_SECURITY -> PERSONAL: Password changed
+best guess correct: 9/10
+per-class best-guess metrics (label: support, predicted, precision, recall, F1)
+ACCOUNT_SECURITY: 10, 9, 1.000, 0.900, 0.947
+PERSONAL: 0, 1, 0.000, 0.000, 0.000
+threshold 0.5: answered 9/10, correct 8
+threshold 0.7: answered 7/10, correct 7
+threshold 0.8: answered 7/10, correct 7
+threshold 0.9: answered 5/10, correct 5
+
+
+### training 2
+--- main holdout
+WRONG 0.79 TRAVEL -> PERSONAL: See you Friday!
+WRONG 0.54 FINANCE_EXPENSE -> FINANCE_ALERT: Parking receipt
+WRONG 0.41 URGENT_ACTION_REQUIRED -> CAREER: Form missing, enrolment at risk
+WRONG 0.60 JOB_SEARCH -> CAREER: Someone viewed your profile
+WRONG 0.43 GOVERNMENT -> JOB_SEARCH: Jury summons information
+WRONG 0.57 CAREER -> PERSONAL: Q2 budget draft
+WRONG 0.66 CAREER -> FINANCE_ALERT: minutes + actions
+best guess correct: 32/39
+per-class best-guess metrics (label: support, predicted, precision, recall, F1)
+ACCOUNT_SECURITY: 3, 3, 1.000, 1.000, 1.000
+CAREER: 6, 6, 0.667, 0.667, 0.667
+CUSTOMER_SUPPORT: 3, 3, 1.000, 1.000, 1.000
+FINANCE_ALERT: 3, 5, 0.600, 1.000, 0.750
+FINANCE_EXPENSE: 3, 2, 1.000, 0.667, 0.800
+GOVERNMENT: 3, 2, 1.000, 0.667, 0.800
+JOB_SEARCH: 3, 3, 0.667, 0.667, 0.667
+MARKETING: 4, 4, 1.000, 1.000, 1.000
+PERSONAL: 5, 7, 0.714, 1.000, 0.833
+TRAVEL: 3, 2, 1.000, 0.667, 0.800
+URGENT_ACTION_REQUIRED: 3, 2, 1.000, 0.667, 0.800
+threshold 0.5: answered 36/39, correct 31
+threshold 0.7: answered 29/39, correct 28
+threshold 0.8: answered 23/39, correct 23
+threshold 0.9: answered 19/39, correct 19
+--- security holdout
+WRONG 0.55 ACCOUNT_SECURITY -> PERSONAL: Password changed
+best guess correct: 9/10
+per-class best-guess metrics (label: support, predicted, precision, recall, F1)
+ACCOUNT_SECURITY: 10, 9, 1.000, 0.900, 0.947
+PERSONAL: 0, 1, 0.000, 0.000, 0.000
+threshold 0.5: answered 10/10, correct 9
+threshold 0.7: answered 8/10, correct 8
+threshold 0.8: answered 7/10, correct 7
+threshold 0.9: answered 7/10, correct 7
+
+
+### training 3
+--- main holdout
+WRONG 0.78 TRAVEL -> PERSONAL: See you Friday!
+WRONG 0.63 FINANCE_EXPENSE -> FINANCE_ALERT: Parking receipt
+WRONG 0.41 URGENT_ACTION_REQUIRED -> CAREER: Form missing, enrolment at risk
+WRONG 0.64 JOB_SEARCH -> CAREER: Someone viewed your profile
+WRONG 0.44 GOVERNMENT -> JOB_SEARCH: Jury summons information
+WRONG 0.55 CAREER -> PERSONAL: Q2 budget draft
+WRONG 0.68 CAREER -> FINANCE_ALERT: minutes + actions
+best guess correct: 32/39
+per-class best-guess metrics (label: support, predicted, precision, recall, F1)
+ACCOUNT_SECURITY: 3, 3, 1.000, 1.000, 1.000
+CAREER: 6, 6, 0.667, 0.667, 0.667
+CUSTOMER_SUPPORT: 3, 3, 1.000, 1.000, 1.000
+FINANCE_ALERT: 3, 5, 0.600, 1.000, 0.750
+FINANCE_EXPENSE: 3, 2, 1.000, 0.667, 0.800
+GOVERNMENT: 3, 2, 1.000, 0.667, 0.800
+JOB_SEARCH: 3, 3, 0.667, 0.667, 0.667
+MARKETING: 4, 4, 1.000, 1.000, 1.000
+PERSONAL: 5, 7, 0.714, 1.000, 0.833
+TRAVEL: 3, 2, 1.000, 0.667, 0.800
+URGENT_ACTION_REQUIRED: 3, 2, 1.000, 0.667, 0.800
+threshold 0.5: answered 36/39, correct 31
+threshold 0.7: answered 30/39, correct 29
+threshold 0.8: answered 23/39, correct 23
+threshold 0.9: answered 18/39, correct 18
+--- security holdout
+WRONG 0.52 ACCOUNT_SECURITY -> PERSONAL: Password changed
+best guess correct: 9/10
+per-class best-guess metrics (label: support, predicted, precision, recall, F1)
+ACCOUNT_SECURITY: 10, 9, 1.000, 0.900, 0.947
+PERSONAL: 0, 1, 0.000, 0.000, 0.000
+threshold 0.5: answered 10/10, correct 9
+threshold 0.7: answered 8/10, correct 8
+threshold 0.8: answered 7/10, correct 7
+threshold 0.9: answered 7/10, correct 7
+--- finance holdout
+WRONG 0.96 FINANCE_EXPENSE -> FINANCE_ALERT: Payment confirmation for electricity account
+WRONG 0.92 FINANCE_EXPENSE -> FINANCE_ALERT: Home insurance payment received
+WRONG 0.85 FINANCE_EXPENSE -> FINANCE_ALERT: Internet bill payment processed
+WRONG 0.99 FINANCE_EXPENSE -> FINANCE_ALERT: Storage rent payment confirmed
+WRONG 0.99 FINANCE_EXPENSE -> FINANCE_ALERT: Water bill paid
+WRONG 0.96 FINANCE_EXPENSE -> FINANCE_ALERT: Loan installment payment confirmation
+WRONG 0.91 FINANCE_EXPENSE -> FINANCE_ALERT: Cleaning service payment received
+best guess correct: 43/50
+per-class best-guess metrics (label: support, predicted, precision, recall, F1)
+FINANCE_ALERT: 25, 32, 0.781, 1.000, 0.877
+FINANCE_EXPENSE: 25, 18, 1.000, 0.720, 0.837
+threshold 0.5: answered 50/50, correct 43
+threshold 0.7: answered 49/50, correct 42
+threshold 0.8: answered 48/50, correct 41
+threshold 0.9: answered 45/50, correct 39
+
+### training 4
+--- main holdout
+WRONG 0.77 TRAVEL -> PERSONAL: See you Friday!
+WRONG 0.45 TRAVEL -> PERSONAL: Rail e-ticket
+WRONG 0.94 FINANCE_EXPENSE -> FINANCE_ALERT: Parking receipt
+WRONG 0.33 URGENT_ACTION_REQUIRED -> CAREER: Form missing, enrolment at risk
+WRONG 0.60 JOB_SEARCH -> CAREER: Someone viewed your profile
+WRONG 0.45 GOVERNMENT -> JOB_SEARCH: Jury summons information
+WRONG 0.61 CAREER -> PERSONAL: Q2 budget draft
+WRONG 0.69 CAREER -> FINANCE_ALERT: minutes + actions
+best guess correct: 31/39
+per-class best-guess metrics (label: support, predicted, precision, recall, F1)
+ACCOUNT_SECURITY: 3, 3, 1.000, 1.000, 1.000
+CAREER: 6, 6, 0.667, 0.667, 0.667
+CUSTOMER_SUPPORT: 3, 3, 1.000, 1.000, 1.000
+FINANCE_ALERT: 3, 5, 0.600, 1.000, 0.750
+FINANCE_EXPENSE: 3, 2, 1.000, 0.667, 0.800
+GOVERNMENT: 3, 2, 1.000, 0.667, 0.800
+JOB_SEARCH: 3, 3, 0.667, 0.667, 0.667
+MARKETING: 4, 4, 1.000, 1.000, 1.000
+PERSONAL: 5, 8, 0.625, 1.000, 0.769
+TRAVEL: 3, 1, 1.000, 0.333, 0.500
+URGENT_ACTION_REQUIRED: 3, 2, 1.000, 0.667, 0.800
+threshold 0.5: answered 36/39, correct 31
+threshold 0.7: answered 32/39, correct 30
+threshold 0.8: answered 25/39, correct 24
+threshold 0.9: answered 20/39, correct 19
+--- security holdout
+WRONG 0.47 ACCOUNT_SECURITY -> PERSONAL: Password changed
+best guess correct: 9/10
+per-class best-guess metrics (label: support, predicted, precision, recall, F1)
+ACCOUNT_SECURITY: 10, 9, 1.000, 0.900, 0.947
+PERSONAL: 0, 1, 0.000, 0.000, 0.000
+threshold 0.5: answered 9/10, correct 9
+threshold 0.7: answered 8/10, correct 8
+threshold 0.8: answered 7/10, correct 7
+threshold 0.9: answered 7/10, correct 7
+--- finance holdout
+WRONG 0.82 FINANCE_ALERT -> FINANCE_EXPENSE: Your card payment was posted
+WRONG 0.70 FINANCE_EXPENSE -> FINANCE_ALERT: Payment confirmation for electricity account
+WRONG 0.99 FINANCE_EXPENSE -> FINANCE_ALERT: Storage rent payment confirmed
+WRONG 0.71 FINANCE_EXPENSE -> FINANCE_ALERT: Transit pass purchase complete
+WRONG 0.90 FINANCE_EXPENSE -> FINANCE_ALERT: Water bill paid
+WRONG 0.94 FINANCE_EXPENSE -> FINANCE_ALERT: Loan installment payment confirmation
+WRONG 0.55 FINANCE_EXPENSE -> FINANCE_ALERT: Your order from Coast & Clay
+best guess correct: 43/50
+per-class best-guess metrics (label: support, predicted, precision, recall, F1)
+FINANCE_ALERT: 25, 30, 0.800, 0.960, 0.873
+FINANCE_EXPENSE: 25, 20, 0.950, 0.760, 0.844
+threshold 0.5: answered 50/50, correct 43
+threshold 0.7: answered 47/50, correct 42
+threshold 0.8: answered 45/50, correct 41
+threshold 0.9: answered 39/50, correct 36
+
+### training 5
+--- main holdout
+WRONG 0.74 TRAVEL -> PERSONAL: See you Friday!
+WRONG 0.41 TRAVEL -> PERSONAL: Rail e-ticket
+WRONG 0.93 FINANCE_EXPENSE -> FINANCE_ALERT: Parking receipt
+WRONG 0.37 URGENT_ACTION_REQUIRED -> CAREER: Form missing, enrolment at risk
+WRONG 0.63 JOB_SEARCH -> CAREER: Someone viewed your profile
+WRONG 0.44 GOVERNMENT -> JOB_SEARCH: Jury summons information
+WRONG 0.51 CAREER -> PERSONAL: Q2 budget draft
+WRONG 0.71 CAREER -> FINANCE_ALERT: minutes + actions
+best guess correct: 31/39
+per-class best-guess metrics (label: support, predicted, precision, recall, F1)
+ACCOUNT_SECURITY: 3, 3, 1.000, 1.000, 1.000
+CAREER: 6, 6, 0.667, 0.667, 0.667
+CUSTOMER_SUPPORT: 3, 3, 1.000, 1.000, 1.000
+FINANCE_ALERT: 3, 5, 0.600, 1.000, 0.750
+FINANCE_EXPENSE: 3, 2, 1.000, 0.667, 0.800
+GOVERNMENT: 3, 2, 1.000, 0.667, 0.800
+JOB_SEARCH: 3, 3, 0.667, 0.667, 0.667
+MARKETING: 4, 4, 1.000, 1.000, 1.000
+PERSONAL: 5, 8, 0.625, 1.000, 0.769
+TRAVEL: 3, 1, 1.000, 0.333, 0.500
+URGENT_ACTION_REQUIRED: 3, 2, 1.000, 0.667, 0.800
+threshold 0.5: answered 36/39, correct 31
+threshold 0.7: answered 31/39, correct 28
+threshold 0.8: answered 25/39, correct 24
+threshold 0.9: answered 20/39, correct 19
+--- security holdout
+WRONG 0.51 ACCOUNT_SECURITY -> PERSONAL: Password changed
+best guess correct: 9/10
+per-class best-guess metrics (label: support, predicted, precision, recall, F1)
+ACCOUNT_SECURITY: 10, 9, 1.000, 0.900, 0.947
+PERSONAL: 0, 1, 0.000, 0.000, 0.000
+threshold 0.5: answered 10/10, correct 9
+threshold 0.7: answered 8/10, correct 8
+threshold 0.8: answered 7/10, correct 7
+threshold 0.9: answered 7/10, correct 7
+--- finance holdout
+WRONG 0.48 FINANCE_EXPENSE -> FINANCE_ALERT: Receipt for dinner
+WRONG 0.74 FINANCE_EXPENSE -> FINANCE_ALERT: Storage rent payment confirmed
+WRONG 0.90 FINANCE_EXPENSE -> FINANCE_ALERT: Loan installment payment confirmation
+best guess correct: 47/50
+per-class best-guess metrics (label: support, predicted, precision, recall, F1)
+FINANCE_ALERT: 25, 28, 0.893, 1.000, 0.943
+FINANCE_EXPENSE: 25, 22, 1.000, 0.880, 0.936
+threshold 0.5: answered 49/50, correct 47
+threshold 0.7: answered 44/50, correct 42
+threshold 0.8: answered 42/50, correct 41
+threshold 0.9: answered 38/50, correct 38

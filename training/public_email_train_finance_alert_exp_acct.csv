@@ -1,0 +1,151 @@
+from,subject,body,category
+alerts@questtrade.example,Order Executed: Bought 15 Shares of VFV.TO,"Your limit buy order for 15 shares of VFV.TO at $138.40 CAD has been filled in your TFSA account ending in 4410. Total trade value: $2,076.00 CAD. Trade confirmation is now available in your portal.",FINANCE_ALERT
+notifications@wealthsimple.example,Cash deposit received in your RRSP,"We received your deposit of $1,500.00 CAD from your linked TD Chequing account. The funds are now settled and ready to invest in your RRSP portfolio.",FINANCE_ALERT
+brokerage@rbcdirect.example,Dividend Reinvestment Notification (DRIP),"A cash dividend of $84.20 CAD from Enbridge Inc. (ENB) was credited to your non-registered investment account. Pursuant to your DRIP instructions, 1 additional share was purchased automatically.",FINANCE_ALERT
+alerts@northstarinvest.example,Transfer Initiated: Bank to Brokerage Account,"You initiated an electronic funds transfer of $5,000.00 CAD from Chequing (...8821) to your Self-Directed Investment Account (...3094). Estimated settlement date: January 4, 2027.",FINANCE_ALERT
+no-reply@qtrade.example,Trade Confirmation Available: Sold 40 XEQT.TO,"Your sell order for 40 units of XEQT.TO at $33.15 CAD has executed. Net proceeds of $1,316.05 CAD (after $9.95 commission) will settle on T+1.",FINANCE_ALERT
+alerts@scotiaitrade.example,Price Alert Triggered: RY.TO Above $172.00,Your custom market alert for Royal Bank of Canada (RY.TO) was triggered at 10:42 AM EST. Current bid: $172.18 CAD.,FINANCE_ALERT
+service@fidelity.example,Monthly Investment Portfolio Statement Ready,"Your December 2026 brokerage statement for Account #Z48-90211 is now available to view online. Opening balance, market value change, and fee summary are included.",FINANCE_ALERT
+alerts@tdwaterhouse.example,"FHSA Contribution Received - $2,000.00","Thank you for contributing $2,000.00 CAD to your First Home Savings Account (FHSA). Your updated year-to-date contribution room will be reflected on your next statement.",FINANCE_ALERT
+notifications@interactivebrokers.example,Margin Cushion Alert: Account U88412,Your account equity has dipped to 18% above the maintenance margin requirement due to recent market movement. Please review your open positions.,FINANCE_ALERT
+alerts@vanguard.example,Distribution Paid: VGRO ETF,Your quarterly distribution of $142.65 CAD from Vanguard Growth ETF Portfolio has been deposited into your cash sweep balance.,FINANCE_ALERT
+noreply@sunlife-invest.example,Group RRSP Payroll Contribution Posted,A biweekly payroll contribution of $412.50 CAD (employee $275.00 + employer match $137.50) has been allocated to your target-date retirement fund.,FINANCE_ALERT
+alerts@manulife-group.example,Fund Rebalancing Completed,Your scheduled quarterly portfolio rebalance has been processed. Equities and fixed-income allocations have been adjusted back to your 70/30 target mix.,FINANCE_ALERT
+notifications@wealthsimple.example,Auto-Deposit Scheduled: $500 to TFSA,"Reminder: Your recurring biweekly cash transfer of $500.00 CAD from your bank account to your Wealthsimple TFSA is scheduled to process on January 2, 2027.",FINANCE_ALERT
+alerts@bmoinvestorline.example,Bond Maturity Proceeds Deposited,"Your Government of Canada 2-Year Bond maturing December 30, 2026 has redeemed. Principal of $10,000.00 CAD and final coupon interest of $195.00 CAD have been deposited into your cash balance.",FINANCE_ALERT
+service@cibc-woodgundy.example,GIC Renewal Notice - 1-Year Non-Redeemable,"Your 1-Year GIC (#GIC-77219) with a principal of $15,000.00 CAD matures on January 18, 2027. Please review your renewal options before the maturity date.",FINANCE_ALERT
+alerts@questtrade.example,USD Cash Conversion Completed,"Your currency exchange request converted $3,000.00 CAD into $2,142.85 USD inside your margin account. No withdrawal was made.",FINANCE_ALERT
+noreply@nationalbankdirect.example,Ex-Dividend Date Reminder: TD.TO,"Heads up: Toronto-Dominion Bank (TD.TO) goes ex-dividend on January 8, 2027. You currently hold 120 shares in your TFSA.",FINANCE_ALERT
+alerts@northstarinvest.example,"Cash Move Complete: $2,500.00 Received","Your transfer of $2,500.00 CAD from your external checking account has cleared and is now showing as buying power in your brokerage account.",FINANCE_ALERT
+notifications@schwab.example,403(b) Contribution Received,"Your December contribution of $1,250.00 USD has posted to your retirement plan account and been invested per your standing instructions.",FINANCE_ALERT
+alerts@tangerine-invest.example,Mutual Fund Purchase Units Allocated,Your automatic monthly contribution of $300.00 CAD purchased 14.821 units of Balanced Growth Portfolio at a NAV of $20.24.,FINANCE_ALERT
+service@edwardjones.example,Annual Investment Account Fee Summary,Your 2026 annual account summary and investment performance report (rate of return +8.4%) is now ready in your client portal.,FINANCE_ALERT
+alerts@eqbank.example,GIC Purchased - Confirmation #EQ99210,"You moved $8,000.00 CAD from your EQ Savings Plus Account into a 15-Month GIC at 4.10% APY. Maturity date: March 30, 2028.",FINANCE_ALERT
+notifications@wealthsimple.example,Crypto Limit Order Filled: BTC,"Your limit order to buy 0.005 BTC at $134,000 CAD has filled. Asset balance has been updated in your account.",FINANCE_ALERT
+alerts@rbcdirect.example,Stop-Loss Order Expired Unfilled,Your Good-Til-Cancelled stop-loss order for 25 shares of SHOP.TO expired at market close without executing.,FINANCE_ALERT
+no-reply@fidelity.example,Annual RRIF Minimum Withdrawal Calculation,"For the 2027 tax year, your mandatory minimum RRIF withdrawal amount has been calculated at $6,420.00 CAD based on your December 31 closing balance.",FINANCE_ALERT
+alerts@questtrade.example,Securities Lending Income Credited,You earned $4.82 CAD in securities lending interest for December 2026. The amount has been added to your account cash balance.,FINANCE_ALERT
+service@northstarinvest.example,Brokerage Proxy Voting Materials Available,Annual shareholder meeting proxy materials for Microsoft Corp. (MSFT) are available for your review and online vote.,FINANCE_ALERT
+alerts@cibc-investorsedge.example,Cash Transfer Pending Verification,"We received your request to move $4,000.00 CAD from CIBC Chequing to your Investor's Edge TFSA. Funds are temporarily held pending settlement.",FINANCE_ALERT
+notifications@bmoinvestorline.example,Option Contract Expiration Notice,Your 1 covered call contract (ENB Jan 16 $58 Call) is approaching expiration in 17 days.,FINANCE_ALERT
+alerts@qtrade.example,Portfolio Dividend Forecast Updated,"Based on your current holdings, your projected annual dividend income is now $3,840.00 CAD across 9 securities.",FINANCE_ALERT
+noreply@tdwaterhouse.example,Standing Transfer to Investment Account Processed,Your monthly standing transfer of $750.00 CAD from Chequing (...1192) to your Investment Cash Account (...6640) has been completed.,FINANCE_ALERT
+alerts@wealthsimple.example,FHSA Over-Contribution Check Reminder,"Please review your 2026 FHSA contributions before December 31 to ensure you remain within the annual $8,000 limit.",FINANCE_ALERT
+service@sunlife-invest.example,Quarterly Retirement Projection Ready,Your updated retirement income projection for Q4 2026 is ready to view in your Sun Life dashboard.,FINANCE_ALERT
+alerts@scotiaitrade.example,Interest Earned on Investment Cash Balance,Your investment account earned $28.14 CAD in cash interest during December 2026.,FINANCE_ALERT
+notifications@interactivebrokers.example,Corporate Action Notice: Stock Split,An upcoming 2-for-1 forward stock split has been announced for a security held in your portfolio. No action is required.,FINANCE_ALERT
+alerts@northstarbank.example,"Direct Deposit Received: Payroll $3,842.19","A direct deposit of $3,842.19 CAD from DigITs Solutions Inc. was credited to your Chequing Account ending in 8821 on December 30, 2026.",FINANCE_ALERT
+notify@interac.example,You received an Interac e-Transfer of $185.00,Janet Jian sent you $185.00 CAD with message: 'Dinner split'. The funds have been automatically deposited into your Chequing Account.,FINANCE_ALERT
+alerts@tdcanadatrust.example,"Internal Transfer Completed: $1,200.00","You transferred $1,200.00 CAD from Everyday Chequing (...4412) to High Interest Savings (...9031). Confirmation #TD-882910.",FINANCE_ALERT
+noreply@rbcbank.example,EFT Deposit Cleared: $650.00 CAD,Your incoming electronic funds transfer of $650.00 CAD from an external financial institution has cleared and is now available.,FINANCE_ALERT
+alerts@eqbank.example,Monthly Interest Deposited: $64.32,Congratulations! Your EQ Bank Savings Plus Account earned $64.32 CAD in interest for December 2026.,FINANCE_ALERT
+notify@interac.example,Interac e-Transfer Sent: $400.00 to Landlord,Your Interac e-Transfer of $400.00 CAD to Oakridge Properties has been accepted and deposited.,FINANCE_ALERT
+alerts@northstarbank.example,Mobile Cheque Deposit Accepted,Your mobile cheque deposit of $225.00 CAD has been accepted. Funds are subject to standard hold policies.,FINANCE_ALERT
+alerts@scotiabank.example,CPP Benefit Deposit Received,"A Government of Canada deposit (CPP) of $1,148.50 CAD has been credited to your account ending in 3019.",FINANCE_ALERT
+service@wise.example,Money Received: $950.00 USD,You received $950.00 USD into your Wise USD balance. Reference: Consulting reimbursement.,FINANCE_ALERT
+alerts@tangerine.example,Automatic Savings Transfer Complete,Your weekly automated transfer of $150.00 CAD from Chequing to your Emergency Fund Savings Account has processed.,FINANCE_ALERT
+notifications@paypal.example,You transferred $320.00 to your bank account,Your withdrawal of $320.00 CAD from your PayPal balance to your linked bank account is on the way and should arrive in 1-2 business days.,FINANCE_ALERT
+alerts@bmo.example,ATM Cash Withdrawal Alert: $100.00,A cash withdrawal of $100.00 CAD was made from your debit card ending in 5502 at 17 Ave SW ATM on Dec 30 at 2:10 PM.,FINANCE_ALERT
+alerts@cibc.example,Wire Transfer Received - USD Account,"An incoming wire transfer of $2,500.00 USD has been deposited into your US Dollar Personal Account.",FINANCE_ALERT
+noreply@northstarbank.example,E-Statement Ready: December 2026 Chequing,Your monthly bank statement for Chequing Account (...8821) is now available in Online Banking.,FINANCE_ALERT
+alerts@simplii.example,Foreign Exchange Conversion Receipt,You converted $500.00 CAD into €338.10 EUR inside your Global Money Account. No purchase was made.,FINANCE_ALERT
+alerts@rbcbank.example,Cash Back Reward Deposited: $48.75,Your annual Visa cash back reward of $48.75 CAD has been credited directly to your checking account balance.,FINANCE_ALERT
+notifications@venmo.example,Bank Transfer Initiated: $90.00,You initiated a standard transfer of $90.00 USD from your Venmo balance to your Chase Checking account.,FINANCE_ALERT
+alerts@wealthsimple.example,Cash Account Interest Earned: $31.40,Your Wealthsimple Cash account earned $31.40 CAD in December interest at 3.25% APY.,FINANCE_ALERT
+alerts@northstarbank.example,"Large Deposit Notification: $7,500.00","Just letting you know a deposit of $7,500.00 CAD posted to your savings account on December 29, 2026.",FINANCE_ALERT
+noreply@interac.example,Request for Money Received: $60.00,Maya Patel sent you an Interac e-Transfer Request for $60.00 CAD (Note: Concert tickets). This payment has NOT been sent yet.,FINANCE_ALERT
+billing@enmax-energy.example,Your ENMAX Energy Bill is Ready: $184.62 Due Jan 18,"Your December electricity and natural gas statement is ready. Total amount due: $184.62 CAD. Payment due date: January 18, 2027. No payment has been taken yet.",FINANCE_ALERT
+statements@rogers.example,Wireless Bill Available - Amount Due $78.40,"Your monthly Rogers bill of $78.40 CAD is ready to view. Please pay by January 14, 2027 to avoid late fees.",FINANCE_ALERT
+billing@allstate-canada.example,Upcoming Home Insurance Installment Due Jan 5,"Friendly reminder: Your next monthly home insurance installment of $152.30 CAD is due on January 5, 2027.",FINANCE_ALERT
+alerts@chasecard.example,Credit Card Statement Ready: Min Payment $45.00 Due Jan 22,"Your December statement balance is $1,428.90 USD. Minimum payment due: $45.00 USD by January 22, 2027.",FINANCE_ALERT
+invoices@dmastersroofing.example,"Invoice #INV-2041 Balance Due: $1,200.00","Please find attached Invoice #INV-2041 for the gutter guard add-on. Balance of $1,200.00 CAD is due net 15 days.",FINANCE_ALERT
+billing@telus.example,Payment Due Reminder: Home Internet $94.50,"Your TELUS PureFibre Internet bill of $94.50 CAD is due in 5 days on January 4, 2027.",FINANCE_ALERT
+billing@westgroverise-hoa.example,2027 Annual HOA Fee Invoice: $280.00,"Annual homeowners association dues of $280.00 CAD are now billed and payable by January 31, 2027.",FINANCE_ALERT
+statements@amex.example,Your Statement Closing Alert,"Your American Express statement closed with a balance of $892.15 CAD. Payment is due on January 19, 2027.",FINANCE_ALERT
+billing@citycalgary-water.example,Utility Bill Ready for Viewing: $112.08,"Your City of Calgary water and waste services bill for December is $112.08 CAD, due January 21, 2027.",FINANCE_ALERT
+noreply@td-mortgage.example,"Mortgage Payment Reminder: $2,140.00 on Jan 1","This is a courtesy reminder that your scheduled monthly mortgage payment of $2,140.00 CAD will be withdrawn on January 1, 2027.",FINANCE_ALERT
+billing@2020blinds.example,Unpaid Invoice Reminder #4419,Our records show Invoice #4419 for $315.00 CAD remains open. Please remit payment at your earliest convenience.,FINANCE_ALERT
+statements@capitalone.example,Payment Due in 3 Days,"Your Capital One credit card minimum payment of $25.00 CAD is due on January 2, 2027.",FINANCE_ALERT
+billing@directenergy.example,Past Due Notice: Account Balance $96.14,Your previous bill of $96.14 CAD is now 5 days past due. Please submit payment to bring your account current.,FINANCE_ALERT
+invoices@vetclinic.example,Estimate & Outstanding Balance: $148.00,"Following yesterday's checkup, an unpaid balance of $148.00 CAD remains on your account for lab screening.",FINANCE_ALERT
+billing@hydroone.example,Electricity Statement Ready - $136.40 Due Jan 24,"Your monthly electricity statement is ready. Amount owed: $136.40 CAD due January 24, 2027.",FINANCE_ALERT
+billing@auto-finance.example,Auto Loan Installment Coming Up,"Your monthly vehicle loan installment of $485.00 CAD is scheduled for January 10, 2027.",FINANCE_ALERT
+billing@koodo.example,Your Bill is Ready: $55.00 CAD,"Your Koodo mobile bill for December is $55.00 CAD and due January 15, 2027.",FINANCE_ALERT
+invoices@storageunit.example,Monthly Storage Rent Due: $165.00,"Your January unit rental invoice (#ST-882) for $165.00 CAD is due on January 1, 2027.",FINANCE_ALERT
+billing@shaw-internet.example,Scheduled Auto-Pay Reminder: $105.00 on Jan 8,"Heads up: Your pre-authorized payment of $105.00 CAD for internet service will process on January 8, 2027.",FINANCE_ALERT
+alerts@northstarbank.example,Overdue Minimum Payment Notice,Your minimum payment of $60.00 CAD on card ending in 9912 was due December 26 and has not yet been received.,FINANCE_ALERT
+alerts@northstarbank.example,Low Balance Alert: Chequing Below $500,"Your Chequing Account ending in 8821 has dropped to $412.88 CAD, which is below your $500.00 alert threshold.",FINANCE_ALERT
+security@tdcanadatrust.example,Suspicious Sign-In Attempt Blocked,We blocked a sign-in attempt to your EasyWeb account from an unrecognized device in Montreal at 03:12 AM EST.,ACCOUNT_SECURITY
+fraud@rbcbank.example,Unusual Card Activity Alert: Decline,We declined an attempted online charge of $649.00 CAD at 'ElectroGadgets' on card ending in 4401. Reply YES if this was you.,ACCOUNT_SECURITY
+alerts@equifax.example,New Hard Inquiry on Your Credit File,"A new credit inquiry was recorded on your Equifax credit report on December 28, 2026.",ACCOUNT_SECURITY
+alerts@transunion.example,Credit Score Update Available,Your monthly credit score has been updated. Log in to review your current score and credit utilization ratio.,FINANCE_ALERT
+security@amex.example,Card Temporarily Frozen for Security,"For your protection, we temporarily paused card ending in 1004 after detecting two consecutive international authorizations.",ACCOUNT_SECURITY
+alerts@chasecard.example,Credit Limit Approaching 85%,"Your current balance on card ending in 7723 has reached 85% of your $10,000 credit limit.",FINANCE_ALERT
+alerts@scotiabank.example,Insufficient Funds (NSF) Warning,A pre-authorized debit of $210.00 CAD could not be covered by your current account balance. Please add funds to avoid NSF fees.,FINANCE_ALERT
+security@questtrade.example,New Trusted Device Added to Brokerage,A new macOS browser was added to your Questrade trusted devices list on Dec 30 at 1:45 PM MST.,ACCOUNT_SECURITY
+alerts@bmo.example,Daily Debit Purchase Limit Exceeded Attempt,"An attempt to spend $2,500.00 CAD exceeded your daily debit card limit of $2,000.00 CAD.",FINANCE_ALERT
+alerts@northstarbank.example,Overdraft Protection Activated,Your chequing balance fell below $0.00 CAD. Overdraft protection transferred $100.00 CAD to cover the shortfall.,FINANCE_ALERT
+security@wealthsimple.example,Two-Factor Authentication Code Changed,"Your 2FA authenticator app settings were updated on December 29, 2026. If you did not make this change, contact support.",ACCOUNT_SECURITY
+alerts@capitalone.example,Potential Duplicate Charge Detected,We noticed two identical pending authorizations of $42.50 CAD at 'City Parking' within 2 minutes.,FINANCE_ALERT
+fraud@cibc.example,Card Not Present Transaction Alert,"A high-value online authorization of $1,120.00 CAD was attempted on your Visa ending in 3398.",FINANCE_ALERT
+alerts@eqbank.example,Account Balance Threshold Reached,"Your savings account balance has surpassed your $25,000.00 savings goal alert.",FINANCE_ALERT
+security@paypal.example,New Bank Account Linked to PayPal,A new bank account ending in 8821 was linked to your PayPal profile. No payment has been sent.,FINANCE_ALERT
+alerts@tdcanadatrust.example,Card Expiry Coming Up in February,Your debit card ending in 5510 expires in February 2027. A replacement card will be mailed to your address on file.,FINANCE_ALERT
+alerts@northstarbank.example,Foreign Transaction Fee Policy Update,"Effective March 1, 2027, the foreign currency conversion markup on personal chequing debit cards will adjust to 2.5%.",FINANCE_ALERT
+alerts@creditkarma.example,Credit Utilization Decreased,Great news: Your overall credit utilization dropped from 18% to 9% this month.,FINANCE_ALERT
+security@interac.example,Autodeposit Email Address Verified,Your email address is now registered for Interac e-Transfer Autodeposit with NorthStar Bank.,ACCOUNT_SECURITY
+receipts@costco.example,Your Costco Wholesale Receipt - $248.72,"Thank you for shopping at Costco Calgary SW. Total paid: $248.72 CAD via Mastercard ending in 4401 on Dec 29, 2026.",FINANCE_EXPENSE
+receipts@amazon.example,Order Confirmation: Paid $64.99 CAD,Your order #702-9918234 for 'Anker USB-C Hub' has been charged $64.99 CAD to your Visa ending in 3398.,FINANCE_EXPENSE
+alerts@northstarbank.example,You made a purchase of $18.45 at Phil & Sebastian,"A completed card purchase of $18.45 CAD was made at PHIL & SEBASTIAN COFFEE on Dec 30, 2026 using card ending in 8821.",FINANCE_EXPENSE
+receipts@apple.example,Your Receipt from Apple - iCloud+ $3.99,"Receipt for iCloud+ 200GB monthly plan. Total charged: $3.99 CAD + $0.20 GST = $4.19 CAD paid on Dec 28, 2026.",FINANCE_EXPENSE
+confirmations@enmax-energy.example,Payment Confirmation: $172.40 Received,"Thank you! Your completed payment of $172.40 CAD for ENMAX Energy Account #449102 was processed via Visa on Dec 22, 2026.",FINANCE_EXPENSE
+receipts@allstate-canada.example,Payment Received: Auto Insurance $138.50,"This confirms we received your completed card payment of $138.50 CAD for policy #AUTO-88219 on Dec 20, 2026.",FINANCE_EXPENSE
+alerts@tdcanadatrust.example,Purchase Alert: $82.10 at Shell Station,You made a purchase of $82.10 CAD at SHELL C04412 CALGARY with your Visa ending in 5510.,FINANCE_EXPENSE
+receipts@netflix.example,Netflix Monthly Payment Receipt - $16.49,"Your monthly subscription payment of $16.49 CAD + GST ($17.31 total) was successfully charged to your Mastercard on Dec 27, 2026.",FINANCE_EXPENSE
+receipts@homedepot.example,The Home Depot e-Receipt: $142.80,"Thank you for your purchase at Home Depot #7041. Items: Furnace filters, weather stripping. Total paid: $142.80 CAD.",FINANCE_EXPENSE
+receipts@spotify.example,Receipt for Spotify Duo - $14.99,"Your payment of $14.99 CAD for Spotify Duo was processed successfully on Dec 26, 2026.",FINANCE_EXPENSE
+alerts@amex.example,Card Purchase Approved: $115.60 at Cactus Club,A purchase of $115.60 CAD at CACTUS CLUB CAFE was charged to your American Express card ending in 1004.,FINANCE_EXPENSE
+receipts@westjet.example,WestJet Booking Receipt: $412.88 Paid,Payment complete! Confirmation #ABC123. Total charged: $412.88 CAD for Calgary to Vancouver roundtrip economy fare.,FINANCE_EXPENSE
+receipts@uber.example,Your Friday trip with Uber - $24.50,Thanks for riding with Uber. Total charged to your Visa ending in 3398: $24.50 CAD.,FINANCE_EXPENSE
+receipts@openai.example,Payment Receipt from OpenAI - $20.00 USD,Your monthly ChatGPT Plus subscription of $20.00 USD has been paid via Visa ending in 3398.,FINANCE_EXPENSE
+confirmations@telus.example,Thank you for your payment of $94.50,We have received your payment of $94.50 CAD for TELUS Internet account #882011. Balance is now $0.00.,FINANCE_EXPENSE
+receipts@sobeys.example,Sobeys Grocery Receipt - $96.34,Thank you for shopping at Sobeys West Springs. Total paid via Interac Debit: $96.34 CAD.,FINANCE_EXPENSE
+alerts@rbcbank.example,You made a purchase: $49.99 at Indigo Books,Completed purchase of $49.99 CAD at INDIGO #219 on your RBC credit card ending in 4401.,FINANCE_EXPENSE
+receipts@rogers.example,Payment Confirmation: $78.40 Paid,"Thank you for your completed payment of $78.40 CAD made on Dec 19, 2026 for Rogers Wireless.",FINANCE_EXPENSE
+receipts@google.example,Google One Payment Receipt - $2.79,"Your monthly Google One 100GB storage payment of $2.79 CAD was charged to your Mastercard on Dec 25, 2026.",FINANCE_EXPENSE
+receipts@cloudflare.example,Cloudflare Invoice Paid: $10.44 USD,Thank you for your payment. Invoice #CF-99102 for domain renewal (cyzm.ca) has been PAID in full ($10.44 USD).,FINANCE_EXPENSE
+receipts@smtp2go.example,Receipt for SMTP2GO Plan - $10.00 USD,Your payment of $10.00 USD for the Starter 10K monthly email plan was successfully processed.,FINANCE_EXPENSE
+alerts@chasecard.example,Transaction Alert: $31.20 at Trader Joe's,"You made a purchase of $31.20 USD at TRADER JOE'S #142 on Dec 29, 2026.",FINANCE_EXPENSE
+receipts@marriott.example,Hotel Folio & Receipt - $389.40 Paid,Thank you for staying at Courtyard Marriott. Final balance of $389.40 CAD was settled to your Visa ending in 3398.,FINANCE_EXPENSE
+receipts@doordash.example,DoorDash Order Receipt: $42.18,Your order from Kinjo Sushi was delivered. Total charged: $42.18 CAD (including tip and delivery fee).,FINANCE_EXPENSE
+receipts@lufthansa.example,Seat Selection Receipt: €32.00 Paid,Payment confirmation for economy seat reservation on flight LH471. Total charged: €32.00 EUR.,FINANCE_EXPENSE
+alerts@capitalone.example,Purchase Notification: $12.80 at Tim Hortons,"You made a purchase of $12.80 CAD at TIM HORTONS #1104 on Dec 30, 2026.",FINANCE_EXPENSE
+receipts@github.example,GitHub Payment Receipt: $4.00 USD,"Thank you for your GitHub Pro monthly payment of $4.00 USD paid on Dec 24, 2026.",FINANCE_EXPENSE
+receipts@canadiantire.example,Canadian Tire e-Receipt: $68.24,"Purchase complete at Canadian Tire Signal Hill. Items: Windshield washer fluid, ice scraper. Total paid: $68.24 CAD.",FINANCE_EXPENSE
+confirmations@citycalgary-water.example,Payment Receipt: $108.45 Processed,"Your payment of $108.45 CAD for City of Calgary Utilities has been completed on Dec 18, 2026.",FINANCE_EXPENSE
+receipts@sncf-connect.example,SNCF TGV Ticket Receipt: €89.00,Your booking is confirmed and paid. Amount charged: €89.00 EUR for Paris Gare de Lyon to Strasbourg.,FINANCE_EXPENSE
+receipts@costcoliquor.example,Costco Liquor Receipt: $74.96,Thank you for purchasing wine at Costco Liquor. Total charged to Mastercard: $74.96 CAD.,FINANCE_EXPENSE
+alerts@northstarbank.example,Card Purchase: $55.00 at Shoppers Drug Mart,"Completed purchase of $55.00 CAD at SHOPPERS DRUG MART #2310 on Dec 29, 2026.",FINANCE_EXPENSE
+receipts@parkscanada.example,Parks Canada Reservation Paid: $44.00,Payment confirmation for camping permit at Kootenay National Park. Total paid: $44.00 CAD.,FINANCE_EXPENSE
+receipts@bestbuy.example,Best Buy Order Receipt: $129.99,Thank you for your purchase of Logitech MX Master 3S. Total paid via Visa: $129.99 CAD + GST.,FINANCE_EXPENSE
+receipts@adobe.example,Adobe Photography Plan Receipt - $12.99,"Your monthly payment of $12.99 CAD was charged successfully on Dec 21, 2026.",FINANCE_EXPENSE
+receipts@ikea.example,IKEA Calgary Receipt: $214.00,Purchase complete. Total paid: $214.00 CAD via Mastercard ending in 4401.,FINANCE_EXPENSE
+confirmations@bluecross.example,Travel Insurance Payment Received: $68.00,Thank you! Your single-trip travel medical policy has been paid in full ($68.00 CAD).,FINANCE_EXPENSE
+receipts@lyft.example,Your Lyft Ride Receipt - $19.85,Thanks for riding! $19.85 USD was charged to your Amex ending in 1004.,FINANCE_EXPENSE
+receipts@starbucks.example,Starbucks Card Reload Receipt: $25.00,Your Starbucks app balance was reloaded for $25.00 CAD using your linked Visa card.,FINANCE_EXPENSE
+alerts@cibc.example,Purchase Alert: $38.90 at Safeway,"You made a purchase of $38.90 CAD at SAFEWAY #882 on Dec 28, 2026.",FINANCE_EXPENSE
+receipts@petrocanada.example,Petro-Canada Fuel Receipt: $67.42,Fuel purchase completed at Petro-Canada. Regular Unleaded 48.2L. Total paid: $67.42 CAD.,FINANCE_EXPENSE
+receipts@zoom.example,Zoom Pro Payment Receipt: $20.00 CAD,Invoice paid in full. $20.00 CAD charged to card ending in 3398 for Zoom Pro monthly.,FINANCE_EXPENSE
+receipts@superstore.example,Real Canadian Superstore Receipt: $154.12,Thank you for shopping. Total paid via Visa: $154.12 CAD.,FINANCE_EXPENSE
+receipts@london-drugs.example,London Drugs Purchase Receipt: $41.55,Your in-store purchase totaled $41.55 CAD paid via Interac Debit.,FINANCE_EXPENSE
+receipts@nyctransit.example,OMNY Tap Payment Receipt: $2.90 USD,"Fare paid for NYC Subway tap on Dec 22, 2026. Amount charged: $2.90 USD.",FINANCE_EXPENSE
+receipts@airbnb.example,Receipt for Your Stay in Montreal - $312.00,Payment received in full: $312.00 CAD charged to your Mastercard ending in 4401.,FINANCE_EXPENSE
+receipts@dropbox.example,Dropbox Plus Renewal Paid: $15.99,Your monthly Dropbox Plus subscription payment of $15.99 CAD has been processed.,FINANCE_EXPENSE
+receipts@chipotle.example,Chipotle Order Receipt: $17.85,Thanks for ordering! Total paid via Apple Pay: $17.85 CAD.,FINANCE_EXPENSE
+receipts@marks.example,Mark's Work Wearhouse Receipt: $89.99,Winter gloves and wool socks purchase completed. Total charged: $89.99 CAD.,FINANCE_EXPENSE
+alerts@bmo.example,Purchase Alert: $22.00 at Cineplex,"You made a purchase of $22.00 CAD at CINEPLEX ODEON on Dec 27, 2026.",FINANCE_EXPENSE
+receipts@microsoft.example,Microsoft 365 Receipt: $10.00 CAD,Your monthly Microsoft 365 Personal payment of $10.00 CAD has been charged successfully.,FINANCE_EXPENSE
+receipts@walmart.example,Walmart Canada e-Receipt: $52.40,Order picked up and paid in full. Total charged: $52.40 CAD.,FINANCE_EXPENSE
+receipts@sportchek.example,SportChek Order Receipt: $119.00,Thank you for your purchase. $119.00 CAD charged to your Visa ending in 3398.,FINANCE_EXPENSE
+receipts@renfe.example,Renfe Train Ticket Paid: €45.50,Your high-speed rail ticket from Barcelona to Alicante is paid in full (€45.50 EUR).,FINANCE_EXPENSE
+receipts@steam.example,Thank you for your Steam purchase - $29.99,Payment confirmation for digital game purchase. Total charged: $29.99 CAD.,FINANCE_EXPENSE

@@ -1,0 +1,201 @@
+from,subject,body,category
+noreply@enmax.example,Payment received for your electricity bill,"We received your payment of $230.83 CAD on December 24, 2026. Your account #EN-83370 is now paid.",FINANCE_EXPENSE
+receipts@enmax.example,Paid: $414.05 for electricity,"Your electricity charge of $414.05 CAD was paid on December 26, 2026. No further action is needed.",FINANCE_EXPENSE
+billing@enmax.example,"Thank you, your account is up to date","$311.60 CAD was applied to electricity account #EN-34402 on December 24, 2026. Balance owing: $0.00.",FINANCE_EXPENSE
+service@enmax.example,Pre-authorized payment processed,"Your automatic payment of $89.52 CAD for electricity was withdrawn on December 11, 2026.",FINANCE_EXPENSE
+service@enmax.example,Electricity invoice #EN-69374 settled,Invoice #EN-69374 has been paid in full. Amount paid: $471.90 CAD.,FINANCE_EXPENSE
+accounts@enmax.example,Confirmation of your electricity payment,"This confirms that $96.66 CAD was successfully charged to your card on December 12, 2026 for electricity.",FINANCE_EXPENSE
+accounts@enmax.example,Your bill has been paid,"The $41.22 CAD due for electricity was collected from your bank account on December 10, 2026.",FINANCE_EXPENSE
+accounts@enmax.example,Auto-pay successful: $236.09,"Auto-pay completed on December 16, 2026 for your electricity account. Nothing is outstanding.",FINANCE_EXPENSE
+noreply@atcoenergy.example,Confirmation of your natural gas payment,"This confirms that $131.31 CAD was successfully charged to your card on December 10, 2026 for natural gas.",FINANCE_EXPENSE
+payments@atcoenergy.example,Your bill has been paid,"The $63.67 CAD due for natural gas was collected from your bank account on December 23, 2026.",FINANCE_EXPENSE
+service@atcoenergy.example,Auto-pay successful: $478.04,"Auto-pay completed on December 18, 2026 for your natural gas account. Nothing is outstanding.",FINANCE_EXPENSE
+payments@atcoenergy.example,We've got your payment,"Thanks. Your $369.89 CAD payment toward natural gas posted on December 10, 2026.",FINANCE_EXPENSE
+noreply@atcoenergy.example,Account #AT-24146: payment complete,"The natural gas payment of $281.23 CAD went through on December 13, 2026.",FINANCE_EXPENSE
+billing@atcoenergy.example,Natural gas: balance cleared,"Your payment on December 10, 2026 cleared the full $157.36 CAD that was owing.",FINANCE_EXPENSE
+noreply@atcoenergy.example,Monthly natural gas fee charged,"We successfully billed $120.42 CAD to your card on file on December 22, 2026.",FINANCE_EXPENSE
+accounts@atcoenergy.example,Payment received for your natural gas bill,"We received your payment of $205.83 CAD on December 16, 2026. Your account #AT-19573 is now paid.",FINANCE_EXPENSE
+billing@epcor.example,Water and drainage: balance cleared,"Your payment on December 19, 2026 cleared the full $332.08 CAD that was owing.",FINANCE_EXPENSE
+billing@epcor.example,Monthly water and drainage fee charged,"We successfully billed $31.89 CAD to your card on file on December 14, 2026.",FINANCE_EXPENSE
+billing@epcor.example,Payment received for your water and drainage bill,"We received your payment of $346.69 CAD on December 24, 2026. Your account #EP-11435 is now paid.",FINANCE_EXPENSE
+accounts@epcor.example,Paid: $246.50 for water and drainage,"Your water and drainage charge of $246.50 CAD was paid on December 16, 2026. No further action is needed.",FINANCE_EXPENSE
+noreply@epcor.example,"Thank you, your account is up to date","$256.53 CAD was applied to water and drainage account #EP-27166 on December 22, 2026. Balance owing: $0.00.",FINANCE_EXPENSE
+billing@epcor.example,Pre-authorized payment processed,"Your automatic payment of $204.66 CAD for water and drainage was withdrawn on December 18, 2026.",FINANCE_EXPENSE
+payments@epcor.example,Water and drainage invoice #EP-87691 settled,Invoice #EP-87691 has been paid in full. Amount paid: $466.77 CAD.,FINANCE_EXPENSE
+service@epcor.example,Confirmation of your water and drainage payment,"This confirms that $110.22 CAD was successfully charged to your card on December 28, 2026 for water and drainage.",FINANCE_EXPENSE
+receipts@calgarycity.example,Pre-authorized payment processed,"Your automatic payment of $44.16 CAD for municipal utility was withdrawn on December 24, 2026.",FINANCE_EXPENSE
+payments@calgarycity.example,Municipal utility invoice #CA-89997 settled,Invoice #CA-89997 has been paid in full. Amount paid: $29.36 CAD.,FINANCE_EXPENSE
+receipts@calgarycity.example,Confirmation of your municipal utility payment,"This confirms that $58.40 CAD was successfully charged to your card on December 28, 2026 for municipal utility.",FINANCE_EXPENSE
+payments@calgarycity.example,Your bill has been paid,"The $135.57 CAD due for municipal utility was collected from your bank account on December 21, 2026.",FINANCE_EXPENSE
+noreply@calgarycity.example,Auto-pay successful: $231.21,"Auto-pay completed on December 28, 2026 for your municipal utility account. Nothing is outstanding.",FINANCE_EXPENSE
+service@calgarycity.example,We've got your payment,"Thanks. Your $419.27 CAD payment toward municipal utility posted on December 14, 2026.",FINANCE_EXPENSE
+receipts@calgarycity.example,Account #CA-90012: payment complete,"The municipal utility payment of $438.33 CAD went through on December 16, 2026.",FINANCE_EXPENSE
+receipts@calgarycity.example,Municipal utility: balance cleared,"Your payment on December 22, 2026 cleared the full $361.44 CAD that was owing.",FINANCE_EXPENSE
+billing@fortisbc.example,We've got your payment,"Thanks. Your $299.61 CAD payment toward home heating posted on December 13, 2026.",FINANCE_EXPENSE
+receipts@fortisbc.example,Account #FO-43446: payment complete,"The home heating payment of $42.61 CAD went through on December 22, 2026.",FINANCE_EXPENSE
+noreply@fortisbc.example,Home heating: balance cleared,"Your payment on December 19, 2026 cleared the full $216.47 CAD that was owing.",FINANCE_EXPENSE
+receipts@fortisbc.example,Monthly home heating fee charged,"We successfully billed $104.82 CAD to your card on file on December 17, 2026.",FINANCE_EXPENSE
+accounts@fortisbc.example,Payment received for your home heating bill,"We received your payment of $279.51 CAD on December 12, 2026. Your account #FO-90723 is now paid.",FINANCE_EXPENSE
+service@fortisbc.example,Paid: $121.64 for home heating,"Your home heating charge of $121.64 CAD was paid on December 10, 2026. No further action is needed.",FINANCE_EXPENSE
+receipts@fortisbc.example,"Thank you, your account is up to date","$147.48 CAD was applied to home heating account #FO-68419 on December 11, 2026. Balance owing: $0.00.",FINANCE_EXPENSE
+accounts@fortisbc.example,Pre-authorized payment processed,"Your automatic payment of $105.20 CAD for home heating was withdrawn on December 28, 2026.",FINANCE_EXPENSE
+noreply@telus.example,Paid: $66.95 for home internet,"Your home internet charge of $66.95 CAD was paid on December 20, 2026. No further action is needed.",FINANCE_EXPENSE
+accounts@telus.example,"Thank you, your account is up to date","$358.47 CAD was applied to home internet account #TE-78411 on December 14, 2026. Balance owing: $0.00.",FINANCE_EXPENSE
+noreply@telus.example,Pre-authorized payment processed,"Your automatic payment of $40.96 CAD for home internet was withdrawn on December 21, 2026.",FINANCE_EXPENSE
+billing@telus.example,Home internet invoice #TE-14396 settled,Invoice #TE-14396 has been paid in full. Amount paid: $166.87 CAD.,FINANCE_EXPENSE
+service@telus.example,Confirmation of your home internet payment,"This confirms that $59.05 CAD was successfully charged to your card on December 19, 2026 for home internet.",FINANCE_EXPENSE
+billing@telus.example,Your bill has been paid,"The $87.16 CAD due for home internet was collected from your bank account on December 24, 2026.",FINANCE_EXPENSE
+service@telus.example,Auto-pay successful: $192.34,"Auto-pay completed on December 14, 2026 for your home internet account. Nothing is outstanding.",FINANCE_EXPENSE
+payments@telus.example,We've got your payment,"Thanks. Your $463.34 CAD payment toward home internet posted on December 12, 2026.",FINANCE_EXPENSE
+billing@shaw.example,Your bill has been paid,"The $434.88 CAD due for cable internet was collected from your bank account on December 25, 2026.",FINANCE_EXPENSE
+noreply@shaw.example,Auto-pay successful: $31.61,"Auto-pay completed on December 22, 2026 for your cable internet account. Nothing is outstanding.",FINANCE_EXPENSE
+billing@shaw.example,We've got your payment,"Thanks. Your $30.66 CAD payment toward cable internet posted on December 12, 2026.",FINANCE_EXPENSE
+service@shaw.example,Account #SH-64558: payment complete,"The cable internet payment of $476.96 CAD went through on December 20, 2026.",FINANCE_EXPENSE
+noreply@shaw.example,Cable internet: balance cleared,"Your payment on December 24, 2026 cleared the full $450.08 CAD that was owing.",FINANCE_EXPENSE
+accounts@shaw.example,Monthly cable internet fee charged,"We successfully billed $406.46 CAD to your card on file on December 26, 2026.",FINANCE_EXPENSE
+noreply@shaw.example,Payment received for your cable internet bill,"We received your payment of $166.16 CAD on December 10, 2026. Your account #SH-21499 is now paid.",FINANCE_EXPENSE
+noreply@shaw.example,Paid: $460.62 for cable internet,"Your cable internet charge of $460.62 CAD was paid on December 29, 2026. No further action is needed.",FINANCE_EXPENSE
+billing@teksavvy.example,Monthly internet service fee charged,"We successfully billed $443.81 CAD to your card on file on December 21, 2026.",FINANCE_EXPENSE
+receipts@teksavvy.example,Payment received for your internet service bill,"We received your payment of $90.17 CAD on December 26, 2026. Your account #TE-90184 is now paid.",FINANCE_EXPENSE
+service@teksavvy.example,Paid: $367.97 for internet service,"Your internet service charge of $367.97 CAD was paid on December 24, 2026. No further action is needed.",FINANCE_EXPENSE
+noreply@teksavvy.example,"Thank you, your account is up to date","$430.74 CAD was applied to internet service account #TE-52855 on December 18, 2026. Balance owing: $0.00.",FINANCE_EXPENSE
+receipts@teksavvy.example,Pre-authorized payment processed,"Your automatic payment of $313.55 CAD for internet service was withdrawn on December 22, 2026.",FINANCE_EXPENSE
+receipts@teksavvy.example,Internet service invoice #TE-51482 settled,Invoice #TE-51482 has been paid in full. Amount paid: $290.31 CAD.,FINANCE_EXPENSE
+service@teksavvy.example,Confirmation of your internet service payment,"This confirms that $250.89 CAD was successfully charged to your card on December 12, 2026 for internet service.",FINANCE_EXPENSE
+noreply@teksavvy.example,Your bill has been paid,"The $398.95 CAD due for internet service was collected from your bank account on December 25, 2026.",FINANCE_EXPENSE
+noreply@rogers.example,Mobile phone invoice #RO-64261 settled,Invoice #RO-64261 has been paid in full. Amount paid: $446.21 CAD.,FINANCE_EXPENSE
+noreply@rogers.example,Confirmation of your mobile phone payment,"This confirms that $330.83 CAD was successfully charged to your card on December 20, 2026 for mobile phone.",FINANCE_EXPENSE
+accounts@rogers.example,Your bill has been paid,"The $402.07 CAD due for mobile phone was collected from your bank account on December 11, 2026.",FINANCE_EXPENSE
+payments@rogers.example,Auto-pay successful: $347.43,"Auto-pay completed on December 19, 2026 for your mobile phone account. Nothing is outstanding.",FINANCE_EXPENSE
+service@rogers.example,We've got your payment,"Thanks. Your $385.14 CAD payment toward mobile phone posted on December 14, 2026.",FINANCE_EXPENSE
+payments@rogers.example,Account #RO-13240: payment complete,"The mobile phone payment of $231.95 CAD went through on December 17, 2026.",FINANCE_EXPENSE
+service@rogers.example,Mobile phone: balance cleared,"Your payment on December 13, 2026 cleared the full $89.10 CAD that was owing.",FINANCE_EXPENSE
+service@rogers.example,Monthly mobile phone fee charged,"We successfully billed $74.60 CAD to your card on file on December 21, 2026.",FINANCE_EXPENSE
+noreply@freedom.example,Account #FR-36128: payment complete,"The wireless service payment of $336.44 CAD went through on December 18, 2026.",FINANCE_EXPENSE
+accounts@freedom.example,Wireless service: balance cleared,"Your payment on December 11, 2026 cleared the full $349.97 CAD that was owing.",FINANCE_EXPENSE
+accounts@freedom.example,Monthly wireless service fee charged,"We successfully billed $128.04 CAD to your card on file on December 26, 2026.",FINANCE_EXPENSE
+noreply@freedom.example,Payment received for your wireless service bill,"We received your payment of $304.57 CAD on December 17, 2026. Your account #FR-30865 is now paid.",FINANCE_EXPENSE
+receipts@freedom.example,Paid: $211.77 for wireless service,"Your wireless service charge of $211.77 CAD was paid on December 24, 2026. No further action is needed.",FINANCE_EXPENSE
+noreply@freedom.example,"Thank you, your account is up to date","$114.58 CAD was applied to wireless service account #FR-10881 on December 27, 2026. Balance owing: $0.00.",FINANCE_EXPENSE
+payments@freedom.example,Pre-authorized payment processed,"Your automatic payment of $321.97 CAD for wireless service was withdrawn on December 24, 2026.",FINANCE_EXPENSE
+billing@freedom.example,Wireless service invoice #FR-36855 settled,Invoice #FR-36855 has been paid in full. Amount paid: $321.35 CAD.,FINANCE_EXPENSE
+billing@intact.example,"Thank you, your account is up to date","$135.24 CAD was applied to home insurance account #IN-61147 on December 19, 2026. Balance owing: $0.00.",FINANCE_EXPENSE
+payments@intact.example,Pre-authorized payment processed,"Your automatic payment of $469.42 CAD for home insurance was withdrawn on December 10, 2026.",FINANCE_EXPENSE
+noreply@intact.example,Home insurance invoice #IN-14867 settled,Invoice #IN-14867 has been paid in full. Amount paid: $254.65 CAD.,FINANCE_EXPENSE
+noreply@intact.example,Confirmation of your home insurance payment,"This confirms that $216.74 CAD was successfully charged to your card on December 10, 2026 for home insurance.",FINANCE_EXPENSE
+noreply@intact.example,Your bill has been paid,"The $393.16 CAD due for home insurance was collected from your bank account on December 11, 2026.",FINANCE_EXPENSE
+receipts@intact.example,Auto-pay successful: $267.57,"Auto-pay completed on December 25, 2026 for your home insurance account. Nothing is outstanding.",FINANCE_EXPENSE
+service@intact.example,We've got your payment,"Thanks. Your $479.92 CAD payment toward home insurance posted on December 24, 2026.",FINANCE_EXPENSE
+receipts@intact.example,Account #IN-21275: payment complete,"The home insurance payment of $288.42 CAD went through on December 24, 2026.",FINANCE_EXPENSE
+service@wawanesa.example,Auto-pay successful: $279.24,"Auto-pay completed on December 15, 2026 for your tenant insurance account. Nothing is outstanding.",FINANCE_EXPENSE
+payments@wawanesa.example,We've got your payment,"Thanks. Your $258.97 CAD payment toward tenant insurance posted on December 19, 2026.",FINANCE_EXPENSE
+receipts@wawanesa.example,Account #WA-89879: payment complete,"The tenant insurance payment of $459.43 CAD went through on December 19, 2026.",FINANCE_EXPENSE
+accounts@wawanesa.example,Tenant insurance: balance cleared,"Your payment on December 18, 2026 cleared the full $89.22 CAD that was owing.",FINANCE_EXPENSE
+accounts@wawanesa.example,Monthly tenant insurance fee charged,"We successfully billed $251.43 CAD to your card on file on December 13, 2026.",FINANCE_EXPENSE
+billing@wawanesa.example,Payment received for your tenant insurance bill,"We received your payment of $27.25 CAD on December 27, 2026. Your account #WA-59418 is now paid.",FINANCE_EXPENSE
+accounts@wawanesa.example,Paid: $259.79 for tenant insurance,"Your tenant insurance charge of $259.79 CAD was paid on December 28, 2026. No further action is needed.",FINANCE_EXPENSE
+billing@wawanesa.example,"Thank you, your account is up to date","$248.42 CAD was applied to tenant insurance account #WA-31859 on December 27, 2026. Balance owing: $0.00.",FINANCE_EXPENSE
+payments@tdinsurance.example,Payment received for your auto insurance bill,"We received your payment of $213.27 CAD on December 17, 2026. Your account #TD-62973 is now paid.",FINANCE_EXPENSE
+noreply@tdinsurance.example,Paid: $249.33 for auto insurance,"Your auto insurance charge of $249.33 CAD was paid on December 25, 2026. No further action is needed.",FINANCE_EXPENSE
+noreply@tdinsurance.example,"Thank you, your account is up to date","$169.33 CAD was applied to auto insurance account #TD-35093 on December 29, 2026. Balance owing: $0.00.",FINANCE_EXPENSE
+service@tdinsurance.example,Pre-authorized payment processed,"Your automatic payment of $446.00 CAD for auto insurance was withdrawn on December 10, 2026.",FINANCE_EXPENSE
+billing@tdinsurance.example,Auto insurance invoice #TD-39787 settled,Invoice #TD-39787 has been paid in full. Amount paid: $113.32 CAD.,FINANCE_EXPENSE
+accounts@tdinsurance.example,Confirmation of your auto insurance payment,"This confirms that $354.24 CAD was successfully charged to your card on December 25, 2026 for auto insurance.",FINANCE_EXPENSE
+billing@tdinsurance.example,Your bill has been paid,"The $252.35 CAD due for auto insurance was collected from your bank account on December 26, 2026.",FINANCE_EXPENSE
+service@tdinsurance.example,Auto-pay successful: $139.00,"Auto-pay completed on December 26, 2026 for your auto insurance account. Nothing is outstanding.",FINANCE_EXPENSE
+noreply@bluecross.example,Confirmation of your health insurance payment,"This confirms that $35.58 CAD was successfully charged to your card on December 26, 2026 for health insurance.",FINANCE_EXPENSE
+service@bluecross.example,Your bill has been paid,"The $97.68 CAD due for health insurance was collected from your bank account on December 27, 2026.",FINANCE_EXPENSE
+accounts@bluecross.example,Auto-pay successful: $124.35,"Auto-pay completed on December 29, 2026 for your health insurance account. Nothing is outstanding.",FINANCE_EXPENSE
+service@bluecross.example,We've got your payment,"Thanks. Your $414.83 CAD payment toward health insurance posted on December 21, 2026.",FINANCE_EXPENSE
+receipts@bluecross.example,Account #BL-51286: payment complete,"The health insurance payment of $168.72 CAD went through on December 16, 2026.",FINANCE_EXPENSE
+receipts@bluecross.example,Health insurance: balance cleared,"Your payment on December 17, 2026 cleared the full $479.25 CAD that was owing.",FINANCE_EXPENSE
+noreply@bluecross.example,Monthly health insurance fee charged,"We successfully billed $355.59 CAD to your card on file on December 13, 2026.",FINANCE_EXPENSE
+accounts@bluecross.example,Payment received for your health insurance bill,"We received your payment of $403.64 CAD on December 14, 2026. Your account #BL-65263 is now paid.",FINANCE_EXPENSE
+billing@manulife.example,Life insurance: balance cleared,"Your payment on December 13, 2026 cleared the full $208.26 CAD that was owing.",FINANCE_EXPENSE
+payments@manulife.example,Monthly life insurance fee charged,"We successfully billed $284.30 CAD to your card on file on December 13, 2026.",FINANCE_EXPENSE
+accounts@manulife.example,Payment received for your life insurance bill,"We received your payment of $255.08 CAD on December 16, 2026. Your account #MA-55022 is now paid.",FINANCE_EXPENSE
+billing@manulife.example,Paid: $57.10 for life insurance,"Your life insurance charge of $57.10 CAD was paid on December 11, 2026. No further action is needed.",FINANCE_EXPENSE
+accounts@manulife.example,"Thank you, your account is up to date","$276.01 CAD was applied to life insurance account #MA-77479 on December 25, 2026. Balance owing: $0.00.",FINANCE_EXPENSE
+receipts@manulife.example,Pre-authorized payment processed,"Your automatic payment of $111.25 CAD for life insurance was withdrawn on December 15, 2026.",FINANCE_EXPENSE
+service@manulife.example,Life insurance invoice #MA-47105 settled,Invoice #MA-47105 has been paid in full. Amount paid: $96.90 CAD.,FINANCE_EXPENSE
+noreply@manulife.example,Confirmation of your life insurance payment,"This confirms that $53.19 CAD was successfully charged to your card on December 12, 2026 for life insurance.",FINANCE_EXPENSE
+noreply@petsecure.example,Pre-authorized payment processed,"Your automatic payment of $69.00 CAD for pet insurance was withdrawn on December 23, 2026.",FINANCE_EXPENSE
+accounts@petsecure.example,Pet insurance invoice #PE-37536 settled,Invoice #PE-37536 has been paid in full. Amount paid: $186.33 CAD.,FINANCE_EXPENSE
+receipts@petsecure.example,Confirmation of your pet insurance payment,"This confirms that $313.47 CAD was successfully charged to your card on December 15, 2026 for pet insurance.",FINANCE_EXPENSE
+noreply@petsecure.example,Your bill has been paid,"The $231.55 CAD due for pet insurance was collected from your bank account on December 16, 2026.",FINANCE_EXPENSE
+billing@petsecure.example,Auto-pay successful: $100.11,"Auto-pay completed on December 20, 2026 for your pet insurance account. Nothing is outstanding.",FINANCE_EXPENSE
+noreply@petsecure.example,We've got your payment,"Thanks. Your $389.78 CAD payment toward pet insurance posted on December 28, 2026.",FINANCE_EXPENSE
+payments@petsecure.example,Account #PE-86626: payment complete,"The pet insurance payment of $111.88 CAD went through on December 18, 2026.",FINANCE_EXPENSE
+noreply@petsecure.example,Pet insurance: balance cleared,"Your payment on December 14, 2026 cleared the full $439.64 CAD that was owing.",FINANCE_EXPENSE
+noreply@brightsmile.example,We've got your payment,"Thanks. Your $425.33 CAD payment toward dental treatment posted on December 15, 2026.",FINANCE_EXPENSE
+billing@brightsmile.example,Account #BR-34224: payment complete,"The dental treatment payment of $119.11 CAD went through on December 20, 2026.",FINANCE_EXPENSE
+payments@brightsmile.example,Dental treatment: balance cleared,"Your payment on December 29, 2026 cleared the full $238.32 CAD that was owing.",FINANCE_EXPENSE
+payments@brightsmile.example,Monthly dental treatment fee charged,"We successfully billed $130.61 CAD to your card on file on December 20, 2026.",FINANCE_EXPENSE
+receipts@brightsmile.example,Payment received for your dental treatment bill,"We received your payment of $325.19 CAD on December 27, 2026. Your account #BR-84655 is now paid.",FINANCE_EXPENSE
+service@brightsmile.example,Paid: $202.27 for dental treatment,"Your dental treatment charge of $202.27 CAD was paid on December 16, 2026. No further action is needed.",FINANCE_EXPENSE
+accounts@brightsmile.example,"Thank you, your account is up to date","$79.42 CAD was applied to dental treatment account #BR-61822 on December 10, 2026. Balance owing: $0.00.",FINANCE_EXPENSE
+payments@brightsmile.example,Pre-authorized payment processed,"Your automatic payment of $305.01 CAD for dental treatment was withdrawn on December 24, 2026.",FINANCE_EXPENSE
+service@physioworks.example,Paid: $254.67 for physiotherapy,"Your physiotherapy charge of $254.67 CAD was paid on December 22, 2026. No further action is needed.",FINANCE_EXPENSE
+payments@physioworks.example,"Thank you, your account is up to date","$69.79 CAD was applied to physiotherapy account #PH-42884 on December 20, 2026. Balance owing: $0.00.",FINANCE_EXPENSE
+accounts@physioworks.example,Pre-authorized payment processed,"Your automatic payment of $270.92 CAD for physiotherapy was withdrawn on December 28, 2026.",FINANCE_EXPENSE
+noreply@physioworks.example,Physiotherapy invoice #PH-93625 settled,Invoice #PH-93625 has been paid in full. Amount paid: $477.77 CAD.,FINANCE_EXPENSE
+noreply@physioworks.example,Confirmation of your physiotherapy payment,"This confirms that $296.88 CAD was successfully charged to your card on December 15, 2026 for physiotherapy.",FINANCE_EXPENSE
+noreply@physioworks.example,Your bill has been paid,"The $239.65 CAD due for physiotherapy was collected from your bank account on December 27, 2026.",FINANCE_EXPENSE
+noreply@physioworks.example,Auto-pay successful: $296.44,"Auto-pay completed on December 23, 2026 for your physiotherapy account. Nothing is outstanding.",FINANCE_EXPENSE
+payments@physioworks.example,We've got your payment,"Thanks. Your $264.67 CAD payment toward physiotherapy posted on December 21, 2026.",FINANCE_EXPENSE
+payments@littlesprouts.example,Your bill has been paid,"The $155.02 CAD due for childcare was collected from your bank account on December 27, 2026.",FINANCE_EXPENSE
+billing@littlesprouts.example,Auto-pay successful: $326.93,"Auto-pay completed on December 10, 2026 for your childcare account. Nothing is outstanding.",FINANCE_EXPENSE
+service@littlesprouts.example,We've got your payment,"Thanks. Your $136.49 CAD payment toward childcare posted on December 15, 2026.",FINANCE_EXPENSE
+billing@littlesprouts.example,Account #LI-61112: payment complete,"The childcare payment of $368.36 CAD went through on December 20, 2026.",FINANCE_EXPENSE
+service@littlesprouts.example,Childcare: balance cleared,"Your payment on December 20, 2026 cleared the full $205.99 CAD that was owing.",FINANCE_EXPENSE
+noreply@littlesprouts.example,Monthly childcare fee charged,"We successfully billed $387.90 CAD to your card on file on December 25, 2026.",FINANCE_EXPENSE
+billing@littlesprouts.example,Payment received for your childcare bill,"We received your payment of $467.79 CAD on December 26, 2026. Your account #LI-41943 is now paid.",FINANCE_EXPENSE
+receipts@littlesprouts.example,Paid: $451.46 for childcare,"Your childcare charge of $451.46 CAD was paid on December 17, 2026. No further action is needed.",FINANCE_EXPENSE
+accounts@sparkleclean.example,Monthly house cleaning fee charged,"We successfully billed $346.41 CAD to your card on file on December 23, 2026.",FINANCE_EXPENSE
+payments@sparkleclean.example,Payment received for your house cleaning bill,"We received your payment of $78.67 CAD on December 26, 2026. Your account #SP-16823 is now paid.",FINANCE_EXPENSE
+receipts@sparkleclean.example,Paid: $81.57 for house cleaning,"Your house cleaning charge of $81.57 CAD was paid on December 23, 2026. No further action is needed.",FINANCE_EXPENSE
+accounts@sparkleclean.example,"Thank you, your account is up to date","$298.48 CAD was applied to house cleaning account #SP-93832 on December 23, 2026. Balance owing: $0.00.",FINANCE_EXPENSE
+receipts@sparkleclean.example,Pre-authorized payment processed,"Your automatic payment of $378.97 CAD for house cleaning was withdrawn on December 19, 2026.",FINANCE_EXPENSE
+billing@sparkleclean.example,House cleaning invoice #SP-73059 settled,Invoice #SP-73059 has been paid in full. Amount paid: $83.64 CAD.,FINANCE_EXPENSE
+payments@sparkleclean.example,Confirmation of your house cleaning payment,"This confirms that $381.86 CAD was successfully charged to your card on December 18, 2026 for house cleaning.",FINANCE_EXPENSE
+service@sparkleclean.example,Your bill has been paid,"The $302.46 CAD due for house cleaning was collected from your bank account on December 28, 2026.",FINANCE_EXPENSE
+receipts@greenyard.example,Lawn and snow care invoice #GR-41383 settled,Invoice #GR-41383 has been paid in full. Amount paid: $313.06 CAD.,FINANCE_EXPENSE
+service@greenyard.example,Confirmation of your lawn and snow care payment,"This confirms that $470.77 CAD was successfully charged to your card on December 11, 2026 for lawn and snow care.",FINANCE_EXPENSE
+payments@greenyard.example,Your bill has been paid,"The $52.66 CAD due for lawn and snow care was collected from your bank account on December 23, 2026.",FINANCE_EXPENSE
+receipts@greenyard.example,Auto-pay successful: $308.62,"Auto-pay completed on December 27, 2026 for your lawn and snow care account. Nothing is outstanding.",FINANCE_EXPENSE
+service@greenyard.example,We've got your payment,"Thanks. Your $57.98 CAD payment toward lawn and snow care posted on December 15, 2026.",FINANCE_EXPENSE
+noreply@greenyard.example,Account #GR-58913: payment complete,"The lawn and snow care payment of $131.81 CAD went through on December 25, 2026.",FINANCE_EXPENSE
+noreply@greenyard.example,Lawn and snow care: balance cleared,"Your payment on December 14, 2026 cleared the full $120.84 CAD that was owing.",FINANCE_EXPENSE
+accounts@greenyard.example,Monthly lawn and snow care fee charged,"We successfully billed $390.02 CAD to your card on file on December 16, 2026.",FINANCE_EXPENSE
+noreply@reliableplumbing.example,Account #RE-43826: payment complete,"The plumbing repair payment of $218.08 CAD went through on December 14, 2026.",FINANCE_EXPENSE
+payments@reliableplumbing.example,Plumbing repair: balance cleared,"Your payment on December 19, 2026 cleared the full $94.83 CAD that was owing.",FINANCE_EXPENSE
+noreply@reliableplumbing.example,Monthly plumbing repair fee charged,"We successfully billed $370.34 CAD to your card on file on December 21, 2026.",FINANCE_EXPENSE
+billing@reliableplumbing.example,Payment received for your plumbing repair bill,"We received your payment of $69.14 CAD on December 27, 2026. Your account #RE-52487 is now paid.",FINANCE_EXPENSE
+noreply@reliableplumbing.example,Paid: $221.55 for plumbing repair,"Your plumbing repair charge of $221.55 CAD was paid on December 24, 2026. No further action is needed.",FINANCE_EXPENSE
+billing@reliableplumbing.example,"Thank you, your account is up to date","$399.69 CAD was applied to plumbing repair account #RE-11218 on December 19, 2026. Balance owing: $0.00.",FINANCE_EXPENSE
+billing@reliableplumbing.example,Pre-authorized payment processed,"Your automatic payment of $439.36 CAD for plumbing repair was withdrawn on December 19, 2026.",FINANCE_EXPENSE
+payments@reliableplumbing.example,Plumbing repair invoice #RE-52984 settled,Invoice #RE-52984 has been paid in full. Amount paid: $354.87 CAD.,FINANCE_EXPENSE
+payments@securehome.example,"Thank you, your account is up to date","$187.80 CAD was applied to alarm monitoring account #SE-52869 on December 13, 2026. Balance owing: $0.00.",FINANCE_EXPENSE
+accounts@securehome.example,Pre-authorized payment processed,"Your automatic payment of $347.72 CAD for alarm monitoring was withdrawn on December 18, 2026.",FINANCE_EXPENSE
+noreply@securehome.example,Alarm monitoring invoice #SE-49946 settled,Invoice #SE-49946 has been paid in full. Amount paid: $266.25 CAD.,FINANCE_EXPENSE
+receipts@securehome.example,Confirmation of your alarm monitoring payment,"This confirms that $206.81 CAD was successfully charged to your card on December 12, 2026 for alarm monitoring.",FINANCE_EXPENSE
+payments@securehome.example,Your bill has been paid,"The $401.98 CAD due for alarm monitoring was collected from your bank account on December 22, 2026.",FINANCE_EXPENSE
+service@securehome.example,Auto-pay successful: $201.35,"Auto-pay completed on December 28, 2026 for your alarm monitoring account. Nothing is outstanding.",FINANCE_EXPENSE
+receipts@securehome.example,We've got your payment,"Thanks. Your $387.67 CAD payment toward alarm monitoring posted on December 28, 2026.",FINANCE_EXPENSE
+noreply@securehome.example,Account #SE-21762: payment complete,"The alarm monitoring payment of $105.67 CAD went through on December 19, 2026.",FINANCE_EXPENSE
+billing@registry.example,Auto-pay successful: $35.11,"Auto-pay completed on December 27, 2026 for your vehicle registration account. Nothing is outstanding.",FINANCE_EXPENSE
+service@registry.example,We've got your payment,"Thanks. Your $283.20 CAD payment toward vehicle registration posted on December 23, 2026.",FINANCE_EXPENSE
+accounts@registry.example,Account #RE-50039: payment complete,"The vehicle registration payment of $289.79 CAD went through on December 12, 2026.",FINANCE_EXPENSE
+payments@registry.example,Vehicle registration: balance cleared,"Your payment on December 12, 2026 cleared the full $62.16 CAD that was owing.",FINANCE_EXPENSE
+billing@registry.example,Monthly vehicle registration fee charged,"We successfully billed $313.53 CAD to your card on file on December 23, 2026.",FINANCE_EXPENSE
+accounts@registry.example,Payment received for your vehicle registration bill,"We received your payment of $349.05 CAD on December 20, 2026. Your account #RE-74095 is now paid.",FINANCE_EXPENSE
+payments@registry.example,Paid: $233.88 for vehicle registration,"Your vehicle registration charge of $233.88 CAD was paid on December 20, 2026. No further action is needed.",FINANCE_EXPENSE
+accounts@registry.example,"Thank you, your account is up to date","$87.21 CAD was applied to vehicle registration account #RE-73968 on December 12, 2026. Balance owing: $0.00.",FINANCE_EXPENSE
+noreply@cityfitness.example,Payment received for your fitness membership bill,"We received your payment of $306.26 CAD on December 21, 2026. Your account #CI-16060 is now paid.",FINANCE_EXPENSE
+billing@cityfitness.example,Paid: $26.76 for fitness membership,"Your fitness membership charge of $26.76 CAD was paid on December 24, 2026. No further action is needed.",FINANCE_EXPENSE
+payments@cityfitness.example,"Thank you, your account is up to date","$316.32 CAD was applied to fitness membership account #CI-78662 on December 10, 2026. Balance owing: $0.00.",FINANCE_EXPENSE
+receipts@cityfitness.example,Pre-authorized payment processed,"Your automatic payment of $75.02 CAD for fitness membership was withdrawn on December 17, 2026.",FINANCE_EXPENSE
+noreply@cityfitness.example,Fitness membership invoice #CI-93254 settled,Invoice #CI-93254 has been paid in full. Amount paid: $98.83 CAD.,FINANCE_EXPENSE
+accounts@cityfitness.example,Confirmation of your fitness membership payment,"This confirms that $117.99 CAD was successfully charged to your card on December 19, 2026 for fitness membership.",FINANCE_EXPENSE
+noreply@cityfitness.example,Your bill has been paid,"The $466.24 CAD due for fitness membership was collected from your bank account on December 19, 2026.",FINANCE_EXPENSE
+receipts@cityfitness.example,Auto-pay successful: $77.24,"Auto-pay completed on December 15, 2026 for your fitness membership account. Nothing is outstanding.",FINANCE_EXPENSE

@@ -1,0 +1,61 @@
+from,subject,body,category
+noreply@tdcanadatrust.example,Line of credit payment applied,"$250.00 CAD went to your line of credit, lowering the amount owed.",FINANCE_ALERT
+service@rinkclub.example,Season registration complete,$260.00 CAD paid for winter skating. Your child is on the roster.,FINANCE_EXPENSE
+alerts@lendwise.example,Instalment 6 of 24 complete,$122.00 CAD was drawn from your bank for your financing plan.,FINANCE_ALERT
+noreply@ridecity.example,January fare card not renewed,Your monthly fare product has lapsed. Renewal costs $112.00 CAD.,FINANCE_ALERT
+noreply@museumpass.example,Membership lapsing,Renew for $68.00 CAD before January 10 to keep your benefits.,FINANCE_ALERT
+accounts@movers.example,Deposit needed for your move,Send $150.00 CAD to secure your February 3 booking.,FINANCE_ALERT
+accounts@waterworks.example,Quarterly water account cleared,$88.35 CAD was applied on December 28. Your balance is now zero.,FINANCE_EXPENSE
+noreply@shieldco.example,Premium collected,Your $57.25 CAD monthly coverage premium was drawn on December 27.,FINANCE_EXPENSE
+noreply@ridecity.example,January fare card loaded,$112.00 CAD was charged and your monthly fare product is ready to tap.,FINANCE_EXPENSE
+billing@windowpros.example,"Job done, please pay",Your windows are cleaned. The charge of $130.00 CAD is payable within 14 days.,FINANCE_ALERT
+billing@tutorhub.example,Lesson bundle quote,Five sessions would cost $200.00 CAD. Nothing has been charged.,FINANCE_ALERT
+accounts@permitdesk.example,Permit fee outstanding,Your dog licence will be issued once the $35.00 CAD fee arrives.,FINANCE_ALERT
+alerts@rbcbank.example,Credit card balance paid off,A $982.14 CAD transfer brought your card balance to zero.,FINANCE_ALERT
+noreply@maplecourt.example,January rent received,"The office has your $1,650.00 CAD for suite 12. Nothing more is owed this month.",FINANCE_EXPENSE
+service@webnest.example,Hosting renewal ahead,Your yearly plan renews on January 15 for $83.88 CAD.,FINANCE_ALERT
+billing@brightgrid.example,Your hydro amount is waiting,"November electricity use came to $121.70 CAD. Please send it by January 8, 2027.",FINANCE_ALERT
+alerts@atb.example,Extra principal received,Your $500.00 CAD lump sum was applied to your loan principal.,FINANCE_ALERT
+service@tangerine.example,Card bill settled from chequing,$158.60 CAD moved to your card account on December 29.,FINANCE_ALERT
+accounts@permitdesk.example,Permit fee accepted,$35.00 CAD received. Your dog licence has been issued.,FINANCE_EXPENSE
+noreply@cibc.example,Loan balance reduced,A $210.00 CAD repayment lowered your loan balance.,FINANCE_ALERT
+notifications@bmo.example,Automatic card payment done,$45.00 CAD minimum was taken from chequing and applied to your card.,FINANCE_ALERT
+billing@printhouse.example,We're packing your order,Your card was charged $46.80 CAD for two art prints.,FINANCE_EXPENSE
+accounts@claystudio.example,Hold on your class spot,We are holding a seat until January 6. The $75.00 CAD workshop fee is unpaid.,FINANCE_ALERT
+service@auto-finance.example,Vehicle loan instalment applied,$389.00 CAD was applied to principal and interest.,FINANCE_ALERT
+service@parkeasy.example,Renew your parking pass,Stall 41 is held until January 2. Pay $95.00 CAD to keep it.,FINANCE_ALERT
+service@cellplus.example,Top-up needed,Your prepaid plan ends January 7. Add $40.00 CAD to stay connected.,FINANCE_ALERT
+accounts@waterworks.example,Quarterly water account open,"$88.35 CAD is owing on your water account. The deadline is January 19, 2027.",FINANCE_ALERT
+service@bmo.example,Payment posted to credit line,Your $400.00 CAD payment posted to your credit line today.,FINANCE_ALERT
+alerts@scotiabank.example,Mortgage debit completed,"$1,875.00 CAD was withdrawn for your regular mortgage instalment.",FINANCE_ALERT
+service@webnest.example,Hosting renewed,Your yearly plan renewed and $83.88 CAD was charged.,FINANCE_EXPENSE
+notifications@eqbank.example,Loan debit processed,Your $402.19 CAD instalment left your account on December 28.,FINANCE_ALERT
+noreply@mortgageco.example,Bi-weekly mortgage taken,The $930.00 CAD bi-weekly amount was collected today.,FINANCE_ALERT
+noreply@maplecourt.example,January rent not received,"The office is still waiting on $1,650.00 CAD for suite 12.",FINANCE_ALERT
+service@cibc.example,Payment to your Visa complete,You paid $300.00 CAD from savings to your Visa.,FINANCE_ALERT
+billing@lockbox.example,Unit fee not yet settled,"$189.00 CAD for locker L-204 is owing by January 5, 2027.",FINANCE_ALERT
+noreply@museumpass.example,Membership active,Welcome back. $68.00 CAD was paid for one year.,FINANCE_EXPENSE
+service@selfstow.example,We collected your space rental,Your January space rental of $142.50 CAD came out of your account today.,FINANCE_EXPENSE
+accounts@movers.example,Deposit taken for your move,We charged $150.00 CAD to secure your February 3 booking.,FINANCE_EXPENSE
+alerts@amex.example,Card payment applied,$640.00 CAD from your chequing account reduced your card balance.,FINANCE_ALERT
+billing@printhouse.example,Your cart is reserved,Two art prints totalling $46.80 CAD are saved. Checkout is not complete.,FINANCE_ALERT
+service@cellplus.example,Top-up successful,$40.00 CAD was debited and your prepaid plan is active.,FINANCE_EXPENSE
+accounts@claystudio.example,Your class spot is confirmed,The $75.00 CAD workshop fee went through. See you January 12.,FINANCE_EXPENSE
+accounts@autoglass.example,Invoice open,$312.40 CAD for your windshield replacement remains to be paid.,FINANCE_ALERT
+noreply@shieldco.example,Premium to be drawn,"Your $57.25 CAD monthly coverage premium will be drawn on January 27, 2027.",FINANCE_ALERT
+noreply@vetcare.example,All settled after today's visit,You paid $214.60 CAD at the front desk. Your account shows nothing owing.,FINANCE_EXPENSE
+billing@windowpros.example,Job done and charged,We billed $130.00 CAD to the card on file after cleaning your windows.,FINANCE_EXPENSE
+accounts@autoglass.example,Invoice closed,Your $312.40 CAD windshield replacement is paid. Zero remains.,FINANCE_EXPENSE
+notifications@servus.example,Scheduled loan withdrawal done,$265.75 CAD was debited for your personal loan.,FINANCE_ALERT
+noreply@studentloans.example,Student loan repayment recorded,We recorded $180.00 CAD against your loan balance.,FINANCE_ALERT
+notifications@chasecard.example,We received your card payment,Your $215.30 CAD payment now shows on card ending 4410.,FINANCE_ALERT
+noreply@capitalone.example,Thanks for paying your card,$75.00 CAD was credited toward your statement balance.,FINANCE_ALERT
+service@parkeasy.example,Monthly parking pass is yours,You paid $95.00 CAD for stall 41. The pass is valid through January.,FINANCE_EXPENSE
+service@rinkclub.example,Season registration incomplete,$260.00 CAD must be paid before your child is added to the winter roster.,FINANCE_ALERT
+noreply@vetcare.example,Amount left from today's visit,$214.60 CAD from your pet's appointment is still on your account.,FINANCE_ALERT
+billing@lockbox.example,Unit fee settled for January,$189.00 CAD was charged for locker L-204. Your access stays active.,FINANCE_EXPENSE
+billing@brightgrid.example,"Thanks, your hydro is taken care of",We took $121.70 CAD from your card for November electricity use.,FINANCE_EXPENSE
+service@selfstow.example,Space rental still open,"Your January space rental of $142.50 CAD has not been collected. Please pay by January 4, 2027.",FINANCE_ALERT
+notifications@flexpay.example,Plan instalment collected,$54.99 CAD was taken for instalment 2 of 4.,FINANCE_ALERT
+billing@tutorhub.example,Lesson bundle bought,"Five sessions for $200.00 CAD, charged to your Visa.",FINANCE_EXPENSE
+service@mbna.example,Available credit restored,"After your $1,100.00 CAD payment, your available credit has increased.",FINANCE_ALERT

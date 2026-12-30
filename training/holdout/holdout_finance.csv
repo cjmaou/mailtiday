@@ -1,0 +1,51 @@
+from,subject,body,category
+alerts@cedarbank.example,Minimum payment due on your Horizon card,"Your statement balance is $1,842.16. Please pay at least $55.00 by February 14 to keep the account current.",FINANCE_ALERT
+billing@northshorepower.example,January electricity bill ready,"Your January service bill is $126.48, due February 19. No payment has been received yet; view the bill in your account.",FINANCE_ALERT
+mortgages@willowlending.example,February mortgage installment,"Your scheduled mortgage installment of $1,684.20 is due February 1. Please ensure funds are available in the linked account.",FINANCE_ALERT
+billing@harborhome.example,Home policy premium due next week,"The next installment of $118.75 for policy HN-44820 is due on February 8. This reminder does not confirm that payment has been made.",FINANCE_ALERT
+invoices@northstarroof.example,Past-due balance on invoice NS-771,"Our records show $735.00 remains unpaid on invoice NS-771. Please remit the balance by February 5 or contact accounts receivable to discuss it.",FINANCE_ALERT
+notices@elmcredit.example,Automatic card payment could not be processed,"We could not collect your scheduled $210.00 payment because the linked account had insufficient funds. Please make the payment another way to avoid a late charge.",FINANCE_ALERT
+alerts@pinebank.example,Your chequing balance is below your alert level,"The available balance in account ending 6042 is $83.19, below your selected $250 threshold. Review upcoming withdrawals and deposits in online banking.",FINANCE_ALERT
+accounts@meadowbank.example,Direct deposit posted to your account,"A payroll deposit of $2,730.64 from Westlake Design arrived in chequing account ending 1987 this morning.",FINANCE_ALERT
+transfers@granitecredit.example,Incoming e-Transfer deposited,"An e-Transfer of $92.00 from Morgan Lee was automatically deposited into your account ending 7310. Reference ET-50918.",FINANCE_ALERT
+alerts@ridgebank.example,Cash withdrawal from savings account,"A withdrawal of $160.00 was completed at the Lake Avenue ATM from savings account ending 2294. Check your activity if you do not recognize it.",FINANCE_ALERT
+notifications@birchbroker.example,Monthly portfolio statement available,"Your January brokerage statement is ready. It includes cash movements, current holdings, and the month's executed orders; no consumer purchase receipt is attached.",FINANCE_ALERT
+trade-notices@clearwaterinvest.example,Your limit order has executed,"The account filled your order for 12 units of the North Coast Bond Fund at $24.80 per unit. Review the trade details and settlement date in your portfolio.",FINANCE_ALERT
+statements@harvestbank.example,Quarterly savings statement posted,"Your October–December statement is now available. The account earned $18.42 interest and closed the quarter with a balance of $6,912.70.",FINANCE_ALERT
+billing@silverlinecard.example,Monthly account maintenance fee,"A $7.50 service fee was applied to your Everyday account on January 31. It will appear in the transaction history for this statement period.",FINANCE_ALERT
+alerts@copperbank.example,Credit utilization is nearing your limit,"Your card ending 9831 has used 91% of its $8,000 limit. Available credit is $720. Review recent activity and your next payment due date online.",FINANCE_ALERT
+payments@lakesidemortgage.example,Escrow shortage notice,"The annual review found a $286.00 shortage in your property-tax escrow account. You may pay it by March 1 or have it spread across future installments.",FINANCE_ALERT
+billing@mapleauto.example,Vehicle loan payment coming up,"Your monthly auto loan installment of $398.25 is scheduled for February 12. The payment has not yet been withdrawn.",FINANCE_ALERT
+collections@bluepeakservices.example,Unpaid service invoice reminder,"Invoice BP-2094 for $244.60 remains outstanding. Payment was due January 25; please settle the balance or contact our billing team.",FINANCE_ALERT
+alerts@brookfieldbank.example,Wire transfer received,"An incoming wire of $3,250.00 from Alder Consulting has cleared and is available in business account ending 5581.",FINANCE_ALERT
+notifications@sunrisecredit.example,Your card payment was posted,"We received your $325.00 payment on February 2 and applied it to card ending 4216. The remaining statement balance is $914.30.",FINANCE_ALERT
+alerts@oakbank.example,Overdraft protection transfer completed,"A transfer of $175.00 moved from savings ending 8180 to chequing ending 2901 after the chequing balance went below zero.",FINANCE_ALERT
+billing@riverbendwater.example,Water service balance due February 20,"Your municipal water account has an outstanding balance of $64.17. Please pay by February 20; this notice is not a payment confirmation.",FINANCE_ALERT
+notices@highlandinvest.example,Distribution credited to investment cash,"A quarterly fund distribution of $73.28 was credited to your investment cash balance. You can view the transaction in your account activity.",FINANCE_ALERT
+alerts@eastgatebank.example,Card payment is overdue,"The minimum payment of $40.00 on card ending 1159 was due January 29 and remains unpaid. Please submit it promptly to avoid additional interest.",FINANCE_ALERT
+billing@cedarinsurance.example,Renewal installment invoice issued,"The first installment of $204.80 for your existing auto policy is due February 11. This is a payment reminder; the premium has not been paid.",FINANCE_ALERT
+receipts@marigoldmarket.example,Receipt for your order,"Your purchase at Marigold Market was paid in full. Total charged: $46.72, including tax, on Visa ending 6128.",FINANCE_EXPENSE
+payments@bluebirdcafe.example,Card purchase completed at Bluebird Cafe,"A completed purchase of $18.60 was made at Bluebird Cafe on February 3 using card ending 5504.",FINANCE_EXPENSE
+billing@northshorepower.example,Payment confirmation for electricity account,"We processed your $132.40 card payment for electricity service on February 2. Your current balance is zero.",FINANCE_EXPENSE
+receipts@trailheadoutfitters.example,Your in-store receipt,"Thank you for shopping at Trailhead Outfitters. The total of $89.95 was charged to Mastercard ending 3410.",FINANCE_EXPENSE
+payments@harborhome.example,Home insurance payment received,"Your card payment of $121.30 for policy HH-20448 completed on February 1. This confirms the premium has been paid.",FINANCE_EXPENSE
+receipts@riverstonepharmacy.example,Purchase receipt from Riverstone Pharmacy,"The completed purchase of prescriptions and toiletries totaled $37.18. Paid with debit card ending 8072 on February 4.",FINANCE_EXPENSE
+orders@littlemaplebakery.example,Your bakery order was paid,"Your order from Little Maple Bakery was charged $28.50, including the cake and delivery fee. Payment was completed today.",FINANCE_EXPENSE
+receipts@cityparkgarage.example,Parking payment receipt,"Parking at City Park Garage cost $16.00 for three hours. The amount was charged to your card ending 9920.",FINANCE_EXPENSE
+payments@clearwaterinternet.example,Internet bill payment processed,"We received and processed your $78.99 payment for February internet service. Nothing remains due on this invoice.",FINANCE_EXPENSE
+receipts@copperkettle.example,Receipt for dinner,"Your completed dinner purchase at Copper Kettle totaled $74.36 including gratuity. Paid with Visa ending 4208.",FINANCE_EXPENSE
+billing@lakesidevet.example,Payment received for veterinary visit,"A payment of $96.25 for today's veterinary examination was charged to Mastercard ending 6114. Your visit balance is settled.",FINANCE_EXPENSE
+receipts@greenwayfuel.example,Fuel purchase receipt,"You paid $63.42 for fuel at Greenway Fuel on February 5. The transaction was completed using your debit card.",FINANCE_EXPENSE
+payments@cedarcell.example,Mobile service payment confirmation,"Your completed payment of $58.00 for CedarCell wireless service was charged to the card on file on February 1.",FINANCE_EXPENSE
+receipts@paperandpine.example,Receipt: office supplies,"The purchase of notebooks and printer paper at Paper & Pine was $31.84. Total paid by card ending 7750.",FINANCE_EXPENSE
+receipts@westwindcinema.example,Your cinema receipt,"Two tickets and refreshments at Westwind Cinema totaled $42.00. Your payment was approved and completed.",FINANCE_EXPENSE
+billing@harborstorage.example,Storage rent payment confirmed,"We received your $145.00 card payment for the February storage unit rental. The account is paid through February 28.",FINANCE_EXPENSE
+receipts@sunsettransit.example,Transit pass purchase complete,"A monthly transit pass was purchased for $112.00 and charged to Visa ending 2077. Your pass is ready in the app.",FINANCE_EXPENSE
+payments@ridgewater.example,Water bill paid,"Your $59.80 payment for water service was processed on February 3. The payment cleared the amount due on account RW-7812.",FINANCE_EXPENSE
+receipts@hillsidehardware.example,Hardware store purchase receipt,"The completed purchase at Hillside Hardware came to $126.47 after tax. Paid with Mastercard ending 6091.",FINANCE_EXPENSE
+payments@meadowauto.example,Loan installment payment confirmation,"Your scheduled auto-loan payment of $412.18 was successfully debited on February 2 and applied to loan MA-3819.",FINANCE_EXPENSE
+receipts@coastandclay.example,Your order from Coast & Clay,"The two ceramic mugs were charged at $34.90 total. Payment completed with your saved payment method.",FINANCE_EXPENSE
+billing@brightpathhosting.example,Hosting subscription receipt,"We charged $15.00 for your monthly BrightPath hosting plan on February 1. The invoice is paid in full.",FINANCE_EXPENSE
+receipts@orchardgrocer.example,Grocery receipt,"Your completed grocery purchase totaled $108.23 at Orchard Grocer. Paid with debit card ending 3318.",FINANCE_EXPENSE
+payments@northwindcleaners.example,Cleaning service payment received,"A completed card payment of $92.00 was received for the home cleaning visit on February 4.",FINANCE_EXPENSE
+receipts@redbridgebooks.example,Receipt for your book purchase,"Your purchase at Red Bridge Books totaled $24.75 including tax. The charge was approved on Visa ending 7401.",FINANCE_EXPENSE

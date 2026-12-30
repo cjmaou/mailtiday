@@ -2433,19 +2433,828 @@ noreply@netflix.com,Your monthly membership receipt,We've processed your monthly
 billing@spotify.com,Spotify Premium receipt,Payment received: $11.99 for your Individual plan. Enjoy ad-free music!,FINANCE_EXPENSE
 payments@apple.com,Your receipt from Apple,Receipt for iCloud+ 200GB plan. Amount charged: $3.99. Billed to your primary payment method on file.,FINANCE_EXPENSE
 auto-confirm@costco.ca,Costco.ca Order Receipt,"Thank you for your order. Subtotal: $112.50, Tax: $5.63, Total Paid: $118.13. Your payment was authorized.",FINANCE_EXPENSE
-no-reply@doordash.com,Order confirmation and receipt,Your order from Thai Basil is confirmed! Final total including tip and delivery fee: $38.75.,FINANCE_EXPENSE
 billing@cloudflare.com,Invoice Paid - Cloudflare,We have successfully charged $20.00 USD to your card ending in 9912 for your monthly Pro subscription.,FINANCE_EXPENSE
-receipts@starbucks.com,Your Starbucks eReceipt,Thank you for your reload! $25.00 has been added to your Starbucks Card ending in 5501.,FINANCE_EXPENSE
+receipts@starbucks.com,Your Starbucks eReceipt,Thank you for your reload! $25.00 has been added to your Starbucks Card ending in 5501.,FINANCE_ALERT
 alerts@enmax.com,Thank you for your payment,We received your pre-authorized payment of $142.80 for account #882910. Your current balance is $0.00.,FINANCE_EXPENSE
 noreply@steam.com,Thank you for your Steam purchase!,Your purchase of Portal 2 and Hades totaling $27.48 has been completed. Keep this email as your receipt.,FINANCE_EXPENSE
 service@telus.com,Payment Confirmation - TELUS,Thank you! Your payment of $85.00 has been applied to your mobility account. Nothing else is due this cycle.,FINANCE_EXPENSE
 confirmation@airbnb.com,Receipt for your reservation,Total paid: $310.00 CAD for your 2-night stay in Banff. Enjoy your trip!,FINANCE_EXPENSE
 billing@github.com,GitHub payment receipt,Thank you for subscribing to GitHub Pro. We charged $4.00 USD to your Visa card.,FINANCE_EXPENSE
-j.smith1984@gmail.com,Re: Dinner split last night,"Hey, just sent you $32.50 via e-Transfer to cover my half of the Thai food and the tip. Thanks for picking it up!",FINANCE_EXPENSE
-sarah.m@yahoo.com,Paid you back for the concert tickets,Sent the $90.00 over through PayPal just now for the tickets next Friday. Let me know when it hits your account.,FINANCE_EXPENSE
+j.smith1984@gmail.com,Re: Dinner split last night,"Hey, just sent you $32.50 via e-Transfer to cover my half of the Thai food and the tip. Thanks for picking it up!",FINANCE_ALERT
+sarah.m@yahoo.com,Paid you back for the concert tickets,Sent the $90.00 over through PayPal just now for the tickets next Friday. Let me know when it hits your account.,FINANCE_ALERT
 mike.chen@outlook.com,Receipt for the shared supplies,"I bought the printer paper and toner for the project today—total came to $54.20. I put it on my card, here is the amount for the expense sheet.",FINANCE_EXPENSE
-elena.r@protonmail.com,Deposit received - thank you!,Confirming that I received your $50.00 deposit for the weekend workshop. You are all set and nothing else is due until Saturday.,FINANCE_EXPENSE
+elena.r@protonmail.com,Deposit received - thank you!,Confirming that I received your $50.00 deposit for the weekend workshop. You are all set and nothing else is due until Saturday.,FINANCE_ALERT
 treasurer@hotmail.com,2027 Membership Dues Receipt,Thanks for renewing! This confirms we received your $40.00 annual dues payment by check.,FINANCE_EXPENSE
+noreply@enmax.example,Your electricity bill is ready,"A bill of $230.83 CAD is now available for account #EN-83370. Payment is due January 19, 2027.",FINANCE_ALERT
+receipts@enmax.example,Due soon: $414.05 for electricity,"Your electricity charge of $414.05 CAD is due on January 18, 2027 and has not been paid.",FINANCE_ALERT
+billing@enmax.example,Balance owing on your account,"$311.60 CAD remains outstanding on electricity account #EN-34402. Please pay by January 12, 2027.",FINANCE_ALERT
+service@enmax.example,Pre-authorized payment scheduled,"Your automatic payment of $89.52 CAD for electricity will be withdrawn on January 22, 2027.",FINANCE_ALERT
+service@enmax.example,Electricity invoice #EN-69374 awaiting payment,"Invoice #EN-69374 is unpaid. Amount due: $471.90 CAD by January 23, 2027.",FINANCE_ALERT
+accounts@enmax.example,Action needed for your electricity payment,"We could not charge $96.66 CAD to your card. Please update it before January 4, 2027.",FINANCE_ALERT
+accounts@enmax.example,Upcoming bill payment,"The $41.22 CAD for electricity will be due on January 27, 2027. Nothing has been collected yet.",FINANCE_ALERT
+accounts@enmax.example,Auto-pay reminder: $236.09,"Auto-pay is set for January 19, 2027 on your electricity account. No money has been taken yet.",FINANCE_ALERT
+noreply@atcoenergy.example,Action needed for your natural gas payment,"We could not charge $131.31 CAD to your card. Please update it before January 24, 2027.",FINANCE_ALERT
+payments@atcoenergy.example,Upcoming bill payment,"The $63.67 CAD for natural gas will be due on January 20, 2027. Nothing has been collected yet.",FINANCE_ALERT
+service@atcoenergy.example,Auto-pay reminder: $478.04,"Auto-pay is set for January 13, 2027 on your natural gas account. No money has been taken yet.",FINANCE_ALERT
+payments@atcoenergy.example,Payment not yet received,"We have not received your $369.89 CAD payment for natural gas, which was due December 10, 2026.",FINANCE_ALERT
+noreply@atcoenergy.example,Account #AT-24146: payment required,"Please submit $281.23 CAD for natural gas no later than January 30, 2027.",FINANCE_ALERT
+billing@atcoenergy.example,Natural gas: amount now overdue,"The $157.36 CAD owing since December 14, 2026 is still unpaid.",FINANCE_ALERT
+noreply@atcoenergy.example,Monthly natural gas fee coming up,"We will bill $120.42 CAD to your card on file on January 25, 2027.",FINANCE_ALERT
+accounts@atcoenergy.example,Your natural gas bill is ready,"A bill of $205.83 CAD is now available for account #AT-19573. Payment is due January 27, 2027.",FINANCE_ALERT
+billing@epcor.example,Water and drainage: amount now overdue,"The $332.08 CAD owing since December 18, 2026 is still unpaid.",FINANCE_ALERT
+billing@epcor.example,Monthly water and drainage fee coming up,"We will bill $31.89 CAD to your card on file on January 10, 2027.",FINANCE_ALERT
+billing@epcor.example,Your water and drainage bill is ready,"A bill of $346.69 CAD is now available for account #EP-11435. Payment is due January 28, 2027.",FINANCE_ALERT
+accounts@epcor.example,Due soon: $246.50 for water and drainage,"Your water and drainage charge of $246.50 CAD is due on January 17, 2027 and has not been paid.",FINANCE_ALERT
+noreply@epcor.example,Balance owing on your account,"$256.53 CAD remains outstanding on water and drainage account #EP-27166. Please pay by January 6, 2027.",FINANCE_ALERT
+billing@epcor.example,Pre-authorized payment scheduled,"Your automatic payment of $204.66 CAD for water and drainage will be withdrawn on January 30, 2027.",FINANCE_ALERT
+payments@epcor.example,Water and drainage invoice #EP-87691 awaiting payment,"Invoice #EP-87691 is unpaid. Amount due: $466.77 CAD by January 9, 2027.",FINANCE_ALERT
+service@epcor.example,Action needed for your water and drainage payment,"We could not charge $110.22 CAD to your card. Please update it before January 6, 2027.",FINANCE_ALERT
+receipts@calgarycity.example,Pre-authorized payment scheduled,"Your automatic payment of $44.16 CAD for municipal utility will be withdrawn on January 11, 2027.",FINANCE_ALERT
+payments@calgarycity.example,Municipal utility invoice #CA-89997 awaiting payment,"Invoice #CA-89997 is unpaid. Amount due: $29.36 CAD by January 15, 2027.",FINANCE_ALERT
+receipts@calgarycity.example,Action needed for your municipal utility payment,"We could not charge $58.40 CAD to your card. Please update it before January 23, 2027.",FINANCE_ALERT
+payments@calgarycity.example,Upcoming bill payment,"The $135.57 CAD for municipal utility will be due on January 22, 2027. Nothing has been collected yet.",FINANCE_ALERT
+noreply@calgarycity.example,Auto-pay reminder: $231.21,"Auto-pay is set for January 7, 2027 on your municipal utility account. No money has been taken yet.",FINANCE_ALERT
+service@calgarycity.example,Payment not yet received,"We have not received your $419.27 CAD payment for municipal utility, which was due December 17, 2026.",FINANCE_ALERT
+receipts@calgarycity.example,Account #CA-90012: payment required,"Please submit $438.33 CAD for municipal utility no later than January 8, 2027.",FINANCE_ALERT
+receipts@calgarycity.example,Municipal utility: amount now overdue,"The $361.44 CAD owing since December 23, 2026 is still unpaid.",FINANCE_ALERT
+billing@fortisbc.example,Payment not yet received,"We have not received your $299.61 CAD payment for home heating, which was due December 11, 2026.",FINANCE_ALERT
+receipts@fortisbc.example,Account #FO-43446: payment required,"Please submit $42.61 CAD for home heating no later than January 11, 2027.",FINANCE_ALERT
+noreply@fortisbc.example,Home heating: amount now overdue,"The $216.47 CAD owing since December 24, 2026 is still unpaid.",FINANCE_ALERT
+receipts@fortisbc.example,Monthly home heating fee coming up,"We will bill $104.82 CAD to your card on file on January 18, 2027.",FINANCE_ALERT
+accounts@fortisbc.example,Your home heating bill is ready,"A bill of $279.51 CAD is now available for account #FO-90723. Payment is due January 11, 2027.",FINANCE_ALERT
+service@fortisbc.example,Due soon: $121.64 for home heating,"Your home heating charge of $121.64 CAD is due on January 5, 2027 and has not been paid.",FINANCE_ALERT
+receipts@fortisbc.example,Balance owing on your account,"$147.48 CAD remains outstanding on home heating account #FO-68419. Please pay by January 4, 2027.",FINANCE_ALERT
+accounts@fortisbc.example,Pre-authorized payment scheduled,"Your automatic payment of $105.20 CAD for home heating will be withdrawn on January 7, 2027.",FINANCE_ALERT
+noreply@telus.example,Due soon: $66.95 for home internet,"Your home internet charge of $66.95 CAD is due on January 24, 2027 and has not been paid.",FINANCE_ALERT
+accounts@telus.example,Balance owing on your account,"$358.47 CAD remains outstanding on home internet account #TE-78411. Please pay by January 21, 2027.",FINANCE_ALERT
+noreply@telus.example,Pre-authorized payment scheduled,"Your automatic payment of $40.96 CAD for home internet will be withdrawn on January 25, 2027.",FINANCE_ALERT
+billing@telus.example,Home internet invoice #TE-14396 awaiting payment,"Invoice #TE-14396 is unpaid. Amount due: $166.87 CAD by January 23, 2027.",FINANCE_ALERT
+service@telus.example,Action needed for your home internet payment,"We could not charge $59.05 CAD to your card. Please update it before January 13, 2027.",FINANCE_ALERT
+billing@telus.example,Upcoming bill payment,"The $87.16 CAD for home internet will be due on January 20, 2027. Nothing has been collected yet.",FINANCE_ALERT
+service@telus.example,Auto-pay reminder: $192.34,"Auto-pay is set for January 28, 2027 on your home internet account. No money has been taken yet.",FINANCE_ALERT
+payments@telus.example,Payment not yet received,"We have not received your $463.34 CAD payment for home internet, which was due December 23, 2026.",FINANCE_ALERT
+billing@shaw.example,Upcoming bill payment,"The $434.88 CAD for cable internet will be due on January 21, 2027. Nothing has been collected yet.",FINANCE_ALERT
+noreply@shaw.example,Auto-pay reminder: $31.61,"Auto-pay is set for January 21, 2027 on your cable internet account. No money has been taken yet.",FINANCE_ALERT
+billing@shaw.example,Payment not yet received,"We have not received your $30.66 CAD payment for cable internet, which was due December 11, 2026.",FINANCE_ALERT
+service@shaw.example,Account #SH-64558: payment required,"Please submit $476.96 CAD for cable internet no later than January 15, 2027.",FINANCE_ALERT
+noreply@shaw.example,Cable internet: amount now overdue,"The $450.08 CAD owing since December 22, 2026 is still unpaid.",FINANCE_ALERT
+accounts@shaw.example,Monthly cable internet fee coming up,"We will bill $406.46 CAD to your card on file on January 3, 2027.",FINANCE_ALERT
+noreply@shaw.example,Your cable internet bill is ready,"A bill of $166.16 CAD is now available for account #SH-21499. Payment is due January 10, 2027.",FINANCE_ALERT
+noreply@shaw.example,Due soon: $460.62 for cable internet,"Your cable internet charge of $460.62 CAD is due on January 24, 2027 and has not been paid.",FINANCE_ALERT
+billing@teksavvy.example,Monthly internet service fee coming up,"We will bill $443.81 CAD to your card on file on January 12, 2027.",FINANCE_ALERT
+receipts@teksavvy.example,Your internet service bill is ready,"A bill of $90.17 CAD is now available for account #TE-90184. Payment is due January 8, 2027.",FINANCE_ALERT
+service@teksavvy.example,Due soon: $367.97 for internet service,"Your internet service charge of $367.97 CAD is due on January 18, 2027 and has not been paid.",FINANCE_ALERT
+noreply@teksavvy.example,Balance owing on your account,"$430.74 CAD remains outstanding on internet service account #TE-52855. Please pay by January 9, 2027.",FINANCE_ALERT
+receipts@teksavvy.example,Pre-authorized payment scheduled,"Your automatic payment of $313.55 CAD for internet service will be withdrawn on January 10, 2027.",FINANCE_ALERT
+receipts@teksavvy.example,Internet service invoice #TE-51482 awaiting payment,"Invoice #TE-51482 is unpaid. Amount due: $290.31 CAD by January 7, 2027.",FINANCE_ALERT
+service@teksavvy.example,Action needed for your internet service payment,"We could not charge $250.89 CAD to your card. Please update it before January 11, 2027.",FINANCE_ALERT
+noreply@teksavvy.example,Upcoming bill payment,"The $398.95 CAD for internet service will be due on January 11, 2027. Nothing has been collected yet.",FINANCE_ALERT
+noreply@rogers.example,Mobile phone invoice #RO-64261 awaiting payment,"Invoice #RO-64261 is unpaid. Amount due: $446.21 CAD by January 18, 2027.",FINANCE_ALERT
+noreply@rogers.example,Action needed for your mobile phone payment,"We could not charge $330.83 CAD to your card. Please update it before January 5, 2027.",FINANCE_ALERT
+accounts@rogers.example,Upcoming bill payment,"The $402.07 CAD for mobile phone will be due on January 24, 2027. Nothing has been collected yet.",FINANCE_ALERT
+payments@rogers.example,Auto-pay reminder: $347.43,"Auto-pay is set for January 23, 2027 on your mobile phone account. No money has been taken yet.",FINANCE_ALERT
+service@rogers.example,Payment not yet received,"We have not received your $385.14 CAD payment for mobile phone, which was due December 20, 2026.",FINANCE_ALERT
+payments@rogers.example,Account #RO-13240: payment required,"Please submit $231.95 CAD for mobile phone no later than January 27, 2027.",FINANCE_ALERT
+service@rogers.example,Mobile phone: amount now overdue,"The $89.10 CAD owing since December 22, 2026 is still unpaid.",FINANCE_ALERT
+service@rogers.example,Monthly mobile phone fee coming up,"We will bill $74.60 CAD to your card on file on January 5, 2027.",FINANCE_ALERT
+noreply@freedom.example,Account #FR-36128: payment required,"Please submit $336.44 CAD for wireless service no later than January 8, 2027.",FINANCE_ALERT
+accounts@freedom.example,Wireless service: amount now overdue,"The $349.97 CAD owing since December 13, 2026 is still unpaid.",FINANCE_ALERT
+accounts@freedom.example,Monthly wireless service fee coming up,"We will bill $128.04 CAD to your card on file on January 19, 2027.",FINANCE_ALERT
+noreply@freedom.example,Your wireless service bill is ready,"A bill of $304.57 CAD is now available for account #FR-30865. Payment is due January 5, 2027.",FINANCE_ALERT
+receipts@freedom.example,Due soon: $211.77 for wireless service,"Your wireless service charge of $211.77 CAD is due on January 17, 2027 and has not been paid.",FINANCE_ALERT
+noreply@freedom.example,Balance owing on your account,"$114.58 CAD remains outstanding on wireless service account #FR-10881. Please pay by January 21, 2027.",FINANCE_ALERT
+payments@freedom.example,Pre-authorized payment scheduled,"Your automatic payment of $321.97 CAD for wireless service will be withdrawn on January 13, 2027.",FINANCE_ALERT
+billing@freedom.example,Wireless service invoice #FR-36855 awaiting payment,"Invoice #FR-36855 is unpaid. Amount due: $321.35 CAD by January 9, 2027.",FINANCE_ALERT
+billing@intact.example,Balance owing on your account,"$135.24 CAD remains outstanding on home insurance account #IN-61147. Please pay by January 20, 2027.",FINANCE_ALERT
+payments@intact.example,Pre-authorized payment scheduled,"Your automatic payment of $469.42 CAD for home insurance will be withdrawn on January 14, 2027.",FINANCE_ALERT
+noreply@intact.example,Home insurance invoice #IN-14867 awaiting payment,"Invoice #IN-14867 is unpaid. Amount due: $254.65 CAD by January 20, 2027.",FINANCE_ALERT
+noreply@intact.example,Action needed for your home insurance payment,"We could not charge $216.74 CAD to your card. Please update it before January 9, 2027.",FINANCE_ALERT
+noreply@intact.example,Upcoming bill payment,"The $393.16 CAD for home insurance will be due on January 8, 2027. Nothing has been collected yet.",FINANCE_ALERT
+receipts@intact.example,Auto-pay reminder: $267.57,"Auto-pay is set for January 7, 2027 on your home insurance account. No money has been taken yet.",FINANCE_ALERT
+service@intact.example,Payment not yet received,"We have not received your $479.92 CAD payment for home insurance, which was due December 23, 2026.",FINANCE_ALERT
+receipts@intact.example,Account #IN-21275: payment required,"Please submit $288.42 CAD for home insurance no later than January 19, 2027.",FINANCE_ALERT
+service@wawanesa.example,Auto-pay reminder: $279.24,"Auto-pay is set for January 19, 2027 on your tenant insurance account. No money has been taken yet.",FINANCE_ALERT
+payments@wawanesa.example,Payment not yet received,"We have not received your $258.97 CAD payment for tenant insurance, which was due December 20, 2026.",FINANCE_ALERT
+receipts@wawanesa.example,Account #WA-89879: payment required,"Please submit $459.43 CAD for tenant insurance no later than January 30, 2027.",FINANCE_ALERT
+accounts@wawanesa.example,Tenant insurance: amount now overdue,"The $89.22 CAD owing since December 26, 2026 is still unpaid.",FINANCE_ALERT
+accounts@wawanesa.example,Monthly tenant insurance fee coming up,"We will bill $251.43 CAD to your card on file on January 19, 2027.",FINANCE_ALERT
+billing@wawanesa.example,Your tenant insurance bill is ready,"A bill of $27.25 CAD is now available for account #WA-59418. Payment is due January 4, 2027.",FINANCE_ALERT
+accounts@wawanesa.example,Due soon: $259.79 for tenant insurance,"Your tenant insurance charge of $259.79 CAD is due on January 6, 2027 and has not been paid.",FINANCE_ALERT
+billing@wawanesa.example,Balance owing on your account,"$248.42 CAD remains outstanding on tenant insurance account #WA-31859. Please pay by January 17, 2027.",FINANCE_ALERT
+payments@tdinsurance.example,Your auto insurance bill is ready,"A bill of $213.27 CAD is now available for account #TD-62973. Payment is due January 18, 2027.",FINANCE_ALERT
+noreply@tdinsurance.example,Due soon: $249.33 for auto insurance,"Your auto insurance charge of $249.33 CAD is due on January 19, 2027 and has not been paid.",FINANCE_ALERT
+noreply@tdinsurance.example,Balance owing on your account,"$169.33 CAD remains outstanding on auto insurance account #TD-35093. Please pay by January 3, 2027.",FINANCE_ALERT
+service@tdinsurance.example,Pre-authorized payment scheduled,"Your automatic payment of $446.00 CAD for auto insurance will be withdrawn on January 4, 2027.",FINANCE_ALERT
+billing@tdinsurance.example,Auto insurance invoice #TD-39787 awaiting payment,"Invoice #TD-39787 is unpaid. Amount due: $113.32 CAD by January 13, 2027.",FINANCE_ALERT
+accounts@tdinsurance.example,Action needed for your auto insurance payment,"We could not charge $354.24 CAD to your card. Please update it before January 6, 2027.",FINANCE_ALERT
+billing@tdinsurance.example,Upcoming bill payment,"The $252.35 CAD for auto insurance will be due on January 22, 2027. Nothing has been collected yet.",FINANCE_ALERT
+service@tdinsurance.example,Auto-pay reminder: $139.00,"Auto-pay is set for January 16, 2027 on your auto insurance account. No money has been taken yet.",FINANCE_ALERT
+noreply@bluecross.example,Action needed for your health insurance payment,"We could not charge $35.58 CAD to your card. Please update it before January 22, 2027.",FINANCE_ALERT
+service@bluecross.example,Upcoming bill payment,"The $97.68 CAD for health insurance will be due on January 23, 2027. Nothing has been collected yet.",FINANCE_ALERT
+accounts@bluecross.example,Auto-pay reminder: $124.35,"Auto-pay is set for January 21, 2027 on your health insurance account. No money has been taken yet.",FINANCE_ALERT
+service@bluecross.example,Payment not yet received,"We have not received your $414.83 CAD payment for health insurance, which was due December 13, 2026.",FINANCE_ALERT
+receipts@bluecross.example,Account #BL-51286: payment required,"Please submit $168.72 CAD for health insurance no later than January 27, 2027.",FINANCE_ALERT
+receipts@bluecross.example,Health insurance: amount now overdue,"The $479.25 CAD owing since December 12, 2026 is still unpaid.",FINANCE_ALERT
+noreply@bluecross.example,Monthly health insurance fee coming up,"We will bill $355.59 CAD to your card on file on January 16, 2027.",FINANCE_ALERT
+accounts@bluecross.example,Your health insurance bill is ready,"A bill of $403.64 CAD is now available for account #BL-65263. Payment is due January 9, 2027.",FINANCE_ALERT
+billing@manulife.example,Life insurance: amount now overdue,"The $208.26 CAD owing since December 14, 2026 is still unpaid.",FINANCE_ALERT
+payments@manulife.example,Monthly life insurance fee coming up,"We will bill $284.30 CAD to your card on file on January 25, 2027.",FINANCE_ALERT
+accounts@manulife.example,Your life insurance bill is ready,"A bill of $255.08 CAD is now available for account #MA-55022. Payment is due January 28, 2027.",FINANCE_ALERT
+billing@manulife.example,Due soon: $57.10 for life insurance,"Your life insurance charge of $57.10 CAD is due on January 27, 2027 and has not been paid.",FINANCE_ALERT
+accounts@manulife.example,Balance owing on your account,"$276.01 CAD remains outstanding on life insurance account #MA-77479. Please pay by January 7, 2027.",FINANCE_ALERT
+receipts@manulife.example,Pre-authorized payment scheduled,"Your automatic payment of $111.25 CAD for life insurance will be withdrawn on January 29, 2027.",FINANCE_ALERT
+service@manulife.example,Life insurance invoice #MA-47105 awaiting payment,"Invoice #MA-47105 is unpaid. Amount due: $96.90 CAD by January 21, 2027.",FINANCE_ALERT
+noreply@manulife.example,Action needed for your life insurance payment,"We could not charge $53.19 CAD to your card. Please update it before January 27, 2027.",FINANCE_ALERT
+noreply@petsecure.example,Pre-authorized payment scheduled,"Your automatic payment of $69.00 CAD for pet insurance will be withdrawn on January 19, 2027.",FINANCE_ALERT
+accounts@petsecure.example,Pet insurance invoice #PE-37536 awaiting payment,"Invoice #PE-37536 is unpaid. Amount due: $186.33 CAD by January 3, 2027.",FINANCE_ALERT
+receipts@petsecure.example,Action needed for your pet insurance payment,"We could not charge $313.47 CAD to your card. Please update it before January 16, 2027.",FINANCE_ALERT
+noreply@petsecure.example,Upcoming bill payment,"The $231.55 CAD for pet insurance will be due on January 22, 2027. Nothing has been collected yet.",FINANCE_ALERT
+billing@petsecure.example,Auto-pay reminder: $100.11,"Auto-pay is set for January 5, 2027 on your pet insurance account. No money has been taken yet.",FINANCE_ALERT
+noreply@petsecure.example,Payment not yet received,"We have not received your $389.78 CAD payment for pet insurance, which was due December 27, 2026.",FINANCE_ALERT
+payments@petsecure.example,Account #PE-86626: payment required,"Please submit $111.88 CAD for pet insurance no later than January 11, 2027.",FINANCE_ALERT
+noreply@petsecure.example,Pet insurance: amount now overdue,"The $439.64 CAD owing since December 18, 2026 is still unpaid.",FINANCE_ALERT
+noreply@brightsmile.example,Payment not yet received,"We have not received your $425.33 CAD payment for dental treatment, which was due December 20, 2026.",FINANCE_ALERT
+billing@brightsmile.example,Account #BR-34224: payment required,"Please submit $119.11 CAD for dental treatment no later than January 12, 2027.",FINANCE_ALERT
+payments@brightsmile.example,Dental treatment: amount now overdue,"The $238.32 CAD owing since December 9, 2026 is still unpaid.",FINANCE_ALERT
+payments@brightsmile.example,Monthly dental treatment fee coming up,"We will bill $130.61 CAD to your card on file on January 9, 2027.",FINANCE_ALERT
+receipts@brightsmile.example,Your dental treatment bill is ready,"A bill of $325.19 CAD is now available for account #BR-84655. Payment is due January 5, 2027.",FINANCE_ALERT
+service@brightsmile.example,Due soon: $202.27 for dental treatment,"Your dental treatment charge of $202.27 CAD is due on January 25, 2027 and has not been paid.",FINANCE_ALERT
+accounts@brightsmile.example,Balance owing on your account,"$79.42 CAD remains outstanding on dental treatment account #BR-61822. Please pay by January 6, 2027.",FINANCE_ALERT
+payments@brightsmile.example,Pre-authorized payment scheduled,"Your automatic payment of $305.01 CAD for dental treatment will be withdrawn on January 15, 2027.",FINANCE_ALERT
+service@physioworks.example,Due soon: $254.67 for physiotherapy,"Your physiotherapy charge of $254.67 CAD is due on January 3, 2027 and has not been paid.",FINANCE_ALERT
+payments@physioworks.example,Balance owing on your account,"$69.79 CAD remains outstanding on physiotherapy account #PH-42884. Please pay by January 20, 2027.",FINANCE_ALERT
+accounts@physioworks.example,Pre-authorized payment scheduled,"Your automatic payment of $270.92 CAD for physiotherapy will be withdrawn on January 30, 2027.",FINANCE_ALERT
+noreply@physioworks.example,Physiotherapy invoice #PH-93625 awaiting payment,"Invoice #PH-93625 is unpaid. Amount due: $477.77 CAD by January 20, 2027.",FINANCE_ALERT
+noreply@physioworks.example,Action needed for your physiotherapy payment,"We could not charge $296.88 CAD to your card. Please update it before January 15, 2027.",FINANCE_ALERT
+noreply@physioworks.example,Upcoming bill payment,"The $239.65 CAD for physiotherapy will be due on January 22, 2027. Nothing has been collected yet.",FINANCE_ALERT
+noreply@physioworks.example,Auto-pay reminder: $296.44,"Auto-pay is set for January 12, 2027 on your physiotherapy account. No money has been taken yet.",FINANCE_ALERT
+payments@physioworks.example,Payment not yet received,"We have not received your $264.67 CAD payment for physiotherapy, which was due December 24, 2026.",FINANCE_ALERT
+payments@littlesprouts.example,Upcoming bill payment,"The $155.02 CAD for childcare will be due on January 12, 2027. Nothing has been collected yet.",FINANCE_ALERT
+billing@littlesprouts.example,Auto-pay reminder: $326.93,"Auto-pay is set for January 27, 2027 on your childcare account. No money has been taken yet.",FINANCE_ALERT
+service@littlesprouts.example,Payment not yet received,"We have not received your $136.49 CAD payment for childcare, which was due December 21, 2026.",FINANCE_ALERT
+billing@littlesprouts.example,Account #LI-61112: payment required,"Please submit $368.36 CAD for childcare no later than January 26, 2027.",FINANCE_ALERT
+service@littlesprouts.example,Childcare: amount now overdue,"The $205.99 CAD owing since December 10, 2026 is still unpaid.",FINANCE_ALERT
+noreply@littlesprouts.example,Monthly childcare fee coming up,"We will bill $387.90 CAD to your card on file on January 11, 2027.",FINANCE_ALERT
+billing@littlesprouts.example,Your childcare bill is ready,"A bill of $467.79 CAD is now available for account #LI-41943. Payment is due January 6, 2027.",FINANCE_ALERT
+receipts@littlesprouts.example,Due soon: $451.46 for childcare,"Your childcare charge of $451.46 CAD is due on January 22, 2027 and has not been paid.",FINANCE_ALERT
+accounts@sparkleclean.example,Monthly house cleaning fee coming up,"We will bill $346.41 CAD to your card on file on January 17, 2027.",FINANCE_ALERT
+payments@sparkleclean.example,Your house cleaning bill is ready,"A bill of $78.67 CAD is now available for account #SP-16823. Payment is due January 7, 2027.",FINANCE_ALERT
+receipts@sparkleclean.example,Due soon: $81.57 for house cleaning,"Your house cleaning charge of $81.57 CAD is due on January 17, 2027 and has not been paid.",FINANCE_ALERT
+accounts@sparkleclean.example,Balance owing on your account,"$298.48 CAD remains outstanding on house cleaning account #SP-93832. Please pay by January 14, 2027.",FINANCE_ALERT
+receipts@sparkleclean.example,Pre-authorized payment scheduled,"Your automatic payment of $378.97 CAD for house cleaning will be withdrawn on January 26, 2027.",FINANCE_ALERT
+billing@sparkleclean.example,House cleaning invoice #SP-73059 awaiting payment,"Invoice #SP-73059 is unpaid. Amount due: $83.64 CAD by January 12, 2027.",FINANCE_ALERT
+payments@sparkleclean.example,Action needed for your house cleaning payment,"We could not charge $381.86 CAD to your card. Please update it before January 11, 2027.",FINANCE_ALERT
+service@sparkleclean.example,Upcoming bill payment,"The $302.46 CAD for house cleaning will be due on January 9, 2027. Nothing has been collected yet.",FINANCE_ALERT
+receipts@greenyard.example,Lawn and snow care invoice #GR-41383 awaiting payment,"Invoice #GR-41383 is unpaid. Amount due: $313.06 CAD by January 19, 2027.",FINANCE_ALERT
+service@greenyard.example,Action needed for your lawn and snow care payment,"We could not charge $470.77 CAD to your card. Please update it before January 23, 2027.",FINANCE_ALERT
+payments@greenyard.example,Upcoming bill payment,"The $52.66 CAD for lawn and snow care will be due on January 3, 2027. Nothing has been collected yet.",FINANCE_ALERT
+receipts@greenyard.example,Auto-pay reminder: $308.62,"Auto-pay is set for January 11, 2027 on your lawn and snow care account. No money has been taken yet.",FINANCE_ALERT
+service@greenyard.example,Payment not yet received,"We have not received your $57.98 CAD payment for lawn and snow care, which was due December 25, 2026.",FINANCE_ALERT
+noreply@greenyard.example,Account #GR-58913: payment required,"Please submit $131.81 CAD for lawn and snow care no later than January 14, 2027.",FINANCE_ALERT
+noreply@greenyard.example,Lawn and snow care: amount now overdue,"The $120.84 CAD owing since December 10, 2026 is still unpaid.",FINANCE_ALERT
+accounts@greenyard.example,Monthly lawn and snow care fee coming up,"We will bill $390.02 CAD to your card on file on January 17, 2027.",FINANCE_ALERT
+noreply@reliableplumbing.example,Account #RE-43826: payment required,"Please submit $218.08 CAD for plumbing repair no later than January 14, 2027.",FINANCE_ALERT
+payments@reliableplumbing.example,Plumbing repair: amount now overdue,"The $94.83 CAD owing since December 25, 2026 is still unpaid.",FINANCE_ALERT
+noreply@reliableplumbing.example,Monthly plumbing repair fee coming up,"We will bill $370.34 CAD to your card on file on January 21, 2027.",FINANCE_ALERT
+billing@reliableplumbing.example,Your plumbing repair bill is ready,"A bill of $69.14 CAD is now available for account #RE-52487. Payment is due January 5, 2027.",FINANCE_ALERT
+noreply@reliableplumbing.example,Due soon: $221.55 for plumbing repair,"Your plumbing repair charge of $221.55 CAD is due on January 12, 2027 and has not been paid.",FINANCE_ALERT
+billing@reliableplumbing.example,Balance owing on your account,"$399.69 CAD remains outstanding on plumbing repair account #RE-11218. Please pay by January 9, 2027.",FINANCE_ALERT
+billing@reliableplumbing.example,Pre-authorized payment scheduled,"Your automatic payment of $439.36 CAD for plumbing repair will be withdrawn on January 18, 2027.",FINANCE_ALERT
+payments@reliableplumbing.example,Plumbing repair invoice #RE-52984 awaiting payment,"Invoice #RE-52984 is unpaid. Amount due: $354.87 CAD by January 10, 2027.",FINANCE_ALERT
+payments@securehome.example,Balance owing on your account,"$187.80 CAD remains outstanding on alarm monitoring account #SE-52869. Please pay by January 13, 2027.",FINANCE_ALERT
+accounts@securehome.example,Pre-authorized payment scheduled,"Your automatic payment of $347.72 CAD for alarm monitoring will be withdrawn on January 17, 2027.",FINANCE_ALERT
+noreply@securehome.example,Alarm monitoring invoice #SE-49946 awaiting payment,"Invoice #SE-49946 is unpaid. Amount due: $266.25 CAD by January 10, 2027.",FINANCE_ALERT
+receipts@securehome.example,Action needed for your alarm monitoring payment,"We could not charge $206.81 CAD to your card. Please update it before January 14, 2027.",FINANCE_ALERT
+payments@securehome.example,Upcoming bill payment,"The $401.98 CAD for alarm monitoring will be due on January 21, 2027. Nothing has been collected yet.",FINANCE_ALERT
+service@securehome.example,Auto-pay reminder: $201.35,"Auto-pay is set for January 14, 2027 on your alarm monitoring account. No money has been taken yet.",FINANCE_ALERT
+receipts@securehome.example,Payment not yet received,"We have not received your $387.67 CAD payment for alarm monitoring, which was due December 26, 2026.",FINANCE_ALERT
+noreply@securehome.example,Account #SE-21762: payment required,"Please submit $105.67 CAD for alarm monitoring no later than January 28, 2027.",FINANCE_ALERT
+billing@registry.example,Auto-pay reminder: $35.11,"Auto-pay is set for January 8, 2027 on your vehicle registration account. No money has been taken yet.",FINANCE_ALERT
+service@registry.example,Payment not yet received,"We have not received your $283.20 CAD payment for vehicle registration, which was due December 10, 2026.",FINANCE_ALERT
+accounts@registry.example,Account #RE-50039: payment required,"Please submit $289.79 CAD for vehicle registration no later than January 13, 2027.",FINANCE_ALERT
+payments@registry.example,Vehicle registration: amount now overdue,"The $62.16 CAD owing since December 8, 2026 is still unpaid.",FINANCE_ALERT
+billing@registry.example,Monthly vehicle registration fee coming up,"We will bill $313.53 CAD to your card on file on January 10, 2027.",FINANCE_ALERT
+accounts@registry.example,Your vehicle registration bill is ready,"A bill of $349.05 CAD is now available for account #RE-74095. Payment is due January 27, 2027.",FINANCE_ALERT
+payments@registry.example,Due soon: $233.88 for vehicle registration,"Your vehicle registration charge of $233.88 CAD is due on January 24, 2027 and has not been paid.",FINANCE_ALERT
+accounts@registry.example,Balance owing on your account,"$87.21 CAD remains outstanding on vehicle registration account #RE-73968. Please pay by January 25, 2027.",FINANCE_ALERT
+noreply@cityfitness.example,Your fitness membership bill is ready,"A bill of $306.26 CAD is now available for account #CI-16060. Payment is due January 30, 2027.",FINANCE_ALERT
+billing@cityfitness.example,Due soon: $26.76 for fitness membership,"Your fitness membership charge of $26.76 CAD is due on January 20, 2027 and has not been paid.",FINANCE_ALERT
+payments@cityfitness.example,Balance owing on your account,"$316.32 CAD remains outstanding on fitness membership account #CI-78662. Please pay by January 28, 2027.",FINANCE_ALERT
+receipts@cityfitness.example,Pre-authorized payment scheduled,"Your automatic payment of $75.02 CAD for fitness membership will be withdrawn on January 26, 2027.",FINANCE_ALERT
+noreply@cityfitness.example,Fitness membership invoice #CI-93254 awaiting payment,"Invoice #CI-93254 is unpaid. Amount due: $98.83 CAD by January 13, 2027.",FINANCE_ALERT
+accounts@cityfitness.example,Action needed for your fitness membership payment,"We could not charge $117.99 CAD to your card. Please update it before January 11, 2027.",FINANCE_ALERT
+noreply@cityfitness.example,Upcoming bill payment,"The $466.24 CAD for fitness membership will be due on January 26, 2027. Nothing has been collected yet.",FINANCE_ALERT
+receipts@cityfitness.example,Auto-pay reminder: $77.24,"Auto-pay is set for January 4, 2027 on your fitness membership account. No money has been taken yet.",FINANCE_ALERT
+alerts@questtrade.example,Order Executed: Bought 15 Shares of VFV.TO,"Your limit buy order for 15 shares of VFV.TO at $138.40 CAD has been filled in your TFSA account ending in 4410. Total trade value: $2,076.00 CAD. Trade confirmation is now available in your portal.",FINANCE_ALERT
+notifications@wealthsimple.example,Cash deposit received in your RRSP,"We received your deposit of $1,500.00 CAD from your linked TD Chequing account. The funds are now settled and ready to invest in your RRSP portfolio.",FINANCE_ALERT
+brokerage@rbcdirect.example,Dividend Reinvestment Notification (DRIP),"A cash dividend of $84.20 CAD from Enbridge Inc. (ENB) was credited to your non-registered investment account. Pursuant to your DRIP instructions, 1 additional share was purchased automatically.",FINANCE_ALERT
+alerts@northstarinvest.example,Transfer Initiated: Bank to Brokerage Account,"You initiated an electronic funds transfer of $5,000.00 CAD from Chequing (...8821) to your Self-Directed Investment Account (...3094). Estimated settlement date: January 4, 2027.",FINANCE_ALERT
+no-reply@qtrade.example,Trade Confirmation Available: Sold 40 XEQT.TO,"Your sell order for 40 units of XEQT.TO at $33.15 CAD has executed. Net proceeds of $1,316.05 CAD (after $9.95 commission) will settle on T+1.",FINANCE_ALERT
+alerts@scotiaitrade.example,Price Alert Triggered: RY.TO Above $172.00,Your custom market alert for Royal Bank of Canada (RY.TO) was triggered at 10:42 AM EST. Current bid: $172.18 CAD.,FINANCE_ALERT
+service@fidelity.example,Monthly Investment Portfolio Statement Ready,"Your December 2026 brokerage statement for Account #Z48-90211 is now available to view online. Opening balance, market value change, and fee summary are included.",FINANCE_ALERT
+alerts@tdwaterhouse.example,"FHSA Contribution Received - $2,000.00","Thank you for contributing $2,000.00 CAD to your First Home Savings Account (FHSA). Your updated year-to-date contribution room will be reflected on your next statement.",FINANCE_ALERT
+notifications@interactivebrokers.example,Margin Cushion Alert: Account U88412,Your account equity has dipped to 18% above the maintenance margin requirement due to recent market movement. Please review your open positions.,FINANCE_ALERT
+alerts@vanguard.example,Distribution Paid: VGRO ETF,Your quarterly distribution of $142.65 CAD from Vanguard Growth ETF Portfolio has been deposited into your cash sweep balance.,FINANCE_ALERT
+noreply@sunlife-invest.example,Group RRSP Payroll Contribution Posted,A biweekly payroll contribution of $412.50 CAD (employee $275.00 + employer match $137.50) has been allocated to your target-date retirement fund.,FINANCE_ALERT
+alerts@manulife-group.example,Fund Rebalancing Completed,Your scheduled quarterly portfolio rebalance has been processed. Equities and fixed-income allocations have been adjusted back to your 70/30 target mix.,FINANCE_ALERT
+notifications@wealthsimple.example,Auto-Deposit Scheduled: $500 to TFSA,"Reminder: Your recurring biweekly cash transfer of $500.00 CAD from your bank account to your Wealthsimple TFSA is scheduled to process on January 2, 2027.",FINANCE_ALERT
+alerts@bmoinvestorline.example,Bond Maturity Proceeds Deposited,"Your Government of Canada 2-Year Bond maturing December 30, 2026 has redeemed. Principal of $10,000.00 CAD and final coupon interest of $195.00 CAD have been deposited into your cash balance.",FINANCE_ALERT
+service@cibc-woodgundy.example,GIC Renewal Notice - 1-Year Non-Redeemable,"Your 1-Year GIC (#GIC-77219) with a principal of $15,000.00 CAD matures on January 18, 2027. Please review your renewal options before the maturity date.",FINANCE_ALERT
+alerts@questtrade.example,USD Cash Conversion Completed,"Your currency exchange request converted $3,000.00 CAD into $2,142.85 USD inside your margin account. No withdrawal was made.",FINANCE_ALERT
+noreply@nationalbankdirect.example,Ex-Dividend Date Reminder: TD.TO,"Heads up: Toronto-Dominion Bank (TD.TO) goes ex-dividend on January 8, 2027. You currently hold 120 shares in your TFSA.",FINANCE_ALERT
+alerts@northstarinvest.example,"Cash Move Complete: $2,500.00 Received","Your transfer of $2,500.00 CAD from your external checking account has cleared and is now showing as buying power in your brokerage account.",FINANCE_ALERT
+notifications@schwab.example,403(b) Contribution Received,"Your December contribution of $1,250.00 USD has posted to your retirement plan account and been invested per your standing instructions.",FINANCE_ALERT
+alerts@tangerine-invest.example,Mutual Fund Purchase Units Allocated,Your automatic monthly contribution of $300.00 CAD purchased 14.821 units of Balanced Growth Portfolio at a NAV of $20.24.,FINANCE_ALERT
+service@edwardjones.example,Annual Investment Account Fee Summary,Your 2026 annual account summary and investment performance report (rate of return +8.4%) is now ready in your client portal.,FINANCE_ALERT
+alerts@eqbank.example,GIC Purchased - Confirmation #EQ99210,"You moved $8,000.00 CAD from your EQ Savings Plus Account into a 15-Month GIC at 4.10% APY. Maturity date: March 30, 2028.",FINANCE_ALERT
+notifications@wealthsimple.example,Crypto Limit Order Filled: BTC,"Your limit order to buy 0.005 BTC at $134,000 CAD has filled. Asset balance has been updated in your account.",FINANCE_ALERT
+alerts@rbcdirect.example,Stop-Loss Order Expired Unfilled,Your Good-Til-Cancelled stop-loss order for 25 shares of SHOP.TO expired at market close without executing.,FINANCE_ALERT
+no-reply@fidelity.example,Annual RRIF Minimum Withdrawal Calculation,"For the 2027 tax year, your mandatory minimum RRIF withdrawal amount has been calculated at $6,420.00 CAD based on your December 31 closing balance.",FINANCE_ALERT
+alerts@questtrade.example,Securities Lending Income Credited,You earned $4.82 CAD in securities lending interest for December 2026. The amount has been added to your account cash balance.,FINANCE_ALERT
+service@northstarinvest.example,Brokerage Proxy Voting Materials Available,Annual shareholder meeting proxy materials for Microsoft Corp. (MSFT) are available for your review and online vote.,FINANCE_ALERT
+alerts@cibc-investorsedge.example,Cash Transfer Pending Verification,"We received your request to move $4,000.00 CAD from CIBC Chequing to your Investor's Edge TFSA. Funds are temporarily held pending settlement.",FINANCE_ALERT
+notifications@bmoinvestorline.example,Option Contract Expiration Notice,Your 1 covered call contract (ENB Jan 16 $58 Call) is approaching expiration in 17 days.,FINANCE_ALERT
+alerts@qtrade.example,Portfolio Dividend Forecast Updated,"Based on your current holdings, your projected annual dividend income is now $3,840.00 CAD across 9 securities.",FINANCE_ALERT
+noreply@tdwaterhouse.example,Standing Transfer to Investment Account Processed,Your monthly standing transfer of $750.00 CAD from Chequing (...1192) to your Investment Cash Account (...6640) has been completed.,FINANCE_ALERT
+alerts@wealthsimple.example,FHSA Over-Contribution Check Reminder,"Please review your 2026 FHSA contributions before December 31 to ensure you remain within the annual $8,000 limit.",FINANCE_ALERT
+service@sunlife-invest.example,Quarterly Retirement Projection Ready,Your updated retirement income projection for Q4 2026 is ready to view in your Sun Life dashboard.,FINANCE_ALERT
+alerts@scotiaitrade.example,Interest Earned on Investment Cash Balance,Your investment account earned $28.14 CAD in cash interest during December 2026.,FINANCE_ALERT
+notifications@interactivebrokers.example,Corporate Action Notice: Stock Split,An upcoming 2-for-1 forward stock split has been announced for a security held in your portfolio. No action is required.,FINANCE_ALERT
+alerts@northstarbank.example,"Direct Deposit Received: Payroll $3,842.19","A direct deposit of $3,842.19 CAD from DigITs Solutions Inc. was credited to your Chequing Account ending in 8821 on December 30, 2026.",FINANCE_ALERT
+notify@interac.example,You received an Interac e-Transfer of $185.00,Janet Jian sent you $185.00 CAD with message: 'Dinner split'. The funds have been automatically deposited into your Chequing Account.,FINANCE_ALERT
+alerts@tdcanadatrust.example,"Internal Transfer Completed: $1,200.00","You transferred $1,200.00 CAD from Everyday Chequing (...4412) to High Interest Savings (...9031). Confirmation #TD-882910.",FINANCE_ALERT
+noreply@rbcbank.example,EFT Deposit Cleared: $650.00 CAD,Your incoming electronic funds transfer of $650.00 CAD from an external financial institution has cleared and is now available.,FINANCE_ALERT
+alerts@eqbank.example,Monthly Interest Deposited: $64.32,Congratulations! Your EQ Bank Savings Plus Account earned $64.32 CAD in interest for December 2026.,FINANCE_ALERT
+notify@interac.example,Interac e-Transfer Sent: $400.00 to Landlord,Your Interac e-Transfer of $400.00 CAD to Oakridge Properties has been accepted and deposited.,FINANCE_ALERT
+alerts@northstarbank.example,Mobile Cheque Deposit Accepted,Your mobile cheque deposit of $225.00 CAD has been accepted. Funds are subject to standard hold policies.,FINANCE_ALERT
+alerts@scotiabank.example,CPP Benefit Deposit Received,"A Government of Canada deposit (CPP) of $1,148.50 CAD has been credited to your account ending in 3019.",FINANCE_ALERT
+service@wise.example,Money Received: $950.00 USD,You received $950.00 USD into your Wise USD balance. Reference: Consulting reimbursement.,FINANCE_ALERT
+alerts@tangerine.example,Automatic Savings Transfer Complete,Your weekly automated transfer of $150.00 CAD from Chequing to your Emergency Fund Savings Account has processed.,FINANCE_ALERT
+notifications@paypal.example,You transferred $320.00 to your bank account,Your withdrawal of $320.00 CAD from your PayPal balance to your linked bank account is on the way and should arrive in 1-2 business days.,FINANCE_ALERT
+alerts@bmo.example,ATM Cash Withdrawal Alert: $100.00,A cash withdrawal of $100.00 CAD was made from your debit card ending in 5502 at 17 Ave SW ATM on Dec 30 at 2:10 PM.,FINANCE_ALERT
+alerts@cibc.example,Wire Transfer Received - USD Account,"An incoming wire transfer of $2,500.00 USD has been deposited into your US Dollar Personal Account.",FINANCE_ALERT
+noreply@northstarbank.example,E-Statement Ready: December 2026 Chequing,Your monthly bank statement for Chequing Account (...8821) is now available in Online Banking.,FINANCE_ALERT
+alerts@simplii.example,Foreign Exchange Conversion Receipt,You converted $500.00 CAD into €338.10 EUR inside your Global Money Account. No purchase was made.,FINANCE_ALERT
+alerts@rbcbank.example,Cash Back Reward Deposited: $48.75,Your annual Visa cash back reward of $48.75 CAD has been credited directly to your checking account balance.,FINANCE_ALERT
+notifications@venmo.example,Bank Transfer Initiated: $90.00,You initiated a standard transfer of $90.00 USD from your Venmo balance to your Chase Checking account.,FINANCE_ALERT
+alerts@wealthsimple.example,Cash Account Interest Earned: $31.40,Your Wealthsimple Cash account earned $31.40 CAD in December interest at 3.25% APY.,FINANCE_ALERT
+alerts@northstarbank.example,"Large Deposit Notification: $7,500.00","Just letting you know a deposit of $7,500.00 CAD posted to your savings account on December 29, 2026.",FINANCE_ALERT
+noreply@interac.example,Request for Money Received: $60.00,Maya Patel sent you an Interac e-Transfer Request for $60.00 CAD (Note: Concert tickets). This payment has NOT been sent yet.,FINANCE_ALERT
+billing@enmax-energy.example,Your ENMAX Energy Bill is Ready: $184.62 Due Jan 18,"Your December electricity and natural gas statement is ready. Total amount due: $184.62 CAD. Payment due date: January 18, 2027. No payment has been taken yet.",FINANCE_ALERT
+statements@rogers.example,Wireless Bill Available - Amount Due $78.40,"Your monthly Rogers bill of $78.40 CAD is ready to view. Please pay by January 14, 2027 to avoid late fees.",FINANCE_ALERT
+billing@allstate-canada.example,Upcoming Home Insurance Installment Due Jan 5,"Friendly reminder: Your next monthly home insurance installment of $152.30 CAD is due on January 5, 2027.",FINANCE_ALERT
+alerts@chasecard.example,Credit Card Statement Ready: Min Payment $45.00 Due Jan 22,"Your December statement balance is $1,428.90 USD. Minimum payment due: $45.00 USD by January 22, 2027.",FINANCE_ALERT
+invoices@dmastersroofing.example,"Invoice #INV-2041 Balance Due: $1,200.00","Please find attached Invoice #INV-2041 for the gutter guard add-on. Balance of $1,200.00 CAD is due net 15 days.",FINANCE_ALERT
+billing@telus.example,Payment Due Reminder: Home Internet $94.50,"Your TELUS PureFibre Internet bill of $94.50 CAD is due in 5 days on January 4, 2027.",FINANCE_ALERT
+billing@westgroverise-hoa.example,2027 Annual HOA Fee Invoice: $280.00,"Annual homeowners association dues of $280.00 CAD are now billed and payable by January 31, 2027.",FINANCE_ALERT
+statements@amex.example,Your Statement Closing Alert,"Your American Express statement closed with a balance of $892.15 CAD. Payment is due on January 19, 2027.",FINANCE_ALERT
+billing@citycalgary-water.example,Utility Bill Ready for Viewing: $112.08,"Your City of Calgary water and waste services bill for December is $112.08 CAD, due January 21, 2027.",FINANCE_ALERT
+noreply@td-mortgage.example,"Mortgage Payment Reminder: $2,140.00 on Jan 1","This is a courtesy reminder that your scheduled monthly mortgage payment of $2,140.00 CAD will be withdrawn on January 1, 2027.",FINANCE_ALERT
+billing@2020blinds.example,Unpaid Invoice Reminder #4419,Our records show Invoice #4419 for $315.00 CAD remains open. Please remit payment at your earliest convenience.,FINANCE_ALERT
+statements@capitalone.example,Payment Due in 3 Days,"Your Capital One credit card minimum payment of $25.00 CAD is due on January 2, 2027.",FINANCE_ALERT
+billing@directenergy.example,Past Due Notice: Account Balance $96.14,Your previous bill of $96.14 CAD is now 5 days past due. Please submit payment to bring your account current.,FINANCE_ALERT
+invoices@vetclinic.example,Estimate & Outstanding Balance: $148.00,"Following yesterday's checkup, an unpaid balance of $148.00 CAD remains on your account for lab screening.",FINANCE_ALERT
+billing@hydroone.example,Electricity Statement Ready - $136.40 Due Jan 24,"Your monthly electricity statement is ready. Amount owed: $136.40 CAD due January 24, 2027.",FINANCE_ALERT
+billing@auto-finance.example,Auto Loan Installment Coming Up,"Your monthly vehicle loan installment of $485.00 CAD is scheduled for January 10, 2027.",FINANCE_ALERT
+billing@koodo.example,Your Bill is Ready: $55.00 CAD,"Your Koodo mobile bill for December is $55.00 CAD and due January 15, 2027.",FINANCE_ALERT
+invoices@storageunit.example,Monthly Storage Rent Due: $165.00,"Your January unit rental invoice (#ST-882) for $165.00 CAD is due on January 1, 2027.",FINANCE_ALERT
+billing@shaw-internet.example,Scheduled Auto-Pay Reminder: $105.00 on Jan 8,"Heads up: Your pre-authorized payment of $105.00 CAD for internet service will process on January 8, 2027.",FINANCE_ALERT
+alerts@northstarbank.example,Overdue Minimum Payment Notice,Your minimum payment of $60.00 CAD on card ending in 9912 was due December 26 and has not yet been received.,FINANCE_ALERT
+alerts@northstarbank.example,Low Balance Alert: Chequing Below $500,"Your Chequing Account ending in 8821 has dropped to $412.88 CAD, which is below your $500.00 alert threshold.",FINANCE_ALERT
+security@tdcanadatrust.example,Suspicious Sign-In Attempt Blocked,We blocked a sign-in attempt to your EasyWeb account from an unrecognized device in Montreal at 03:12 AM EST.,ACCOUNT_SECURITY
+fraud@rbcbank.example,Unusual Card Activity Alert: Decline,We declined an attempted online charge of $649.00 CAD at 'ElectroGadgets' on card ending in 4401. Reply YES if this was you.,ACCOUNT_SECURITY
+alerts@equifax.example,New Hard Inquiry on Your Credit File,"A new credit inquiry was recorded on your Equifax credit report on December 28, 2026.",ACCOUNT_SECURITY
+alerts@transunion.example,Credit Score Update Available,Your monthly credit score has been updated. Log in to review your current score and credit utilization ratio.,FINANCE_ALERT
+security@amex.example,Card Temporarily Frozen for Security,"For your protection, we temporarily paused card ending in 1004 after detecting two consecutive international authorizations.",ACCOUNT_SECURITY
+alerts@chasecard.example,Credit Limit Approaching 85%,"Your current balance on card ending in 7723 has reached 85% of your $10,000 credit limit.",FINANCE_ALERT
+alerts@scotiabank.example,Insufficient Funds (NSF) Warning,A pre-authorized debit of $210.00 CAD could not be covered by your current account balance. Please add funds to avoid NSF fees.,FINANCE_ALERT
+security@questtrade.example,New Trusted Device Added to Brokerage,A new macOS browser was added to your Questrade trusted devices list on Dec 30 at 1:45 PM MST.,ACCOUNT_SECURITY
+alerts@bmo.example,Daily Debit Purchase Limit Exceeded Attempt,"An attempt to spend $2,500.00 CAD exceeded your daily debit card limit of $2,000.00 CAD.",FINANCE_ALERT
+alerts@northstarbank.example,Overdraft Protection Activated,Your chequing balance fell below $0.00 CAD. Overdraft protection transferred $100.00 CAD to cover the shortfall.,FINANCE_ALERT
+security@wealthsimple.example,Two-Factor Authentication Code Changed,"Your 2FA authenticator app settings were updated on December 29, 2026. If you did not make this change, contact support.",ACCOUNT_SECURITY
+alerts@capitalone.example,Potential Duplicate Charge Detected,We noticed two identical pending authorizations of $42.50 CAD at 'City Parking' within 2 minutes.,FINANCE_ALERT
+fraud@cibc.example,Card Not Present Transaction Alert,"A high-value online authorization of $1,120.00 CAD was attempted on your Visa ending in 3398.",FINANCE_ALERT
+alerts@eqbank.example,Account Balance Threshold Reached,"Your savings account balance has surpassed your $25,000.00 savings goal alert.",FINANCE_ALERT
+security@paypal.example,New Bank Account Linked to PayPal,A new bank account ending in 8821 was linked to your PayPal profile. No payment has been sent.,FINANCE_ALERT
+alerts@tdcanadatrust.example,Card Expiry Coming Up in February,Your debit card ending in 5510 expires in February 2027. A replacement card will be mailed to your address on file.,FINANCE_ALERT
+alerts@northstarbank.example,Foreign Transaction Fee Policy Update,"Effective March 1, 2027, the foreign currency conversion markup on personal chequing debit cards will adjust to 2.5%.",FINANCE_ALERT
+alerts@creditkarma.example,Credit Utilization Decreased,Great news: Your overall credit utilization dropped from 18% to 9% this month.,FINANCE_ALERT
+security@interac.example,Autodeposit Email Address Verified,Your email address is now registered for Interac e-Transfer Autodeposit with NorthStar Bank.,ACCOUNT_SECURITY
+receipts@costco.example,Your Costco Wholesale Receipt - $248.72,"Thank you for shopping at Costco Calgary SW. Total paid: $248.72 CAD via Mastercard ending in 4401 on Dec 29, 2026.",FINANCE_EXPENSE
+receipts@amazon.example,Order Confirmation: Paid $64.99 CAD,Your order #702-9918234 for 'Anker USB-C Hub' has been charged $64.99 CAD to your Visa ending in 3398.,FINANCE_EXPENSE
+alerts@northstarbank.example,You made a purchase of $18.45 at Phil & Sebastian,"A completed card purchase of $18.45 CAD was made at PHIL & SEBASTIAN COFFEE on Dec 30, 2026 using card ending in 8821.",FINANCE_EXPENSE
+receipts@apple.example,Your Receipt from Apple - iCloud+ $3.99,"Receipt for iCloud+ 200GB monthly plan. Total charged: $3.99 CAD + $0.20 GST = $4.19 CAD paid on Dec 28, 2026.",FINANCE_EXPENSE
+confirmations@enmax-energy.example,Payment Confirmation: $172.40 Received,"Thank you! Your completed payment of $172.40 CAD for ENMAX Energy Account #449102 was processed via Visa on Dec 22, 2026.",FINANCE_EXPENSE
+receipts@allstate-canada.example,Payment Received: Auto Insurance $138.50,"This confirms we received your completed card payment of $138.50 CAD for policy #AUTO-88219 on Dec 20, 2026.",FINANCE_EXPENSE
+alerts@tdcanadatrust.example,Purchase Alert: $82.10 at Shell Station,You made a purchase of $82.10 CAD at SHELL C04412 CALGARY with your Visa ending in 5510.,FINANCE_EXPENSE
+receipts@netflix.example,Netflix Monthly Payment Receipt - $16.49,"Your monthly subscription payment of $16.49 CAD + GST ($17.31 total) was successfully charged to your Mastercard on Dec 27, 2026.",FINANCE_EXPENSE
+receipts@homedepot.example,The Home Depot e-Receipt: $142.80,"Thank you for your purchase at Home Depot #7041. Items: Furnace filters, weather stripping. Total paid: $142.80 CAD.",FINANCE_EXPENSE
+receipts@spotify.example,Receipt for Spotify Duo - $14.99,"Your payment of $14.99 CAD for Spotify Duo was processed successfully on Dec 26, 2026.",FINANCE_EXPENSE
+alerts@amex.example,Card Purchase Approved: $115.60 at Cactus Club,A purchase of $115.60 CAD at CACTUS CLUB CAFE was charged to your American Express card ending in 1004.,FINANCE_EXPENSE
+receipts@westjet.example,WestJet Booking Receipt: $412.88 Paid,Payment complete! Confirmation #ABC123. Total charged: $412.88 CAD for Calgary to Vancouver roundtrip economy fare.,FINANCE_EXPENSE
+receipts@uber.example,Your Friday trip with Uber - $24.50,Thanks for riding with Uber. Total charged to your Visa ending in 3398: $24.50 CAD.,FINANCE_EXPENSE
+receipts@openai.example,Payment Receipt from OpenAI - $20.00 USD,Your monthly ChatGPT Plus subscription of $20.00 USD has been paid via Visa ending in 3398.,FINANCE_EXPENSE
+confirmations@telus.example,Thank you for your payment of $94.50,We have received your payment of $94.50 CAD for TELUS Internet account #882011. Balance is now $0.00.,FINANCE_EXPENSE
+receipts@sobeys.example,Sobeys Grocery Receipt - $96.34,Thank you for shopping at Sobeys West Springs. Total paid via Interac Debit: $96.34 CAD.,FINANCE_EXPENSE
+alerts@rbcbank.example,You made a purchase: $49.99 at Indigo Books,Completed purchase of $49.99 CAD at INDIGO #219 on your RBC credit card ending in 4401.,FINANCE_EXPENSE
+receipts@rogers.example,Payment Confirmation: $78.40 Paid,"Thank you for your completed payment of $78.40 CAD made on Dec 19, 2026 for Rogers Wireless.",FINANCE_EXPENSE
+receipts@google.example,Google One Payment Receipt - $2.79,"Your monthly Google One 100GB storage payment of $2.79 CAD was charged to your Mastercard on Dec 25, 2026.",FINANCE_EXPENSE
+receipts@cloudflare.example,Cloudflare Invoice Paid: $10.44 USD,Thank you for your payment. Invoice #CF-99102 for domain renewal (cyzm.ca) has been PAID in full ($10.44 USD).,FINANCE_EXPENSE
+receipts@smtp2go.example,Receipt for SMTP2GO Plan - $10.00 USD,Your payment of $10.00 USD for the Starter 10K monthly email plan was successfully processed.,FINANCE_EXPENSE
+alerts@chasecard.example,Transaction Alert: $31.20 at Trader Joe's,"You made a purchase of $31.20 USD at TRADER JOE'S #142 on Dec 29, 2026.",FINANCE_EXPENSE
+receipts@marriott.example,Hotel Folio & Receipt - $389.40 Paid,Thank you for staying at Courtyard Marriott. Final balance of $389.40 CAD was settled to your Visa ending in 3398.,FINANCE_EXPENSE
+receipts@doordash.example,DoorDash Order Receipt: $42.18,Your order from Kinjo Sushi was delivered. Total charged: $42.18 CAD (including tip and delivery fee).,FINANCE_EXPENSE
+receipts@lufthansa.example,Seat Selection Receipt: €32.00 Paid,Payment confirmation for economy seat reservation on flight LH471. Total charged: €32.00 EUR.,FINANCE_EXPENSE
+alerts@capitalone.example,Purchase Notification: $12.80 at Tim Hortons,"You made a purchase of $12.80 CAD at TIM HORTONS #1104 on Dec 30, 2026.",FINANCE_EXPENSE
+receipts@github.example,GitHub Payment Receipt: $4.00 USD,"Thank you for your GitHub Pro monthly payment of $4.00 USD paid on Dec 24, 2026.",FINANCE_EXPENSE
+receipts@canadiantire.example,Canadian Tire e-Receipt: $68.24,"Purchase complete at Canadian Tire Signal Hill. Items: Windshield washer fluid, ice scraper. Total paid: $68.24 CAD.",FINANCE_EXPENSE
+confirmations@citycalgary-water.example,Payment Receipt: $108.45 Processed,"Your payment of $108.45 CAD for City of Calgary Utilities has been completed on Dec 18, 2026.",FINANCE_EXPENSE
+receipts@sncf-connect.example,SNCF TGV Ticket Receipt: €89.00,Your booking is confirmed and paid. Amount charged: €89.00 EUR for Paris Gare de Lyon to Strasbourg.,FINANCE_EXPENSE
+receipts@costcoliquor.example,Costco Liquor Receipt: $74.96,Thank you for purchasing wine at Costco Liquor. Total charged to Mastercard: $74.96 CAD.,FINANCE_EXPENSE
+alerts@northstarbank.example,Card Purchase: $55.00 at Shoppers Drug Mart,"Completed purchase of $55.00 CAD at SHOPPERS DRUG MART #2310 on Dec 29, 2026.",FINANCE_EXPENSE
+receipts@parkscanada.example,Parks Canada Reservation Paid: $44.00,Payment confirmation for camping permit at Kootenay National Park. Total paid: $44.00 CAD.,FINANCE_EXPENSE
+receipts@bestbuy.example,Best Buy Order Receipt: $129.99,Thank you for your purchase of Logitech MX Master 3S. Total paid via Visa: $129.99 CAD + GST.,FINANCE_EXPENSE
+receipts@adobe.example,Adobe Photography Plan Receipt - $12.99,"Your monthly payment of $12.99 CAD was charged successfully on Dec 21, 2026.",FINANCE_EXPENSE
+receipts@ikea.example,IKEA Calgary Receipt: $214.00,Purchase complete. Total paid: $214.00 CAD via Mastercard ending in 4401.,FINANCE_EXPENSE
+confirmations@bluecross.example,Travel Insurance Payment Received: $68.00,Thank you! Your single-trip travel medical policy has been paid in full ($68.00 CAD).,FINANCE_EXPENSE
+receipts@lyft.example,Your Lyft Ride Receipt - $19.85,Thanks for riding! $19.85 USD was charged to your Amex ending in 1004.,FINANCE_EXPENSE
+receipts@starbucks.example,Starbucks Card Reload Receipt: $25.00,Your Starbucks app balance was reloaded for $25.00 CAD using your linked Visa card.,FINANCE_EXPENSE
+alerts@cibc.example,Purchase Alert: $38.90 at Safeway,"You made a purchase of $38.90 CAD at SAFEWAY #882 on Dec 28, 2026.",FINANCE_EXPENSE
+receipts@petrocanada.example,Petro-Canada Fuel Receipt: $67.42,Fuel purchase completed at Petro-Canada. Regular Unleaded 48.2L. Total paid: $67.42 CAD.,FINANCE_EXPENSE
+receipts@zoom.example,Zoom Pro Payment Receipt: $20.00 CAD,Invoice paid in full. $20.00 CAD charged to card ending in 3398 for Zoom Pro monthly.,FINANCE_EXPENSE
+receipts@superstore.example,Real Canadian Superstore Receipt: $154.12,Thank you for shopping. Total paid via Visa: $154.12 CAD.,FINANCE_EXPENSE
+receipts@london-drugs.example,London Drugs Purchase Receipt: $41.55,Your in-store purchase totaled $41.55 CAD paid via Interac Debit.,FINANCE_EXPENSE
+receipts@nyctransit.example,OMNY Tap Payment Receipt: $2.90 USD,"Fare paid for NYC Subway tap on Dec 22, 2026. Amount charged: $2.90 USD.",FINANCE_EXPENSE
+receipts@airbnb.example,Receipt for Your Stay in Montreal - $312.00,Payment received in full: $312.00 CAD charged to your Mastercard ending in 4401.,FINANCE_EXPENSE
+receipts@dropbox.example,Dropbox Plus Renewal Paid: $15.99,Your monthly Dropbox Plus subscription payment of $15.99 CAD has been processed.,FINANCE_EXPENSE
+receipts@chipotle.example,Chipotle Order Receipt: $17.85,Thanks for ordering! Total paid via Apple Pay: $17.85 CAD.,FINANCE_EXPENSE
+receipts@marks.example,Mark's Work Wearhouse Receipt: $89.99,Winter gloves and wool socks purchase completed. Total charged: $89.99 CAD.,FINANCE_EXPENSE
+alerts@bmo.example,Purchase Alert: $22.00 at Cineplex,"You made a purchase of $22.00 CAD at CINEPLEX ODEON on Dec 27, 2026.",FINANCE_EXPENSE
+receipts@microsoft.example,Microsoft 365 Receipt: $10.00 CAD,Your monthly Microsoft 365 Personal payment of $10.00 CAD has been charged successfully.,FINANCE_EXPENSE
+receipts@walmart.example,Walmart Canada e-Receipt: $52.40,Order picked up and paid in full. Total charged: $52.40 CAD.,FINANCE_EXPENSE
+receipts@sportchek.example,SportChek Order Receipt: $119.00,Thank you for your purchase. $119.00 CAD charged to your Visa ending in 3398.,FINANCE_EXPENSE
+receipts@renfe.example,Renfe Train Ticket Paid: €45.50,Your high-speed rail ticket from Barcelona to Alicante is paid in full (€45.50 EUR).,FINANCE_EXPENSE
+receipts@steam.example,Thank you for your Steam purchase - $29.99,Payment confirmation for digital game purchase. Total charged: $29.99 CAD.,FINANCE_EXPENSE
+noreply@tdcanadatrust.example,Line of credit payment applied,"$250.00 CAD went to your line of credit, lowering the amount owed.",FINANCE_ALERT
+service@rinkclub.example,Season registration complete,$260.00 CAD paid for winter skating. Your child is on the roster.,FINANCE_EXPENSE
+alerts@lendwise.example,Instalment 6 of 24 complete,$122.00 CAD was drawn from your bank for your financing plan.,FINANCE_ALERT
+noreply@ridecity.example,January fare card not renewed,Your monthly fare product has lapsed. Renewal costs $112.00 CAD.,FINANCE_ALERT
+noreply@museumpass.example,Membership lapsing,Renew for $68.00 CAD before January 10 to keep your benefits.,FINANCE_ALERT
+accounts@movers.example,Deposit needed for your move,Send $150.00 CAD to secure your February 3 booking.,FINANCE_ALERT
+accounts@waterworks.example,Quarterly water account cleared,$88.35 CAD was applied on December 28. Your balance is now zero.,FINANCE_EXPENSE
+noreply@shieldco.example,Premium collected,Your $57.25 CAD monthly coverage premium was drawn on December 27.,FINANCE_EXPENSE
+noreply@ridecity.example,January fare card loaded,$112.00 CAD was charged and your monthly fare product is ready to tap.,FINANCE_EXPENSE
+billing@windowpros.example,"Job done, please pay",Your windows are cleaned. The charge of $130.00 CAD is payable within 14 days.,FINANCE_ALERT
+billing@tutorhub.example,Lesson bundle quote,Five sessions would cost $200.00 CAD. Nothing has been charged.,FINANCE_ALERT
+accounts@permitdesk.example,Permit fee outstanding,Your dog licence will be issued once the $35.00 CAD fee arrives.,FINANCE_ALERT
+alerts@rbcbank.example,Credit card balance paid off,A $982.14 CAD transfer brought your card balance to zero.,FINANCE_ALERT
+noreply@maplecourt.example,January rent received,"The office has your $1,650.00 CAD for suite 12. Nothing more is owed this month.",FINANCE_EXPENSE
+service@webnest.example,Hosting renewal ahead,Your yearly plan renews on January 15 for $83.88 CAD.,FINANCE_ALERT
+billing@brightgrid.example,Your hydro amount is waiting,"November electricity use came to $121.70 CAD. Please send it by January 8, 2027.",FINANCE_ALERT
+alerts@atb.example,Extra principal received,Your $500.00 CAD lump sum was applied to your loan principal.,FINANCE_ALERT
+service@tangerine.example,Card bill settled from chequing,$158.60 CAD moved to your card account on December 29.,FINANCE_ALERT
+accounts@permitdesk.example,Permit fee accepted,$35.00 CAD received. Your dog licence has been issued.,FINANCE_EXPENSE
+noreply@cibc.example,Loan balance reduced,A $210.00 CAD repayment lowered your loan balance.,FINANCE_ALERT
+notifications@bmo.example,Automatic card payment done,$45.00 CAD minimum was taken from chequing and applied to your card.,FINANCE_ALERT
+billing@printhouse.example,We're packing your order,Your card was charged $46.80 CAD for two art prints.,FINANCE_EXPENSE
+accounts@claystudio.example,Hold on your class spot,We are holding a seat until January 6. The $75.00 CAD workshop fee is unpaid.,FINANCE_ALERT
+service@auto-finance.example,Vehicle loan instalment applied,$389.00 CAD was applied to principal and interest.,FINANCE_ALERT
+service@parkeasy.example,Renew your parking pass,Stall 41 is held until January 2. Pay $95.00 CAD to keep it.,FINANCE_ALERT
+service@cellplus.example,Top-up needed,Your prepaid plan ends January 7. Add $40.00 CAD to stay connected.,FINANCE_ALERT
+accounts@waterworks.example,Quarterly water account open,"$88.35 CAD is owing on your water account. The deadline is January 19, 2027.",FINANCE_ALERT
+service@bmo.example,Payment posted to credit line,Your $400.00 CAD payment posted to your credit line today.,FINANCE_ALERT
+alerts@scotiabank.example,Mortgage debit completed,"$1,875.00 CAD was withdrawn for your regular mortgage instalment.",FINANCE_ALERT
+service@webnest.example,Hosting renewed,Your yearly plan renewed and $83.88 CAD was charged.,FINANCE_EXPENSE
+notifications@eqbank.example,Loan debit processed,Your $402.19 CAD instalment left your account on December 28.,FINANCE_ALERT
+noreply@mortgageco.example,Bi-weekly mortgage taken,The $930.00 CAD bi-weekly amount was collected today.,FINANCE_ALERT
+noreply@maplecourt.example,January rent not received,"The office is still waiting on $1,650.00 CAD for suite 12.",FINANCE_ALERT
+service@cibc.example,Payment to your Visa complete,You paid $300.00 CAD from savings to your Visa.,FINANCE_ALERT
+billing@lockbox.example,Unit fee not yet settled,"$189.00 CAD for locker L-204 is owing by January 5, 2027.",FINANCE_ALERT
+noreply@museumpass.example,Membership active,Welcome back. $68.00 CAD was paid for one year.,FINANCE_EXPENSE
+service@selfstow.example,We collected your space rental,Your January space rental of $142.50 CAD came out of your account today.,FINANCE_EXPENSE
+accounts@movers.example,Deposit taken for your move,We charged $150.00 CAD to secure your February 3 booking.,FINANCE_EXPENSE
+alerts@amex.example,Card payment applied,$640.00 CAD from your chequing account reduced your card balance.,FINANCE_ALERT
+billing@printhouse.example,Your cart is reserved,Two art prints totalling $46.80 CAD are saved. Checkout is not complete.,FINANCE_ALERT
+service@cellplus.example,Top-up successful,$40.00 CAD was debited and your prepaid plan is active.,FINANCE_EXPENSE
+accounts@claystudio.example,Your class spot is confirmed,The $75.00 CAD workshop fee went through. See you January 12.,FINANCE_EXPENSE
+accounts@autoglass.example,Invoice open,$312.40 CAD for your windshield replacement remains to be paid.,FINANCE_ALERT
+noreply@shieldco.example,Premium to be drawn,"Your $57.25 CAD monthly coverage premium will be drawn on January 27, 2027.",FINANCE_ALERT
+noreply@vetcare.example,All settled after today's visit,You paid $214.60 CAD at the front desk. Your account shows nothing owing.,FINANCE_EXPENSE
+billing@windowpros.example,Job done and charged,We billed $130.00 CAD to the card on file after cleaning your windows.,FINANCE_EXPENSE
+accounts@autoglass.example,Invoice closed,Your $312.40 CAD windshield replacement is paid. Zero remains.,FINANCE_EXPENSE
+notifications@servus.example,Scheduled loan withdrawal done,$265.75 CAD was debited for your personal loan.,FINANCE_ALERT
+noreply@studentloans.example,Student loan repayment recorded,We recorded $180.00 CAD against your loan balance.,FINANCE_ALERT
+notifications@chasecard.example,We received your card payment,Your $215.30 CAD payment now shows on card ending 4410.,FINANCE_ALERT
+noreply@capitalone.example,Thanks for paying your card,$75.00 CAD was credited toward your statement balance.,FINANCE_ALERT
+service@parkeasy.example,Monthly parking pass is yours,You paid $95.00 CAD for stall 41. The pass is valid through January.,FINANCE_EXPENSE
+service@rinkclub.example,Season registration incomplete,$260.00 CAD must be paid before your child is added to the winter roster.,FINANCE_ALERT
+noreply@vetcare.example,Amount left from today's visit,$214.60 CAD from your pet's appointment is still on your account.,FINANCE_ALERT
+billing@lockbox.example,Unit fee settled for January,$189.00 CAD was charged for locker L-204. Your access stays active.,FINANCE_EXPENSE
+billing@brightgrid.example,"Thanks, your hydro is taken care of",We took $121.70 CAD from your card for November electricity use.,FINANCE_EXPENSE
+service@selfstow.example,Space rental still open,"Your January space rental of $142.50 CAD has not been collected. Please pay by January 4, 2027.",FINANCE_ALERT
+notifications@flexpay.example,Plan instalment collected,$54.99 CAD was taken for instalment 2 of 4.,FINANCE_ALERT
+billing@tutorhub.example,Lesson bundle bought,"Five sessions for $200.00 CAD, charged to your Visa.",FINANCE_EXPENSE
+service@mbna.example,Available credit restored,"After your $1,100.00 CAD payment, your available credit has increased.",FINANCE_ALERT
+noreply@enmax.example,Payment received for your electricity bill,"We received your payment of $230.83 CAD on December 24, 2026. Your account #EN-83370 is now paid.",FINANCE_EXPENSE
+receipts@enmax.example,Paid: $414.05 for electricity,"Your electricity charge of $414.05 CAD was paid on December 26, 2026. No further action is needed.",FINANCE_EXPENSE
+billing@enmax.example,"Thank you, your account is up to date","$311.60 CAD was applied to electricity account #EN-34402 on December 24, 2026. Balance owing: $0.00.",FINANCE_EXPENSE
+service@enmax.example,Pre-authorized payment processed,"Your automatic payment of $89.52 CAD for electricity was withdrawn on December 11, 2026.",FINANCE_EXPENSE
+service@enmax.example,Electricity invoice #EN-69374 settled,Invoice #EN-69374 has been paid in full. Amount paid: $471.90 CAD.,FINANCE_EXPENSE
+accounts@enmax.example,Confirmation of your electricity payment,"This confirms that $96.66 CAD was successfully charged to your card on December 12, 2026 for electricity.",FINANCE_EXPENSE
+accounts@enmax.example,Your bill has been paid,"The $41.22 CAD due for electricity was collected from your bank account on December 10, 2026.",FINANCE_EXPENSE
+accounts@enmax.example,Auto-pay successful: $236.09,"Auto-pay completed on December 16, 2026 for your electricity account. Nothing is outstanding.",FINANCE_EXPENSE
+noreply@atcoenergy.example,Confirmation of your natural gas payment,"This confirms that $131.31 CAD was successfully charged to your card on December 10, 2026 for natural gas.",FINANCE_EXPENSE
+payments@atcoenergy.example,Your bill has been paid,"The $63.67 CAD due for natural gas was collected from your bank account on December 23, 2026.",FINANCE_EXPENSE
+service@atcoenergy.example,Auto-pay successful: $478.04,"Auto-pay completed on December 18, 2026 for your natural gas account. Nothing is outstanding.",FINANCE_EXPENSE
+payments@atcoenergy.example,We've got your payment,"Thanks. Your $369.89 CAD payment toward natural gas posted on December 10, 2026.",FINANCE_EXPENSE
+noreply@atcoenergy.example,Account #AT-24146: payment complete,"The natural gas payment of $281.23 CAD went through on December 13, 2026.",FINANCE_EXPENSE
+billing@atcoenergy.example,Natural gas: balance cleared,"Your payment on December 10, 2026 cleared the full $157.36 CAD that was owing.",FINANCE_EXPENSE
+noreply@atcoenergy.example,Monthly natural gas fee charged,"We successfully billed $120.42 CAD to your card on file on December 22, 2026.",FINANCE_EXPENSE
+accounts@atcoenergy.example,Payment received for your natural gas bill,"We received your payment of $205.83 CAD on December 16, 2026. Your account #AT-19573 is now paid.",FINANCE_EXPENSE
+billing@epcor.example,Water and drainage: balance cleared,"Your payment on December 19, 2026 cleared the full $332.08 CAD that was owing.",FINANCE_EXPENSE
+billing@epcor.example,Monthly water and drainage fee charged,"We successfully billed $31.89 CAD to your card on file on December 14, 2026.",FINANCE_EXPENSE
+billing@epcor.example,Payment received for your water and drainage bill,"We received your payment of $346.69 CAD on December 24, 2026. Your account #EP-11435 is now paid.",FINANCE_EXPENSE
+accounts@epcor.example,Paid: $246.50 for water and drainage,"Your water and drainage charge of $246.50 CAD was paid on December 16, 2026. No further action is needed.",FINANCE_EXPENSE
+noreply@epcor.example,"Thank you, your account is up to date","$256.53 CAD was applied to water and drainage account #EP-27166 on December 22, 2026. Balance owing: $0.00.",FINANCE_EXPENSE
+billing@epcor.example,Pre-authorized payment processed,"Your automatic payment of $204.66 CAD for water and drainage was withdrawn on December 18, 2026.",FINANCE_EXPENSE
+payments@epcor.example,Water and drainage invoice #EP-87691 settled,Invoice #EP-87691 has been paid in full. Amount paid: $466.77 CAD.,FINANCE_EXPENSE
+service@epcor.example,Confirmation of your water and drainage payment,"This confirms that $110.22 CAD was successfully charged to your card on December 28, 2026 for water and drainage.",FINANCE_EXPENSE
+receipts@calgarycity.example,Pre-authorized payment processed,"Your automatic payment of $44.16 CAD for municipal utility was withdrawn on December 24, 2026.",FINANCE_EXPENSE
+payments@calgarycity.example,Municipal utility invoice #CA-89997 settled,Invoice #CA-89997 has been paid in full. Amount paid: $29.36 CAD.,FINANCE_EXPENSE
+receipts@calgarycity.example,Confirmation of your municipal utility payment,"This confirms that $58.40 CAD was successfully charged to your card on December 28, 2026 for municipal utility.",FINANCE_EXPENSE
+payments@calgarycity.example,Your bill has been paid,"The $135.57 CAD due for municipal utility was collected from your bank account on December 21, 2026.",FINANCE_EXPENSE
+noreply@calgarycity.example,Auto-pay successful: $231.21,"Auto-pay completed on December 28, 2026 for your municipal utility account. Nothing is outstanding.",FINANCE_EXPENSE
+service@calgarycity.example,We've got your payment,"Thanks. Your $419.27 CAD payment toward municipal utility posted on December 14, 2026.",FINANCE_EXPENSE
+receipts@calgarycity.example,Account #CA-90012: payment complete,"The municipal utility payment of $438.33 CAD went through on December 16, 2026.",FINANCE_EXPENSE
+receipts@calgarycity.example,Municipal utility: balance cleared,"Your payment on December 22, 2026 cleared the full $361.44 CAD that was owing.",FINANCE_EXPENSE
+billing@fortisbc.example,We've got your payment,"Thanks. Your $299.61 CAD payment toward home heating posted on December 13, 2026.",FINANCE_EXPENSE
+receipts@fortisbc.example,Account #FO-43446: payment complete,"The home heating payment of $42.61 CAD went through on December 22, 2026.",FINANCE_EXPENSE
+noreply@fortisbc.example,Home heating: balance cleared,"Your payment on December 19, 2026 cleared the full $216.47 CAD that was owing.",FINANCE_EXPENSE
+receipts@fortisbc.example,Monthly home heating fee charged,"We successfully billed $104.82 CAD to your card on file on December 17, 2026.",FINANCE_EXPENSE
+accounts@fortisbc.example,Payment received for your home heating bill,"We received your payment of $279.51 CAD on December 12, 2026. Your account #FO-90723 is now paid.",FINANCE_EXPENSE
+service@fortisbc.example,Paid: $121.64 for home heating,"Your home heating charge of $121.64 CAD was paid on December 10, 2026. No further action is needed.",FINANCE_EXPENSE
+receipts@fortisbc.example,"Thank you, your account is up to date","$147.48 CAD was applied to home heating account #FO-68419 on December 11, 2026. Balance owing: $0.00.",FINANCE_EXPENSE
+accounts@fortisbc.example,Pre-authorized payment processed,"Your automatic payment of $105.20 CAD for home heating was withdrawn on December 28, 2026.",FINANCE_EXPENSE
+noreply@telus.example,Paid: $66.95 for home internet,"Your home internet charge of $66.95 CAD was paid on December 20, 2026. No further action is needed.",FINANCE_EXPENSE
+accounts@telus.example,"Thank you, your account is up to date","$358.47 CAD was applied to home internet account #TE-78411 on December 14, 2026. Balance owing: $0.00.",FINANCE_EXPENSE
+noreply@telus.example,Pre-authorized payment processed,"Your automatic payment of $40.96 CAD for home internet was withdrawn on December 21, 2026.",FINANCE_EXPENSE
+billing@telus.example,Home internet invoice #TE-14396 settled,Invoice #TE-14396 has been paid in full. Amount paid: $166.87 CAD.,FINANCE_EXPENSE
+service@telus.example,Confirmation of your home internet payment,"This confirms that $59.05 CAD was successfully charged to your card on December 19, 2026 for home internet.",FINANCE_EXPENSE
+billing@telus.example,Your bill has been paid,"The $87.16 CAD due for home internet was collected from your bank account on December 24, 2026.",FINANCE_EXPENSE
+service@telus.example,Auto-pay successful: $192.34,"Auto-pay completed on December 14, 2026 for your home internet account. Nothing is outstanding.",FINANCE_EXPENSE
+payments@telus.example,We've got your payment,"Thanks. Your $463.34 CAD payment toward home internet posted on December 12, 2026.",FINANCE_EXPENSE
+billing@shaw.example,Your bill has been paid,"The $434.88 CAD due for cable internet was collected from your bank account on December 25, 2026.",FINANCE_EXPENSE
+noreply@shaw.example,Auto-pay successful: $31.61,"Auto-pay completed on December 22, 2026 for your cable internet account. Nothing is outstanding.",FINANCE_EXPENSE
+billing@shaw.example,We've got your payment,"Thanks. Your $30.66 CAD payment toward cable internet posted on December 12, 2026.",FINANCE_EXPENSE
+service@shaw.example,Account #SH-64558: payment complete,"The cable internet payment of $476.96 CAD went through on December 20, 2026.",FINANCE_EXPENSE
+noreply@shaw.example,Cable internet: balance cleared,"Your payment on December 24, 2026 cleared the full $450.08 CAD that was owing.",FINANCE_EXPENSE
+accounts@shaw.example,Monthly cable internet fee charged,"We successfully billed $406.46 CAD to your card on file on December 26, 2026.",FINANCE_EXPENSE
+noreply@shaw.example,Payment received for your cable internet bill,"We received your payment of $166.16 CAD on December 10, 2026. Your account #SH-21499 is now paid.",FINANCE_EXPENSE
+noreply@shaw.example,Paid: $460.62 for cable internet,"Your cable internet charge of $460.62 CAD was paid on December 29, 2026. No further action is needed.",FINANCE_EXPENSE
+billing@teksavvy.example,Monthly internet service fee charged,"We successfully billed $443.81 CAD to your card on file on December 21, 2026.",FINANCE_EXPENSE
+receipts@teksavvy.example,Payment received for your internet service bill,"We received your payment of $90.17 CAD on December 26, 2026. Your account #TE-90184 is now paid.",FINANCE_EXPENSE
+service@teksavvy.example,Paid: $367.97 for internet service,"Your internet service charge of $367.97 CAD was paid on December 24, 2026. No further action is needed.",FINANCE_EXPENSE
+noreply@teksavvy.example,"Thank you, your account is up to date","$430.74 CAD was applied to internet service account #TE-52855 on December 18, 2026. Balance owing: $0.00.",FINANCE_EXPENSE
+receipts@teksavvy.example,Pre-authorized payment processed,"Your automatic payment of $313.55 CAD for internet service was withdrawn on December 22, 2026.",FINANCE_EXPENSE
+receipts@teksavvy.example,Internet service invoice #TE-51482 settled,Invoice #TE-51482 has been paid in full. Amount paid: $290.31 CAD.,FINANCE_EXPENSE
+service@teksavvy.example,Confirmation of your internet service payment,"This confirms that $250.89 CAD was successfully charged to your card on December 12, 2026 for internet service.",FINANCE_EXPENSE
+noreply@teksavvy.example,Your bill has been paid,"The $398.95 CAD due for internet service was collected from your bank account on December 25, 2026.",FINANCE_EXPENSE
+noreply@rogers.example,Mobile phone invoice #RO-64261 settled,Invoice #RO-64261 has been paid in full. Amount paid: $446.21 CAD.,FINANCE_EXPENSE
+noreply@rogers.example,Confirmation of your mobile phone payment,"This confirms that $330.83 CAD was successfully charged to your card on December 20, 2026 for mobile phone.",FINANCE_EXPENSE
+accounts@rogers.example,Your bill has been paid,"The $402.07 CAD due for mobile phone was collected from your bank account on December 11, 2026.",FINANCE_EXPENSE
+payments@rogers.example,Auto-pay successful: $347.43,"Auto-pay completed on December 19, 2026 for your mobile phone account. Nothing is outstanding.",FINANCE_EXPENSE
+service@rogers.example,We've got your payment,"Thanks. Your $385.14 CAD payment toward mobile phone posted on December 14, 2026.",FINANCE_EXPENSE
+payments@rogers.example,Account #RO-13240: payment complete,"The mobile phone payment of $231.95 CAD went through on December 17, 2026.",FINANCE_EXPENSE
+service@rogers.example,Mobile phone: balance cleared,"Your payment on December 13, 2026 cleared the full $89.10 CAD that was owing.",FINANCE_EXPENSE
+service@rogers.example,Monthly mobile phone fee charged,"We successfully billed $74.60 CAD to your card on file on December 21, 2026.",FINANCE_EXPENSE
+noreply@freedom.example,Account #FR-36128: payment complete,"The wireless service payment of $336.44 CAD went through on December 18, 2026.",FINANCE_EXPENSE
+accounts@freedom.example,Wireless service: balance cleared,"Your payment on December 11, 2026 cleared the full $349.97 CAD that was owing.",FINANCE_EXPENSE
+accounts@freedom.example,Monthly wireless service fee charged,"We successfully billed $128.04 CAD to your card on file on December 26, 2026.",FINANCE_EXPENSE
+noreply@freedom.example,Payment received for your wireless service bill,"We received your payment of $304.57 CAD on December 17, 2026. Your account #FR-30865 is now paid.",FINANCE_EXPENSE
+receipts@freedom.example,Paid: $211.77 for wireless service,"Your wireless service charge of $211.77 CAD was paid on December 24, 2026. No further action is needed.",FINANCE_EXPENSE
+noreply@freedom.example,"Thank you, your account is up to date","$114.58 CAD was applied to wireless service account #FR-10881 on December 27, 2026. Balance owing: $0.00.",FINANCE_EXPENSE
+payments@freedom.example,Pre-authorized payment processed,"Your automatic payment of $321.97 CAD for wireless service was withdrawn on December 24, 2026.",FINANCE_EXPENSE
+billing@freedom.example,Wireless service invoice #FR-36855 settled,Invoice #FR-36855 has been paid in full. Amount paid: $321.35 CAD.,FINANCE_EXPENSE
+billing@intact.example,"Thank you, your account is up to date","$135.24 CAD was applied to home insurance account #IN-61147 on December 19, 2026. Balance owing: $0.00.",FINANCE_EXPENSE
+payments@intact.example,Pre-authorized payment processed,"Your automatic payment of $469.42 CAD for home insurance was withdrawn on December 10, 2026.",FINANCE_EXPENSE
+noreply@intact.example,Home insurance invoice #IN-14867 settled,Invoice #IN-14867 has been paid in full. Amount paid: $254.65 CAD.,FINANCE_EXPENSE
+noreply@intact.example,Confirmation of your home insurance payment,"This confirms that $216.74 CAD was successfully charged to your card on December 10, 2026 for home insurance.",FINANCE_EXPENSE
+noreply@intact.example,Your bill has been paid,"The $393.16 CAD due for home insurance was collected from your bank account on December 11, 2026.",FINANCE_EXPENSE
+receipts@intact.example,Auto-pay successful: $267.57,"Auto-pay completed on December 25, 2026 for your home insurance account. Nothing is outstanding.",FINANCE_EXPENSE
+service@intact.example,We've got your payment,"Thanks. Your $479.92 CAD payment toward home insurance posted on December 24, 2026.",FINANCE_EXPENSE
+receipts@intact.example,Account #IN-21275: payment complete,"The home insurance payment of $288.42 CAD went through on December 24, 2026.",FINANCE_EXPENSE
+service@wawanesa.example,Auto-pay successful: $279.24,"Auto-pay completed on December 15, 2026 for your tenant insurance account. Nothing is outstanding.",FINANCE_EXPENSE
+payments@wawanesa.example,We've got your payment,"Thanks. Your $258.97 CAD payment toward tenant insurance posted on December 19, 2026.",FINANCE_EXPENSE
+receipts@wawanesa.example,Account #WA-89879: payment complete,"The tenant insurance payment of $459.43 CAD went through on December 19, 2026.",FINANCE_EXPENSE
+accounts@wawanesa.example,Tenant insurance: balance cleared,"Your payment on December 18, 2026 cleared the full $89.22 CAD that was owing.",FINANCE_EXPENSE
+accounts@wawanesa.example,Monthly tenant insurance fee charged,"We successfully billed $251.43 CAD to your card on file on December 13, 2026.",FINANCE_EXPENSE
+billing@wawanesa.example,Payment received for your tenant insurance bill,"We received your payment of $27.25 CAD on December 27, 2026. Your account #WA-59418 is now paid.",FINANCE_EXPENSE
+accounts@wawanesa.example,Paid: $259.79 for tenant insurance,"Your tenant insurance charge of $259.79 CAD was paid on December 28, 2026. No further action is needed.",FINANCE_EXPENSE
+billing@wawanesa.example,"Thank you, your account is up to date","$248.42 CAD was applied to tenant insurance account #WA-31859 on December 27, 2026. Balance owing: $0.00.",FINANCE_EXPENSE
+payments@tdinsurance.example,Payment received for your auto insurance bill,"We received your payment of $213.27 CAD on December 17, 2026. Your account #TD-62973 is now paid.",FINANCE_EXPENSE
+noreply@tdinsurance.example,Paid: $249.33 for auto insurance,"Your auto insurance charge of $249.33 CAD was paid on December 25, 2026. No further action is needed.",FINANCE_EXPENSE
+noreply@tdinsurance.example,"Thank you, your account is up to date","$169.33 CAD was applied to auto insurance account #TD-35093 on December 29, 2026. Balance owing: $0.00.",FINANCE_EXPENSE
+service@tdinsurance.example,Pre-authorized payment processed,"Your automatic payment of $446.00 CAD for auto insurance was withdrawn on December 10, 2026.",FINANCE_EXPENSE
+billing@tdinsurance.example,Auto insurance invoice #TD-39787 settled,Invoice #TD-39787 has been paid in full. Amount paid: $113.32 CAD.,FINANCE_EXPENSE
+accounts@tdinsurance.example,Confirmation of your auto insurance payment,"This confirms that $354.24 CAD was successfully charged to your card on December 25, 2026 for auto insurance.",FINANCE_EXPENSE
+billing@tdinsurance.example,Your bill has been paid,"The $252.35 CAD due for auto insurance was collected from your bank account on December 26, 2026.",FINANCE_EXPENSE
+service@tdinsurance.example,Auto-pay successful: $139.00,"Auto-pay completed on December 26, 2026 for your auto insurance account. Nothing is outstanding.",FINANCE_EXPENSE
+noreply@bluecross.example,Confirmation of your health insurance payment,"This confirms that $35.58 CAD was successfully charged to your card on December 26, 2026 for health insurance.",FINANCE_EXPENSE
+service@bluecross.example,Your bill has been paid,"The $97.68 CAD due for health insurance was collected from your bank account on December 27, 2026.",FINANCE_EXPENSE
+accounts@bluecross.example,Auto-pay successful: $124.35,"Auto-pay completed on December 29, 2026 for your health insurance account. Nothing is outstanding.",FINANCE_EXPENSE
+service@bluecross.example,We've got your payment,"Thanks. Your $414.83 CAD payment toward health insurance posted on December 21, 2026.",FINANCE_EXPENSE
+receipts@bluecross.example,Account #BL-51286: payment complete,"The health insurance payment of $168.72 CAD went through on December 16, 2026.",FINANCE_EXPENSE
+receipts@bluecross.example,Health insurance: balance cleared,"Your payment on December 17, 2026 cleared the full $479.25 CAD that was owing.",FINANCE_EXPENSE
+noreply@bluecross.example,Monthly health insurance fee charged,"We successfully billed $355.59 CAD to your card on file on December 13, 2026.",FINANCE_EXPENSE
+accounts@bluecross.example,Payment received for your health insurance bill,"We received your payment of $403.64 CAD on December 14, 2026. Your account #BL-65263 is now paid.",FINANCE_EXPENSE
+billing@manulife.example,Life insurance: balance cleared,"Your payment on December 13, 2026 cleared the full $208.26 CAD that was owing.",FINANCE_EXPENSE
+payments@manulife.example,Monthly life insurance fee charged,"We successfully billed $284.30 CAD to your card on file on December 13, 2026.",FINANCE_EXPENSE
+accounts@manulife.example,Payment received for your life insurance bill,"We received your payment of $255.08 CAD on December 16, 2026. Your account #MA-55022 is now paid.",FINANCE_EXPENSE
+billing@manulife.example,Paid: $57.10 for life insurance,"Your life insurance charge of $57.10 CAD was paid on December 11, 2026. No further action is needed.",FINANCE_EXPENSE
+accounts@manulife.example,"Thank you, your account is up to date","$276.01 CAD was applied to life insurance account #MA-77479 on December 25, 2026. Balance owing: $0.00.",FINANCE_EXPENSE
+receipts@manulife.example,Pre-authorized payment processed,"Your automatic payment of $111.25 CAD for life insurance was withdrawn on December 15, 2026.",FINANCE_EXPENSE
+service@manulife.example,Life insurance invoice #MA-47105 settled,Invoice #MA-47105 has been paid in full. Amount paid: $96.90 CAD.,FINANCE_EXPENSE
+noreply@manulife.example,Confirmation of your life insurance payment,"This confirms that $53.19 CAD was successfully charged to your card on December 12, 2026 for life insurance.",FINANCE_EXPENSE
+noreply@petsecure.example,Pre-authorized payment processed,"Your automatic payment of $69.00 CAD for pet insurance was withdrawn on December 23, 2026.",FINANCE_EXPENSE
+accounts@petsecure.example,Pet insurance invoice #PE-37536 settled,Invoice #PE-37536 has been paid in full. Amount paid: $186.33 CAD.,FINANCE_EXPENSE
+receipts@petsecure.example,Confirmation of your pet insurance payment,"This confirms that $313.47 CAD was successfully charged to your card on December 15, 2026 for pet insurance.",FINANCE_EXPENSE
+noreply@petsecure.example,Your bill has been paid,"The $231.55 CAD due for pet insurance was collected from your bank account on December 16, 2026.",FINANCE_EXPENSE
+billing@petsecure.example,Auto-pay successful: $100.11,"Auto-pay completed on December 20, 2026 for your pet insurance account. Nothing is outstanding.",FINANCE_EXPENSE
+noreply@petsecure.example,We've got your payment,"Thanks. Your $389.78 CAD payment toward pet insurance posted on December 28, 2026.",FINANCE_EXPENSE
+payments@petsecure.example,Account #PE-86626: payment complete,"The pet insurance payment of $111.88 CAD went through on December 18, 2026.",FINANCE_EXPENSE
+noreply@petsecure.example,Pet insurance: balance cleared,"Your payment on December 14, 2026 cleared the full $439.64 CAD that was owing.",FINANCE_EXPENSE
+noreply@brightsmile.example,We've got your payment,"Thanks. Your $425.33 CAD payment toward dental treatment posted on December 15, 2026.",FINANCE_EXPENSE
+billing@brightsmile.example,Account #BR-34224: payment complete,"The dental treatment payment of $119.11 CAD went through on December 20, 2026.",FINANCE_EXPENSE
+payments@brightsmile.example,Dental treatment: balance cleared,"Your payment on December 29, 2026 cleared the full $238.32 CAD that was owing.",FINANCE_EXPENSE
+payments@brightsmile.example,Monthly dental treatment fee charged,"We successfully billed $130.61 CAD to your card on file on December 20, 2026.",FINANCE_EXPENSE
+receipts@brightsmile.example,Payment received for your dental treatment bill,"We received your payment of $325.19 CAD on December 27, 2026. Your account #BR-84655 is now paid.",FINANCE_EXPENSE
+service@brightsmile.example,Paid: $202.27 for dental treatment,"Your dental treatment charge of $202.27 CAD was paid on December 16, 2026. No further action is needed.",FINANCE_EXPENSE
+accounts@brightsmile.example,"Thank you, your account is up to date","$79.42 CAD was applied to dental treatment account #BR-61822 on December 10, 2026. Balance owing: $0.00.",FINANCE_EXPENSE
+payments@brightsmile.example,Pre-authorized payment processed,"Your automatic payment of $305.01 CAD for dental treatment was withdrawn on December 24, 2026.",FINANCE_EXPENSE
+service@physioworks.example,Paid: $254.67 for physiotherapy,"Your physiotherapy charge of $254.67 CAD was paid on December 22, 2026. No further action is needed.",FINANCE_EXPENSE
+payments@physioworks.example,"Thank you, your account is up to date","$69.79 CAD was applied to physiotherapy account #PH-42884 on December 20, 2026. Balance owing: $0.00.",FINANCE_EXPENSE
+accounts@physioworks.example,Pre-authorized payment processed,"Your automatic payment of $270.92 CAD for physiotherapy was withdrawn on December 28, 2026.",FINANCE_EXPENSE
+noreply@physioworks.example,Physiotherapy invoice #PH-93625 settled,Invoice #PH-93625 has been paid in full. Amount paid: $477.77 CAD.,FINANCE_EXPENSE
+noreply@physioworks.example,Confirmation of your physiotherapy payment,"This confirms that $296.88 CAD was successfully charged to your card on December 15, 2026 for physiotherapy.",FINANCE_EXPENSE
+noreply@physioworks.example,Your bill has been paid,"The $239.65 CAD due for physiotherapy was collected from your bank account on December 27, 2026.",FINANCE_EXPENSE
+noreply@physioworks.example,Auto-pay successful: $296.44,"Auto-pay completed on December 23, 2026 for your physiotherapy account. Nothing is outstanding.",FINANCE_EXPENSE
+payments@physioworks.example,We've got your payment,"Thanks. Your $264.67 CAD payment toward physiotherapy posted on December 21, 2026.",FINANCE_EXPENSE
+payments@littlesprouts.example,Your bill has been paid,"The $155.02 CAD due for childcare was collected from your bank account on December 27, 2026.",FINANCE_EXPENSE
+billing@littlesprouts.example,Auto-pay successful: $326.93,"Auto-pay completed on December 10, 2026 for your childcare account. Nothing is outstanding.",FINANCE_EXPENSE
+service@littlesprouts.example,We've got your payment,"Thanks. Your $136.49 CAD payment toward childcare posted on December 15, 2026.",FINANCE_EXPENSE
+billing@littlesprouts.example,Account #LI-61112: payment complete,"The childcare payment of $368.36 CAD went through on December 20, 2026.",FINANCE_EXPENSE
+service@littlesprouts.example,Childcare: balance cleared,"Your payment on December 20, 2026 cleared the full $205.99 CAD that was owing.",FINANCE_EXPENSE
+noreply@littlesprouts.example,Monthly childcare fee charged,"We successfully billed $387.90 CAD to your card on file on December 25, 2026.",FINANCE_EXPENSE
+billing@littlesprouts.example,Payment received for your childcare bill,"We received your payment of $467.79 CAD on December 26, 2026. Your account #LI-41943 is now paid.",FINANCE_EXPENSE
+receipts@littlesprouts.example,Paid: $451.46 for childcare,"Your childcare charge of $451.46 CAD was paid on December 17, 2026. No further action is needed.",FINANCE_EXPENSE
+accounts@sparkleclean.example,Monthly house cleaning fee charged,"We successfully billed $346.41 CAD to your card on file on December 23, 2026.",FINANCE_EXPENSE
+payments@sparkleclean.example,Payment received for your house cleaning bill,"We received your payment of $78.67 CAD on December 26, 2026. Your account #SP-16823 is now paid.",FINANCE_EXPENSE
+receipts@sparkleclean.example,Paid: $81.57 for house cleaning,"Your house cleaning charge of $81.57 CAD was paid on December 23, 2026. No further action is needed.",FINANCE_EXPENSE
+accounts@sparkleclean.example,"Thank you, your account is up to date","$298.48 CAD was applied to house cleaning account #SP-93832 on December 23, 2026. Balance owing: $0.00.",FINANCE_EXPENSE
+receipts@sparkleclean.example,Pre-authorized payment processed,"Your automatic payment of $378.97 CAD for house cleaning was withdrawn on December 19, 2026.",FINANCE_EXPENSE
+billing@sparkleclean.example,House cleaning invoice #SP-73059 settled,Invoice #SP-73059 has been paid in full. Amount paid: $83.64 CAD.,FINANCE_EXPENSE
+payments@sparkleclean.example,Confirmation of your house cleaning payment,"This confirms that $381.86 CAD was successfully charged to your card on December 18, 2026 for house cleaning.",FINANCE_EXPENSE
+service@sparkleclean.example,Your bill has been paid,"The $302.46 CAD due for house cleaning was collected from your bank account on December 28, 2026.",FINANCE_EXPENSE
+receipts@greenyard.example,Lawn and snow care invoice #GR-41383 settled,Invoice #GR-41383 has been paid in full. Amount paid: $313.06 CAD.,FINANCE_EXPENSE
+service@greenyard.example,Confirmation of your lawn and snow care payment,"This confirms that $470.77 CAD was successfully charged to your card on December 11, 2026 for lawn and snow care.",FINANCE_EXPENSE
+payments@greenyard.example,Your bill has been paid,"The $52.66 CAD due for lawn and snow care was collected from your bank account on December 23, 2026.",FINANCE_EXPENSE
+receipts@greenyard.example,Auto-pay successful: $308.62,"Auto-pay completed on December 27, 2026 for your lawn and snow care account. Nothing is outstanding.",FINANCE_EXPENSE
+service@greenyard.example,We've got your payment,"Thanks. Your $57.98 CAD payment toward lawn and snow care posted on December 15, 2026.",FINANCE_EXPENSE
+noreply@greenyard.example,Account #GR-58913: payment complete,"The lawn and snow care payment of $131.81 CAD went through on December 25, 2026.",FINANCE_EXPENSE
+noreply@greenyard.example,Lawn and snow care: balance cleared,"Your payment on December 14, 2026 cleared the full $120.84 CAD that was owing.",FINANCE_EXPENSE
+accounts@greenyard.example,Monthly lawn and snow care fee charged,"We successfully billed $390.02 CAD to your card on file on December 16, 2026.",FINANCE_EXPENSE
+noreply@reliableplumbing.example,Account #RE-43826: payment complete,"The plumbing repair payment of $218.08 CAD went through on December 14, 2026.",FINANCE_EXPENSE
+payments@reliableplumbing.example,Plumbing repair: balance cleared,"Your payment on December 19, 2026 cleared the full $94.83 CAD that was owing.",FINANCE_EXPENSE
+noreply@reliableplumbing.example,Monthly plumbing repair fee charged,"We successfully billed $370.34 CAD to your card on file on December 21, 2026.",FINANCE_EXPENSE
+billing@reliableplumbing.example,Payment received for your plumbing repair bill,"We received your payment of $69.14 CAD on December 27, 2026. Your account #RE-52487 is now paid.",FINANCE_EXPENSE
+noreply@reliableplumbing.example,Paid: $221.55 for plumbing repair,"Your plumbing repair charge of $221.55 CAD was paid on December 24, 2026. No further action is needed.",FINANCE_EXPENSE
+billing@reliableplumbing.example,"Thank you, your account is up to date","$399.69 CAD was applied to plumbing repair account #RE-11218 on December 19, 2026. Balance owing: $0.00.",FINANCE_EXPENSE
+billing@reliableplumbing.example,Pre-authorized payment processed,"Your automatic payment of $439.36 CAD for plumbing repair was withdrawn on December 19, 2026.",FINANCE_EXPENSE
+payments@reliableplumbing.example,Plumbing repair invoice #RE-52984 settled,Invoice #RE-52984 has been paid in full. Amount paid: $354.87 CAD.,FINANCE_EXPENSE
+payments@securehome.example,"Thank you, your account is up to date","$187.80 CAD was applied to alarm monitoring account #SE-52869 on December 13, 2026. Balance owing: $0.00.",FINANCE_EXPENSE
+accounts@securehome.example,Pre-authorized payment processed,"Your automatic payment of $347.72 CAD for alarm monitoring was withdrawn on December 18, 2026.",FINANCE_EXPENSE
+noreply@securehome.example,Alarm monitoring invoice #SE-49946 settled,Invoice #SE-49946 has been paid in full. Amount paid: $266.25 CAD.,FINANCE_EXPENSE
+receipts@securehome.example,Confirmation of your alarm monitoring payment,"This confirms that $206.81 CAD was successfully charged to your card on December 12, 2026 for alarm monitoring.",FINANCE_EXPENSE
+payments@securehome.example,Your bill has been paid,"The $401.98 CAD due for alarm monitoring was collected from your bank account on December 22, 2026.",FINANCE_EXPENSE
+service@securehome.example,Auto-pay successful: $201.35,"Auto-pay completed on December 28, 2026 for your alarm monitoring account. Nothing is outstanding.",FINANCE_EXPENSE
+receipts@securehome.example,We've got your payment,"Thanks. Your $387.67 CAD payment toward alarm monitoring posted on December 28, 2026.",FINANCE_EXPENSE
+noreply@securehome.example,Account #SE-21762: payment complete,"The alarm monitoring payment of $105.67 CAD went through on December 19, 2026.",FINANCE_EXPENSE
+billing@registry.example,Auto-pay successful: $35.11,"Auto-pay completed on December 27, 2026 for your vehicle registration account. Nothing is outstanding.",FINANCE_EXPENSE
+service@registry.example,We've got your payment,"Thanks. Your $283.20 CAD payment toward vehicle registration posted on December 23, 2026.",FINANCE_EXPENSE
+accounts@registry.example,Account #RE-50039: payment complete,"The vehicle registration payment of $289.79 CAD went through on December 12, 2026.",FINANCE_EXPENSE
+payments@registry.example,Vehicle registration: balance cleared,"Your payment on December 12, 2026 cleared the full $62.16 CAD that was owing.",FINANCE_EXPENSE
+billing@registry.example,Monthly vehicle registration fee charged,"We successfully billed $313.53 CAD to your card on file on December 23, 2026.",FINANCE_EXPENSE
+accounts@registry.example,Payment received for your vehicle registration bill,"We received your payment of $349.05 CAD on December 20, 2026. Your account #RE-74095 is now paid.",FINANCE_EXPENSE
+payments@registry.example,Paid: $233.88 for vehicle registration,"Your vehicle registration charge of $233.88 CAD was paid on December 20, 2026. No further action is needed.",FINANCE_EXPENSE
+accounts@registry.example,"Thank you, your account is up to date","$87.21 CAD was applied to vehicle registration account #RE-73968 on December 12, 2026. Balance owing: $0.00.",FINANCE_EXPENSE
+noreply@cityfitness.example,Payment received for your fitness membership bill,"We received your payment of $306.26 CAD on December 21, 2026. Your account #CI-16060 is now paid.",FINANCE_EXPENSE
+billing@cityfitness.example,Paid: $26.76 for fitness membership,"Your fitness membership charge of $26.76 CAD was paid on December 24, 2026. No further action is needed.",FINANCE_EXPENSE
+payments@cityfitness.example,"Thank you, your account is up to date","$316.32 CAD was applied to fitness membership account #CI-78662 on December 10, 2026. Balance owing: $0.00.",FINANCE_EXPENSE
+receipts@cityfitness.example,Pre-authorized payment processed,"Your automatic payment of $75.02 CAD for fitness membership was withdrawn on December 17, 2026.",FINANCE_EXPENSE
+noreply@cityfitness.example,Fitness membership invoice #CI-93254 settled,Invoice #CI-93254 has been paid in full. Amount paid: $98.83 CAD.,FINANCE_EXPENSE
+accounts@cityfitness.example,Confirmation of your fitness membership payment,"This confirms that $117.99 CAD was successfully charged to your card on December 19, 2026 for fitness membership.",FINANCE_EXPENSE
+noreply@cityfitness.example,Your bill has been paid,"The $466.24 CAD due for fitness membership was collected from your bank account on December 19, 2026.",FINANCE_EXPENSE
+receipts@cityfitness.example,Auto-pay successful: $77.24,"Auto-pay completed on December 15, 2026 for your fitness membership account. Nothing is outstanding.",FINANCE_EXPENSE
+service@venmo.example,"Transfer on its way: $1,249.84","You sent $1,249.84 CAD to your linked bank account. It should arrive in 1-2 business days.",FINANCE_ALERT
+alerts@cibc.example,Credit limit warning,"Your balance on card ending 6383 is now $6,348.53 CAD, close to your limit.",FINANCE_ALERT
+billing@directenergy.example,Upcoming auto-pay: $136.38,"Your automatic payment of $136.38 CAD is set to run on January 14, 2027.",FINANCE_ALERT
+billing@bell.example,Your bill is ready - $72.21,"This month's wireless charges total $72.21 CAD. Nothing has been withdrawn yet; payment is due January 8, 2027.",FINANCE_ALERT
+alerts@wealthsimple.example,Margin call warning,"Account ending 3273 needs $10,532.26 CAD in additional equity by January 31, 2027.",FINANCE_ALERT
+statements@fortisbc.example,"New energy bill: $205.92 due January 18, 2027","Your latest power and gas bill is ready. $205.92 CAD is payable by January 18, 2027.",FINANCE_ALERT
+alerts@mbna.example,Credit limit warning,"Your balance on card ending 4846 is now $6,057.14 CAD, close to your limit.",FINANCE_ALERT
+noreply@tangerine.example,Scheduled transfer coming up,"$2,812.46 CAD will move from chequing to your savings account on January 9, 2027.",FINANCE_ALERT
+alerts@rbcbank.example,"Deposit posted: $1,331.53","A deposit of $1,331.53 CAD posted to your savings account on December 16, 2026.",FINANCE_ALERT
+noreply@tdcanadatrust.example,"Money in: $6,220.22","Your pay of $6,220.22 CAD has landed in your chequing account ending 8251.",FINANCE_ALERT
+alerts@scotiabank.example,Overdraft used: $426.79,Overdraft protection covered $426.79 CAD on account ending 9167. Add funds to avoid interest.,FINANCE_ALERT
+alerts@tdcanadatrust.example,Low balance on account ending 4404,"Your available balance is $455.89 CAD, below your $500 alert threshold.",FINANCE_ALERT
+noreply@atb.example,"Mortgage payment of $3,295.60 on January 5, 2027","Your regular mortgage instalment of $3,295.60 CAD will be debited on January 5, 2027.",FINANCE_ALERT
+notifications@cibc.example,Deposit posted: $789.60,"A deposit of $789.60 CAD posted to your savings account on December 28, 2026.",FINANCE_ALERT
+alerts@scotiabank.example,Maturity proceeds deposited,"$22,695.38 CAD from your matured GIC is now in account ending 4178.",FINANCE_ALERT
+brokerage@rbcdirect.example,Dividend received from CNR.TO,A dividend of $437.16 CAD from CNR.TO was credited to account ending 7730.,FINANCE_ALERT
+billing@daycare.example,Invoice 1514 awaiting payment,"Invoice 1514 for $245.69 CAD has been issued and remains unpaid. Please pay by January 3, 2027.",FINANCE_ALERT
+alerts@tdcanadatrust.example,Low balance on account ending 4241,"Your available balance is $382.40 CAD, below your $500 alert threshold.",FINANCE_ALERT
+brokerage@wealthsimple.example,Dividend received from XEQT.TO,A dividend of $246.42 CAD from XEQT.TO was credited to account ending 3500.,FINANCE_ALERT
+alerts@cibc.example,"Statement balance $3,770.94 due January 5, 2027","Your monthly credit card statement is ready. Pay at least the minimum by January 5, 2027.",FINANCE_ALERT
+statements@wealthsimple.example,Your investment statement is ready,"Your December statement is online. Closing portfolio value: $122,821.32 CAD.",FINANCE_ALERT
+noreply@scotiabank.example,"Mortgage payment of $3,290.62 on January 15, 2027","Your regular mortgage instalment of $3,290.62 CAD will be debited on January 15, 2027.",FINANCE_ALERT
+noreply@tdcanadatrust.example,Loan instalment reminder,"$1,085.25 CAD for your loan ending 4394 is scheduled for January 27, 2027.",FINANCE_ALERT
+notify@interac.example,Interac e-Transfer received: $899.92,Sara Ali sent you $899.92 CAD. It was deposited automatically into account ending 6733.,FINANCE_ALERT
+alerts@rbcbank.example,"GIC maturing on January 14, 2027","Your GIC of $4,893.93 CAD matures on January 14, 2027. Choose a renewal option.",FINANCE_ALERT
+notifications@tdinvest.example,Price alert: BCE.TO,BCE.TO reached your target price of $167.96.,FINANCE_ALERT
+alerts@atb.example,Balance warning: $222.01 remaining,Chequing account ending 8679 has fallen to $222.01 CAD.,FINANCE_ALERT
+alerts@qtrade.example,Buying power update,"Settled cash available in account ending 7878 is now $1,001.92 CAD.",FINANCE_ALERT
+alerts@servus.example,Overdraft used: $743.95,Overdraft protection covered $743.95 CAD on account ending 8178. Add funds to avoid interest.,FINANCE_ALERT
+service@tdinvest.example,Your investment statement is ready,"Your December statement is online. Closing portfolio value: $113,737.24 CAD.",FINANCE_ALERT
+noreply@bmo.example,"Payroll deposit of $3,307.37 received","A direct deposit of $3,307.37 CAD was credited to account ending 6279 on December 20, 2026.",FINANCE_ALERT
+noreply@scotiabank.example,Insufficient funds for scheduled debit,A pre-authorized debit of $655.51 CAD could not be paid from account ending 1601.,FINANCE_ALERT
+noreply@qtrade.example,Contribution posted: $733.13,"Your TFSA contribution of $733.13 CAD was received on December 14, 2026.",FINANCE_ALERT
+notify@venmo.example,"Transfer on its way: $1,007.09","You sent $1,007.09 CAD to your linked bank account. It should arrive in 1-2 business days.",FINANCE_ALERT
+alerts@mbna.example,Spending threshold reached,"Card ending 2293 has passed your $2,029.85 CAD monthly alert amount.",FINANCE_ALERT
+notify@wise.example,"Transfer on its way: $1,247.74","You sent $1,247.74 CAD to your linked bank account. It should arrive in 1-2 business days.",FINANCE_ALERT
+alerts@rbcbank.example,Spending threshold reached,"Card ending 3588 has passed your $6,598.50 CAD monthly alert amount.",FINANCE_ALERT
+statements@questtrade.example,Portfolio summary available,"Account ending 9624 was valued at $162,477.35 CAD on December 18, 2026.",FINANCE_ALERT
+notify@wise.example,"Your transfer of $1,730.01 was accepted","Marc Roy accepted your e-Transfer of $1,730.01 CAD.",FINANCE_ALERT
+alerts@tangerine.example,Cash withdrawn from account ending 4826,"An ATM withdrawal of $303.03 CAD was completed on December 21, 2026.",FINANCE_ALERT
+alerts@servus.example,Interest credited: $91.42,You earned $91.42 CAD in savings interest for December.,FINANCE_ALERT
+alerts@eqbank.example,Interest credited: $39.48,You earned $39.48 CAD in savings interest for December.,FINANCE_ALERT
+alerts@eqbank.example,"Money in: $4,323.13","Your pay of $4,323.13 CAD has landed in your chequing account ending 2193.",FINANCE_ALERT
+alerts@cibc.example,Credit limit warning,"Your balance on card ending 5906 is now $4,493.11 CAD, close to your limit.",FINANCE_ALERT
+invoices@insurance-co.example,Invoice 2612 awaiting payment,"Invoice 2612 for $1,645.47 CAD has been issued and remains unpaid. Please pay by January 29, 2027.",FINANCE_ALERT
+alerts@chasecard.example,Your card statement is available,"Card ending 2697 closed with a balance of $4,480.62 CAD. Payment is due January 28, 2027.",FINANCE_ALERT
+alerts@bmo.example,"Statement balance $1,562.65 due January 6, 2027","Your monthly credit card statement is ready. Pay at least the minimum by January 6, 2027.",FINANCE_ALERT
+service@bmo.example,Maturity proceeds deposited,"$7,841.51 CAD from your matured GIC is now in account ending 3626.",FINANCE_ALERT
+invoices@daycare.example,"Balance due: $2,174.64","Your account shows $2,174.64 CAD outstanding. Kindly send payment before January 8, 2027.",FINANCE_ALERT
+brokerage@manulife.example,Dividend received from SU.TO,A dividend of $67.28 CAD from SU.TO was credited to account ending 7105.,FINANCE_ALERT
+collections@propertymgmt.example,Past due: $278.17 outstanding,"We have not received your payment of $278.17 CAD that was due December 28, 2026. A late fee may apply.",FINANCE_ALERT
+billing@telus.example,Payment due soon: $73.38,"A reminder that $73.38 CAD for your mobile and internet services is due on January 14, 2027.",FINANCE_ALERT
+alerts@atb.example,Cash withdrawn from account ending 3492,"An ATM withdrawal of $217.60 CAD was completed on December 26, 2026.",FINANCE_ALERT
+notify@wise.example,Priya Singh is requesting $105.18,Priya Singh has asked you for $105.18 CAD. No money has moved; you can accept or decline.,FINANCE_ALERT
+statements@cibc.example,Interest credited: $7.27,You earned $7.27 CAD in savings interest for December.,FINANCE_ALERT
+billing@daycare.example,Balance due: $529.38,"Your account shows $529.38 CAD outstanding. Kindly send payment before January 9, 2027.",FINANCE_ALERT
+alerts@bell.example,"Pre-authorized payment scheduled for January 13, 2027","We will withdraw $158.66 CAD from account ending 9689 on January 13, 2027. No action is needed.",FINANCE_ALERT
+noreply@rbcbank.example,Loan instalment reminder,"$1,063.49 CAD for your loan ending 5520 is scheduled for January 19, 2027.",FINANCE_ALERT
+statements@northstarbank.example,Cash back deposited: $137.90,A reward of $137.90 CAD was credited to account ending 7511.,FINANCE_ALERT
+alerts@servus.example,Low balance on account ending 3564,"Your available balance is $273.92 CAD, below your $500 alert threshold.",FINANCE_ALERT
+alerts@tangerine.example,"Transfer complete: $1,611.96","You moved $1,611.96 CAD from chequing to savings account ending 9779 on December 20, 2026.",FINANCE_ALERT
+noreply@rbcbank.example,"Payroll deposit of $5,344.92 received","A direct deposit of $5,344.92 CAD was credited to account ending 3780 on December 29, 2026.",FINANCE_ALERT
+alerts@eqbank.example,ATM withdrawal: $127.68,"$127.68 CAD in cash was withdrawn using debit card ending 9327 on December 26, 2026.",FINANCE_ALERT
+no-reply@manulife.example,Sell order executed: XEQT.TO,"Your XEQT.TO shares were sold. Net proceeds of $4,514.37 CAD will settle on T+1.",FINANCE_ALERT
+collections@dentalclinic.example,Second notice for account 4346,Your balance of $843.19 CAD is overdue. Please pay to avoid service interruption.,FINANCE_ALERT
+alerts@bmoinvest.example,Margin call warning,"Account ending 6727 needs $12,305.54 CAD in additional equity by January 4, 2027.",FINANCE_ALERT
+statements@tdinvest.example,Portfolio summary available,"Account ending 2388 was valued at $35,303.64 CAD on December 26, 2026.",FINANCE_ALERT
+noreply@chasecard.example,Minimum payment reminder: $170.28,"The minimum of $170.28 CAD on card ending 2889 is due January 28, 2027.",FINANCE_ALERT
+service@qtrade.example,"GIC maturing on January 13, 2027","Your GIC of $5,326.31 CAD matures on January 13, 2027. Choose a renewal option.",FINANCE_ALERT
+mortgage@cibc.example,Loan instalment reminder,"$1,486.63 CAD for your loan ending 8285 is scheduled for January 3, 2027.",FINANCE_ALERT
+notify@venmo.example,Your transfer of $450.30 was accepted,Omar Haddad accepted your e-Transfer of $450.30 CAD.,FINANCE_ALERT
+alerts@bmo.example,ATM withdrawal: $198.76,"$198.76 CAD in cash was withdrawn using debit card ending 9903 on December 29, 2026.",FINANCE_ALERT
+alerts@servus.example,Scheduled transfer coming up,"$1,521.90 CAD will move from chequing to your savings account on January 31, 2027.",FINANCE_ALERT
+billing@insurance-co.example,Second notice for account 2188,Your balance of $427.79 CAD is overdue. Please pay to avoid service interruption.,FINANCE_ALERT
+statements@tdcanadatrust.example,Cash back deposited: $29.75,A reward of $29.75 CAD was credited to account ending 3165.,FINANCE_ALERT
+alerts@northstarbank.example,Balance warning: $221.37 remaining,Chequing account ending 1653 has fallen to $221.37 CAD.,FINANCE_ALERT
+alerts@bmo.example,Low balance on account ending 5720,"Your available balance is $35.01 CAD, below your $500 alert threshold.",FINANCE_ALERT
+alerts@mbna.example,Minimum payment reminder: $75.95,"The minimum of $75.95 CAD on card ending 4728 is due January 8, 2027.",FINANCE_ALERT
+billing@fortisbc.example,Amount owing on your utility account,"Account ending 9785: a balance of $249.73 CAD must be received by January 10, 2027.",FINANCE_ALERT
+billing@epcor.example,"Pre-authorized payment scheduled for January 26, 2027","We will withdraw $151.69 CAD from account ending 2743 on January 26, 2027. No action is needed.",FINANCE_ALERT
+alerts@rbcdirect.example,Distribution reinvested: RY.TO,Your $397.80 CAD distribution from RY.TO was used to buy additional units.,FINANCE_ALERT
+notifications@bmoinvest.example,Price alert: BCE.TO,BCE.TO reached your target price of $369.25.,FINANCE_ALERT
+risk@wealthsimple.example,Buying power update,"Settled cash available in account ending 7825 is now $3,836.29 CAD.",FINANCE_ALERT
+alerts@rbcdirect.example,Margin call warning,"Account ending 6493 needs $12,635.89 CAD in additional equity by January 31, 2027.",FINANCE_ALERT
+alerts@tangerine.example,"Money in: $1,181.22","Your pay of $1,181.22 CAD has landed in your chequing account ending 5082.",FINANCE_ALERT
+notifications@bmo.example,"Deposit posted: $4,105.62","A deposit of $4,105.62 CAD posted to your savings account on December 29, 2026.",FINANCE_ALERT
+invoices@trades-co.example,Invoice 8062 awaiting payment,"Invoice 8062 for $313.91 CAD has been issued and remains unpaid. Please pay by January 8, 2027.",FINANCE_ALERT
+no-reply@bmoinvest.example,Sell order executed: VGRO.TO,"Your VGRO.TO shares were sold. Net proceeds of $4,230.77 CAD will settle on T+1.",FINANCE_ALERT
+statements@rbcbank.example,Your card statement is available,"Card ending 4450 closed with a balance of $1,394.59 CAD. Payment is due January 25, 2027.",FINANCE_ALERT
+alerts@mbna.example,Missed payment on card ending 6139,"We did not receive the $75.31 CAD minimum due December 27, 2026. Please pay now to limit interest.",FINANCE_ALERT
+service@tdinvest.example,Your investment statement is ready,"Your December statement is online. Closing portfolio value: $14,198.40 CAD.",FINANCE_ALERT
+notify@wise.example,Your transfer of $844.80 was accepted,Nora Diaz accepted your e-Transfer of $844.80 CAD.,FINANCE_ALERT
+statements@atcoenergy.example,Amount owing on your utility account,"Account ending 7227: a balance of $285.29 CAD must be received by January 29, 2027.",FINANCE_ALERT
+noreply@tangerine.example,"Transfer complete: $3,207.45","You moved $3,207.45 CAD from chequing to savings account ending 9042 on December 18, 2026.",FINANCE_ALERT
+alerts@qtrade.example,XEQT.TO moved past your alert level,The current bid for XEQT.TO is $109.83 CAD.,FINANCE_ALERT
+no-reply@qtrade.example,Sell order executed: CNR.TO,"Your CNR.TO shares were sold. Net proceeds of $1,310.49 CAD will settle on T+1.",FINANCE_ALERT
+notifications@tdcanadatrust.example,Cheque deposit on hold: $358.32,"Your mobile cheque of $358.32 CAD was received. Part of the funds will be available January 15, 2027.",FINANCE_ALERT
+noreply@sunlife.example,"RRSP deposit of $3,531.96 confirmed","$3,531.96 CAD is now in your RRSP and ready to invest.",FINANCE_ALERT
+noreply@atb.example,Overdraft used: $382.62,Overdraft protection covered $382.62 CAD on account ending 2924. Add funds to avoid interest.,FINANCE_ALERT
+billing@shaw.example,Your bill is ready - $71.66,"This month's wireless charges total $71.66 CAD. Nothing has been withdrawn yet; payment is due January 13, 2027.",FINANCE_ALERT
+alerts@tangerine.example,Insufficient funds for scheduled debit,A pre-authorized debit of $734.96 CAD could not be paid from account ending 3973.,FINANCE_ALERT
+notifications@venmo.example,Nora Diaz is requesting $600.45,Nora Diaz has asked you for $600.45 CAD. No money has moved; you can accept or decline.,FINANCE_ALERT
+alerts@cibc.example,Spending threshold reached,"Card ending 5161 has passed your $2,589.70 CAD monthly alert amount.",FINANCE_ALERT
+noreply@manulife.example,"RRSP deposit of $3,735.85 confirmed","$3,735.85 CAD is now in your RRSP and ready to invest.",FINANCE_ALERT
+billing@calgarycity.example,"Balance due: $2,110.06","Your account shows $2,110.06 CAD outstanding. Kindly send payment before January 16, 2027.",FINANCE_ALERT
+statements@atcoenergy.example,"New energy bill: $257.29 due January 10, 2027","Your latest power and gas bill is ready. $257.29 CAD is payable by January 10, 2027.",FINANCE_ALERT
+billing@bell.example,Second notice for account 9900,Your balance of $411.22 CAD is overdue. Please pay to avoid service interruption.,FINANCE_ALERT
+noreply@bmo.example,Minimum payment reminder: $158.30,"The minimum of $158.30 CAD on card ending 5573 is due January 12, 2027.",FINANCE_ALERT
+notify@interac.example,Omar Haddad is requesting $527.14,Omar Haddad has asked you for $527.14 CAD. No money has moved; you can accept or decline.,FINANCE_ALERT
+noreply@wealthsimple.example,"Contribution posted: $1,984.85","Your TFSA contribution of $1,984.85 CAD was received on December 27, 2026.",FINANCE_ALERT
+alerts@tdcanadatrust.example,ATM withdrawal: $417.45,"$417.45 CAD in cash was withdrawn using debit card ending 5634 on December 22, 2026.",FINANCE_ALERT
+noreply@rbcbank.example,Missed payment on card ending 6409,"We did not receive the $171.82 CAD minimum due December 16, 2026. Please pay now to limit interest.",FINANCE_ALERT
+alerts@atb.example,"Transfer complete: $3,554.69","You moved $3,554.69 CAD from chequing to savings account ending 3073 on December 14, 2026.",FINANCE_ALERT
+noreply@manulife.example,"Contribution posted: $4,750.38","Your TFSA contribution of $4,750.38 CAD was received on December 15, 2026.",FINANCE_ALERT
+statements@rbcbank.example,Your card statement is available,"Card ending 5291 closed with a balance of $3,728.84 CAD. Payment is due January 2, 2027.",FINANCE_ALERT
+alerts@wealthsimple.example,Distribution reinvested: BCE.TO,Your $231.41 CAD distribution from BCE.TO was used to buy additional units.,FINANCE_ALERT
+noreply@amex.example,Minimum payment reminder: $62.69,"The minimum of $62.69 CAD on card ending 2771 is due January 23, 2027.",FINANCE_ALERT
+notifications@sunlife.example,Price alert: BCE.TO,BCE.TO reached your target price of $339.35.,FINANCE_ALERT
+alerts@northstarbank.example,"Payroll deposit of $4,667.66 received","A direct deposit of $4,667.66 CAD was credited to account ending 4680 on December 21, 2026.",FINANCE_ALERT
+noreply@freedom.example,Payment due soon: $204.94,"A reminder that $204.94 CAD for your mobile and internet services is due on January 16, 2027.",FINANCE_ALERT
+alerts@capitalone.example,Missed payment on card ending 8144,"We did not receive the $60.76 CAD minimum due December 20, 2026. Please pay now to limit interest.",FINANCE_ALERT
+alerts@koodo.example,Upcoming auto-pay: $201.02,"Your automatic payment of $201.02 CAD is set to run on January 4, 2027.",FINANCE_ALERT
+noreply@shaw.example,Payment due soon: $173.61,"A reminder that $173.61 CAD for your mobile and internet services is due on January 6, 2027.",FINANCE_ALERT
+service@manulife.example,"GIC maturing on January 23, 2027","Your GIC of $24,270.13 CAD matures on January 23, 2027. Choose a renewal option.",FINANCE_ALERT
+statements@rbcbank.example,Cash back deposited: $154.85,A reward of $154.85 CAD was credited to account ending 5835.,FINANCE_ALERT
+notify@paypal.example,Nora Diaz is requesting $426.56,Nora Diaz has asked you for $426.56 CAD. No money has moved; you can accept or decline.,FINANCE_ALERT
+billing@freedom.example,Your bill is ready - $63.60,"This month's wireless charges total $63.60 CAD. Nothing has been withdrawn yet; payment is due January 25, 2027.",FINANCE_ALERT
+noreply@tangerine.example,Insufficient funds for scheduled debit,A pre-authorized debit of $283.31 CAD could not be paid from account ending 2713.,FINANCE_ALERT
+noreply@eqbank.example,Insufficient funds for scheduled debit,A pre-authorized debit of $776.89 CAD could not be paid from account ending 7622.,FINANCE_ALERT
+brokerage@bmoinvest.example,Distribution reinvested: SHOP.TO,Your $230.82 CAD distribution from SHOP.TO was used to buy additional units.,FINANCE_ALERT
+noreply@shaw.example,Payment due soon: $165.37,"A reminder that $165.37 CAD for your mobile and internet services is due on January 6, 2027.",FINANCE_ALERT
+alerts@koodo.example,"Pre-authorized payment scheduled for January 12, 2027","We will withdraw $104.57 CAD from account ending 3591 on January 12, 2027. No action is needed.",FINANCE_ALERT
+statements@cibc.example,"Statement balance $4,245.03 due January 27, 2027","Your monthly credit card statement is ready. Pay at least the minimum by January 27, 2027.",FINANCE_ALERT
+alerts@manulife.example,Order filled: SU.TO,"Your order to buy SU.TO has executed for a total of $4,716.49 CAD.",FINANCE_ALERT
+alerts@cibc.example,Cash withdrawn from account ending 3529,"An ATM withdrawal of $228.59 CAD was completed on December 18, 2026.",FINANCE_ALERT
+billing@fortisbc.example,Upcoming auto-pay: $156.09,"Your automatic payment of $156.09 CAD is set to run on January 7, 2027.",FINANCE_ALERT
+notifications@northstarinvest.example,"Contribution posted: $2,653.37","Your TFSA contribution of $2,653.37 CAD was received on December 19, 2026.",FINANCE_ALERT
+alerts@northstarbank.example,Interest credited: $36.60,You earned $36.60 CAD in savings interest for December.,FINANCE_ALERT
+service@tdinvest.example,Portfolio summary available,"Account ending 3463 was valued at $71,774.54 CAD on December 26, 2026.",FINANCE_ALERT
+notifications@interac.example,Interac e-Transfer received: $261.26,Liam Ng sent you $261.26 CAD. It was deposited automatically into account ending 7906.,FINANCE_ALERT
+invoices@trades-co.example,"Balance due: $2,328.38","Your account shows $2,328.38 CAD outstanding. Kindly send payment before January 22, 2027.",FINANCE_ALERT
+no-reply@qtrade.example,Order filled: XEQT.TO,Your order to buy XEQT.TO has executed for a total of $661.11 CAD.,FINANCE_ALERT
+collections@telus.example,Past due: $680.74 outstanding,"We have not received your payment of $680.74 CAD that was due December 15, 2026. A late fee may apply.",FINANCE_ALERT
+no-reply@questtrade.example,Order filled: BCE.TO,"Your order to buy BCE.TO has executed for a total of $1,359.87 CAD.",FINANCE_ALERT
+noreply@tdinvest.example,"RRSP deposit of $1,510.52 confirmed","$1,510.52 CAD is now in your RRSP and ready to invest.",FINANCE_ALERT
+notifications@wealthsimple.example,RY.TO moved past your alert level,The current bid for RY.TO is $275.64 CAD.,FINANCE_ALERT
+alerts@rbcbank.example,Credit limit warning,"Your balance on card ending 8056 is now $3,726.17 CAD, close to your limit.",FINANCE_ALERT
+risk@questtrade.example,Buying power update,"Settled cash available in account ending 4963 is now $9,589.74 CAD.",FINANCE_ALERT
+alerts@servus.example,Balance warning: $400.25 remaining,Chequing account ending 2169 has fallen to $400.25 CAD.,FINANCE_ALERT
+alerts@scotiaitrade.example,Distribution reinvested: RY.TO,Your $231.81 CAD distribution from RY.TO was used to buy additional units.,FINANCE_ALERT
+service@tdinvest.example,Portfolio summary available,"Account ending 6543 was valued at $96,042.89 CAD on December 23, 2026.",FINANCE_ALERT
+alerts@tdcanadatrust.example,"Money in: $2,266.31","Your pay of $2,266.31 CAD has landed in your chequing account ending 1090.",FINANCE_ALERT
+billing@dentalclinic.example,Past due: $381.28 outstanding,"We have not received your payment of $381.28 CAD that was due December 21, 2026. A late fee may apply.",FINANCE_ALERT
+noreply@telus.example,Your bill is ready - $75.08,"This month's wireless charges total $75.08 CAD. Nothing has been withdrawn yet; payment is due January 12, 2027.",FINANCE_ALERT
+service@eqbank.example,Maturity proceeds deposited,"$2,252.32 CAD from your matured GIC is now in account ending 8873.",FINANCE_ALERT
+alerts@tangerine.example,"Cheque deposit on hold: $8,171.67","Your mobile cheque of $8,171.67 CAD was received. Part of the funds will be available January 21, 2027.",FINANCE_ALERT
+alerts@tdinvest.example,Margin call warning,"Account ending 2337 needs $3,765.94 CAD in additional equity by January 18, 2027.",FINANCE_ALERT
+noreply@rbcbank.example,Scheduled transfer coming up,"$416.71 CAD will move from chequing to your savings account on January 14, 2027.",FINANCE_ALERT
+alerts@northstarbank.example,Cash withdrawn from account ending 8213,"An ATM withdrawal of $440.06 CAD was completed on December 24, 2026.",FINANCE_ALERT
+no-reply@northstarinvest.example,Order filled: SU.TO,"Your order to buy SU.TO has executed for a total of $2,640.02 CAD.",FINANCE_ALERT
+billing@atcoenergy.example,"New energy bill: $213.53 due January 23, 2027","Your latest power and gas bill is ready. $213.53 CAD is payable by January 23, 2027.",FINANCE_ALERT
+service@wise.example,Your transfer of $339.58 was accepted,Nora Diaz accepted your e-Transfer of $339.58 CAD.,FINANCE_ALERT
+service@servus.example,Maturity proceeds deposited,"$19,674.98 CAD from your matured GIC is now in account ending 9239.",FINANCE_ALERT
+service@paypal.example,Transfer on its way: $642.98,You sent $642.98 CAD to your linked bank account. It should arrive in 1-2 business days.,FINANCE_ALERT
+noreply@rbcbank.example,"Mortgage payment of $1,215.03 on January 22, 2027","Your regular mortgage instalment of $1,215.03 CAD will be debited on January 22, 2027.",FINANCE_ALERT
+statements@fortisbc.example,Amount owing on your utility account,"Account ending 7224: a balance of $86.57 CAD must be received by January 8, 2027.",FINANCE_ALERT
+billing@strata-office.example,Second notice for account 3170,Your balance of $470.12 CAD is overdue. Please pay to avoid service interruption.,FINANCE_ALERT
+alerts@wealthsimple.example,Price alert: BNS.TO,BNS.TO reached your target price of $349.50.,FINANCE_ALERT
+billing@rogers.example,Past due: $79.49 outstanding,"We have not received your payment of $79.49 CAD that was due December 19, 2026. A late fee may apply.",FINANCE_ALERT
+alerts@atb.example,ATM withdrawal: $231.13,"$231.13 CAD in cash was withdrawn using debit card ending 8905 on December 22, 2026.",FINANCE_ALERT
+alerts@bmoinvest.example,Dividend received from XEQT.TO,A dividend of $538.69 CAD from XEQT.TO was credited to account ending 7532.,FINANCE_ALERT
+alerts@scotiabank.example,"Payroll deposit of $4,346.88 received","A direct deposit of $4,346.88 CAD was credited to account ending 5930 on December 19, 2026.",FINANCE_ALERT
+alerts@scotiabank.example,"Cheque deposit on hold: $7,695.69","Your mobile cheque of $7,695.69 CAD was received. Part of the funds will be available January 26, 2027.",FINANCE_ALERT
+alerts@mbna.example,"Statement balance $472.14 due January 2, 2027","Your monthly credit card statement is ready. Pay at least the minimum by January 2, 2027.",FINANCE_ALERT
+billing@shaw.example,"Pre-authorized payment scheduled for January 2, 2027","We will withdraw $244.40 CAD from account ending 6038 on January 2, 2027. No action is needed.",FINANCE_ALERT
+statements@enmax.example,Amount owing on your utility account,"Account ending 2139: a balance of $210.11 CAD must be received by January 11, 2027.",FINANCE_ALERT
+noreply@bmo.example,Missed payment on card ending 5844,"We did not receive the $72.19 CAD minimum due December 27, 2026. Please pay now to limit interest.",FINANCE_ALERT
+notifications@interac.example,Interac e-Transfer received: $757.72,Sara Ali sent you $757.72 CAD. It was deposited automatically into account ending 3496.,FINANCE_ALERT
+billing@enmax.example,"New energy bill: $66.50 due January 22, 2027","Your latest power and gas bill is ready. $66.50 CAD is payable by January 22, 2027.",FINANCE_ALERT
+alerts@scotiaitrade.example,BNS.TO moved past your alert level,The current bid for BNS.TO is $216.94 CAD.,FINANCE_ALERT
+alerts@bmo.example,Cash back deposited: $73.86,A reward of $73.86 CAD was credited to account ending 5295.,FINANCE_ALERT
+alerts@cibc.example,Spending threshold reached,"Card ending 8484 has passed your $6,712.82 CAD monthly alert amount.",FINANCE_ALERT
+service@manulife.example,Your investment statement is ready,"Your December statement is online. Closing portfolio value: $13,837.70 CAD.",FINANCE_ALERT
+notifications@scotiabank.example,"Cheque deposit on hold: $7,724.92","Your mobile cheque of $7,724.92 CAD was received. Part of the funds will be available January 14, 2027.",FINANCE_ALERT
+notifications@bmoinvest.example,"RRSP deposit of $3,551.81 confirmed","$3,551.81 CAD is now in your RRSP and ready to invest.",FINANCE_ALERT
+noreply@scotiabank.example,"Mortgage payment of $2,572.78 on January 17, 2027","Your regular mortgage instalment of $2,572.78 CAD will be debited on January 17, 2027.",FINANCE_ALERT
+statements@chasecard.example,Your card statement is available,"Card ending 1832 closed with a balance of $4,356.97 CAD. Payment is due January 17, 2027.",FINANCE_ALERT
+noreply@rbcbank.example,Overdraft used: $575.08,Overdraft protection covered $575.08 CAD on account ending 6091. Add funds to avoid interest.,FINANCE_ALERT
+noreply@tdcanadatrust.example,"Transfer complete: $4,903.53","You moved $4,903.53 CAD from chequing to savings account ending 4180 on December 23, 2026.",FINANCE_ALERT
+notifications@wise.example,Interac e-Transfer received: $245.24,Sara Ali sent you $245.24 CAD. It was deposited automatically into account ending 6363.,FINANCE_ALERT
+billing@freedom.example,Upcoming auto-pay: $44.63,"Your automatic payment of $44.63 CAD is set to run on January 4, 2027.",FINANCE_ALERT
+mortgage@tdcanadatrust.example,Loan instalment reminder,"$2,632.60 CAD for your loan ending 1349 is scheduled for January 23, 2027.",FINANCE_ALERT
+service@servus.example,"GIC maturing on January 6, 2027","Your GIC of $2,851.96 CAD matures on January 6, 2027. Choose a renewal option.",FINANCE_ALERT
+alerts@rbcbank.example,Scheduled transfer coming up,"$1,736.49 CAD will move from chequing to your savings account on January 17, 2027.",FINANCE_ALERT
+alerts@tdcanadatrust.example,Balance warning: $462.48 remaining,Chequing account ending 1339 has fallen to $462.48 CAD.,FINANCE_ALERT
+no-reply@scotiaitrade.example,Sell order executed: CNR.TO,"Your CNR.TO shares were sold. Net proceeds of $1,072.77 CAD will settle on T+1.",FINANCE_ALERT
+alerts@eqbank.example,"Deposit posted: $3,044.84","A deposit of $3,044.84 CAD posted to your savings account on December 27, 2026.",FINANCE_ALERT
+invoices@dentalclinic.example,Invoice 3167 awaiting payment,"Invoice 3167 for $584.89 CAD has been issued and remains unpaid. Please pay by January 23, 2027.",FINANCE_ALERT
+risk@scotiaitrade.example,Buying power update,"Settled cash available in account ending 3449 is now $3,470.12 CAD.",FINANCE_ALERT
+alerts@rbcdirect.example,BNS.TO moved past your alert level,The current bid for BNS.TO is $256.24 CAD.,FINANCE_ALERT
 alerts@northstarbank.example,Suspicious sign-in attempt on your account,"We blocked a sign-in attempt from a new device in Chicago at 02:14 AM. If this wasn't you, reset your password immediately or call the number on the back of your card.",FINANCE_ALERT
 security@crestviewcu.example,Unusual activity detected on debit card ending 4821,We noticed an attempted withdrawal of $600 at an ATM outside your usual area. Reply YES if you recognize this attempt or NO to lock your card.,FINANCE_ALERT
 notifications@mapletrust.example,Low balance alert: Chequing Account *3390,Your balance has fallen below your $500 threshold. Current available balance is $184.62 as of today at 09:05 AM.,FINANCE_ALERT
@@ -2489,19 +3298,19 @@ statements@granitefinancial.sample,Year-end interest and fee summary,Your annual
 billing@northstarbank.com,Credit card statement ready - payment due Jan 15,"Your monthly statement for card ending in 4821 is ready. Minimum payment of $45.00 is due by January 15, 2027. Total balance: $1,240.55.",FINANCE_ALERT
 mortgages@mapletrust.ca,Upcoming mortgage installment reminder,"This is a reminder that your bi-weekly mortgage payment of $1,120.00 is scheduled to be withdrawn on January 4, 2027. Please ensure sufficient funds are available.",FINANCE_ALERT
 alerts@summitcreditunion.org,Auto loan payment due soon,"Your monthly auto loan installment of $485.10 for loan #AL-8839 is due on January 10, 2027. Log in to your account to submit payment.",FINANCE_ALERT
-taxnotices@revenueagency.gov,2026 Notice of Assessment - balance owing,"Your 2026 tax return has been assessed. You have a balance owing of $612.40. Please remit payment by April 30, 2027 to avoid interest charges.",FINANCE_ALERT
+taxnotices@revenueagency.gov,2026 Notice of Assessment - balance owing,"Your 2026 tax return has been assessed. You have a balance owing of $612.40. Please remit payment by April 30, 2027 to avoid interest charges.",GOVERNMENT
 statements@canyonbank.com,Line of credit minimum payment notice,"Your personal line of credit statement has been posted. A minimum interest payment of $88.25 is due by January 20, 2027.",FINANCE_ALERT
 no-reply@fidelitywealth.com,Required tax filing form action needed,"Please review and submit your updated tax withholding declaration (W-9/W-8BEN equivalent) by January 31, 2027 to comply with reporting requirements.",FINANCE_ALERT
 servicing@horizonlending.com,Student loan monthly payment reminder,"Your student loan payment of $275.00 is due on January 22, 2027. Visit the borrower portal to schedule or confirm your payment.",FINANCE_ALERT
 accounts@pacificbank.ca,Annual credit card fee billed,"Your annual membership fee of $120.00 has been billed to your account statement. Payment is due by your next statement due date on February 2, 2027.",FINANCE_ALERT
 billing@anchorinsurance.com,Monthly policy premium due,"Your home insurance installment of $142.80 is due on January 12, 2027. Please review your billing schedule in your online portal.",FINANCE_ALERT
-taxes@irs-notices.gov,Quarterly estimated tax payment reminder,"This is a reminder that your Q4 2026 estimated tax installment is due on January 15, 2027. Please submit payment through an approved method.",FINANCE_ALERT
+taxes@irs-notices.gov,Quarterly estimated tax payment reminder,"This is a reminder that your Q4 2026 estimated tax installment is due on January 15, 2027. Please submit payment through an approved method.",GOVERNMENT
 collections@veritybank.com,Reminder: Unpaid account fee balance,"Your checking account has an unpaid overdraft fee balance of $35.00 from December. Please deposit funds to clear this amount by January 8, 2027.",FINANCE_ALERT
 loans@oakwoodfinancial.com,HELOC interest payment due,"Your monthly Home Equity Line of Credit interest payment of $310.75 is due on January 18, 2027. Please arrange payment before the due date.",FINANCE_ALERT
 support@meridianbrokerage.com,1099-B / T5008 tax document review required,"Please confirm your cost-basis reporting election for your 2026 tax filings before February 15, 2027 so we can finalize your statutory forms.",FINANCE_ALERT
 billing@crestcard.com,Minimum payment due in 5 days,"Friendly reminder: your CrestCard minimum payment of $60.00 is due in 5 days on January 3, 2027. Current statement balance is $890.00.",FINANCE_ALERT
 escrow@firstnationalmortgage.com,Property tax escrow shortage notice,"Our annual escrow analysis shows a shortage of $420.00. You may pay this lump sum by February 1, 2027 or have it added to your monthly installments.",FINANCE_ALERT
-notices@provincialtax.gov,Installment payment reminder for 2027,"Based on your prior year assessment, your next tax installment of $1,500.00 is due on March 15, 2027.",FINANCE_ALERT
+notices@provincialtax.gov,Installment payment reminder for 2027,"Based on your prior year assessment, your next tax installment of $1,500.00 is due on March 15, 2027.",GOVERNMENT
 cards@baysidebank.ca,Business credit card statement due,"Your corporate credit card invoice for period ending Dec 20 is ready. Total amount due is $3,412.19, payable by January 14, 2027.",FINANCE_ALERT
 finance@sterlingauto.ca,Lease payment invoice #40219,"Your monthly vehicle lease payment of $529.00 plus applicable taxes is due on January 9, 2027. Please ensure pre-authorized debit is active.",FINANCE_ALERT
 compliance@globalbank.com,Mandatory FATCA/CRS tax self-certification,"Regulatory obligations require you to complete your annual tax residency self-certification form by January 30, 2027 in our secure portal.",FINANCE_ALERT
