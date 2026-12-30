@@ -431,3 +431,8 @@ From the app repository:
   --key-dir /path/to/existing/signing-key-directory \
   --output dist/resources-2026.12.16.1.bundle
 
+############## references
+$ ls -le /etc/mailtiday-pro/keys/private_key.pem
+-rw-------+ 1 root  wheel  302 Dec 23 21:14 /etc/mailtiday-pro/keys/private_key.pem
+ 0: user:maoc allow read
+###
