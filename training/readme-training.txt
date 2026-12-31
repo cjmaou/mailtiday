@@ -114,3 +114,16 @@ Use this naming convention:
 public_training_data_[CATEGORY_NAME].csv
 Return the CSV file without additional explanations.
 If the requested dataset is too large to generate reliably in one operation, generate it in manageable batches and ensure that the combined dataset contains the requested total number of unique records.
+
+
+### training status
+Based on training 5, I’d prioritize these categories:
+
+CAREER — 2 of 6 holdout examples were misclassified: one as PERSONAL, one as FINANCE_ALERT. Add varied current-job messages and clear hiring correspondence, with contrast examples for personal notes and financial notices.
+TRAVEL — 2 of 3 holdout examples were classified as PERSONAL. Add reservation, itinerary, and travel-status examples, contrasted with personal plans that mention travel.
+FINANCE_EXPENSE — 2 of 25 finance-holdout errors were clear expense examples (“Receipt for dinner” and “Storage rent payment confirmed”); the third, loan installment payment, may warrant a label review. Add completed-payment examples across merchant receipts and paid utility, insurance, and service bills.
+JOB_SEARCH and GOVERNMENT — one error each: a job-profile activity message was classified as CAREER, and a jury notice as JOB_SEARCH. Add matched examples distinguishing job recommendations from hiring decisions, and government notices from job-platform mail.
+URGENT_ACTION_REQUIRED — one of three main-holdout examples was classified as CAREER. Add urgent account/service-loss notices contrasted with ordinary work or scheduling requests.
+ACCOUNT_SECURITY — the security holdout remains 9/10; the “Password changed” example was classified as PERSONAL. Add explicit unauthorized-change/security alerts, contrasted with routine password-update confirmations.
+
+### career and travel todo

@@ -1,0 +1,169 @@
+from,subject,body,category
+admin@paygate.example,Reminder: Checkout will stop working,"Hello, verify your business details by tonight or customer orders will fail.",URGENT_ACTION_REQUIRED
+security@servus.example,Please verify: external account connected,An outside bank account was linked to your profile. No action is needed if you made it.,ACCOUNT_SECURITY
+notices@citylibrary.example,Reminder: Borrowed title requested back,"Hello, another reader is waiting. Return it within two days to avoid your card being blocked.",URGENT_ACTION_REQUIRED
+support@learnportal.example,Action needed: Profile closure pending,Please note: Sign in by Sunday or your course history is permanently removed.,URGENT_ACTION_REQUIRED
+admin@paygate.example,Second notice,Verify your business details by tonight or customer orders will fail. Contact us now if there is a problem.,URGENT_ACTION_REQUIRED
+admin@learnportal.example,Second notice,Sign in by Sunday or your course history is permanently removed. Contact us now if there is a problem.,URGENT_ACTION_REQUIRED
+support@pos-services.example,Reminder: Card reader service ending,"Hello, update your merchant agreement today or your terminal stops accepting sales.",URGENT_ACTION_REQUIRED
+notices@pos-services.example,Time-sensitive: Card reader service ending,Update your merchant agreement today or your terminal stops accepting sales. We cannot extend this.,URGENT_ACTION_REQUIRED
+admin@teamsuite.example,Second notice,Renew today or everyone loses access to shared projects. Contact us now if there is a problem.,URGENT_ACTION_REQUIRED
+security@eqbank.example,Security notice: payee details edited,The account number for a saved payee was changed. Review this change if you do not recognize it.,ACCOUNT_SECURITY
+admin@teamsuite.example,Reminder: Your team plan ends at midnight,"Hello, renew today or everyone loses access to shared projects.",URGENT_ACTION_REQUIRED
+notices@it-assets.example,Hand in your loaner phone,"The device must be returned by 3 pm today, after which it will be locked.",URGENT_ACTION_REQUIRED
+news@trailgear.example,Don't miss the boot sale 🎉,Prices go back up Sunday. Shop when it suits you.,MARKETING
+deals@bakehouse.example,Last call for gift boxes,Order by Friday for New Year delivery.,MARKETING
+security@northstarbank.example,External account connected,"An outside bank account was linked to your profile. If this wasn't you, contact us.",ACCOUNT_SECURITY
+support@pos-services.example,Second notice,Update your merchant agreement today or your terminal stops accepting sales. Contact us now if there is a problem.,URGENT_ACTION_REQUIRED
+offers@pagebooks.example,Just for you: One day only,Members get double points on every title today. Unsubscribe any time.,MARKETING
+support@filevault.example,Archive closing this week,Export your documents by Thursday; anything left will be erased.,URGENT_ACTION_REQUIRED
+support@citylibrary.example,Borrowed title requested back,Another reader is waiting. Return it within two days to avoid your card being blocked.,URGENT_ACTION_REQUIRED
+notices@paygate.example,Checkout will stop working - respond,Verify your business details by tonight or customer orders will fail. Reply to confirm.,URGENT_ACTION_REQUIRED
+admin@coworkhub.example,Second notice,Renew before 8 pm or you will be locked out from tomorrow. Contact us now if there is a problem.,URGENT_ACTION_REQUIRED
+notices@toolshare.example,Action needed: Equipment needed back today,Please note: Drop off the borrowed generator before 6 pm or your membership is frozen.,URGENT_ACTION_REQUIRED
+support@media-desk.example,Reminder: Camera kit is being called back,"Hello, bring the loaned camera to the front desk by noon tomorrow or your borrowing rights are suspended.",URGENT_ACTION_REQUIRED
+jo.martin@mailbox.example,hey! Game night,"Hi, I've got the new board game. Which evening suits you?",PERSONAL
+admin@toolshare.example,Equipment needed back today,Drop off the borrowed generator before 6 pm or your membership is frozen.,URGENT_ACTION_REQUIRED
+notices@teamsuite.example,Your team plan ends at midnight,Renew today or everyone loses access to shared projects.,URGENT_ACTION_REQUIRED
+security@eqbank.example,Security notice: external account connected,An outside bank account was linked to your profile. Review this change if you do not recognize it.,ACCOUNT_SECURITY
+news@airdeals.example,Seats going fast 🎉,Spring fares are discounted for 24 hours only. Shop when it suits you.,MARKETING
+news@greenyard.example,Book before spots fill 🎉,Early-bird spring service rates end this week. Shop when it suits you.,MARKETING
+deals@gadgetry.example,Ending soon: headphone deal,Take $40 off before midnight.,MARKETING
+support@media-desk.example,Second notice,Bring the loaned camera to the front desk by noon tomorrow or your borrowing rights are suspended. Contact us now if there is a problem.,URGENT_ACTION_REQUIRED
+support@teamsuite.example,Action needed: Your team plan ends at midnight,Please note: Renew today or everyone loses access to shared projects.,URGENT_ACTION_REQUIRED
+ana.cruz@mailbox.example,Game night (no rush),I've got the new board game. Which evening suits you? Talk soon.,PERSONAL
+jo.martin@mailbox.example,hey! sunday plans?,"Hi, Are you free Sunday afternoon? We could walk the dog.",PERSONAL
+admin@it-assets.example,Second notice,"The device must be returned by 3 pm today, after which it will be locked. Contact us now if there is a problem.",URGENT_ACTION_REQUIRED
+support@teamsuite.example,Time-sensitive: Your team plan ends at midnight,Renew today or everyone loses access to shared projects. We cannot extend this.,URGENT_ACTION_REQUIRED
+offers@furnihaus.example,Just for you: Final hours on armchairs,Our winter clearance closes tonight. Save 30% if you like. Unsubscribe any time.,MARKETING
+notices@phoneco.example,Second notice,Your number will be released tomorrow unless you respond today. Contact us now if there is a problem.,URGENT_ACTION_REQUIRED
+admin@designapp.example,Time-sensitive: Licence runs out tomorrow,"Unless renewed, your editor stops opening files tomorrow morning. We cannot extend this.",URGENT_ACTION_REQUIRED
+notices@coworkhub.example,Door pass expiring tonight - respond,Renew before 8 pm or you will be locked out from tomorrow. Reply to confirm.,URGENT_ACTION_REQUIRED
+deals@airdeals.example,Seats going fast,Spring fares are discounted for 24 hours only.,MARKETING
+sam.lee@mailbox.example,sunday plans?,Are you free Sunday afternoon? We could walk the dog.,PERSONAL
+admin@phoneco.example,Time-sensitive: Line termination tomorrow,Your number will be released tomorrow unless you respond today. We cannot extend this.,URGENT_ACTION_REQUIRED
+support@mailhost.example,Second notice,Confirm renewal before Friday or incoming mail will bounce. Contact us now if there is a problem.,URGENT_ACTION_REQUIRED
+support@phoneco.example,Line termination tomorrow,Your number will be released tomorrow unless you respond today.,URGENT_ACTION_REQUIRED
+security@northstarbank.example,Daily transfer limit raised,"Your sending limit was increased online. If this wasn't you, contact us.",ACCOUNT_SECURITY
+support@clubdesk.example,Membership record closing - respond,"Confirm today that you wish to stay, otherwise we close your account. Reply to confirm.",URGENT_ACTION_REQUIRED
+admin@citylibrary.example,Time-sensitive: Borrowed title requested back,Another reader is waiting. Return it within two days to avoid your card being blocked. We cannot extend this.,URGENT_ACTION_REQUIRED
+support@toolshare.example,Reminder: Equipment needed back today,"Hello, drop off the borrowed generator before 6 pm or your membership is frozen.",URGENT_ACTION_REQUIRED
+news@pagebooks.example,One day only 🎉,Members get double points on every title today. Shop when it suits you.,MARKETING
+support@alarmco.example,Reminder: Monitoring shuts off at noon,"Hello, reply before noon or your premises will be unmonitored.",URGENT_ACTION_REQUIRED
+notices@phoneco.example,Reminder: Line termination tomorrow,"Hello, your number will be released tomorrow unless you respond today.",URGENT_ACTION_REQUIRED
+notices@media-desk.example,Action needed: Camera kit is being called back,Please note: Bring the loaned camera to the front desk by noon tomorrow or your borrowing rights are suspended.,URGENT_ACTION_REQUIRED
+offers@trailgear.example,Just for you: Don't miss the boot sale,Prices go back up Sunday. Unsubscribe any time.,MARKETING
+notices@designapp.example,Second notice,"Unless renewed, your editor stops opening files tomorrow morning. Contact us now if there is a problem.",URGENT_ACTION_REQUIRED
+ana.cruz@mailbox.example,Skating tonight? (no rush),"A few of us are heading to the rink at seven, join if you like. Talk soon.",PERSONAL
+ana.cruz@mailbox.example,Housewarming (no rush),We finally unpacked! Come see the place on the 23rd. Talk soon.,PERSONAL
+security@servus.example,Please verify: payout destination changed,The account that receives your payouts was replaced. No action is needed if you made it.,ACCOUNT_SECURITY
+jo.martin@mailbox.example,hey! Street potluck,"Hi, Bring a dish to the cul-de-sac on the 16th. No need to reply.",PERSONAL
+notices@coworkhub.example,Door pass expiring tonight,Renew before 8 pm or you will be locked out from tomorrow.,URGENT_ACTION_REQUIRED
+support@coworkhub.example,Time-sensitive: Door pass expiring tonight,Renew before 8 pm or you will be locked out from tomorrow. We cannot extend this.,URGENT_ACTION_REQUIRED
+support@designapp.example,Licence runs out tomorrow - respond,"Unless renewed, your editor stops opening files tomorrow morning. Reply to confirm.",URGENT_ACTION_REQUIRED
+jo.martin@mailbox.example,hey! Skating tonight?,"Hi, A few of us are heading to the rink at seven, join if you like.",PERSONAL
+ana.cruz@mailbox.example,Street potluck (no rush),Bring a dish to the cul-de-sac on the 16th. No need to reply. Talk soon.,PERSONAL
+support@learnportal.example,Time-sensitive: Profile closure pending,Sign in by Sunday or your course history is permanently removed. We cannot extend this.,URGENT_ACTION_REQUIRED
+jo.martin@mailbox.example,hey! Housewarming,"Hi, We finally unpacked! Come see the place on the 23rd.",PERSONAL
+security@eqbank.example,Security notice: transfer contact added,A new e-Transfer contact was created on your profile. Review this change if you do not recognize it.,ACCOUNT_SECURITY
+sam.lee@mailbox.example,Housewarming,We finally unpacked! Come see the place on the 23rd.,PERSONAL
+notices@learnportal.example,Profile closure pending - respond,Sign in by Sunday or your course history is permanently removed. Reply to confirm.,URGENT_ACTION_REQUIRED
+support@it-assets.example,Action needed: Hand in your loaner phone,"Please note: The device must be returned by 3 pm today, after which it will be locked.",URGENT_ACTION_REQUIRED
+support@it-assets.example,Time-sensitive: Hand in your loaner phone,"The device must be returned by 3 pm today, after which it will be locked. We cannot extend this.",URGENT_ACTION_REQUIRED
+security@servus.example,Please verify: payee details edited,The account number for a saved payee was changed. No action is needed if you made it.,ACCOUNT_SECURITY
+admin@citylibrary.example,Action needed: Borrowed title requested back,Please note: Another reader is waiting. Return it within two days to avoid your card being blocked.,URGENT_ACTION_REQUIRED
+support@citylibrary.example,Borrowed title requested back - respond,Another reader is waiting. Return it within two days to avoid your card being blocked. Reply to confirm.,URGENT_ACTION_REQUIRED
+support@coworkhub.example,Action needed: Door pass expiring tonight,Please note: Renew before 8 pm or you will be locked out from tomorrow.,URGENT_ACTION_REQUIRED
+notices@learnportal.example,Profile closure pending,Sign in by Sunday or your course history is permanently removed.,URGENT_ACTION_REQUIRED
+notices@teamsuite.example,Your team plan ends at midnight - respond,Renew today or everyone loses access to shared projects. Reply to confirm.,URGENT_ACTION_REQUIRED
+admin@alarmco.example,Monitoring shuts off at noon - respond,Reply before noon or your premises will be unmonitored. Reply to confirm.,URGENT_ACTION_REQUIRED
+jo.martin@mailbox.example,hey! Birthday dinner,"Hi, Mum turns sixty next month and we'd love you there.",PERSONAL
+admin@alarmco.example,Monitoring shuts off at noon,Reply before noon or your premises will be unmonitored.,URGENT_ACTION_REQUIRED
+admin@clubdesk.example,Action needed: Membership record closing,"Please note: Confirm today that you wish to stay, otherwise we close your account.",URGENT_ACTION_REQUIRED
+news@gadgetry.example,Ending soon: headphone deal 🎉,Take $40 off before midnight. Shop when it suits you.,MARKETING
+ana.cruz@mailbox.example,Come over Saturday (no rush),"We're having neighbours round for snacks, drop in if you can. Talk soon.",PERSONAL
+sam.lee@mailbox.example,Quick favour,Could you lend me your ladder sometime this week?,PERSONAL
+admin@mailhost.example,Mailbox service stops Friday - respond,Confirm renewal before Friday or incoming mail will bounce. Reply to confirm.,URGENT_ACTION_REQUIRED
+deals@trailgear.example,Don't miss the boot sale,Prices go back up Sunday.,MARKETING
+sam.lee@mailbox.example,Game night,I've got the new board game. Which evening suits you?,PERSONAL
+jo.martin@mailbox.example,hey! Come over Saturday,"Hi, We're having neighbours round for snacks, drop in if you can.",PERSONAL
+admin@learnportal.example,Reminder: Profile closure pending,"Hello, sign in by Sunday or your course history is permanently removed.",URGENT_ACTION_REQUIRED
+notices@clubdesk.example,Reminder: Membership record closing,"Hello, confirm today that you wish to stay, otherwise we close your account.",URGENT_ACTION_REQUIRED
+security@servus.example,Please verify: new recipient saved,A new bill payee was added to your online banking. No action is needed if you made it.,ACCOUNT_SECURITY
+notices@it-assets.example,Hand in your loaner phone - respond,"The device must be returned by 3 pm today, after which it will be locked. Reply to confirm.",URGENT_ACTION_REQUIRED
+notices@paygate.example,Checkout will stop working,Verify your business details by tonight or customer orders will fail.,URGENT_ACTION_REQUIRED
+notices@citylibrary.example,Second notice,Another reader is waiting. Return it within two days to avoid your card being blocked. Contact us now if there is a problem.,URGENT_ACTION_REQUIRED
+notices@mailhost.example,Time-sensitive: Mailbox service stops Friday,Confirm renewal before Friday or incoming mail will bounce. We cannot extend this.,URGENT_ACTION_REQUIRED
+admin@designapp.example,Action needed: Licence runs out tomorrow,"Please note: Unless renewed, your editor stops opening files tomorrow morning.",URGENT_ACTION_REQUIRED
+security@servus.example,Please verify: autodeposit address changed,The email registered for incoming transfers was updated. No action is needed if you made it.,ACCOUNT_SECURITY
+security@eqbank.example,Security notice: autodeposit address changed,The email registered for incoming transfers was updated. Review this change if you do not recognize it.,ACCOUNT_SECURITY
+deals@streambox.example,Your offer expires tonight,Upgrade now and get two months half price.,MARKETING
+notices@media-desk.example,Time-sensitive: Camera kit is being called back,Bring the loaned camera to the front desk by noon tomorrow or your borrowing rights are suspended. We cannot extend this.,URGENT_ACTION_REQUIRED
+security@eqbank.example,Security notice: new recipient saved,A new bill payee was added to your online banking. Review this change if you do not recognize it.,ACCOUNT_SECURITY
+deals@furnihaus.example,Final hours on armchairs,Our winter clearance closes tonight. Save 30% if you like.,MARKETING
+admin@photocloud.example,Your albums are set for removal,Act within 48 hours to keep your pictures from being deleted.,URGENT_ACTION_REQUIRED
+sam.lee@mailbox.example,Come over Saturday,"We're having neighbours round for snacks, drop in if you can.",PERSONAL
+admin@pos-services.example,Card reader service ending,Update your merchant agreement today or your terminal stops accepting sales.,URGENT_ACTION_REQUIRED
+notices@mailhost.example,Action needed: Mailbox service stops Friday,Please note: Confirm renewal before Friday or incoming mail will bounce.,URGENT_ACTION_REQUIRED
+admin@it-assets.example,Reminder: Hand in your loaner phone,"Hello, the device must be returned by 3 pm today, after which it will be locked.",URGENT_ACTION_REQUIRED
+support@filevault.example,Archive closing this week - respond,Export your documents by Thursday; anything left will be erased. Reply to confirm.,URGENT_ACTION_REQUIRED
+news@bakehouse.example,Last call for gift boxes 🎉,Order by Friday for New Year delivery. Shop when it suits you.,MARKETING
+support@photocloud.example,Second notice,Act within 48 hours to keep your pictures from being deleted. Contact us now if there is a problem.,URGENT_ACTION_REQUIRED
+notices@alarmco.example,Action needed: Monitoring shuts off at noon,Please note: Reply before noon or your premises will be unmonitored.,URGENT_ACTION_REQUIRED
+admin@mailhost.example,Mailbox service stops Friday,Confirm renewal before Friday or incoming mail will bounce.,URGENT_ACTION_REQUIRED
+support@paygate.example,Action needed: Checkout will stop working,Please note: Verify your business details by tonight or customer orders will fail.,URGENT_ACTION_REQUIRED
+security@servus.example,Please verify: daily transfer limit raised,Your sending limit was increased online. No action is needed if you made it.,ACCOUNT_SECURITY
+admin@phoneco.example,Action needed: Line termination tomorrow,Please note: Your number will be released tomorrow unless you respond today.,URGENT_ACTION_REQUIRED
+offers@gadgetry.example,Just for you: Ending soon: headphone deal,Take $40 off before midnight. Unsubscribe any time.,MARKETING
+security@northstarbank.example,New recipient saved,"A new bill payee was added to your online banking. If this wasn't you, contact us.",ACCOUNT_SECURITY
+notices@filevault.example,Second notice,Export your documents by Thursday; anything left will be erased. Contact us now if there is a problem.,URGENT_ACTION_REQUIRED
+security@eqbank.example,Security notice: daily transfer limit raised,Your sending limit was increased online. Review this change if you do not recognize it.,ACCOUNT_SECURITY
+support@paygate.example,Time-sensitive: Checkout will stop working,Verify your business details by tonight or customer orders will fail. We cannot extend this.,URGENT_ACTION_REQUIRED
+sam.lee@mailbox.example,Skating tonight?,"A few of us are heading to the rink at seven, join if you like.",PERSONAL
+notices@clubdesk.example,Second notice,"Confirm today that you wish to stay, otherwise we close your account. Contact us now if there is a problem.",URGENT_ACTION_REQUIRED
+offers@bakehouse.example,Just for you: Last call for gift boxes,Order by Friday for New Year delivery. Unsubscribe any time.,MARKETING
+security@northstarbank.example,Payout destination changed,"The account that receives your payouts was replaced. If this wasn't you, contact us.",ACCOUNT_SECURITY
+security@eqbank.example,Security notice: payout destination changed,The account that receives your payouts was replaced. Review this change if you do not recognize it.,ACCOUNT_SECURITY
+admin@clubdesk.example,Time-sensitive: Membership record closing,"Confirm today that you wish to stay, otherwise we close your account. We cannot extend this.",URGENT_ACTION_REQUIRED
+security@northstarbank.example,Transfer contact added,"A new e-Transfer contact was created on your profile. If this wasn't you, contact us.",ACCOUNT_SECURITY
+security@northstarbank.example,Payee details edited,"The account number for a saved payee was changed. If this wasn't you, contact us.",ACCOUNT_SECURITY
+support@toolshare.example,Second notice,Drop off the borrowed generator before 6 pm or your membership is frozen. Contact us now if there is a problem.,URGENT_ACTION_REQUIRED
+admin@pos-services.example,Card reader service ending - respond,Update your merchant agreement today or your terminal stops accepting sales. Reply to confirm.,URGENT_ACTION_REQUIRED
+notices@toolshare.example,Time-sensitive: Equipment needed back today,Drop off the borrowed generator before 6 pm or your membership is frozen. We cannot extend this.,URGENT_ACTION_REQUIRED
+security@northstarbank.example,Authorized user added,"Another person can now access your profile. If this wasn't you, contact us.",ACCOUNT_SECURITY
+notices@pos-services.example,Action needed: Card reader service ending,Please note: Update your merchant agreement today or your terminal stops accepting sales.,URGENT_ACTION_REQUIRED
+security@eqbank.example,Security notice: authorized user added,Another person can now access your profile. Review this change if you do not recognize it.,ACCOUNT_SECURITY
+support@alarmco.example,Second notice,Reply before noon or your premises will be unmonitored. Contact us now if there is a problem.,URGENT_ACTION_REQUIRED
+news@furnihaus.example,Final hours on armchairs 🎉,Our winter clearance closes tonight. Save 30% if you like. Shop when it suits you.,MARKETING
+offers@greenyard.example,Just for you: Book before spots fill,Early-bird spring service rates end this week. Unsubscribe any time.,MARKETING
+deals@greenyard.example,Book before spots fill,Early-bird spring service rates end this week.,MARKETING
+admin@media-desk.example,Camera kit is being called back - respond,Bring the loaned camera to the front desk by noon tomorrow or your borrowing rights are suspended. Reply to confirm.,URGENT_ACTION_REQUIRED
+security@servus.example,Please verify: transfer contact added,A new e-Transfer contact was created on your profile. No action is needed if you made it.,ACCOUNT_SECURITY
+notices@designapp.example,Reminder: Licence runs out tomorrow,"Hello, unless renewed, your editor stops opening files tomorrow morning.",URGENT_ACTION_REQUIRED
+security@servus.example,Please verify: authorized user added,Another person can now access your profile. No action is needed if you made it.,ACCOUNT_SECURITY
+support@clubdesk.example,Membership record closing,"Confirm today that you wish to stay, otherwise we close your account.",URGENT_ACTION_REQUIRED
+admin@filevault.example,Action needed: Archive closing this week,Please note: Export your documents by Thursday; anything left will be erased.,URGENT_ACTION_REQUIRED
+jo.martin@mailbox.example,hey! Quick favour,"Hi, Could you lend me your ladder sometime this week?",PERSONAL
+support@designapp.example,Licence runs out tomorrow,"Unless renewed, your editor stops opening files tomorrow morning.",URGENT_ACTION_REQUIRED
+deals@pagebooks.example,One day only,Members get double points on every title today.,MARKETING
+support@photocloud.example,Reminder: Your albums are set for removal,"Hello, act within 48 hours to keep your pictures from being deleted.",URGENT_ACTION_REQUIRED
+admin@toolshare.example,Equipment needed back today - respond,Drop off the borrowed generator before 6 pm or your membership is frozen. Reply to confirm.,URGENT_ACTION_REQUIRED
+admin@media-desk.example,Camera kit is being called back,Bring the loaned camera to the front desk by noon tomorrow or your borrowing rights are suspended.,URGENT_ACTION_REQUIRED
+ana.cruz@mailbox.example,Birthday dinner (no rush),Mum turns sixty next month and we'd love you there. Talk soon.,PERSONAL
+admin@filevault.example,Time-sensitive: Archive closing this week,Export your documents by Thursday; anything left will be erased. We cannot extend this.,URGENT_ACTION_REQUIRED
+sam.lee@mailbox.example,Street potluck,Bring a dish to the cul-de-sac on the 16th. No need to reply.,PERSONAL
+support@mailhost.example,Reminder: Mailbox service stops Friday,"Hello, confirm renewal before Friday or incoming mail will bounce.",URGENT_ACTION_REQUIRED
+admin@coworkhub.example,Reminder: Door pass expiring tonight,"Hello, renew before 8 pm or you will be locked out from tomorrow.",URGENT_ACTION_REQUIRED
+security@northstarbank.example,Autodeposit address changed,"The email registered for incoming transfers was updated. If this wasn't you, contact us.",ACCOUNT_SECURITY
+admin@photocloud.example,Your albums are set for removal - respond,Act within 48 hours to keep your pictures from being deleted. Reply to confirm.,URGENT_ACTION_REQUIRED
+notices@photocloud.example,Action needed: Your albums are set for removal,Please note: Act within 48 hours to keep your pictures from being deleted.,URGENT_ACTION_REQUIRED
+notices@alarmco.example,Time-sensitive: Monitoring shuts off at noon,Reply before noon or your premises will be unmonitored. We cannot extend this.,URGENT_ACTION_REQUIRED
+offers@airdeals.example,Just for you: Seats going fast,Spring fares are discounted for 24 hours only. Unsubscribe any time.,MARKETING
+offers@streambox.example,Just for you: Your offer expires tonight,Upgrade now and get two months half price. Unsubscribe any time.,MARKETING
+notices@photocloud.example,Time-sensitive: Your albums are set for removal,Act within 48 hours to keep your pictures from being deleted. We cannot extend this.,URGENT_ACTION_REQUIRED
+ana.cruz@mailbox.example,Quick favour (no rush),Could you lend me your ladder sometime this week? Talk soon.,PERSONAL
+notices@filevault.example,Reminder: Archive closing this week,"Hello, export your documents by Thursday; anything left will be erased.",URGENT_ACTION_REQUIRED
+support@phoneco.example,Line termination tomorrow - respond,Your number will be released tomorrow unless you respond today. Reply to confirm.,URGENT_ACTION_REQUIRED
+news@streambox.example,Your offer expires tonight 🎉,Upgrade now and get two months half price. Shop when it suits you.,MARKETING
+sam.lee@mailbox.example,Birthday dinner,Mum turns sixty next month and we'd love you there.,PERSONAL
+ana.cruz@mailbox.example,sunday plans? (no rush),Are you free Sunday afternoon? We could walk the dog. Talk soon.,PERSONAL

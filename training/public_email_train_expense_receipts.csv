@@ -1,0 +1,151 @@
+from,subject,body,category
+noreply@cinemaone.example,Your tickets are paid,$32.00 charged for two evening seats. Keep this for your records.,FINANCE_EXPENSE
+notifications@pagebooks.example,Book order paid,"Two paperbacks, $41.98, charged to Mastercard. A copy is in your account.",FINANCE_EXPENSE
+noreply@lockbox.example,Storage receipt,$189.00 paid for this month's storage unit. Keep this for your records.,FINANCE_EXPENSE
+info@trailgear.example,Online order receipt,$129.00 paid for winter boots; shipping follows. Thank you.,FINANCE_EXPENSE
+support@sparkleclean.example,Cleaning paid,$120.00 paid for Tuesday's house cleaning. Questions? Reply to us.,FINANCE_EXPENSE
+notifications@quickcab.example,Trip receipt,The $27.80 fare was charged to your card. A copy is in your account.,FINANCE_EXPENSE
+receipts@greenyard.example,Snow clearing paid,The $60.00 charge for snow removal is paid.,FINANCE_EXPENSE
+noreply@telus.example,Home internet receipt,$89.25 was paid for this month's internet service. Keep this for your records.,FINANCE_EXPENSE
+info@gasstop.example,Fuel receipt,$71.12 paid at the pump for regular fuel. Thank you.,FINANCE_EXPENSE
+noreply@enmax.example,Electricity payment done,$112.18 was paid on your electricity account. Nothing is owing. Keep this for your records.,FINANCE_EXPENSE
+support@telus.example,Home internet receipt,$89.25 was paid for this month's internet service. Questions? Reply to us.,FINANCE_EXPENSE
+notifications@trailgear.example,We have your payment,$129.00 paid for winter boots; shipping follows. A copy is in your account.,FINANCE_EXPENSE
+noreply@beanroom.example,See you again,"A latte and muffin, $10.75, paid with your phone. Keep this for your records.",FINANCE_EXPENSE
+receipts@beanroom.example,Coffee receipt,"A latte and muffin, $10.75, paid with your phone.",FINANCE_EXPENSE
+info@greenyard.example,Snow clearing paid,The $60.00 charge for snow removal is paid. Thank you.,FINANCE_EXPENSE
+receipts@sparkleclean.example,Service receipt,$120.00 paid for Tuesday's house cleaning.,FINANCE_EXPENSE
+info@petpantry.example,Order paid,$39.99 charged for a bag of dog food. Thank you.,FINANCE_EXPENSE
+support@cinemaone.example,Movie night receipt,$32.00 charged for two evening seats. Questions? Reply to us.,FINANCE_EXPENSE
+notifications@sparkleclean.example,Cleaning paid,$120.00 paid for Tuesday's house cleaning. A copy is in your account.,FINANCE_EXPENSE
+noreply@cityfitness.example,Gym dues paid,$49.99 was charged for your monthly gym dues. Keep this for your records.,FINANCE_EXPENSE
+support@atcoenergy.example,Gas charges paid,Your $94.71 natural gas payment went through. Questions? Reply to us.,FINANCE_EXPENSE
+noreply@salonnine.example,Salon receipt,$65.00 paid for a haircut and style. Keep this for your records.,FINANCE_EXPENSE
+notifications@greenyard.example,Yard service receipt,The $60.00 charge for snow removal is paid. A copy is in your account.,FINANCE_EXPENSE
+info@hardwarehub.example,Thanks for shopping,Paint and brushes totalled $56.30. Paid in full. Thank you.,FINANCE_EXPENSE
+support@autofix.example,Repair invoice paid,$246.75 paid for your brake service. Questions? Reply to us.,FINANCE_EXPENSE
+support@cityfitness.example,Gym dues paid,$49.99 was charged for your monthly gym dues. Questions? Reply to us.,FINANCE_EXPENSE
+info@cornergrocer.example,Grocery e-receipt,You paid $67.90 for groceries at the Kensington store. Thank you.,FINANCE_EXPENSE
+noreply@pharmaplus.example,Pharmacy receipt,$23.40 was collected when you picked up your order. Keep this for your records.,FINANCE_EXPENSE
+receipts@salonnine.example,Thanks for visiting,$65.00 paid for a haircut and style.,FINANCE_EXPENSE
+support@beanroom.example,Coffee receipt,"A latte and muffin, $10.75, paid with your phone. Questions? Reply to us.",FINANCE_EXPENSE
+receipts@cinemaone.example,Your tickets are paid,$32.00 charged for two evening seats.,FINANCE_EXPENSE
+notifications@lockbox.example,Locker fee paid,$189.00 paid for this month's storage unit. A copy is in your account.,FINANCE_EXPENSE
+noreply@hardwarehub.example,Sale slip from the store,Paint and brushes totalled $56.30. Paid in full. Keep this for your records.,FINANCE_EXPENSE
+receipts@autofix.example,Garage receipt,$246.75 paid for your brake service.,FINANCE_EXPENSE
+noreply@sparkleclean.example,Cleaning paid,$120.00 paid for Tuesday's house cleaning. Keep this for your records.,FINANCE_EXPENSE
+support@salonnine.example,Salon receipt,$65.00 paid for a haircut and style. Questions? Reply to us.,FINANCE_EXPENSE
+noreply@trailgear.example,Online order receipt,$129.00 paid for winter boots; shipping follows. Keep this for your records.,FINANCE_EXPENSE
+support@noodlebar.example,Your meal slip,$18.25 was tapped on your debit card at the counter. Questions? Reply to us.,FINANCE_EXPENSE
+support@lockbox.example,Storage receipt,$189.00 paid for this month's storage unit. Questions? Reply to us.,FINANCE_EXPENSE
+receipts@wawanesa.example,Auto premium paid,$142.90 was collected for your car insurance.,FINANCE_EXPENSE
+receipts@telus.example,Internet paid up,$89.25 was paid for this month's internet service.,FINANCE_EXPENSE
+receipts@pharmaplus.example,Prescription paid,$23.40 was collected when you picked up your order.,FINANCE_EXPENSE
+info@lockbox.example,Locker fee paid,$189.00 paid for this month's storage unit. Thank you.,FINANCE_EXPENSE
+noreply@pagebooks.example,Your proof of sale,"Two paperbacks, $41.98, charged to Mastercard. Keep this for your records.",FINANCE_EXPENSE
+noreply@petpantry.example,Pet supplies receipt,$39.99 charged for a bag of dog food. Keep this for your records.,FINANCE_EXPENSE
+notifications@salonnine.example,Salon receipt,$65.00 paid for a haircut and style. A copy is in your account.,FINANCE_EXPENSE
+notifications@littlesprouts.example,Daycare fee paid,"December care, $820.00, is paid in full. A copy is in your account.",FINANCE_EXPENSE
+info@beanroom.example,Coffee receipt,"A latte and muffin, $10.75, paid with your phone. Thank you.",FINANCE_EXPENSE
+receipts@oliveandoak.example,Your table receipt,"Dinner for two came to $84.60, paid by Visa.",FINANCE_EXPENSE
+info@autofix.example,Repair invoice paid,$246.75 paid for your brake service. Thank you.,FINANCE_EXPENSE
+info@cinemaone.example,Movie night receipt,$32.00 charged for two evening seats. Thank you.,FINANCE_EXPENSE
+support@epcor.example,Payment made for water,$58.02 cleared your water and drainage charges. Questions? Reply to us.,FINANCE_EXPENSE
+info@littlesprouts.example,Daycare fee paid,"December care, $820.00, is paid in full. Thank you.",FINANCE_EXPENSE
+receipts@petpantry.example,Pet supplies receipt,$39.99 charged for a bag of dog food.,FINANCE_EXPENSE
+receipts@intact.example,Home policy premium paid,Your $104.33 home premium has been paid.,FINANCE_EXPENSE
+support@intact.example,Home policy premium paid,Your $104.33 home premium has been paid. Questions? Reply to us.,FINANCE_EXPENSE
+receipts@epcor.example,Water account settled,$58.02 cleared your water and drainage charges.,FINANCE_EXPENSE
+notifications@enmax.example,Electricity payment done,$112.18 was paid on your electricity account. Nothing is owing. A copy is in your account.,FINANCE_EXPENSE
+info@cityfitness.example,Membership receipt,$49.99 was charged for your monthly gym dues. Thank you.,FINANCE_EXPENSE
+notifications@foodrunner.example,Delivery receipt,Total charged: $36.45 including tip. A copy is in your account.,FINANCE_EXPENSE
+noreply@oliveandoak.example,Thanks for dining with us,"Dinner for two came to $84.60, paid by Visa. Keep this for your records.",FINANCE_EXPENSE
+support@petpantry.example,Order paid,$39.99 charged for a bag of dog food. Questions? Reply to us.,FINANCE_EXPENSE
+info@quickcab.example,Your ride is paid,The $27.80 fare was charged to your card. Thank you.,FINANCE_EXPENSE
+receipts@cityfitness.example,Membership receipt,$49.99 was charged for your monthly gym dues.,FINANCE_EXPENSE
+support@enmax.example,Power account paid,$112.18 was paid on your electricity account. Nothing is owing. Questions? Reply to us.,FINANCE_EXPENSE
+info@pagebooks.example,Book order paid,"Two paperbacks, $41.98, charged to Mastercard. Thank you.",FINANCE_EXPENSE
+notifications@petpantry.example,Pet supplies receipt,$39.99 charged for a bag of dog food. A copy is in your account.,FINANCE_EXPENSE
+noreply@wawanesa.example,Auto premium paid,$142.90 was collected for your car insurance. Keep this for your records.,FINANCE_EXPENSE
+noreply@greenyard.example,Yard service receipt,The $60.00 charge for snow removal is paid. Keep this for your records.,FINANCE_EXPENSE
+noreply@epcor.example,Water account settled,$58.02 cleared your water and drainage charges. Keep this for your records.,FINANCE_EXPENSE
+info@sparkleclean.example,Service receipt,$120.00 paid for Tuesday's house cleaning. Thank you.,FINANCE_EXPENSE
+receipts@cornergrocer.example,Today's basket,You paid $67.90 for groceries at the Kensington store.,FINANCE_EXPENSE
+noreply@gasstop.example,Pump 4 sale,$71.12 paid at the pump for regular fuel. Keep this for your records.,FINANCE_EXPENSE
+notifications@telus.example,Internet paid up,$89.25 was paid for this month's internet service. A copy is in your account.,FINANCE_EXPENSE
+notifications@wawanesa.example,Auto premium paid,$142.90 was collected for your car insurance. A copy is in your account.,FINANCE_EXPENSE
+notifications@noodlebar.example,Lunch is paid,$18.25 was tapped on your debit card at the counter. A copy is in your account.,FINANCE_EXPENSE
+notifications@brightsmile.example,Dental visit paid,You paid $88.00 after your cleaning appointment. A copy is in your account.,FINANCE_EXPENSE
+noreply@cornergrocer.example,Grocery e-receipt,You paid $67.90 for groceries at the Kensington store. Keep this for your records.,FINANCE_EXPENSE
+noreply@noodlebar.example,Lunch is paid,$18.25 was tapped on your debit card at the counter. Keep this for your records.,FINANCE_EXPENSE
+info@brightsmile.example,Clinic receipt,You paid $88.00 after your cleaning appointment. Thank you.,FINANCE_EXPENSE
+support@rogers.example,Mobile account paid,$55.00 was successfully collected for your mobile plan. Questions? Reply to us.,FINANCE_EXPENSE
+support@bluecross.example,Health premium received,We received $76.00 for this month's health coverage. Questions? Reply to us.,FINANCE_EXPENSE
+support@oliveandoak.example,Your table receipt,"Dinner for two came to $84.60, paid by Visa. Questions? Reply to us.",FINANCE_EXPENSE
+support@quickcab.example,Trip receipt,The $27.80 fare was charged to your card. Questions? Reply to us.,FINANCE_EXPENSE
+info@oliveandoak.example,Your table receipt,"Dinner for two came to $84.60, paid by Visa. Thank you.",FINANCE_EXPENSE
+receipts@hardwarehub.example,Thanks for shopping,Paint and brushes totalled $56.30. Paid in full.,FINANCE_EXPENSE
+noreply@bakehouse.example,Bakery receipt,You paid $48.00 for Saturday's cake. Keep this for your records.,FINANCE_EXPENSE
+receipts@bakehouse.example,Cake order paid,You paid $48.00 for Saturday's cake.,FINANCE_EXPENSE
+receipts@bluecross.example,Benefits payment done,We received $76.00 for this month's health coverage.,FINANCE_EXPENSE
+notifications@bakehouse.example,Bakery receipt,You paid $48.00 for Saturday's cake. A copy is in your account.,FINANCE_EXPENSE
+noreply@brightsmile.example,Dental visit paid,You paid $88.00 after your cleaning appointment. Keep this for your records.,FINANCE_EXPENSE
+notifications@cornergrocer.example,Today's basket,You paid $67.90 for groceries at the Kensington store. A copy is in your account.,FINANCE_EXPENSE
+receipts@brightsmile.example,Dental visit paid,You paid $88.00 after your cleaning appointment.,FINANCE_EXPENSE
+noreply@littlesprouts.example,Childcare receipt,"December care, $820.00, is paid in full. Keep this for your records.",FINANCE_EXPENSE
+support@cornergrocer.example,Grocery e-receipt,You paid $67.90 for groceries at the Kensington store. Questions? Reply to us.,FINANCE_EXPENSE
+info@rogers.example,Phone payment done,$55.00 was successfully collected for your mobile plan. Thank you.,FINANCE_EXPENSE
+notifications@autofix.example,Garage receipt,$246.75 paid for your brake service. A copy is in your account.,FINANCE_EXPENSE
+receipts@foodrunner.example,Delivery receipt,Total charged: $36.45 including tip.,FINANCE_EXPENSE
+noreply@autofix.example,Repair invoice paid,$246.75 paid for your brake service. Keep this for your records.,FINANCE_EXPENSE
+info@atcoenergy.example,Gas charges paid,Your $94.71 natural gas payment went through. Thank you.,FINANCE_EXPENSE
+support@bakehouse.example,Cake order paid,You paid $48.00 for Saturday's cake. Questions? Reply to us.,FINANCE_EXPENSE
+notifications@cityfitness.example,Gym dues paid,$49.99 was charged for your monthly gym dues. A copy is in your account.,FINANCE_EXPENSE
+support@wawanesa.example,Coverage payment complete,$142.90 was collected for your car insurance. Questions? Reply to us.,FINANCE_EXPENSE
+notifications@gasstop.example,Fuel receipt,$71.12 paid at the pump for regular fuel. A copy is in your account.,FINANCE_EXPENSE
+receipts@noodlebar.example,Lunch is paid,$18.25 was tapped on your debit card at the counter.,FINANCE_EXPENSE
+receipts@quickcab.example,Your ride is paid,The $27.80 fare was charged to your card.,FINANCE_EXPENSE
+receipts@rogers.example,Phone payment done,$55.00 was successfully collected for your mobile plan.,FINANCE_EXPENSE
+noreply@rogers.example,Mobile account paid,$55.00 was successfully collected for your mobile plan. Keep this for your records.,FINANCE_EXPENSE
+notifications@rogers.example,Mobile account paid,$55.00 was successfully collected for your mobile plan. A copy is in your account.,FINANCE_EXPENSE
+notifications@oliveandoak.example,Thanks for dining with us,"Dinner for two came to $84.60, paid by Visa. A copy is in your account.",FINANCE_EXPENSE
+info@foodrunner.example,Delivery receipt,Total charged: $36.45 including tip. Thank you.,FINANCE_EXPENSE
+noreply@intact.example,Insurance receipt,Your $104.33 home premium has been paid. Keep this for your records.,FINANCE_EXPENSE
+notifications@epcor.example,Water account settled,$58.02 cleared your water and drainage charges. A copy is in your account.,FINANCE_EXPENSE
+notifications@intact.example,Insurance receipt,Your $104.33 home premium has been paid. A copy is in your account.,FINANCE_EXPENSE
+notifications@bluecross.example,Benefits payment done,We received $76.00 for this month's health coverage. A copy is in your account.,FINANCE_EXPENSE
+info@intact.example,Home policy premium paid,Your $104.33 home premium has been paid. Thank you.,FINANCE_EXPENSE
+notifications@cinemaone.example,Your tickets are paid,$32.00 charged for two evening seats. A copy is in your account.,FINANCE_EXPENSE
+info@telus.example,Internet paid up,$89.25 was paid for this month's internet service. Thank you.,FINANCE_EXPENSE
+receipts@lockbox.example,Locker fee paid,$189.00 paid for this month's storage unit.,FINANCE_EXPENSE
+noreply@bluecross.example,Health premium received,We received $76.00 for this month's health coverage. Keep this for your records.,FINANCE_EXPENSE
+info@bakehouse.example,Cake order paid,You paid $48.00 for Saturday's cake. Thank you.,FINANCE_EXPENSE
+info@epcor.example,Payment made for water,$58.02 cleared your water and drainage charges. Thank you.,FINANCE_EXPENSE
+receipts@gasstop.example,Fuel receipt,$71.12 paid at the pump for regular fuel.,FINANCE_EXPENSE
+receipts@littlesprouts.example,Daycare fee paid,"December care, $820.00, is paid in full.",FINANCE_EXPENSE
+noreply@quickcab.example,Trip receipt,The $27.80 fare was charged to your card. Keep this for your records.,FINANCE_EXPENSE
+support@pharmaplus.example,Pharmacy receipt,$23.40 was collected when you picked up your order. Questions? Reply to us.,FINANCE_EXPENSE
+noreply@atcoenergy.example,Gas charges paid,Your $94.71 natural gas payment went through. Keep this for your records.,FINANCE_EXPENSE
+support@littlesprouts.example,Childcare receipt,"December care, $820.00, is paid in full. Questions? Reply to us.",FINANCE_EXPENSE
+support@pagebooks.example,Your proof of sale,"Two paperbacks, $41.98, charged to Mastercard. Questions? Reply to us.",FINANCE_EXPENSE
+support@gasstop.example,Pump 4 sale,$71.12 paid at the pump for regular fuel. Questions? Reply to us.,FINANCE_EXPENSE
+noreply@foodrunner.example,Your dinner order,Total charged: $36.45 including tip. Keep this for your records.,FINANCE_EXPENSE
+info@wawanesa.example,Coverage payment complete,$142.90 was collected for your car insurance. Thank you.,FINANCE_EXPENSE
+receipts@atcoenergy.example,Heating payment complete,Your $94.71 natural gas payment went through.,FINANCE_EXPENSE
+support@hardwarehub.example,Sale slip from the store,Paint and brushes totalled $56.30. Paid in full. Questions? Reply to us.,FINANCE_EXPENSE
+receipts@trailgear.example,We have your payment,$129.00 paid for winter boots; shipping follows.,FINANCE_EXPENSE
+notifications@pharmaplus.example,Prescription paid,$23.40 was collected when you picked up your order. A copy is in your account.,FINANCE_EXPENSE
+support@brightsmile.example,Clinic receipt,You paid $88.00 after your cleaning appointment. Questions? Reply to us.,FINANCE_EXPENSE
+notifications@hardwarehub.example,Sale slip from the store,Paint and brushes totalled $56.30. Paid in full. A copy is in your account.,FINANCE_EXPENSE
+info@noodlebar.example,Your meal slip,$18.25 was tapped on your debit card at the counter. Thank you.,FINANCE_EXPENSE
+receipts@pagebooks.example,Book order paid,"Two paperbacks, $41.98, charged to Mastercard.",FINANCE_EXPENSE
+notifications@atcoenergy.example,Heating payment complete,Your $94.71 natural gas payment went through. A copy is in your account.,FINANCE_EXPENSE
+support@greenyard.example,Snow clearing paid,The $60.00 charge for snow removal is paid. Questions? Reply to us.,FINANCE_EXPENSE
+notifications@beanroom.example,See you again,"A latte and muffin, $10.75, paid with your phone. A copy is in your account.",FINANCE_EXPENSE
+info@pharmaplus.example,Pharmacy receipt,$23.40 was collected when you picked up your order. Thank you.,FINANCE_EXPENSE
+info@salonnine.example,Thanks for visiting,$65.00 paid for a haircut and style. Thank you.,FINANCE_EXPENSE
+info@enmax.example,Power account paid,$112.18 was paid on your electricity account. Nothing is owing. Thank you.,FINANCE_EXPENSE
+support@foodrunner.example,Your dinner order,Total charged: $36.45 including tip. Questions? Reply to us.,FINANCE_EXPENSE
+info@bluecross.example,Health premium received,We received $76.00 for this month's health coverage. Thank you.,FINANCE_EXPENSE
+support@trailgear.example,Online order receipt,$129.00 paid for winter boots; shipping follows. Questions? Reply to us.,FINANCE_EXPENSE
+receipts@enmax.example,Power account paid,$112.18 was paid on your electricity account. Nothing is owing.,FINANCE_EXPENSE

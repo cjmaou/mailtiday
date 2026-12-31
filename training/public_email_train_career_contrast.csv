@@ -1,0 +1,76 @@
+from,subject,body,category
+priya.n@northwind-co.example,Desk changes,"Our floor is rearranging desks in February.
+Thanks!",CAREER
+team@northwind-co.example,Friendly reminder,"Please log this week's hours when convenient.
+Thanks!",CAREER
+hr@northwind-co.example,Actions from Monday,"Here are the minutes and who owns each task.
+Thanks!",CAREER
+hr@northwind-co.example,Vacation calendar,Add your planned days off when you get a chance.,CAREER
+team@northwind-co.example,Project status,Milestone two is on track; no blockers today.,CAREER
+maria.chen@northwind-co.example,Meeting moved,Can we move tomorrow's project sync to 2 pm?,CAREER
+maria.chen@northwind-co.example,Congratulations to Dana,"Dana is our new team lead starting in January.
+Thanks!",CAREER
+priya.n@northwind-co.example,Role on our team,"An internal opening is listed for staff who want to move.
+Thanks!",CAREER
+maria.chen@northwind-co.example,Workshop space,"I booked room 3B for the planning workshop.
+Thanks!",CAREER
+team@northwind-co.example,Standup format,We'll post written standups on Wednesdays.,CAREER
+hr@northwind-co.example,Recognition,Great job on the release last week.,CAREER
+hr@northwind-co.example,Trying something new,"We'll post written standups on Wednesdays.
+Thanks!",CAREER
+priya.n@northwind-co.example,Handover,I'll cover your inbox while you are away.,CAREER
+priya.n@northwind-co.example,Training options,Here are courses the team may claim this year.,CAREER
+team@northwind-co.example,January rota,"The January schedule is posted for the team.
+Thanks!",CAREER
+hr@northwind-co.example,New colleague,"Could you show our new hire the ticket queue next week?
+Thanks!",CAREER
+devon.park@northwind-co.example,Team social,Vote for a date for the spring outing.,CAREER
+priya.n@northwind-co.example,Shift schedule,The January schedule is posted for the team.,CAREER
+devon.park@northwind-co.example,New time for sync,"Can we move tomorrow's project sync to 2 pm?
+Thanks!",CAREER
+hr@northwind-co.example,Room booking,I booked room 3B for the planning workshop.,CAREER
+devon.park@northwind-co.example,Next quarter figures,"Please add your team's estimates to the shared sheet.
+Thanks!",CAREER
+maria.chen@northwind-co.example,Budget planning,Please add your team's estimates to the shared sheet.,CAREER
+team@northwind-co.example,Self-assessment window,"The review form is open through the end of the month.
+Thanks!",CAREER
+devon.park@northwind-co.example,Draft for review,I've shared the report draft; comments next week are fine.,CAREER
+maria.chen@northwind-co.example,Optional session,"Join the noon talk on Thursday if you are free.
+Thanks!",CAREER
+devon.park@northwind-co.example,Items for the call,"Send me any topics for next week's client call.
+Thanks!",CAREER
+priya.n@northwind-co.example,Pick a date,"Vote for a date for the spring outing.
+Thanks!",CAREER
+hr@northwind-co.example,Promotion announcement,Dana is our new team lead starting in January.,CAREER
+team@northwind-co.example,Course list,"Here are courses the team may claim this year.
+Thanks!",CAREER
+maria.chen@northwind-co.example,Client agenda,Send me any topics for next week's client call.,CAREER
+hr@northwind-co.example,Lunch and learn,Join the noon talk on Thursday if you are free.,CAREER
+devon.park@northwind-co.example,One-on-one,Shall we keep Friday morning for our catch-up?,CAREER
+team@northwind-co.example,Meeting notes,Here are the minutes and who owns each task.,CAREER
+maria.chen@northwind-co.example,Hiring panel,Could you join our panel to interview a candidate?,CAREER
+priya.n@northwind-co.example,Feedback welcome,"I've shared the report draft; comments next week are fine.
+Thanks!",CAREER
+hr@northwind-co.example,Weekly update,"Milestone two is on track; no blockers today.
+Thanks!",CAREER
+devon.park@northwind-co.example,Internal posting,An internal opening is listed for staff who want to move.,CAREER
+team@northwind-co.example,Coverage next week,"I'll cover your inbox while you are away.
+Thanks!",CAREER
+priya.n@northwind-co.example,Our regular check-in,"Shall we keep Friday morning for our catch-up?
+Thanks!",CAREER
+maria.chen@northwind-co.example,Time off planning,"Add your planned days off when you get a chance.
+Thanks!",CAREER
+priya.n@northwind-co.example,Performance review,The review form is open through the end of the month.,CAREER
+maria.chen@northwind-co.example,Thank you,"Great job on the release last week.
+Thanks!",CAREER
+devon.park@northwind-co.example,Office update,Our floor is rearranging desks in February.,CAREER
+team@northwind-co.example,Design feedback,Nice work on the mockup; a few small suggestions inside.,CAREER
+hr@northwind-co.example,Mockup comments,"Nice work on the mockup; a few small suggestions inside.
+Thanks!",CAREER
+priya.n@northwind-co.example,Timesheets,Please log this week's hours when convenient.,CAREER
+team@northwind-co.example,Onboarding help,Could you show our new hire the ticket queue next week?,CAREER
+devon.park@northwind-co.example,Interview help,"Could you join our panel to interview a candidate?
+Thanks!",CAREER
+maria.chen@northwind-co.example,Policy refresh,The revised expense guidelines are on the intranet.,CAREER
+devon.park@northwind-co.example,Updated handbook,"The revised expense guidelines are on the intranet.
+Thanks!",CAREER

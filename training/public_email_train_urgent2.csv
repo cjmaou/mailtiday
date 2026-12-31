@@ -1,0 +1,151 @@
+from,subject,body,category
+alerts@intact.example,Policy lapses at midnight,Respond today or you will be driving without insurance. Do not ignore this message.,URGENT_ACTION_REQUIRED
+info@enmax.example,Power shutoff notice,Contact us today to avoid disconnection of electricity. Please respond right away.,URGENT_ACTION_REQUIRED
+noreply@courseportal.example,Deadline in 12 hours,Finish the module tonight or your safety ticket expires. Do not ignore this message.,URGENT_ACTION_REQUIRED
+alerts@airline.example,Check-in problem,Verify your passenger details within 3 hours or lose your seat. There is no extension.,URGENT_ACTION_REQUIRED
+alerts@hosting.example,Backup failing,Approve the storage increase immediately to avoid losing records. Time is limited.,URGENT_ACTION_REQUIRED
+admin@clinic.example,Appointment will be released,Reply now or your specialist slot goes to the waiting list. Please respond right away.,URGENT_ACTION_REQUIRED
+admin@waterworks.example,Boil water advisory,Boil tap water before drinking until further notice.,URGENT_ACTION_REQUIRED
+info@vetcare.example,Decision needed about your pet,We need your approval immediately to start treatment. Do not ignore this message.,URGENT_ACTION_REQUIRED
+alerts@propertymgmt.example,Water entry needed today,Call us now; water is leaking from your unit into the one below. There is no extension.,URGENT_ACTION_REQUIRED
+notifications@it-helpdesk.example,Mandatory action,Complete the security training by 5 pm or your work login is disabled. Do not ignore this message.,URGENT_ACTION_REQUIRED
+admin@vetcare.example,Decision needed about your pet,We need your approval immediately to start treatment. Time is limited.,URGENT_ACTION_REQUIRED
+admin@airline.example,Booking will be cancelled,Verify your passenger details within 3 hours or lose your seat. Please respond right away.,URGENT_ACTION_REQUIRED
+alerts@cloudbox.example,Storage account closing,Download or upgrade by Friday or your files are permanently removed. Do not ignore this message.,URGENT_ACTION_REQUIRED
+support@cloudbox.example,Files will be deleted,Download or upgrade by Friday or your files are permanently removed.,URGENT_ACTION_REQUIRED
+info@waterworks.example,Boil water advisory,Boil tap water before drinking until further notice. There is no extension.,URGENT_ACTION_REQUIRED
+admin@hosting.example,Data loss risk,Approve the storage increase immediately to avoid losing records.,URGENT_ACTION_REQUIRED
+alerts@pharmaplus.example,Collect today,Pick up your medication today or it will be restocked. There is no extension.,URGENT_ACTION_REQUIRED
+info@intact.example,Coverage about to end,Respond today or you will be driving without insurance. Time is limited.,URGENT_ACTION_REQUIRED
+notifications@hosting.example,Backup failing,Approve the storage increase immediately to avoid losing records. Please respond right away.,URGENT_ACTION_REQUIRED
+admin@housing.example,Lease offer expires today,Sign by 5 pm or the apartment goes to the next applicant. Do not ignore this message.,URGENT_ACTION_REQUIRED
+admin@library.example,Card suspension imminent,Return the reserved item today or borrowing is blocked. Time is limited.,URGENT_ACTION_REQUIRED
+notifications@benefits.example,Enrolment closes tonight,Choose your plan today or be left without benefits for the year. Do not ignore this message.,URGENT_ACTION_REQUIRED
+notifications@waterworks.example,Act now,Boil tap water before drinking until further notice. Please respond right away.,URGENT_ACTION_REQUIRED
+admin@webnest.example,Your site is about to go offline,Renew before tonight or your website and email stop working. There is no extension.,URGENT_ACTION_REQUIRED
+support@bankdesk.example,Account will be frozen,Provide ID in branch by tomorrow or withdrawals stop. Time is limited.,URGENT_ACTION_REQUIRED
+support@housing.example,Lease offer expires today,Sign by 5 pm or the apartment goes to the next applicant. Time is limited.,URGENT_ACTION_REQUIRED
+noreply@telus.example,Service disconnects tomorrow,Act within 24 hours or your internet will be cut off. There is no extension.,URGENT_ACTION_REQUIRED
+support@registry.example,Last day to renew,Renew by closing time or your parking permit is void. Do not ignore this message.,URGENT_ACTION_REQUIRED
+info@benefits.example,You will lose coverage,Choose your plan today or be left without benefits for the year.,URGENT_ACTION_REQUIRED
+info@cloudbox.example,Files will be deleted,Download or upgrade by Friday or your files are permanently removed. Time is limited.,URGENT_ACTION_REQUIRED
+notifications@intact.example,Policy lapses at midnight,Respond today or you will be driving without insurance.,URGENT_ACTION_REQUIRED
+support@courseportal.example,Certification will lapse,Finish the module tonight or your safety ticket expires. Please respond right away.,URGENT_ACTION_REQUIRED
+alerts@webnest.example,Domain expires in hours,Renew before tonight or your website and email stop working. Do not ignore this message.,URGENT_ACTION_REQUIRED
+alerts@bankdesk.example,Identity documents overdue,Provide ID in branch by tomorrow or withdrawals stop.,URGENT_ACTION_REQUIRED
+noreply@hosting.example,Backup failing,Approve the storage increase immediately to avoid losing records. Do not ignore this message.,URGENT_ACTION_REQUIRED
+noreply@benefits.example,Enrolment closes tonight,Choose your plan today or be left without benefits for the year. Time is limited.,URGENT_ACTION_REQUIRED
+notifications@airline.example,Check-in problem,Verify your passenger details within 3 hours or lose your seat. Do not ignore this message.,URGENT_ACTION_REQUIRED
+notifications@university.example,Deposit deadline tonight,Confirm by midnight or you will be removed from the class. Time is limited.,URGENT_ACTION_REQUIRED
+alerts@courseportal.example,Deadline in 12 hours,Finish the module tonight or your safety ticket expires. Time is limited.,URGENT_ACTION_REQUIRED
+admin@condo-board.example,Vehicle will be towed,Remove your car by 6 pm or it will be towed for paving.,URGENT_ACTION_REQUIRED
+noreply@vetcare.example,Critical: call us now,We need your approval immediately to start treatment.,URGENT_ACTION_REQUIRED
+notifications@registry.example,Permit expires today,Renew by closing time or your parking permit is void.,URGENT_ACTION_REQUIRED
+info@courseportal.example,Certification will lapse,Finish the module tonight or your safety ticket expires. There is no extension.,URGENT_ACTION_REQUIRED
+alerts@enmax.example,Immediate action required,Contact us today to avoid disconnection of electricity. Do not ignore this message.,URGENT_ACTION_REQUIRED
+support@pharmaplus.example,Prescription being returned,Pick up your medication today or it will be restocked. Do not ignore this message.,URGENT_ACTION_REQUIRED
+alerts@benefits.example,Enrolment closes tonight,Choose your plan today or be left without benefits for the year. Please respond right away.,URGENT_ACTION_REQUIRED
+notifications@ticketing.example,Reservation expiring,Complete your order now or the seats are released. Please respond right away.,URGENT_ACTION_REQUIRED
+admin@cloudbox.example,Files will be deleted,Download or upgrade by Friday or your files are permanently removed. There is no extension.,URGENT_ACTION_REQUIRED
+alerts@school.example,Registration will be cancelled,Return the signed form by 4 pm today or your child loses the spot.,URGENT_ACTION_REQUIRED
+info@bankdesk.example,Account will be frozen,Provide ID in branch by tomorrow or withdrawals stop. There is no extension.,URGENT_ACTION_REQUIRED
+admin@intact.example,Coverage about to end,Respond today or you will be driving without insurance. There is no extension.,URGENT_ACTION_REQUIRED
+admin@storageco.example,Final warning,Contact us before Thursday or your stored items will be sold. Time is limited.,URGENT_ACTION_REQUIRED
+noreply@ticketing.example,Reservation expiring,Complete your order now or the seats are released. There is no extension.,URGENT_ACTION_REQUIRED
+info@pharmaplus.example,Prescription being returned,Pick up your medication today or it will be restocked.,URGENT_ACTION_REQUIRED
+noreply@school.example,Early dismissal today,Buses are cancelled; arrange pickup before 2 pm.,URGENT_ACTION_REQUIRED
+alerts@school.example,Early dismissal today,Buses are cancelled; arrange pickup before 2 pm. Time is limited.,URGENT_ACTION_REQUIRED
+noreply@storageco.example,Unit going to auction,Contact us before Thursday or your stored items will be sold.,URGENT_ACTION_REQUIRED
+alerts@it-helpdesk.example,Mandatory action,Complete the security training by 5 pm or your work login is disabled. Please respond right away.,URGENT_ACTION_REQUIRED
+noreply@housing.example,Sign now,Sign by 5 pm or the apartment goes to the next applicant. There is no extension.,URGENT_ACTION_REQUIRED
+admin@payroll.example,Pay will be delayed,Submit your deposit form by noon or this cycle's pay is held. Please respond right away.,URGENT_ACTION_REQUIRED
+admin@school.example,Missing consent form,Return the signed form by 4 pm today or your child loses the spot. Do not ignore this message.,URGENT_ACTION_REQUIRED
+noreply@pharmaplus.example,Collect today,Pick up your medication today or it will be restocked. Time is limited.,URGENT_ACTION_REQUIRED
+alerts@clinic.example,Confirm within two hours,Reply now or your specialist slot goes to the waiting list. There is no extension.,URGENT_ACTION_REQUIRED
+alerts@housing.example,Sign now,Sign by 5 pm or the apartment goes to the next applicant.,URGENT_ACTION_REQUIRED
+admin@it-helpdesk.example,Account deactivation today,Complete the security training by 5 pm or your work login is disabled. Time is limited.,URGENT_ACTION_REQUIRED
+admin@enmax.example,Power shutoff notice,Contact us today to avoid disconnection of electricity. There is no extension.,URGENT_ACTION_REQUIRED
+admin@pharmaplus.example,Prescription being returned,Pick up your medication today or it will be restocked. Please respond right away.,URGENT_ACTION_REQUIRED
+info@condo-board.example,Vehicle will be towed,Remove your car by 6 pm or it will be towed for paving. Do not ignore this message.,URGENT_ACTION_REQUIRED
+noreply@waterworks.example,Act now,Boil tap water before drinking until further notice. Do not ignore this message.,URGENT_ACTION_REQUIRED
+notifications@storageco.example,Unit going to auction,Contact us before Thursday or your stored items will be sold. Do not ignore this message.,URGENT_ACTION_REQUIRED
+info@hosting.example,Data loss risk,Approve the storage increase immediately to avoid losing records. There is no extension.,URGENT_ACTION_REQUIRED
+support@telus.example,Final disconnection warning,Act within 24 hours or your internet will be cut off.,URGENT_ACTION_REQUIRED
+support@propertymgmt.example,Urgent: burst pipe,Call us now; water is leaking from your unit into the one below. Do not ignore this message.,URGENT_ACTION_REQUIRED
+alerts@vetcare.example,Critical: call us now,We need your approval immediately to start treatment. Please respond right away.,URGENT_ACTION_REQUIRED
+support@condo-board.example,Vehicle will be towed,Remove your car by 6 pm or it will be towed for paving. Please respond right away.,URGENT_ACTION_REQUIRED
+info@university.example,Course seat at risk,Confirm by midnight or you will be removed from the class. Please respond right away.,URGENT_ACTION_REQUIRED
+notifications@travelco.example,Visa file incomplete,Send the missing page by tonight or your visa request is dropped. Please respond right away.,URGENT_ACTION_REQUIRED
+alerts@telus.example,Service disconnects tomorrow,Act within 24 hours or your internet will be cut off. Do not ignore this message.,URGENT_ACTION_REQUIRED
+admin@university.example,Course seat at risk,Confirm by midnight or you will be removed from the class. Do not ignore this message.,URGENT_ACTION_REQUIRED
+info@travelco.example,Trip at risk,Send the missing page by tonight or your visa request is dropped. There is no extension.,URGENT_ACTION_REQUIRED
+admin@recall-notice.example,Stop using this heater,Unplug the unit now; it poses a fire risk. Time is limited.,URGENT_ACTION_REQUIRED
+alerts@mailroom.example,Parcel being sent back,Claim your parcel today or it is returned to sender. Time is limited.,URGENT_ACTION_REQUIRED
+notifications@school.example,Registration will be cancelled,Return the signed form by 4 pm today or your child loses the spot. Time is limited.,URGENT_ACTION_REQUIRED
+info@clinic.example,Appointment will be released,Reply now or your specialist slot goes to the waiting list. Time is limited.,URGENT_ACTION_REQUIRED
+noreply@school.example,Registration will be cancelled,Return the signed form by 4 pm today or your child loses the spot. There is no extension.,URGENT_ACTION_REQUIRED
+support@webnest.example,Your site is about to go offline,Renew before tonight or your website and email stop working.,URGENT_ACTION_REQUIRED
+support@daycare.example,Urgent: fever,Your child has a fever and must be collected immediately. Do not ignore this message.,URGENT_ACTION_REQUIRED
+notifications@daycare.example,Pick up your child now,Your child has a fever and must be collected immediately.,URGENT_ACTION_REQUIRED
+admin@mailroom.example,Last chance to claim,Claim your parcel today or it is returned to sender.,URGENT_ACTION_REQUIRED
+admin@daycare.example,Urgent: fever,Your child has a fever and must be collected immediately. Please respond right away.,URGENT_ACTION_REQUIRED
+noreply@travelco.example,Visa file incomplete,Send the missing page by tonight or your visa request is dropped. Do not ignore this message.,URGENT_ACTION_REQUIRED
+info@telus.example,Final disconnection warning,Act within 24 hours or your internet will be cut off. Please respond right away.,URGENT_ACTION_REQUIRED
+alerts@travelco.example,Visa file incomplete,Send the missing page by tonight or your visa request is dropped.,URGENT_ACTION_REQUIRED
+admin@ticketing.example,10 minutes left,Complete your order now or the seats are released. Do not ignore this message.,URGENT_ACTION_REQUIRED
+notifications@telus.example,Service disconnects tomorrow,Act within 24 hours or your internet will be cut off. Time is limited.,URGENT_ACTION_REQUIRED
+notifications@recall-notice.example,Safety recall,Unplug the unit now; it poses a fire risk. There is no extension.,URGENT_ACTION_REQUIRED
+notifications@bankdesk.example,Identity documents overdue,Provide ID in branch by tomorrow or withdrawals stop. Please respond right away.,URGENT_ACTION_REQUIRED
+info@payroll.example,Pay will be delayed,Submit your deposit form by noon or this cycle's pay is held.,URGENT_ACTION_REQUIRED
+admin@bankdesk.example,Account will be frozen,Provide ID in branch by tomorrow or withdrawals stop. Do not ignore this message.,URGENT_ACTION_REQUIRED
+support@library.example,Card suspension imminent,Return the reserved item today or borrowing is blocked. There is no extension.,URGENT_ACTION_REQUIRED
+noreply@daycare.example,Pick up your child now,Your child has a fever and must be collected immediately. Time is limited.,URGENT_ACTION_REQUIRED
+info@housing.example,Lease offer expires today,Sign by 5 pm or the apartment goes to the next applicant. Please respond right away.,URGENT_ACTION_REQUIRED
+alerts@condo-board.example,Move your car today,Remove your car by 6 pm or it will be towed for paving. Time is limited.,URGENT_ACTION_REQUIRED
+noreply@propertymgmt.example,Water entry needed today,Call us now; water is leaking from your unit into the one below. Please respond right away.,URGENT_ACTION_REQUIRED
+support@university.example,Course seat at risk,Confirm by midnight or you will be removed from the class.,URGENT_ACTION_REQUIRED
+notifications@clinic.example,Confirm within two hours,Reply now or your specialist slot goes to the waiting list.,URGENT_ACTION_REQUIRED
+noreply@recall-notice.example,Safety recall,Unplug the unit now; it poses a fire risk.,URGENT_ACTION_REQUIRED
+info@recall-notice.example,Stop using this heater,Unplug the unit now; it poses a fire risk. Do not ignore this message.,URGENT_ACTION_REQUIRED
+support@recall-notice.example,Stop using this heater,Unplug the unit now; it poses a fire risk. Please respond right away.,URGENT_ACTION_REQUIRED
+info@school.example,Missing consent form,Return the signed form by 4 pm today or your child loses the spot. Please respond right away.,URGENT_ACTION_REQUIRED
+support@payroll.example,Pay will be delayed,Submit your deposit form by noon or this cycle's pay is held. There is no extension.,URGENT_ACTION_REQUIRED
+info@school.example,Urgent bus cancellation,Buses are cancelled; arrange pickup before 2 pm. Do not ignore this message.,URGENT_ACTION_REQUIRED
+alerts@storageco.example,Unit going to auction,Contact us before Thursday or your stored items will be sold. Please respond right away.,URGENT_ACTION_REQUIRED
+support@school.example,Urgent bus cancellation,Buses are cancelled; arrange pickup before 2 pm. Please respond right away.,URGENT_ACTION_REQUIRED
+support@mailroom.example,Last chance to claim,Claim your parcel today or it is returned to sender. Please respond right away.,URGENT_ACTION_REQUIRED
+notifications@school.example,Early dismissal today,Buses are cancelled; arrange pickup before 2 pm. There is no extension.,URGENT_ACTION_REQUIRED
+noreply@intact.example,Policy lapses at midnight,Respond today or you will be driving without insurance. Please respond right away.,URGENT_ACTION_REQUIRED
+notifications@vetcare.example,Critical: call us now,We need your approval immediately to start treatment. There is no extension.,URGENT_ACTION_REQUIRED
+admin@courseportal.example,Certification will lapse,Finish the module tonight or your safety ticket expires.,URGENT_ACTION_REQUIRED
+noreply@mailroom.example,Parcel being sent back,Claim your parcel today or it is returned to sender. Do not ignore this message.,URGENT_ACTION_REQUIRED
+alerts@daycare.example,Pick up your child now,Your child has a fever and must be collected immediately. There is no extension.,URGENT_ACTION_REQUIRED
+support@storageco.example,Final warning,Contact us before Thursday or your stored items will be sold. There is no extension.,URGENT_ACTION_REQUIRED
+notifications@propertymgmt.example,Water entry needed today,Call us now; water is leaking from your unit into the one below.,URGENT_ACTION_REQUIRED
+alerts@ticketing.example,Reservation expiring,Complete your order now or the seats are released.,URGENT_ACTION_REQUIRED
+support@clinic.example,Appointment will be released,Reply now or your specialist slot goes to the waiting list. Do not ignore this message.,URGENT_ACTION_REQUIRED
+info@registry.example,Last day to renew,Renew by closing time or your parking permit is void. Time is limited.,URGENT_ACTION_REQUIRED
+info@library.example,Card suspension imminent,Return the reserved item today or borrowing is blocked. Do not ignore this message.,URGENT_ACTION_REQUIRED
+support@ticketing.example,10 minutes left,Complete your order now or the seats are released. Time is limited.,URGENT_ACTION_REQUIRED
+notifications@enmax.example,Immediate action required,Contact us today to avoid disconnection of electricity. Time is limited.,URGENT_ACTION_REQUIRED
+info@propertymgmt.example,Urgent: burst pipe,Call us now; water is leaking from your unit into the one below. Time is limited.,URGENT_ACTION_REQUIRED
+notifications@payroll.example,Banking details missing,Submit your deposit form by noon or this cycle's pay is held. Do not ignore this message.,URGENT_ACTION_REQUIRED
+notifications@condo-board.example,Move your car today,Remove your car by 6 pm or it will be towed for paving. There is no extension.,URGENT_ACTION_REQUIRED
+noreply@library.example,Respond today,Return the reserved item today or borrowing is blocked.,URGENT_ACTION_REQUIRED
+notifications@webnest.example,Domain expires in hours,Renew before tonight or your website and email stop working. Time is limited.,URGENT_ACTION_REQUIRED
+info@airline.example,Booking will be cancelled,Verify your passenger details within 3 hours or lose your seat.,URGENT_ACTION_REQUIRED
+noreply@registry.example,Permit expires today,Renew by closing time or your parking permit is void. Please respond right away.,URGENT_ACTION_REQUIRED
+support@travelco.example,Trip at risk,Send the missing page by tonight or your visa request is dropped. Time is limited.,URGENT_ACTION_REQUIRED
+noreply@webnest.example,Domain expires in hours,Renew before tonight or your website and email stop working. Please respond right away.,URGENT_ACTION_REQUIRED
+noreply@university.example,Deposit deadline tonight,Confirm by midnight or you will be removed from the class. There is no extension.,URGENT_ACTION_REQUIRED
+support@enmax.example,Power shutoff notice,Contact us today to avoid disconnection of electricity.,URGENT_ACTION_REQUIRED
+alerts@library.example,Respond today,Return the reserved item today or borrowing is blocked. Please respond right away.,URGENT_ACTION_REQUIRED
+support@waterworks.example,Boil water advisory,Boil tap water before drinking until further notice. Time is limited.,URGENT_ACTION_REQUIRED
+noreply@cloudbox.example,Storage account closing,Download or upgrade by Friday or your files are permanently removed. Please respond right away.,URGENT_ACTION_REQUIRED
+admin@registry.example,Last day to renew,Renew by closing time or your parking permit is void. There is no extension.,URGENT_ACTION_REQUIRED
+support@benefits.example,You will lose coverage,Choose your plan today or be left without benefits for the year. There is no extension.,URGENT_ACTION_REQUIRED
+support@it-helpdesk.example,Account deactivation today,Complete the security training by 5 pm or your work login is disabled. There is no extension.,URGENT_ACTION_REQUIRED
+noreply@payroll.example,Banking details missing,Submit your deposit form by noon or this cycle's pay is held. Time is limited.,URGENT_ACTION_REQUIRED
+notifications@mailroom.example,Parcel being sent back,Claim your parcel today or it is returned to sender. There is no extension.,URGENT_ACTION_REQUIRED
+noreply@airline.example,Check-in problem,Verify your passenger details within 3 hours or lose your seat. Time is limited.,URGENT_ACTION_REQUIRED
+info@it-helpdesk.example,Account deactivation today,Complete the security training by 5 pm or your work login is disabled.,URGENT_ACTION_REQUIRED

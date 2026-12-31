@@ -67,5 +67,7 @@ echo "--- main holdout"
 run "$PYTHON" -m gmail.embed_model test --csv training/holdout/holdout.csv
 echo "--- security holdout"
 run "$PYTHON" -m gmail.embed_model test --csv training/holdout/holdout_security.csv
+echo "--- urgent-action holdout"
+run "$PYTHON" -m gmail.embed_model test --csv training/holdout/holdout_urgent.csv
 echo "--- finance holdout"
 run "$PYTHON" -m gmail.embed_model test --csv training/holdout/holdout_finance.csv

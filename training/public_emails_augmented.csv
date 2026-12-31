@@ -2426,6 +2426,231 @@ it-alerts@juniperworks.local,Potential malware in an invoice email,"A message cl
 support@trustmarkcredit.local,Credit monitoring access attempt needs review,"We detected an unsuccessful attempt to access your credit monitoring profile using details that did not pass verification. If this was not you, contact our identity protection team and consider reviewing your credit report for unfamiliar activity. Use the contact information published on our official website.",ACCOUNT_SECURITY
 security@cloudgrove.local,Your backup codes were viewed,"The backup-code section of your CloudGrove account was opened. If you accessed it, keep the codes private and regenerate them if they were stored somewhere insecure. If you did not, update your password, revoke unfamiliar sessions, and contact support.",ACCOUNT_SECURITY
 alerts@seasidebank.local,Scam advisory: fake tax refund notifications,"Messages claiming that a tax refund is waiting often direct recipients to counterfeit government or bank pages. Do not enter identity or banking information through an unsolicited link. Check refund status through the relevant agency's official website, reached independently.",ACCOUNT_SECURITY
+priya.n@northwind-co.example,Desk changes,"Our floor is rearranging desks in February.
+Thanks!",CAREER
+team@northwind-co.example,Friendly reminder,"Please log this week's hours when convenient.
+Thanks!",CAREER
+hr@northwind-co.example,Actions from Monday,"Here are the minutes and who owns each task.
+Thanks!",CAREER
+hr@northwind-co.example,Vacation calendar,Add your planned days off when you get a chance.,CAREER
+team@northwind-co.example,Project status,Milestone two is on track; no blockers today.,CAREER
+maria.chen@northwind-co.example,Meeting moved,Can we move tomorrow's project sync to 2 pm?,CAREER
+maria.chen@northwind-co.example,Congratulations to Dana,"Dana is our new team lead starting in January.
+Thanks!",CAREER
+priya.n@northwind-co.example,Role on our team,"An internal opening is listed for staff who want to move.
+Thanks!",CAREER
+maria.chen@northwind-co.example,Workshop space,"I booked room 3B for the planning workshop.
+Thanks!",CAREER
+team@northwind-co.example,Standup format,We'll post written standups on Wednesdays.,CAREER
+hr@northwind-co.example,Recognition,Great job on the release last week.,CAREER
+hr@northwind-co.example,Trying something new,"We'll post written standups on Wednesdays.
+Thanks!",CAREER
+priya.n@northwind-co.example,Handover,I'll cover your inbox while you are away.,CAREER
+priya.n@northwind-co.example,Training options,Here are courses the team may claim this year.,CAREER
+team@northwind-co.example,January rota,"The January schedule is posted for the team.
+Thanks!",CAREER
+hr@northwind-co.example,New colleague,"Could you show our new hire the ticket queue next week?
+Thanks!",CAREER
+devon.park@northwind-co.example,Team social,Vote for a date for the spring outing.,CAREER
+priya.n@northwind-co.example,Shift schedule,The January schedule is posted for the team.,CAREER
+devon.park@northwind-co.example,New time for sync,"Can we move tomorrow's project sync to 2 pm?
+Thanks!",CAREER
+hr@northwind-co.example,Room booking,I booked room 3B for the planning workshop.,CAREER
+devon.park@northwind-co.example,Next quarter figures,"Please add your team's estimates to the shared sheet.
+Thanks!",CAREER
+maria.chen@northwind-co.example,Budget planning,Please add your team's estimates to the shared sheet.,CAREER
+team@northwind-co.example,Self-assessment window,"The review form is open through the end of the month.
+Thanks!",CAREER
+devon.park@northwind-co.example,Draft for review,I've shared the report draft; comments next week are fine.,CAREER
+maria.chen@northwind-co.example,Optional session,"Join the noon talk on Thursday if you are free.
+Thanks!",CAREER
+devon.park@northwind-co.example,Items for the call,"Send me any topics for next week's client call.
+Thanks!",CAREER
+priya.n@northwind-co.example,Pick a date,"Vote for a date for the spring outing.
+Thanks!",CAREER
+hr@northwind-co.example,Promotion announcement,Dana is our new team lead starting in January.,CAREER
+team@northwind-co.example,Course list,"Here are courses the team may claim this year.
+Thanks!",CAREER
+maria.chen@northwind-co.example,Client agenda,Send me any topics for next week's client call.,CAREER
+hr@northwind-co.example,Lunch and learn,Join the noon talk on Thursday if you are free.,CAREER
+devon.park@northwind-co.example,One-on-one,Shall we keep Friday morning for our catch-up?,CAREER
+team@northwind-co.example,Meeting notes,Here are the minutes and who owns each task.,CAREER
+maria.chen@northwind-co.example,Hiring panel,Could you join our panel to interview a candidate?,CAREER
+priya.n@northwind-co.example,Feedback welcome,"I've shared the report draft; comments next week are fine.
+Thanks!",CAREER
+hr@northwind-co.example,Weekly update,"Milestone two is on track; no blockers today.
+Thanks!",CAREER
+devon.park@northwind-co.example,Internal posting,An internal opening is listed for staff who want to move.,CAREER
+team@northwind-co.example,Coverage next week,"I'll cover your inbox while you are away.
+Thanks!",CAREER
+priya.n@northwind-co.example,Our regular check-in,"Shall we keep Friday morning for our catch-up?
+Thanks!",CAREER
+maria.chen@northwind-co.example,Time off planning,"Add your planned days off when you get a chance.
+Thanks!",CAREER
+priya.n@northwind-co.example,Performance review,The review form is open through the end of the month.,CAREER
+maria.chen@northwind-co.example,Thank you,"Great job on the release last week.
+Thanks!",CAREER
+devon.park@northwind-co.example,Office update,Our floor is rearranging desks in February.,CAREER
+team@northwind-co.example,Design feedback,Nice work on the mockup; a few small suggestions inside.,CAREER
+hr@northwind-co.example,Mockup comments,"Nice work on the mockup; a few small suggestions inside.
+Thanks!",CAREER
+priya.n@northwind-co.example,Timesheets,Please log this week's hours when convenient.,CAREER
+team@northwind-co.example,Onboarding help,Could you show our new hire the ticket queue next week?,CAREER
+devon.park@northwind-co.example,Interview help,"Could you join our panel to interview a candidate?
+Thanks!",CAREER
+maria.chen@northwind-co.example,Policy refresh,The revised expense guidelines are on the intranet.,CAREER
+devon.park@northwind-co.example,Updated handbook,"The revised expense guidelines are on the intranet.
+Thanks!",CAREER
+noreply@cinemaone.example,Your tickets are paid,$32.00 charged for two evening seats. Keep this for your records.,FINANCE_EXPENSE
+notifications@pagebooks.example,Book order paid,"Two paperbacks, $41.98, charged to Mastercard. A copy is in your account.",FINANCE_EXPENSE
+noreply@lockbox.example,Storage receipt,$189.00 paid for this month's storage unit. Keep this for your records.,FINANCE_EXPENSE
+info@trailgear.example,Online order receipt,$129.00 paid for winter boots; shipping follows. Thank you.,FINANCE_EXPENSE
+support@sparkleclean.example,Cleaning paid,$120.00 paid for Tuesday's house cleaning. Questions? Reply to us.,FINANCE_EXPENSE
+notifications@quickcab.example,Trip receipt,The $27.80 fare was charged to your card. A copy is in your account.,FINANCE_EXPENSE
+receipts@greenyard.example,Snow clearing paid,The $60.00 charge for snow removal is paid.,FINANCE_EXPENSE
+noreply@telus.example,Home internet receipt,$89.25 was paid for this month's internet service. Keep this for your records.,FINANCE_EXPENSE
+info@gasstop.example,Fuel receipt,$71.12 paid at the pump for regular fuel. Thank you.,FINANCE_EXPENSE
+noreply@enmax.example,Electricity payment done,$112.18 was paid on your electricity account. Nothing is owing. Keep this for your records.,FINANCE_EXPENSE
+support@telus.example,Home internet receipt,$89.25 was paid for this month's internet service. Questions? Reply to us.,FINANCE_EXPENSE
+notifications@trailgear.example,We have your payment,$129.00 paid for winter boots; shipping follows. A copy is in your account.,FINANCE_EXPENSE
+noreply@beanroom.example,See you again,"A latte and muffin, $10.75, paid with your phone. Keep this for your records.",FINANCE_EXPENSE
+receipts@beanroom.example,Coffee receipt,"A latte and muffin, $10.75, paid with your phone.",FINANCE_EXPENSE
+info@greenyard.example,Snow clearing paid,The $60.00 charge for snow removal is paid. Thank you.,FINANCE_EXPENSE
+receipts@sparkleclean.example,Service receipt,$120.00 paid for Tuesday's house cleaning.,FINANCE_EXPENSE
+info@petpantry.example,Order paid,$39.99 charged for a bag of dog food. Thank you.,FINANCE_EXPENSE
+support@cinemaone.example,Movie night receipt,$32.00 charged for two evening seats. Questions? Reply to us.,FINANCE_EXPENSE
+notifications@sparkleclean.example,Cleaning paid,$120.00 paid for Tuesday's house cleaning. A copy is in your account.,FINANCE_EXPENSE
+noreply@cityfitness.example,Gym dues paid,$49.99 was charged for your monthly gym dues. Keep this for your records.,FINANCE_EXPENSE
+support@atcoenergy.example,Gas charges paid,Your $94.71 natural gas payment went through. Questions? Reply to us.,FINANCE_EXPENSE
+noreply@salonnine.example,Salon receipt,$65.00 paid for a haircut and style. Keep this for your records.,FINANCE_EXPENSE
+notifications@greenyard.example,Yard service receipt,The $60.00 charge for snow removal is paid. A copy is in your account.,FINANCE_EXPENSE
+info@hardwarehub.example,Thanks for shopping,Paint and brushes totalled $56.30. Paid in full. Thank you.,FINANCE_EXPENSE
+support@autofix.example,Repair invoice paid,$246.75 paid for your brake service. Questions? Reply to us.,FINANCE_EXPENSE
+support@cityfitness.example,Gym dues paid,$49.99 was charged for your monthly gym dues. Questions? Reply to us.,FINANCE_EXPENSE
+info@cornergrocer.example,Grocery e-receipt,You paid $67.90 for groceries at the Kensington store. Thank you.,FINANCE_EXPENSE
+noreply@pharmaplus.example,Pharmacy receipt,$23.40 was collected when you picked up your order. Keep this for your records.,FINANCE_EXPENSE
+receipts@salonnine.example,Thanks for visiting,$65.00 paid for a haircut and style.,FINANCE_EXPENSE
+support@beanroom.example,Coffee receipt,"A latte and muffin, $10.75, paid with your phone. Questions? Reply to us.",FINANCE_EXPENSE
+receipts@cinemaone.example,Your tickets are paid,$32.00 charged for two evening seats.,FINANCE_EXPENSE
+notifications@lockbox.example,Locker fee paid,$189.00 paid for this month's storage unit. A copy is in your account.,FINANCE_EXPENSE
+noreply@hardwarehub.example,Sale slip from the store,Paint and brushes totalled $56.30. Paid in full. Keep this for your records.,FINANCE_EXPENSE
+receipts@autofix.example,Garage receipt,$246.75 paid for your brake service.,FINANCE_EXPENSE
+noreply@sparkleclean.example,Cleaning paid,$120.00 paid for Tuesday's house cleaning. Keep this for your records.,FINANCE_EXPENSE
+support@salonnine.example,Salon receipt,$65.00 paid for a haircut and style. Questions? Reply to us.,FINANCE_EXPENSE
+noreply@trailgear.example,Online order receipt,$129.00 paid for winter boots; shipping follows. Keep this for your records.,FINANCE_EXPENSE
+support@noodlebar.example,Your meal slip,$18.25 was tapped on your debit card at the counter. Questions? Reply to us.,FINANCE_EXPENSE
+support@lockbox.example,Storage receipt,$189.00 paid for this month's storage unit. Questions? Reply to us.,FINANCE_EXPENSE
+receipts@wawanesa.example,Auto premium paid,$142.90 was collected for your car insurance.,FINANCE_EXPENSE
+receipts@telus.example,Internet paid up,$89.25 was paid for this month's internet service.,FINANCE_EXPENSE
+receipts@pharmaplus.example,Prescription paid,$23.40 was collected when you picked up your order.,FINANCE_EXPENSE
+info@lockbox.example,Locker fee paid,$189.00 paid for this month's storage unit. Thank you.,FINANCE_EXPENSE
+noreply@pagebooks.example,Your proof of sale,"Two paperbacks, $41.98, charged to Mastercard. Keep this for your records.",FINANCE_EXPENSE
+noreply@petpantry.example,Pet supplies receipt,$39.99 charged for a bag of dog food. Keep this for your records.,FINANCE_EXPENSE
+notifications@salonnine.example,Salon receipt,$65.00 paid for a haircut and style. A copy is in your account.,FINANCE_EXPENSE
+notifications@littlesprouts.example,Daycare fee paid,"December care, $820.00, is paid in full. A copy is in your account.",FINANCE_EXPENSE
+info@beanroom.example,Coffee receipt,"A latte and muffin, $10.75, paid with your phone. Thank you.",FINANCE_EXPENSE
+receipts@oliveandoak.example,Your table receipt,"Dinner for two came to $84.60, paid by Visa.",FINANCE_EXPENSE
+info@autofix.example,Repair invoice paid,$246.75 paid for your brake service. Thank you.,FINANCE_EXPENSE
+info@cinemaone.example,Movie night receipt,$32.00 charged for two evening seats. Thank you.,FINANCE_EXPENSE
+support@epcor.example,Payment made for water,$58.02 cleared your water and drainage charges. Questions? Reply to us.,FINANCE_EXPENSE
+info@littlesprouts.example,Daycare fee paid,"December care, $820.00, is paid in full. Thank you.",FINANCE_EXPENSE
+receipts@petpantry.example,Pet supplies receipt,$39.99 charged for a bag of dog food.,FINANCE_EXPENSE
+receipts@intact.example,Home policy premium paid,Your $104.33 home premium has been paid.,FINANCE_EXPENSE
+support@intact.example,Home policy premium paid,Your $104.33 home premium has been paid. Questions? Reply to us.,FINANCE_EXPENSE
+receipts@epcor.example,Water account settled,$58.02 cleared your water and drainage charges.,FINANCE_EXPENSE
+notifications@enmax.example,Electricity payment done,$112.18 was paid on your electricity account. Nothing is owing. A copy is in your account.,FINANCE_EXPENSE
+info@cityfitness.example,Membership receipt,$49.99 was charged for your monthly gym dues. Thank you.,FINANCE_EXPENSE
+notifications@foodrunner.example,Delivery receipt,Total charged: $36.45 including tip. A copy is in your account.,FINANCE_EXPENSE
+noreply@oliveandoak.example,Thanks for dining with us,"Dinner for two came to $84.60, paid by Visa. Keep this for your records.",FINANCE_EXPENSE
+support@petpantry.example,Order paid,$39.99 charged for a bag of dog food. Questions? Reply to us.,FINANCE_EXPENSE
+info@quickcab.example,Your ride is paid,The $27.80 fare was charged to your card. Thank you.,FINANCE_EXPENSE
+receipts@cityfitness.example,Membership receipt,$49.99 was charged for your monthly gym dues.,FINANCE_EXPENSE
+support@enmax.example,Power account paid,$112.18 was paid on your electricity account. Nothing is owing. Questions? Reply to us.,FINANCE_EXPENSE
+info@pagebooks.example,Book order paid,"Two paperbacks, $41.98, charged to Mastercard. Thank you.",FINANCE_EXPENSE
+notifications@petpantry.example,Pet supplies receipt,$39.99 charged for a bag of dog food. A copy is in your account.,FINANCE_EXPENSE
+noreply@wawanesa.example,Auto premium paid,$142.90 was collected for your car insurance. Keep this for your records.,FINANCE_EXPENSE
+noreply@greenyard.example,Yard service receipt,The $60.00 charge for snow removal is paid. Keep this for your records.,FINANCE_EXPENSE
+noreply@epcor.example,Water account settled,$58.02 cleared your water and drainage charges. Keep this for your records.,FINANCE_EXPENSE
+info@sparkleclean.example,Service receipt,$120.00 paid for Tuesday's house cleaning. Thank you.,FINANCE_EXPENSE
+receipts@cornergrocer.example,Today's basket,You paid $67.90 for groceries at the Kensington store.,FINANCE_EXPENSE
+noreply@gasstop.example,Pump 4 sale,$71.12 paid at the pump for regular fuel. Keep this for your records.,FINANCE_EXPENSE
+notifications@telus.example,Internet paid up,$89.25 was paid for this month's internet service. A copy is in your account.,FINANCE_EXPENSE
+notifications@wawanesa.example,Auto premium paid,$142.90 was collected for your car insurance. A copy is in your account.,FINANCE_EXPENSE
+notifications@noodlebar.example,Lunch is paid,$18.25 was tapped on your debit card at the counter. A copy is in your account.,FINANCE_EXPENSE
+notifications@brightsmile.example,Dental visit paid,You paid $88.00 after your cleaning appointment. A copy is in your account.,FINANCE_EXPENSE
+noreply@cornergrocer.example,Grocery e-receipt,You paid $67.90 for groceries at the Kensington store. Keep this for your records.,FINANCE_EXPENSE
+noreply@noodlebar.example,Lunch is paid,$18.25 was tapped on your debit card at the counter. Keep this for your records.,FINANCE_EXPENSE
+info@brightsmile.example,Clinic receipt,You paid $88.00 after your cleaning appointment. Thank you.,FINANCE_EXPENSE
+support@rogers.example,Mobile account paid,$55.00 was successfully collected for your mobile plan. Questions? Reply to us.,FINANCE_EXPENSE
+support@bluecross.example,Health premium received,We received $76.00 for this month's health coverage. Questions? Reply to us.,FINANCE_EXPENSE
+support@oliveandoak.example,Your table receipt,"Dinner for two came to $84.60, paid by Visa. Questions? Reply to us.",FINANCE_EXPENSE
+support@quickcab.example,Trip receipt,The $27.80 fare was charged to your card. Questions? Reply to us.,FINANCE_EXPENSE
+info@oliveandoak.example,Your table receipt,"Dinner for two came to $84.60, paid by Visa. Thank you.",FINANCE_EXPENSE
+receipts@hardwarehub.example,Thanks for shopping,Paint and brushes totalled $56.30. Paid in full.,FINANCE_EXPENSE
+noreply@bakehouse.example,Bakery receipt,You paid $48.00 for Saturday's cake. Keep this for your records.,FINANCE_EXPENSE
+receipts@bakehouse.example,Cake order paid,You paid $48.00 for Saturday's cake.,FINANCE_EXPENSE
+receipts@bluecross.example,Benefits payment done,We received $76.00 for this month's health coverage.,FINANCE_EXPENSE
+notifications@bakehouse.example,Bakery receipt,You paid $48.00 for Saturday's cake. A copy is in your account.,FINANCE_EXPENSE
+noreply@brightsmile.example,Dental visit paid,You paid $88.00 after your cleaning appointment. Keep this for your records.,FINANCE_EXPENSE
+notifications@cornergrocer.example,Today's basket,You paid $67.90 for groceries at the Kensington store. A copy is in your account.,FINANCE_EXPENSE
+receipts@brightsmile.example,Dental visit paid,You paid $88.00 after your cleaning appointment.,FINANCE_EXPENSE
+noreply@littlesprouts.example,Childcare receipt,"December care, $820.00, is paid in full. Keep this for your records.",FINANCE_EXPENSE
+support@cornergrocer.example,Grocery e-receipt,You paid $67.90 for groceries at the Kensington store. Questions? Reply to us.,FINANCE_EXPENSE
+info@rogers.example,Phone payment done,$55.00 was successfully collected for your mobile plan. Thank you.,FINANCE_EXPENSE
+notifications@autofix.example,Garage receipt,$246.75 paid for your brake service. A copy is in your account.,FINANCE_EXPENSE
+receipts@foodrunner.example,Delivery receipt,Total charged: $36.45 including tip.,FINANCE_EXPENSE
+noreply@autofix.example,Repair invoice paid,$246.75 paid for your brake service. Keep this for your records.,FINANCE_EXPENSE
+info@atcoenergy.example,Gas charges paid,Your $94.71 natural gas payment went through. Thank you.,FINANCE_EXPENSE
+support@bakehouse.example,Cake order paid,You paid $48.00 for Saturday's cake. Questions? Reply to us.,FINANCE_EXPENSE
+notifications@cityfitness.example,Gym dues paid,$49.99 was charged for your monthly gym dues. A copy is in your account.,FINANCE_EXPENSE
+support@wawanesa.example,Coverage payment complete,$142.90 was collected for your car insurance. Questions? Reply to us.,FINANCE_EXPENSE
+notifications@gasstop.example,Fuel receipt,$71.12 paid at the pump for regular fuel. A copy is in your account.,FINANCE_EXPENSE
+receipts@noodlebar.example,Lunch is paid,$18.25 was tapped on your debit card at the counter.,FINANCE_EXPENSE
+receipts@quickcab.example,Your ride is paid,The $27.80 fare was charged to your card.,FINANCE_EXPENSE
+receipts@rogers.example,Phone payment done,$55.00 was successfully collected for your mobile plan.,FINANCE_EXPENSE
+noreply@rogers.example,Mobile account paid,$55.00 was successfully collected for your mobile plan. Keep this for your records.,FINANCE_EXPENSE
+notifications@rogers.example,Mobile account paid,$55.00 was successfully collected for your mobile plan. A copy is in your account.,FINANCE_EXPENSE
+notifications@oliveandoak.example,Thanks for dining with us,"Dinner for two came to $84.60, paid by Visa. A copy is in your account.",FINANCE_EXPENSE
+info@foodrunner.example,Delivery receipt,Total charged: $36.45 including tip. Thank you.,FINANCE_EXPENSE
+noreply@intact.example,Insurance receipt,Your $104.33 home premium has been paid. Keep this for your records.,FINANCE_EXPENSE
+notifications@epcor.example,Water account settled,$58.02 cleared your water and drainage charges. A copy is in your account.,FINANCE_EXPENSE
+notifications@intact.example,Insurance receipt,Your $104.33 home premium has been paid. A copy is in your account.,FINANCE_EXPENSE
+notifications@bluecross.example,Benefits payment done,We received $76.00 for this month's health coverage. A copy is in your account.,FINANCE_EXPENSE
+info@intact.example,Home policy premium paid,Your $104.33 home premium has been paid. Thank you.,FINANCE_EXPENSE
+notifications@cinemaone.example,Your tickets are paid,$32.00 charged for two evening seats. A copy is in your account.,FINANCE_EXPENSE
+info@telus.example,Internet paid up,$89.25 was paid for this month's internet service. Thank you.,FINANCE_EXPENSE
+receipts@lockbox.example,Locker fee paid,$189.00 paid for this month's storage unit.,FINANCE_EXPENSE
+noreply@bluecross.example,Health premium received,We received $76.00 for this month's health coverage. Keep this for your records.,FINANCE_EXPENSE
+info@bakehouse.example,Cake order paid,You paid $48.00 for Saturday's cake. Thank you.,FINANCE_EXPENSE
+info@epcor.example,Payment made for water,$58.02 cleared your water and drainage charges. Thank you.,FINANCE_EXPENSE
+receipts@gasstop.example,Fuel receipt,$71.12 paid at the pump for regular fuel.,FINANCE_EXPENSE
+receipts@littlesprouts.example,Daycare fee paid,"December care, $820.00, is paid in full.",FINANCE_EXPENSE
+noreply@quickcab.example,Trip receipt,The $27.80 fare was charged to your card. Keep this for your records.,FINANCE_EXPENSE
+support@pharmaplus.example,Pharmacy receipt,$23.40 was collected when you picked up your order. Questions? Reply to us.,FINANCE_EXPENSE
+noreply@atcoenergy.example,Gas charges paid,Your $94.71 natural gas payment went through. Keep this for your records.,FINANCE_EXPENSE
+support@littlesprouts.example,Childcare receipt,"December care, $820.00, is paid in full. Questions? Reply to us.",FINANCE_EXPENSE
+support@pagebooks.example,Your proof of sale,"Two paperbacks, $41.98, charged to Mastercard. Questions? Reply to us.",FINANCE_EXPENSE
+support@gasstop.example,Pump 4 sale,$71.12 paid at the pump for regular fuel. Questions? Reply to us.,FINANCE_EXPENSE
+noreply@foodrunner.example,Your dinner order,Total charged: $36.45 including tip. Keep this for your records.,FINANCE_EXPENSE
+info@wawanesa.example,Coverage payment complete,$142.90 was collected for your car insurance. Thank you.,FINANCE_EXPENSE
+receipts@atcoenergy.example,Heating payment complete,Your $94.71 natural gas payment went through.,FINANCE_EXPENSE
+support@hardwarehub.example,Sale slip from the store,Paint and brushes totalled $56.30. Paid in full. Questions? Reply to us.,FINANCE_EXPENSE
+receipts@trailgear.example,We have your payment,$129.00 paid for winter boots; shipping follows.,FINANCE_EXPENSE
+notifications@pharmaplus.example,Prescription paid,$23.40 was collected when you picked up your order. A copy is in your account.,FINANCE_EXPENSE
+support@brightsmile.example,Clinic receipt,You paid $88.00 after your cleaning appointment. Questions? Reply to us.,FINANCE_EXPENSE
+notifications@hardwarehub.example,Sale slip from the store,Paint and brushes totalled $56.30. Paid in full. A copy is in your account.,FINANCE_EXPENSE
+info@noodlebar.example,Your meal slip,$18.25 was tapped on your debit card at the counter. Thank you.,FINANCE_EXPENSE
+receipts@pagebooks.example,Book order paid,"Two paperbacks, $41.98, charged to Mastercard.",FINANCE_EXPENSE
+notifications@atcoenergy.example,Heating payment complete,Your $94.71 natural gas payment went through. A copy is in your account.,FINANCE_EXPENSE
+support@greenyard.example,Snow clearing paid,The $60.00 charge for snow removal is paid. Questions? Reply to us.,FINANCE_EXPENSE
+notifications@beanroom.example,See you again,"A latte and muffin, $10.75, paid with your phone. A copy is in your account.",FINANCE_EXPENSE
+info@pharmaplus.example,Pharmacy receipt,$23.40 was collected when you picked up your order. Thank you.,FINANCE_EXPENSE
+info@salonnine.example,Thanks for visiting,$65.00 paid for a haircut and style. Thank you.,FINANCE_EXPENSE
+info@enmax.example,Power account paid,$112.18 was paid on your electricity account. Nothing is owing. Thank you.,FINANCE_EXPENSE
+support@foodrunner.example,Your dinner order,Total charged: $36.45 including tip. Questions? Reply to us.,FINANCE_EXPENSE
+info@bluecross.example,Health premium received,We received $76.00 for this month's health coverage. Thank you.,FINANCE_EXPENSE
+support@trailgear.example,Online order receipt,$129.00 paid for winter boots; shipping follows. Questions? Reply to us.,FINANCE_EXPENSE
+receipts@enmax.example,Power account paid,$112.18 was paid on your electricity account. Nothing is owing.,FINANCE_EXPENSE
 billing@paypal.com,Receipt for your payment,You sent a payment of $45.00 USD to Acme Hosting Ltd. Transaction ID: 8X92014K. Thank you for using PayPal.,FINANCE_EXPENSE
 orders@amazon.com,Your Amazon.com order 112-4920193,Thanks for shopping with us! Your total charged today is $64.99 for your wireless mouse and mousepad. No further action is required.,FINANCE_EXPENSE
 receipts@uber.com,Your Tuesday evening trip with Uber,Total: $18.42. Paid via Visa ending in 4012. Thanks for riding in Calgary!,FINANCE_EXPENSE
@@ -3363,6 +3588,156 @@ recruiting@prairiecivil.ca,Job Offer: Civil Engineering Technologist,We are exte
 talent.lead@veritascloud.com,Revised Offer: Account Executive,"As requested, we have updated the commission structure in your Account Executive offer letter. Please review the revised terms and let us know your decision.",CAREER
 hr.connect@pacificfreight.com,Invitation to Join - Supply Chain Analyst,We are pleased to formally offer you the Supply Chain Analyst position. Orientation will take place remotely during your first week.,CAREER
 staffing@apexclinical.co.uk,Offer of Position: Clinical Research Associate,Thank you for your patience. We are formally offering you the Clinical Research Associate role with travel reimbursement and a flexible pension match.,CAREER
+jobs@linkedin.example,Search appearances are up,Your profile appeared in 23 recruiter searches. Good luck with your search.,JOB_SEARCH
+info@jobbank.example,Saved search results,Twelve new listings match your keywords. Log in for details.,JOB_SEARCH
+support@statcan.example,Mandatory survey notice,Your household was selected for a national survey. Keep this notice.,GOVERNMENT
+jobs@hirelink.example,Skills assessment invite,The employer asks applicants to finish a short assessment.,JOB_SEARCH
+jobs@greenhouse.example,Interview confirmed,Your interview with the hiring panel is set for January 12.,JOB_SEARCH
+noreply@servicecanada.example,Employment insurance report due,Submit your biweekly report to keep your claim current. Keep this notice.,GOVERNMENT
+noreply@linkedin.example,Your profile is getting views,Seven people looked at your profile this week. Open your profile to see more.,JOB_SEARCH
+support@registry.example,Licence expiry,Your operator's licence expires in February. Renew at a registry. Sign in to your government account for details.,GOVERNMENT
+notices@cra.example,Benefit payment notice,Your quarterly benefit amount has been recalculated. Sign in to your government account for details.,GOVERNMENT
+notifications@lever.example,Next stage of hiring,Please send two references for your application. Open your profile to see more.,JOB_SEARCH
+careers@linkedin.example,Your skills got noticed,A connection endorsed you for project coordination.,JOB_SEARCH
+careers@monster.example,This week's job picks,"Recommended: dispatcher, clerk and coordinator vacancies. Good luck with your search.",JOB_SEARCH
+jobs@lever.example,Next step for your application,We would like to interview you for the support lead position. Log in for details.,JOB_SEARCH
+support@ziprecruiter.example,You are a strong match,An employer on our platform invites you to apply. Open your profile to see more.,JOB_SEARCH
+notices@calgarycity.example,Property assessment notice,The municipal assessment for your property is now posted. Keep this notice.,GOVERNMENT
+noreply@monster.example,Your resume was viewed,A hiring company viewed your uploaded resume. Good luck with your search.,JOB_SEARCH
+jobs@indeed.example,Your draft application is waiting,You started applying for a technician job but did not submit. Open your profile to see more.,JOB_SEARCH
+noreply@elections.example,Poll worker appointment,You are appointed to assist at a polling station. Sign in to your government account for details.,GOVERNMENT
+noreply@registry.example,Name change certificate,Your certificate has been issued and mailed. Sign in to your government account for details.,GOVERNMENT
+support@court-services.example,Jury service excused,Your request to defer jury duty has been approved. Keep this notice.,GOVERNMENT
+info@cra.example,Notice of assessment available,Your assessment is ready in your revenue account. Keep this notice.,GOVERNMENT
+notifications@greenhouse.example,Interview confirmed,Your interview with the hiring panel is set for January 12. Good luck with your search.,JOB_SEARCH
+noreply@cra.example,Supporting documents requested,Please submit receipts for the claims on your return.,GOVERNMENT
+support@registry.example,Name change certificate,Your certificate has been issued and mailed. Contact the office with questions.,GOVERNMENT
+info@albertahealth.example,Health card update,Confirm your residency to keep provincial health coverage.,GOVERNMENT
+jobs@monster.example,An employer opened your CV,A hiring company viewed your uploaded resume. Open your profile to see more.,JOB_SEARCH
+noreply@glassdoor.example,A role you may like,Your experience matches a data coordinator opening. Good luck with your search.,JOB_SEARCH
+support@cra.example,Notice of assessment available,Your assessment is ready in your revenue account.,GOVERNMENT
+info@hirelink.example,Stand out to employers,Add two skills so more hiring teams can find you.,JOB_SEARCH
+info@court-services.example,Notice to prospective juror,You are summoned for jury selection. Return the questionnaire by January 15. Keep this notice.,GOVERNMENT
+notifications@court-services.example,Jury attendance date,Report to the courthouse on February 8 for jury duty. Contact the office with questions.,GOVERNMENT
+support@linkedin.example,Endorsement on your profile,A connection endorsed you for project coordination. Log in for details.,JOB_SEARCH
+jobs@linkedin.example,Who's hiring near you,Three firms you follow have posted openings.,JOB_SEARCH
+notifications@wcb.example,Workers' compensation update,A decision letter was added to your claim file. Keep this notice.,GOVERNMENT
+support@elections.example,Voter information card,Check that your name and address are correct on the voters list. Sign in to your government account for details.,GOVERNMENT
+noreply@linkedin.example,Who's hiring near you,Three firms you follow have posted openings. Good luck with your search.,JOB_SEARCH
+support@ircc.example,Request for documents,Upload the listed documents to your immigration account. Sign in to your government account for details.,GOVERNMENT
+noreply@studentaid.example,Student aid assessment,Your provincial student aid application has been assessed.,GOVERNMENT
+careers@jobbank.example,Saved search results,Twelve new listings match your keywords. Open your profile to see more.,JOB_SEARCH
+notifications@studentaid.example,Student aid assessment,Your provincial student aid application has been assessed. Keep this notice.,GOVERNMENT
+notifications@cra.example,Benefit payment notice,Your quarterly benefit amount has been recalculated. Contact the office with questions.,GOVERNMENT
+info@servicecanada.example,Social insurance record,Your social insurance record has been amended. Keep this notice.,GOVERNMENT
+notices@publicservice.example,Government job competition results,Your status in the public service competition has been updated.,GOVERNMENT
+notifications@publicservice.example,Government job competition results,Your status in the public service competition has been updated. Keep this notice.,GOVERNMENT
+support@talentco.example,Recruiter message,I saw your profile and have a contract role to share. Log in for details.,JOB_SEARCH
+noreply@elections.example,Voter information card,Check that your name and address are correct on the voters list. Contact the office with questions.,GOVERNMENT
+support@jobbank.example,Fresh postings today,Twelve new listings match your keywords.,JOB_SEARCH
+careers@glassdoor.example,Salary insight for your search,See typical pay for the titles you have been browsing. Open your profile to see more.,JOB_SEARCH
+jobs@linkedin.example,Recruiters noticed you,Seven people looked at your profile this week.,JOB_SEARCH
+notifications@glassdoor.example,Suggested position,Your experience matches a data coordinator opening. Log in for details.,JOB_SEARCH
+careers@talentco.example,Opportunity to discuss,I saw your profile and have a contract role to share.,JOB_SEARCH
+info@passport-office.example,Your travel document file,Your passport application has moved to printing. Contact the office with questions.,GOVERNMENT
+notices@calgarycity.example,Public hearing notice,A council hearing will consider rezoning on your block. Sign in to your government account for details.,GOVERNMENT
+notifications@passport-office.example,Passport application status,Your passport application has moved to printing.,GOVERNMENT
+noreply@lever.example,Reference request for applicants,Please send two references for your application.,JOB_SEARCH
+info@cra.example,Review of your return,Please submit receipts for the claims on your return. Sign in to your government account for details.,GOVERNMENT
+notifications@calgarycity.example,Bylaw notice,A bylaw officer noted uncleared snow at your address. Sign in to your government account for details.,GOVERNMENT
+noreply@servicecanada.example,About your pension file,Your public pension application is being processed. Keep this notice.,GOVERNMENT
+notices@registry.example,Vital statistics notice,Your certificate has been issued and mailed.,GOVERNMENT
+careers@jobbank.example,Posting closing soon,The warehouse supervisor job you bookmarked closes soon. Open your profile to see more.,JOB_SEARCH
+careers@ziprecruiter.example,Invitation to apply,An employer on our platform invites you to apply. Good luck with your search.,JOB_SEARCH
+info@court-services.example,Your summons details,Report to the courthouse on February 8 for jury duty. Keep this notice.,GOVERNMENT
+support@albertahealth.example,Immunization record ready,Your provincial immunization record can now be viewed.,GOVERNMENT
+careers@greenhouse.example,Update on your application,We will not be moving forward with your candidacy. Log in for details.,JOB_SEARCH
+info@calgarycity.example,Property assessment notice,The municipal assessment for your property is now posted.,GOVERNMENT
+support@calgarycity.example,Land use change nearby,A council hearing will consider rezoning on your block.,GOVERNMENT
+careers@workday.example,Candidate portal update,Your applicant status is now under review. Log in for details.,JOB_SEARCH
+info@workday.example,Candidate portal update,Your applicant status is now under review. Open your profile to see more.,JOB_SEARCH
+info@ziprecruiter.example,You are a strong match,An employer on our platform invites you to apply. Log in for details.,JOB_SEARCH
+notifications@indeed.example,Finish your application,You started applying for a technician job but did not submit.,JOB_SEARCH
+notices@court-services.example,Response to your deferral,Your request to defer jury duty has been approved. Contact the office with questions.,GOVERNMENT
+info@wcb.example,Claim file notice,A decision letter was added to your claim file. Sign in to your government account for details.,GOVERNMENT
+notifications@calgarycity.example,Public hearing notice,A council hearing will consider rezoning on your block. Contact the office with questions.,GOVERNMENT
+jobs@talentco.example,Offer for the position,We are pleased to offer you the analyst job you interviewed for. Good luck with your search.,JOB_SEARCH
+noreply@passport-office.example,Passport application status,Your passport application has moved to printing. Keep this notice.,GOVERNMENT
+info@talentco.example,Recruiter message,I saw your profile and have a contract role to share. Open your profile to see more.,JOB_SEARCH
+noreply@calgarycity.example,Bylaw notice,A bylaw officer noted uncleared snow at your address. Contact the office with questions.,GOVERNMENT
+notifications@servicecanada.example,SIN correction notice,Your social insurance record has been amended. Contact the office with questions.,GOVERNMENT
+careers@indeed.example,New openings for you,Five analyst postings in Calgary fit your saved search. Open your profile to see more.,JOB_SEARCH
+notifications@linkedin.example,Search appearances are up,Your profile appeared in 23 recruiter searches.,JOB_SEARCH
+careers@hirelink.example,Profile strength tip,Add two skills so more hiring teams can find you. Log in for details.,JOB_SEARCH
+info@ircc.example,Request for documents,Upload the listed documents to your immigration account. Contact the office with questions.,GOVERNMENT
+noreply@transport-canada.example,Aviation or marine file,Your federal certificate application was approved. Sign in to your government account for details.,GOVERNMENT
+info@greenhouse.example,Update on your application,We will not be moving forward with your candidacy. Open your profile to see more.,JOB_SEARCH
+noreply@lever.example,Interview invitation,We would like to interview you for the support lead position.,JOB_SEARCH
+support@greenhouse.example,About the role you applied for,We will not be moving forward with your candidacy. Good luck with your search.,JOB_SEARCH
+support@glassdoor.example,Pay ranges for saved roles,See typical pay for the titles you have been browsing.,JOB_SEARCH
+notifications@lever.example,Interview invitation,We would like to interview you for the support lead position. Good luck with your search.,JOB_SEARCH
+notifications@albertahealth.example,Provincial coverage notice,Confirm your residency to keep provincial health coverage. Sign in to your government account for details.,GOVERNMENT
+noreply@court-services.example,Juror questionnaire,You are summoned for jury selection. Return the questionnaire by January 15. Sign in to your government account for details.,GOVERNMENT
+info@indeed.example,Jobs matching your search,Five analyst postings in Calgary fit your saved search. Good luck with your search.,JOB_SEARCH
+info@indeed.example,We forwarded your application,Your application for office administrator was delivered to the employer.,JOB_SEARCH
+notifications@elections.example,Poll worker appointment,You are appointed to assist at a polling station. Contact the office with questions.,GOVERNMENT
+support@publicservice.example,Selection process notice,Your status in the public service competition has been updated. Contact the office with questions.,GOVERNMENT
+notifications@hirelink.example,Skills assessment invite,The employer asks applicants to finish a short assessment. Good luck with your search.,JOB_SEARCH
+notices@elections.example,Confirm your voter record,Check that your name and address are correct on the voters list. Keep this notice.,GOVERNMENT
+support@indeed.example,Application sent,Your application for office administrator was delivered to the employer. Open your profile to see more.,JOB_SEARCH
+info@linkedin.example,Endorsement on your profile,A connection endorsed you for project coordination. Open your profile to see more.,JOB_SEARCH
+support@servicecanada.example,Social insurance record,Your social insurance record has been amended.,GOVERNMENT
+support@monster.example,Weekly career matches,"Recommended: dispatcher, clerk and coordinator vacancies. Open your profile to see more.",JOB_SEARCH
+info@servicecanada.example,Pension application received,Your public pension application is being processed. Contact the office with questions.,GOVERNMENT
+noreply@albertahealth.example,Immunization record ready,Your provincial immunization record can now be viewed. Keep this notice.,GOVERNMENT
+info@calgarycity.example,Snow clearing bylaw,A bylaw officer noted uncleared snow at your address.,GOVERNMENT
+noreply@workday.example,Application received,We have your application for the logistics planner posting.,JOB_SEARCH
+info@elections.example,Election official notice,You are appointed to assist at a polling station. Keep this notice.,GOVERNMENT
+notifications@linkedin.example,Companies adding roles,Three firms you follow have posted openings. Log in for details.,JOB_SEARCH
+noreply@greenhouse.example,Your candidate interview time,Your interview with the hiring panel is set for January 12. Open your profile to see more.,JOB_SEARCH
+support@servicecanada.example,Employment insurance report due,Submit your biweekly report to keep your claim current.,GOVERNMENT
+noreply@court-services.example,Jury service excused,Your request to defer jury duty has been approved.,GOVERNMENT
+notices@cra.example,Review of your return,Please submit receipts for the claims on your return. Contact the office with questions.,GOVERNMENT
+notices@registry.example,Driver's licence renewal notice,Your operator's licence expires in February. Renew at a registry. Keep this notice.,GOVERNMENT
+notifications@linkedin.example,Recruiters noticed you,Seven people looked at your profile this week. Good luck with your search.,JOB_SEARCH
+noreply@court-services.example,Jury attendance date,Report to the courthouse on February 8 for jury duty. Sign in to your government account for details.,GOVERNMENT
+noreply@calgarycity.example,Your assessed value,The municipal assessment for your property is now posted. Contact the office with questions.,GOVERNMENT
+jobs@glassdoor.example,A role you may like,Your experience matches a data coordinator opening.,JOB_SEARCH
+notices@servicecanada.example,Pension application received,Your public pension application is being processed. Sign in to your government account for details.,GOVERNMENT
+noreply@indeed.example,Finish your application,You started applying for a technician job but did not submit. Good luck with your search.,JOB_SEARCH
+notices@statcan.example,Household survey request,Your household was selected for a national survey. Contact the office with questions.,GOVERNMENT
+notifications@registry.example,Driver's licence renewal notice,Your operator's licence expires in February. Renew at a registry.,GOVERNMENT
+support@wcb.example,Claim file notice,A decision letter was added to your claim file. Contact the office with questions.,GOVERNMENT
+jobs@lever.example,Reference request for applicants,Please send two references for your application. Good luck with your search.,JOB_SEARCH
+support@workday.example,Status changed,Your applicant status is now under review. Good luck with your search.,JOB_SEARCH
+notifications@talentco.example,Offer for the position,We are pleased to offer you the analyst job you interviewed for.,JOB_SEARCH
+notifications@statcan.example,Household survey request,Your household was selected for a national survey. Sign in to your government account for details.,GOVERNMENT
+support@hirelink.example,Profile strength tip,Add two skills so more hiring teams can find you. Open your profile to see more.,JOB_SEARCH
+info@monster.example,Weekly career matches,"Recommended: dispatcher, clerk and coordinator vacancies. Log in for details.",JOB_SEARCH
+support@albertahealth.example,Health card update,Confirm your residency to keep provincial health coverage. Keep this notice.,GOVERNMENT
+jobs@workday.example,Application received,We have your application for the logistics planner posting. Good luck with your search.,JOB_SEARCH
+notifications@workday.example,Thanks for applying,We have your application for the logistics planner posting. Open your profile to see more.,JOB_SEARCH
+info@jobbank.example,A saved job ends Friday,The warehouse supervisor job you bookmarked closes soon. Good luck with your search.,JOB_SEARCH
+support@cra.example,Credit entitlement update,Your quarterly benefit amount has been recalculated.,GOVERNMENT
+support@indeed.example,New openings for you,Five analyst postings in Calgary fit your saved search. Log in for details.,JOB_SEARCH
+notifications@ircc.example,Immigration file update,Upload the listed documents to your immigration account.,GOVERNMENT
+notifications@monster.example,Your resume was viewed,A hiring company viewed your uploaded resume.,JOB_SEARCH
+notifications@cra.example,Your tax return result,Your assessment is ready in your revenue account. Contact the office with questions.,GOVERNMENT
+noreply@hirelink.example,Complete your applicant test,The employer asks applicants to finish a short assessment. Open your profile to see more.,JOB_SEARCH
+info@studentaid.example,Funding decision,Your provincial student aid application has been assessed. Sign in to your government account for details.,GOVERNMENT
+notices@albertahealth.example,Public health notice,Your provincial immunization record can now be viewed. Sign in to your government account for details.,GOVERNMENT
+noreply@linkedin.example,You showed up in searches,Your profile appeared in 23 recruiter searches. Log in for details.,JOB_SEARCH
+support@jobbank.example,Posting closing soon,The warehouse supervisor job you bookmarked closes soon. Log in for details.,JOB_SEARCH
+jobs@ziprecruiter.example,Openings at your level,Eight postings meet your desired pay. Log in for details.,JOB_SEARCH
+info@transport-canada.example,Licence document issued,Your federal certificate application was approved. Keep this notice.,GOVERNMENT
+notices@transport-canada.example,Licence document issued,Your federal certificate application was approved.,GOVERNMENT
+careers@indeed.example,Application sent,Your application for office administrator was delivered to the employer. Log in for details.,JOB_SEARCH
+notices@servicecanada.example,File your EI report,Submit your biweekly report to keep your claim current. Sign in to your government account for details.,GOVERNMENT
+notices@court-services.example,Notice to prospective juror,You are summoned for jury selection. Return the questionnaire by January 15.,GOVERNMENT
+noreply@talentco.example,Your candidacy was successful,We are pleased to offer you the analyst job you interviewed for. Log in for details.,JOB_SEARCH
+notifications@ziprecruiter.example,New salary-matched jobs,Eight postings meet your desired pay. Good luck with your search.,JOB_SEARCH
+noreply@ziprecruiter.example,New salary-matched jobs,Eight postings meet your desired pay.,JOB_SEARCH
+info@glassdoor.example,Salary insight for your search,See typical pay for the titles you have been browsing. Log in for details.,JOB_SEARCH
 recruiter.talent@gmail.com,Application received - Data Analyst,Thank you for applying for the Data Analyst position. Our team is reviewing your resume and will reach out within five business days.,JOB_SEARCH
 sarah.jenkins@yahoo.com,Interview invitation: Lab Technician,"Hi, we were impressed with your background. Are you available this Thursday at 2:00 PM for a 30-minute video interview?",JOB_SEARCH
 careers.updates@outlook.com,Status update on your application,"Thank you for your interest in the Software Engineer role. While we will not be moving forward at this time, we encourage you to apply for future openings.",JOB_SEARCH
@@ -3638,6 +4013,324 @@ info@traveldocs.local,Airline Loyalty Statement Summary,"Your year-end mileage s
 noreply@backupmate.local,Weekly Laptop Backup Successful,"Your personal laptop completed its encrypted weekly backup on Sunday, December 27, 2026 at 11:40 PM (3.4 GB of changed files synced).",PERSONAL
 updates@audiobookshelf.local,Wishlist Title Price & Availability Note,A quick heads-up that the unabridged edition of 'Voyages of the Northern Sea' from your saved wishlist is now available in the standard catalog.,PERSONAL
 docs@warrantyvault.local,Stored Manual Added: Espresso Machine,The PDF owner's manual and descaling guide for your countertop espresso machine have been filed in your personal Appliance Reference folder.,PERSONAL
+admin@paygate.example,Reminder: Checkout will stop working,"Hello, verify your business details by tonight or customer orders will fail.",URGENT_ACTION_REQUIRED
+security@servus.example,Please verify: external account connected,An outside bank account was linked to your profile. No action is needed if you made it.,ACCOUNT_SECURITY
+notices@citylibrary.example,Reminder: Borrowed title requested back,"Hello, another reader is waiting. Return it within two days to avoid your card being blocked.",URGENT_ACTION_REQUIRED
+support@learnportal.example,Action needed: Profile closure pending,Please note: Sign in by Sunday or your course history is permanently removed.,URGENT_ACTION_REQUIRED
+admin@paygate.example,Second notice,Verify your business details by tonight or customer orders will fail. Contact us now if there is a problem.,URGENT_ACTION_REQUIRED
+admin@learnportal.example,Second notice,Sign in by Sunday or your course history is permanently removed. Contact us now if there is a problem.,URGENT_ACTION_REQUIRED
+support@pos-services.example,Reminder: Card reader service ending,"Hello, update your merchant agreement today or your terminal stops accepting sales.",URGENT_ACTION_REQUIRED
+notices@pos-services.example,Time-sensitive: Card reader service ending,Update your merchant agreement today or your terminal stops accepting sales. We cannot extend this.,URGENT_ACTION_REQUIRED
+admin@teamsuite.example,Second notice,Renew today or everyone loses access to shared projects. Contact us now if there is a problem.,URGENT_ACTION_REQUIRED
+security@eqbank.example,Security notice: payee details edited,The account number for a saved payee was changed. Review this change if you do not recognize it.,ACCOUNT_SECURITY
+admin@teamsuite.example,Reminder: Your team plan ends at midnight,"Hello, renew today or everyone loses access to shared projects.",URGENT_ACTION_REQUIRED
+notices@it-assets.example,Hand in your loaner phone,"The device must be returned by 3 pm today, after which it will be locked.",URGENT_ACTION_REQUIRED
+news@trailgear.example,Don't miss the boot sale 🎉,Prices go back up Sunday. Shop when it suits you.,MARKETING
+deals@bakehouse.example,Last call for gift boxes,Order by Friday for New Year delivery.,MARKETING
+security@northstarbank.example,External account connected,"An outside bank account was linked to your profile. If this wasn't you, contact us.",ACCOUNT_SECURITY
+support@pos-services.example,Second notice,Update your merchant agreement today or your terminal stops accepting sales. Contact us now if there is a problem.,URGENT_ACTION_REQUIRED
+offers@pagebooks.example,Just for you: One day only,Members get double points on every title today. Unsubscribe any time.,MARKETING
+support@filevault.example,Archive closing this week,Export your documents by Thursday; anything left will be erased.,URGENT_ACTION_REQUIRED
+support@citylibrary.example,Borrowed title requested back,Another reader is waiting. Return it within two days to avoid your card being blocked.,URGENT_ACTION_REQUIRED
+notices@paygate.example,Checkout will stop working - respond,Verify your business details by tonight or customer orders will fail. Reply to confirm.,URGENT_ACTION_REQUIRED
+admin@coworkhub.example,Second notice,Renew before 8 pm or you will be locked out from tomorrow. Contact us now if there is a problem.,URGENT_ACTION_REQUIRED
+notices@toolshare.example,Action needed: Equipment needed back today,Please note: Drop off the borrowed generator before 6 pm or your membership is frozen.,URGENT_ACTION_REQUIRED
+support@media-desk.example,Reminder: Camera kit is being called back,"Hello, bring the loaned camera to the front desk by noon tomorrow or your borrowing rights are suspended.",URGENT_ACTION_REQUIRED
+jo.martin@mailbox.example,hey! Game night,"Hi, I've got the new board game. Which evening suits you?",PERSONAL
+admin@toolshare.example,Equipment needed back today,Drop off the borrowed generator before 6 pm or your membership is frozen.,URGENT_ACTION_REQUIRED
+notices@teamsuite.example,Your team plan ends at midnight,Renew today or everyone loses access to shared projects.,URGENT_ACTION_REQUIRED
+security@eqbank.example,Security notice: external account connected,An outside bank account was linked to your profile. Review this change if you do not recognize it.,ACCOUNT_SECURITY
+news@airdeals.example,Seats going fast 🎉,Spring fares are discounted for 24 hours only. Shop when it suits you.,MARKETING
+news@greenyard.example,Book before spots fill 🎉,Early-bird spring service rates end this week. Shop when it suits you.,MARKETING
+deals@gadgetry.example,Ending soon: headphone deal,Take $40 off before midnight.,MARKETING
+support@media-desk.example,Second notice,Bring the loaned camera to the front desk by noon tomorrow or your borrowing rights are suspended. Contact us now if there is a problem.,URGENT_ACTION_REQUIRED
+support@teamsuite.example,Action needed: Your team plan ends at midnight,Please note: Renew today or everyone loses access to shared projects.,URGENT_ACTION_REQUIRED
+ana.cruz@mailbox.example,Game night (no rush),I've got the new board game. Which evening suits you? Talk soon.,PERSONAL
+jo.martin@mailbox.example,hey! sunday plans?,"Hi, Are you free Sunday afternoon? We could walk the dog.",PERSONAL
+admin@it-assets.example,Second notice,"The device must be returned by 3 pm today, after which it will be locked. Contact us now if there is a problem.",URGENT_ACTION_REQUIRED
+support@teamsuite.example,Time-sensitive: Your team plan ends at midnight,Renew today or everyone loses access to shared projects. We cannot extend this.,URGENT_ACTION_REQUIRED
+offers@furnihaus.example,Just for you: Final hours on armchairs,Our winter clearance closes tonight. Save 30% if you like. Unsubscribe any time.,MARKETING
+notices@phoneco.example,Second notice,Your number will be released tomorrow unless you respond today. Contact us now if there is a problem.,URGENT_ACTION_REQUIRED
+admin@designapp.example,Time-sensitive: Licence runs out tomorrow,"Unless renewed, your editor stops opening files tomorrow morning. We cannot extend this.",URGENT_ACTION_REQUIRED
+notices@coworkhub.example,Door pass expiring tonight - respond,Renew before 8 pm or you will be locked out from tomorrow. Reply to confirm.,URGENT_ACTION_REQUIRED
+deals@airdeals.example,Seats going fast,Spring fares are discounted for 24 hours only.,MARKETING
+sam.lee@mailbox.example,sunday plans?,Are you free Sunday afternoon? We could walk the dog.,PERSONAL
+admin@phoneco.example,Time-sensitive: Line termination tomorrow,Your number will be released tomorrow unless you respond today. We cannot extend this.,URGENT_ACTION_REQUIRED
+support@mailhost.example,Second notice,Confirm renewal before Friday or incoming mail will bounce. Contact us now if there is a problem.,URGENT_ACTION_REQUIRED
+support@phoneco.example,Line termination tomorrow,Your number will be released tomorrow unless you respond today.,URGENT_ACTION_REQUIRED
+security@northstarbank.example,Daily transfer limit raised,"Your sending limit was increased online. If this wasn't you, contact us.",ACCOUNT_SECURITY
+support@clubdesk.example,Membership record closing - respond,"Confirm today that you wish to stay, otherwise we close your account. Reply to confirm.",URGENT_ACTION_REQUIRED
+admin@citylibrary.example,Time-sensitive: Borrowed title requested back,Another reader is waiting. Return it within two days to avoid your card being blocked. We cannot extend this.,URGENT_ACTION_REQUIRED
+support@toolshare.example,Reminder: Equipment needed back today,"Hello, drop off the borrowed generator before 6 pm or your membership is frozen.",URGENT_ACTION_REQUIRED
+news@pagebooks.example,One day only 🎉,Members get double points on every title today. Shop when it suits you.,MARKETING
+support@alarmco.example,Reminder: Monitoring shuts off at noon,"Hello, reply before noon or your premises will be unmonitored.",URGENT_ACTION_REQUIRED
+notices@phoneco.example,Reminder: Line termination tomorrow,"Hello, your number will be released tomorrow unless you respond today.",URGENT_ACTION_REQUIRED
+notices@media-desk.example,Action needed: Camera kit is being called back,Please note: Bring the loaned camera to the front desk by noon tomorrow or your borrowing rights are suspended.,URGENT_ACTION_REQUIRED
+offers@trailgear.example,Just for you: Don't miss the boot sale,Prices go back up Sunday. Unsubscribe any time.,MARKETING
+notices@designapp.example,Second notice,"Unless renewed, your editor stops opening files tomorrow morning. Contact us now if there is a problem.",URGENT_ACTION_REQUIRED
+ana.cruz@mailbox.example,Skating tonight? (no rush),"A few of us are heading to the rink at seven, join if you like. Talk soon.",PERSONAL
+ana.cruz@mailbox.example,Housewarming (no rush),We finally unpacked! Come see the place on the 23rd. Talk soon.,PERSONAL
+security@servus.example,Please verify: payout destination changed,The account that receives your payouts was replaced. No action is needed if you made it.,ACCOUNT_SECURITY
+jo.martin@mailbox.example,hey! Street potluck,"Hi, Bring a dish to the cul-de-sac on the 16th. No need to reply.",PERSONAL
+notices@coworkhub.example,Door pass expiring tonight,Renew before 8 pm or you will be locked out from tomorrow.,URGENT_ACTION_REQUIRED
+support@coworkhub.example,Time-sensitive: Door pass expiring tonight,Renew before 8 pm or you will be locked out from tomorrow. We cannot extend this.,URGENT_ACTION_REQUIRED
+support@designapp.example,Licence runs out tomorrow - respond,"Unless renewed, your editor stops opening files tomorrow morning. Reply to confirm.",URGENT_ACTION_REQUIRED
+jo.martin@mailbox.example,hey! Skating tonight?,"Hi, A few of us are heading to the rink at seven, join if you like.",PERSONAL
+ana.cruz@mailbox.example,Street potluck (no rush),Bring a dish to the cul-de-sac on the 16th. No need to reply. Talk soon.,PERSONAL
+support@learnportal.example,Time-sensitive: Profile closure pending,Sign in by Sunday or your course history is permanently removed. We cannot extend this.,URGENT_ACTION_REQUIRED
+jo.martin@mailbox.example,hey! Housewarming,"Hi, We finally unpacked! Come see the place on the 23rd.",PERSONAL
+security@eqbank.example,Security notice: transfer contact added,A new e-Transfer contact was created on your profile. Review this change if you do not recognize it.,ACCOUNT_SECURITY
+sam.lee@mailbox.example,Housewarming,We finally unpacked! Come see the place on the 23rd.,PERSONAL
+notices@learnportal.example,Profile closure pending - respond,Sign in by Sunday or your course history is permanently removed. Reply to confirm.,URGENT_ACTION_REQUIRED
+support@it-assets.example,Action needed: Hand in your loaner phone,"Please note: The device must be returned by 3 pm today, after which it will be locked.",URGENT_ACTION_REQUIRED
+support@it-assets.example,Time-sensitive: Hand in your loaner phone,"The device must be returned by 3 pm today, after which it will be locked. We cannot extend this.",URGENT_ACTION_REQUIRED
+security@servus.example,Please verify: payee details edited,The account number for a saved payee was changed. No action is needed if you made it.,ACCOUNT_SECURITY
+admin@citylibrary.example,Action needed: Borrowed title requested back,Please note: Another reader is waiting. Return it within two days to avoid your card being blocked.,URGENT_ACTION_REQUIRED
+support@citylibrary.example,Borrowed title requested back - respond,Another reader is waiting. Return it within two days to avoid your card being blocked. Reply to confirm.,URGENT_ACTION_REQUIRED
+support@coworkhub.example,Action needed: Door pass expiring tonight,Please note: Renew before 8 pm or you will be locked out from tomorrow.,URGENT_ACTION_REQUIRED
+notices@learnportal.example,Profile closure pending,Sign in by Sunday or your course history is permanently removed.,URGENT_ACTION_REQUIRED
+notices@teamsuite.example,Your team plan ends at midnight - respond,Renew today or everyone loses access to shared projects. Reply to confirm.,URGENT_ACTION_REQUIRED
+admin@alarmco.example,Monitoring shuts off at noon - respond,Reply before noon or your premises will be unmonitored. Reply to confirm.,URGENT_ACTION_REQUIRED
+jo.martin@mailbox.example,hey! Birthday dinner,"Hi, Mum turns sixty next month and we'd love you there.",PERSONAL
+admin@alarmco.example,Monitoring shuts off at noon,Reply before noon or your premises will be unmonitored.,URGENT_ACTION_REQUIRED
+admin@clubdesk.example,Action needed: Membership record closing,"Please note: Confirm today that you wish to stay, otherwise we close your account.",URGENT_ACTION_REQUIRED
+news@gadgetry.example,Ending soon: headphone deal 🎉,Take $40 off before midnight. Shop when it suits you.,MARKETING
+ana.cruz@mailbox.example,Come over Saturday (no rush),"We're having neighbours round for snacks, drop in if you can. Talk soon.",PERSONAL
+sam.lee@mailbox.example,Quick favour,Could you lend me your ladder sometime this week?,PERSONAL
+admin@mailhost.example,Mailbox service stops Friday - respond,Confirm renewal before Friday or incoming mail will bounce. Reply to confirm.,URGENT_ACTION_REQUIRED
+deals@trailgear.example,Don't miss the boot sale,Prices go back up Sunday.,MARKETING
+sam.lee@mailbox.example,Game night,I've got the new board game. Which evening suits you?,PERSONAL
+jo.martin@mailbox.example,hey! Come over Saturday,"Hi, We're having neighbours round for snacks, drop in if you can.",PERSONAL
+admin@learnportal.example,Reminder: Profile closure pending,"Hello, sign in by Sunday or your course history is permanently removed.",URGENT_ACTION_REQUIRED
+notices@clubdesk.example,Reminder: Membership record closing,"Hello, confirm today that you wish to stay, otherwise we close your account.",URGENT_ACTION_REQUIRED
+security@servus.example,Please verify: new recipient saved,A new bill payee was added to your online banking. No action is needed if you made it.,ACCOUNT_SECURITY
+notices@it-assets.example,Hand in your loaner phone - respond,"The device must be returned by 3 pm today, after which it will be locked. Reply to confirm.",URGENT_ACTION_REQUIRED
+notices@paygate.example,Checkout will stop working,Verify your business details by tonight or customer orders will fail.,URGENT_ACTION_REQUIRED
+notices@citylibrary.example,Second notice,Another reader is waiting. Return it within two days to avoid your card being blocked. Contact us now if there is a problem.,URGENT_ACTION_REQUIRED
+notices@mailhost.example,Time-sensitive: Mailbox service stops Friday,Confirm renewal before Friday or incoming mail will bounce. We cannot extend this.,URGENT_ACTION_REQUIRED
+admin@designapp.example,Action needed: Licence runs out tomorrow,"Please note: Unless renewed, your editor stops opening files tomorrow morning.",URGENT_ACTION_REQUIRED
+security@servus.example,Please verify: autodeposit address changed,The email registered for incoming transfers was updated. No action is needed if you made it.,ACCOUNT_SECURITY
+security@eqbank.example,Security notice: autodeposit address changed,The email registered for incoming transfers was updated. Review this change if you do not recognize it.,ACCOUNT_SECURITY
+deals@streambox.example,Your offer expires tonight,Upgrade now and get two months half price.,MARKETING
+notices@media-desk.example,Time-sensitive: Camera kit is being called back,Bring the loaned camera to the front desk by noon tomorrow or your borrowing rights are suspended. We cannot extend this.,URGENT_ACTION_REQUIRED
+security@eqbank.example,Security notice: new recipient saved,A new bill payee was added to your online banking. Review this change if you do not recognize it.,ACCOUNT_SECURITY
+deals@furnihaus.example,Final hours on armchairs,Our winter clearance closes tonight. Save 30% if you like.,MARKETING
+admin@photocloud.example,Your albums are set for removal,Act within 48 hours to keep your pictures from being deleted.,URGENT_ACTION_REQUIRED
+sam.lee@mailbox.example,Come over Saturday,"We're having neighbours round for snacks, drop in if you can.",PERSONAL
+admin@pos-services.example,Card reader service ending,Update your merchant agreement today or your terminal stops accepting sales.,URGENT_ACTION_REQUIRED
+notices@mailhost.example,Action needed: Mailbox service stops Friday,Please note: Confirm renewal before Friday or incoming mail will bounce.,URGENT_ACTION_REQUIRED
+admin@it-assets.example,Reminder: Hand in your loaner phone,"Hello, the device must be returned by 3 pm today, after which it will be locked.",URGENT_ACTION_REQUIRED
+support@filevault.example,Archive closing this week - respond,Export your documents by Thursday; anything left will be erased. Reply to confirm.,URGENT_ACTION_REQUIRED
+news@bakehouse.example,Last call for gift boxes 🎉,Order by Friday for New Year delivery. Shop when it suits you.,MARKETING
+support@photocloud.example,Second notice,Act within 48 hours to keep your pictures from being deleted. Contact us now if there is a problem.,URGENT_ACTION_REQUIRED
+notices@alarmco.example,Action needed: Monitoring shuts off at noon,Please note: Reply before noon or your premises will be unmonitored.,URGENT_ACTION_REQUIRED
+admin@mailhost.example,Mailbox service stops Friday,Confirm renewal before Friday or incoming mail will bounce.,URGENT_ACTION_REQUIRED
+support@paygate.example,Action needed: Checkout will stop working,Please note: Verify your business details by tonight or customer orders will fail.,URGENT_ACTION_REQUIRED
+security@servus.example,Please verify: daily transfer limit raised,Your sending limit was increased online. No action is needed if you made it.,ACCOUNT_SECURITY
+admin@phoneco.example,Action needed: Line termination tomorrow,Please note: Your number will be released tomorrow unless you respond today.,URGENT_ACTION_REQUIRED
+offers@gadgetry.example,Just for you: Ending soon: headphone deal,Take $40 off before midnight. Unsubscribe any time.,MARKETING
+security@northstarbank.example,New recipient saved,"A new bill payee was added to your online banking. If this wasn't you, contact us.",ACCOUNT_SECURITY
+notices@filevault.example,Second notice,Export your documents by Thursday; anything left will be erased. Contact us now if there is a problem.,URGENT_ACTION_REQUIRED
+security@eqbank.example,Security notice: daily transfer limit raised,Your sending limit was increased online. Review this change if you do not recognize it.,ACCOUNT_SECURITY
+support@paygate.example,Time-sensitive: Checkout will stop working,Verify your business details by tonight or customer orders will fail. We cannot extend this.,URGENT_ACTION_REQUIRED
+sam.lee@mailbox.example,Skating tonight?,"A few of us are heading to the rink at seven, join if you like.",PERSONAL
+notices@clubdesk.example,Second notice,"Confirm today that you wish to stay, otherwise we close your account. Contact us now if there is a problem.",URGENT_ACTION_REQUIRED
+offers@bakehouse.example,Just for you: Last call for gift boxes,Order by Friday for New Year delivery. Unsubscribe any time.,MARKETING
+security@northstarbank.example,Payout destination changed,"The account that receives your payouts was replaced. If this wasn't you, contact us.",ACCOUNT_SECURITY
+security@eqbank.example,Security notice: payout destination changed,The account that receives your payouts was replaced. Review this change if you do not recognize it.,ACCOUNT_SECURITY
+admin@clubdesk.example,Time-sensitive: Membership record closing,"Confirm today that you wish to stay, otherwise we close your account. We cannot extend this.",URGENT_ACTION_REQUIRED
+security@northstarbank.example,Transfer contact added,"A new e-Transfer contact was created on your profile. If this wasn't you, contact us.",ACCOUNT_SECURITY
+security@northstarbank.example,Payee details edited,"The account number for a saved payee was changed. If this wasn't you, contact us.",ACCOUNT_SECURITY
+support@toolshare.example,Second notice,Drop off the borrowed generator before 6 pm or your membership is frozen. Contact us now if there is a problem.,URGENT_ACTION_REQUIRED
+admin@pos-services.example,Card reader service ending - respond,Update your merchant agreement today or your terminal stops accepting sales. Reply to confirm.,URGENT_ACTION_REQUIRED
+notices@toolshare.example,Time-sensitive: Equipment needed back today,Drop off the borrowed generator before 6 pm or your membership is frozen. We cannot extend this.,URGENT_ACTION_REQUIRED
+security@northstarbank.example,Authorized user added,"Another person can now access your profile. If this wasn't you, contact us.",ACCOUNT_SECURITY
+notices@pos-services.example,Action needed: Card reader service ending,Please note: Update your merchant agreement today or your terminal stops accepting sales.,URGENT_ACTION_REQUIRED
+security@eqbank.example,Security notice: authorized user added,Another person can now access your profile. Review this change if you do not recognize it.,ACCOUNT_SECURITY
+support@alarmco.example,Second notice,Reply before noon or your premises will be unmonitored. Contact us now if there is a problem.,URGENT_ACTION_REQUIRED
+news@furnihaus.example,Final hours on armchairs 🎉,Our winter clearance closes tonight. Save 30% if you like. Shop when it suits you.,MARKETING
+offers@greenyard.example,Just for you: Book before spots fill,Early-bird spring service rates end this week. Unsubscribe any time.,MARKETING
+deals@greenyard.example,Book before spots fill,Early-bird spring service rates end this week.,MARKETING
+admin@media-desk.example,Camera kit is being called back - respond,Bring the loaned camera to the front desk by noon tomorrow or your borrowing rights are suspended. Reply to confirm.,URGENT_ACTION_REQUIRED
+security@servus.example,Please verify: transfer contact added,A new e-Transfer contact was created on your profile. No action is needed if you made it.,ACCOUNT_SECURITY
+notices@designapp.example,Reminder: Licence runs out tomorrow,"Hello, unless renewed, your editor stops opening files tomorrow morning.",URGENT_ACTION_REQUIRED
+security@servus.example,Please verify: authorized user added,Another person can now access your profile. No action is needed if you made it.,ACCOUNT_SECURITY
+support@clubdesk.example,Membership record closing,"Confirm today that you wish to stay, otherwise we close your account.",URGENT_ACTION_REQUIRED
+admin@filevault.example,Action needed: Archive closing this week,Please note: Export your documents by Thursday; anything left will be erased.,URGENT_ACTION_REQUIRED
+jo.martin@mailbox.example,hey! Quick favour,"Hi, Could you lend me your ladder sometime this week?",PERSONAL
+support@designapp.example,Licence runs out tomorrow,"Unless renewed, your editor stops opening files tomorrow morning.",URGENT_ACTION_REQUIRED
+deals@pagebooks.example,One day only,Members get double points on every title today.,MARKETING
+support@photocloud.example,Reminder: Your albums are set for removal,"Hello, act within 48 hours to keep your pictures from being deleted.",URGENT_ACTION_REQUIRED
+admin@toolshare.example,Equipment needed back today - respond,Drop off the borrowed generator before 6 pm or your membership is frozen. Reply to confirm.,URGENT_ACTION_REQUIRED
+admin@media-desk.example,Camera kit is being called back,Bring the loaned camera to the front desk by noon tomorrow or your borrowing rights are suspended.,URGENT_ACTION_REQUIRED
+ana.cruz@mailbox.example,Birthday dinner (no rush),Mum turns sixty next month and we'd love you there. Talk soon.,PERSONAL
+admin@filevault.example,Time-sensitive: Archive closing this week,Export your documents by Thursday; anything left will be erased. We cannot extend this.,URGENT_ACTION_REQUIRED
+sam.lee@mailbox.example,Street potluck,Bring a dish to the cul-de-sac on the 16th. No need to reply.,PERSONAL
+support@mailhost.example,Reminder: Mailbox service stops Friday,"Hello, confirm renewal before Friday or incoming mail will bounce.",URGENT_ACTION_REQUIRED
+admin@coworkhub.example,Reminder: Door pass expiring tonight,"Hello, renew before 8 pm or you will be locked out from tomorrow.",URGENT_ACTION_REQUIRED
+security@northstarbank.example,Autodeposit address changed,"The email registered for incoming transfers was updated. If this wasn't you, contact us.",ACCOUNT_SECURITY
+admin@photocloud.example,Your albums are set for removal - respond,Act within 48 hours to keep your pictures from being deleted. Reply to confirm.,URGENT_ACTION_REQUIRED
+notices@photocloud.example,Action needed: Your albums are set for removal,Please note: Act within 48 hours to keep your pictures from being deleted.,URGENT_ACTION_REQUIRED
+notices@alarmco.example,Time-sensitive: Monitoring shuts off at noon,Reply before noon or your premises will be unmonitored. We cannot extend this.,URGENT_ACTION_REQUIRED
+offers@airdeals.example,Just for you: Seats going fast,Spring fares are discounted for 24 hours only. Unsubscribe any time.,MARKETING
+offers@streambox.example,Just for you: Your offer expires tonight,Upgrade now and get two months half price. Unsubscribe any time.,MARKETING
+notices@photocloud.example,Time-sensitive: Your albums are set for removal,Act within 48 hours to keep your pictures from being deleted. We cannot extend this.,URGENT_ACTION_REQUIRED
+ana.cruz@mailbox.example,Quick favour (no rush),Could you lend me your ladder sometime this week? Talk soon.,PERSONAL
+notices@filevault.example,Reminder: Archive closing this week,"Hello, export your documents by Thursday; anything left will be erased.",URGENT_ACTION_REQUIRED
+support@phoneco.example,Line termination tomorrow - respond,Your number will be released tomorrow unless you respond today. Reply to confirm.,URGENT_ACTION_REQUIRED
+news@streambox.example,Your offer expires tonight 🎉,Upgrade now and get two months half price. Shop when it suits you.,MARKETING
+sam.lee@mailbox.example,Birthday dinner,Mum turns sixty next month and we'd love you there.,PERSONAL
+ana.cruz@mailbox.example,sunday plans? (no rush),Are you free Sunday afternoon? We could walk the dog. Talk soon.,PERSONAL
+security@rbcbank.example,Phone number changed,The mobile number used for security codes was changed.,ACCOUNT_SECURITY
+info@amazon.example,Two-step verification turned off,Two-factor authentication was removed from your account. We did not authorize this on your behalf; review your activity.,ACCOUNT_SECURITY
+info@zoom.example,Password update successful,This confirms you updated your password. Review recent activity in your account.,ACCOUNT_SECURITY
+security@slack.example,New device authorized,A tablet was added to your trusted devices.,ACCOUNT_SECURITY
+security@cra.example,Multi-factor method changed,The sign-in verification method on your account changed.,ACCOUNT_SECURITY
+noreply@github.example,Key added to your account,A new SSH key can now access your repositories. We did not authorize this on your behalf; review your activity.,ACCOUNT_SECURITY
+noreply@google.example,Your password was updated,"The password for your account was changed. If this wasn't you, secure your account now.",ACCOUNT_SECURITY
+notifications@facebook.example,Login from a new location,Your account was accessed from another city.,ACCOUNT_SECURITY
+account@amazon.example,Login protection disabled,"Two-factor authentication was removed from your account. If you did this, no action is needed.",ACCOUNT_SECURITY
+notifications@github.example,New credential created,A personal access token was created on your account. We did not authorize this on your behalf; review your activity.,ACCOUNT_SECURITY
+account@linkedin.example,Credential change notice,Your password was reset from a web browser.,ACCOUNT_SECURITY
+account@coinbase.example,Security setting changed,A new destination was added to your account.,ACCOUNT_SECURITY
+security@google.example,One-time sign-in code,Use code 418-226 to finish signing in. Review recent activity in your account.,ACCOUNT_SECURITY
+support@dropbox.example,Unauthorized access attempt,We stopped a login that used your correct password. Review recent activity in your account.,ACCOUNT_SECURITY
+notifications@google.example,One-time sign-in code,"Use code 418-226 to finish signing in. If this wasn't you, secure your account now.",ACCOUNT_SECURITY
+noreply@github.example,New SSH key added,A new SSH key can now access your repositories.,ACCOUNT_SECURITY
+security@adobe.example,Credentials may be leaked,Your password may have appeared in a breach. Change it. Review recent activity in your account.,ACCOUNT_SECURITY
+info@paypal.example,Verification answers changed,Your security answers were changed.,ACCOUNT_SECURITY
+support@telus.example,Number transfer attempt,A request was made to move your number to another SIM.,ACCOUNT_SECURITY
+noreply@apple.example,New passkey on your account,A passkey was added for signing in. Review recent activity in your account.,ACCOUNT_SECURITY
+noreply@apple.example,Account recovery update,The recovery address on your account was replaced. Review recent activity in your account.,ACCOUNT_SECURITY
+notifications@cra.example,Multi-factor method changed,"The sign-in verification method on your account changed. If you did this, no action is needed.",ACCOUNT_SECURITY
+support@netflix.example,Sessions signed out,"All devices were signed out after a password change. If this wasn't you, secure your account now.",ACCOUNT_SECURITY
+account@telus.example,Number transfer attempt,A request was made to move your number to another SIM. Check your security settings.,ACCOUNT_SECURITY
+security@slack.example,Device added,A tablet was added to your trusted devices. We did not authorize this on your behalf; review your activity.,ACCOUNT_SECURITY
+security@github.example,Key added to your account,A new SSH key can now access your repositories. Review recent activity in your account.,ACCOUNT_SECURITY
+noreply@apple.example,Recovery email changed,"The recovery address on your account was replaced. If you did this, no action is needed.",ACCOUNT_SECURITY
+security@apple.example,Account recovery update,"The recovery address on your account was replaced. If this wasn't you, secure your account now.",ACCOUNT_SECURITY
+info@telus.example,Number transfer attempt,"A request was made to move your number to another SIM. If you did this, no action is needed.",ACCOUNT_SECURITY
+notifications@google.example,Your password was updated,The password for your account was changed. Review recent activity in your account.,ACCOUNT_SECURITY
+support@microsoft.example,Unusual login,Someone signed in from a device we don't recognize.,ACCOUNT_SECURITY
+support@linkedin.example,Password was reset,Your password was reset from a web browser. Review recent activity in your account.,ACCOUNT_SECURITY
+security@apple.example,Passkey created,A passkey was added for signing in. Check your security settings.,ACCOUNT_SECURITY
+account@coinbase.example,Unrecognized withdrawal address added,A new destination was added to your account. We did not authorize this on your behalf; review your activity.,ACCOUNT_SECURITY
+info@instagram.example,Account email updated,The email on your profile was changed.,ACCOUNT_SECURITY
+noreply@apple.example,Passkey created,"A passkey was added for signing in. If you did this, no action is needed.",ACCOUNT_SECURITY
+support@paypal.example,Reset link issued,A password reset was requested for your login.,ACCOUNT_SECURITY
+notifications@adobe.example,Credentials may be leaked,"Your password may have appeared in a breach. Change it. If this wasn't you, secure your account now.",ACCOUNT_SECURITY
+account@amazon.example,Two-step verification turned off,Two-factor authentication was removed from your account. Review recent activity in your account.,ACCOUNT_SECURITY
+noreply@adobe.example,Credentials may be leaked,Your password may have appeared in a breach. Change it. We did not authorize this on your behalf; review your activity.,ACCOUNT_SECURITY
+info@amazon.example,Login protection disabled,Two-factor authentication was removed from your account.,ACCOUNT_SECURITY
+notifications@steam.example,Suspicious activity stopped,"We blocked an attempt to access your account. If this wasn't you, secure your account now.",ACCOUNT_SECURITY
+notifications@dropbox.example,New app permission,An outside app was granted access to your files. Review recent activity in your account.,ACCOUNT_SECURITY
+security@dropbox.example,New app permission,An outside app was granted access to your files. We did not authorize this on your behalf; review your activity.,ACCOUNT_SECURITY
+support@microsoft.example,Account temporarily locked,We locked your account after repeated wrong passwords. Review recent activity in your account.,ACCOUNT_SECURITY
+account@instagram.example,Account email updated,"The email on your profile was changed. If you did this, no action is needed.",ACCOUNT_SECURITY
+support@amazon.example,Login protection disabled,Two-factor authentication was removed from your account. Check your security settings.,ACCOUNT_SECURITY
+account@netflix.example,Sessions signed out,All devices were signed out after a password change. Review recent activity in your account.,ACCOUNT_SECURITY
+security@google.example,Password changed,The password for your account was changed.,ACCOUNT_SECURITY
+notifications@apple.example,Account recovery update,The recovery address on your account was replaced. We did not authorize this on your behalf; review your activity.,ACCOUNT_SECURITY
+account@microsoft.example,Too many failed attempts,We locked your account after repeated wrong passwords.,ACCOUNT_SECURITY
+noreply@rbcbank.example,Phone number changed,The mobile number used for security codes was changed. Check your security settings.,ACCOUNT_SECURITY
+info@linkedin.example,Credential change notice,Your password was reset from a web browser. Check your security settings.,ACCOUNT_SECURITY
+notifications@rbcbank.example,Contact details updated,The mobile number used for security codes was changed. Review recent activity in your account.,ACCOUNT_SECURITY
+noreply@github.example,Access token generated,"A personal access token was created on your account. If you did this, no action is needed.",ACCOUNT_SECURITY
+account@netflix.example,You were logged out everywhere,"All devices were signed out after a password change. If you did this, no action is needed.",ACCOUNT_SECURITY
+info@microsoft.example,Too many failed attempts,We locked your account after repeated wrong passwords. Check your security settings.,ACCOUNT_SECURITY
+account@dropbox.example,Unauthorized access attempt,We stopped a login that used your correct password. We did not authorize this on your behalf; review your activity.,ACCOUNT_SECURITY
+info@telus.example,SIM change requested,A request was made to move your number to another SIM. Review recent activity in your account.,ACCOUNT_SECURITY
+account@zoom.example,Password update successful,"This confirms you updated your password. If this wasn't you, secure your account now.",ACCOUNT_SECURITY
+account@dropbox.example,Blocked sign-in,We stopped a login that used your correct password.,ACCOUNT_SECURITY
+info@microsoft.example,New sign-in detected,Someone signed in from a device we don't recognize. Review recent activity in your account.,ACCOUNT_SECURITY
+security@cra.example,Sign-in option updated,The sign-in verification method on your account changed. We did not authorize this on your behalf; review your activity.,ACCOUNT_SECURITY
+account@instagram.example,Email address changed,The email on your profile was changed. Review recent activity in your account.,ACCOUNT_SECURITY
+noreply@google.example,One-time sign-in code,Use code 418-226 to finish signing in. We did not authorize this on your behalf; review your activity.,ACCOUNT_SECURITY
+account@linkedin.example,Password was reset,Your password was reset from a web browser. We did not authorize this on your behalf; review your activity.,ACCOUNT_SECURITY
+account@paypal.example,Security questions updated,Your security answers were changed. Review recent activity in your account.,ACCOUNT_SECURITY
+info@paypal.example,Security questions updated,Your security answers were changed. We did not authorize this on your behalf; review your activity.,ACCOUNT_SECURITY
+info@dropbox.example,Unauthorized access attempt,"We stopped a login that used your correct password. If this wasn't you, secure your account now.",ACCOUNT_SECURITY
+notifications@adobe.example,Security alert: data exposure,Your password may have appeared in a breach. Change it. Check your security settings.,ACCOUNT_SECURITY
+notifications@apple.example,Passkey created,A passkey was added for signing in.,ACCOUNT_SECURITY
+support@coinbase.example,Security setting changed,"A new destination was added to your account. If you did this, no action is needed.",ACCOUNT_SECURITY
+support@linkedin.example,Credential change notice,"Your password was reset from a web browser. If you did this, no action is needed.",ACCOUNT_SECURITY
+security@dropbox.example,Third-party app connected,An outside app was granted access to your files.,ACCOUNT_SECURITY
+security@rbcbank.example,Contact details updated,The mobile number used for security codes was changed. We did not authorize this on your behalf; review your activity.,ACCOUNT_SECURITY
+info@microsoft.example,Account temporarily locked,"We locked your account after repeated wrong passwords. If this wasn't you, secure your account now.",ACCOUNT_SECURITY
+support@microsoft.example,Too many failed attempts,"We locked your account after repeated wrong passwords. If you did this, no action is needed.",ACCOUNT_SECURITY
+security@steam.example,Sign-in blocked,"We blocked an attempt to access your account. If you did this, no action is needed.",ACCOUNT_SECURITY
+account@microsoft.example,New sign-in detected,"Someone signed in from a device we don't recognize. If this wasn't you, secure your account now.",ACCOUNT_SECURITY
+notifications@rbcbank.example,Phone number changed,"The mobile number used for security codes was changed. If you did this, no action is needed.",ACCOUNT_SECURITY
+account@telus.example,SIM change requested,"A request was made to move your number to another SIM. If this wasn't you, secure your account now.",ACCOUNT_SECURITY
+account@paypal.example,Reset link issued,A password reset was requested for your login. Check your security settings.,ACCOUNT_SECURITY
+notifications@github.example,Access token generated,A personal access token was created on your account.,ACCOUNT_SECURITY
+info@instagram.example,Email address changed,The email on your profile was changed. We did not authorize this on your behalf; review your activity.,ACCOUNT_SECURITY
+noreply@google.example,Your verification code,Use code 418-226 to finish signing in.,ACCOUNT_SECURITY
+support@instagram.example,Account email updated,The email on your profile was changed. Check your security settings.,ACCOUNT_SECURITY
+support@netflix.example,You were logged out everywhere,All devices were signed out after a password change. Check your security settings.,ACCOUNT_SECURITY
+notifications@google.example,Your verification code,Use code 418-226 to finish signing in. Check your security settings.,ACCOUNT_SECURITY
+noreply@slack.example,New device authorized,A tablet was added to your trusted devices. Check your security settings.,ACCOUNT_SECURITY
+noreply@google.example,Password changed,The password for your account was changed. Check your security settings.,ACCOUNT_SECURITY
+info@microsoft.example,Unusual login,"Someone signed in from a device we don't recognize. If you did this, no action is needed.",ACCOUNT_SECURITY
+info@paypal.example,Reset link issued,"A password reset was requested for your login. If you did this, no action is needed.",ACCOUNT_SECURITY
+account@paypal.example,Verification answers changed,"Your security answers were changed. If you did this, no action is needed.",ACCOUNT_SECURITY
+noreply@dropbox.example,Third-party app connected,An outside app was granted access to your files. Check your security settings.,ACCOUNT_SECURITY
+notifications@slack.example,New device authorized,"A tablet was added to your trusted devices. If you did this, no action is needed.",ACCOUNT_SECURITY
+support@instagram.example,Email address changed,"The email on your profile was changed. If this wasn't you, secure your account now.",ACCOUNT_SECURITY
+support@paypal.example,Password reset requested,A password reset was requested for your login. We did not authorize this on your behalf; review your activity.,ACCOUNT_SECURITY
+info@linkedin.example,Password was reset,"Your password was reset from a web browser. If this wasn't you, secure your account now.",ACCOUNT_SECURITY
+noreply@steam.example,Suspicious activity stopped,We blocked an attempt to access your account. We did not authorize this on your behalf; review your activity.,ACCOUNT_SECURITY
+support@coinbase.example,Unrecognized withdrawal address added,A new destination was added to your account. Review recent activity in your account.,ACCOUNT_SECURITY
+info@dropbox.example,Blocked sign-in,We stopped a login that used your correct password. Check your security settings.,ACCOUNT_SECURITY
+notifications@cra.example,Sign-in option updated,The sign-in verification method on your account changed. Review recent activity in your account.,ACCOUNT_SECURITY
+account@microsoft.example,Account temporarily locked,We locked your account after repeated wrong passwords. We did not authorize this on your behalf; review your activity.,ACCOUNT_SECURITY
+noreply@facebook.example,Login from a new location,"Your account was accessed from another city. If you did this, no action is needed.",ACCOUNT_SECURITY
+support@paypal.example,Security questions updated,"Your security answers were changed. If this wasn't you, secure your account now.",ACCOUNT_SECURITY
+notifications@apple.example,New passkey on your account,A passkey was added for signing in. We did not authorize this on your behalf; review your activity.,ACCOUNT_SECURITY
+noreply@cra.example,Sign-in option updated,"The sign-in verification method on your account changed. If this wasn't you, secure your account now.",ACCOUNT_SECURITY
+notifications@github.example,Key added to your account,"A new SSH key can now access your repositories. If this wasn't you, secure your account now.",ACCOUNT_SECURITY
+security@apple.example,New passkey on your account,"A passkey was added for signing in. If this wasn't you, secure your account now.",ACCOUNT_SECURITY
+info@netflix.example,You were logged out everywhere,All devices were signed out after a password change.,ACCOUNT_SECURITY
+security@facebook.example,Was this you?,"Your account was accessed from another city. If this wasn't you, secure your account now.",ACCOUNT_SECURITY
+notifications@google.example,Password changed,"The password for your account was changed. If you did this, no action is needed.",ACCOUNT_SECURITY
+account@microsoft.example,Unusual login,Someone signed in from a device we don't recognize. Check your security settings.,ACCOUNT_SECURITY
+security@google.example,Your verification code,"Use code 418-226 to finish signing in. If you did this, no action is needed.",ACCOUNT_SECURITY
+security@apple.example,Recovery email changed,The recovery address on your account was replaced. Check your security settings.,ACCOUNT_SECURITY
+support@dropbox.example,Blocked sign-in,"We stopped a login that used your correct password. If you did this, no action is needed.",ACCOUNT_SECURITY
+noreply@adobe.example,Security alert: data exposure,Your password may have appeared in a breach. Change it.,ACCOUNT_SECURITY
+support@zoom.example,Your new password is active,This confirms you updated your password.,ACCOUNT_SECURITY
+noreply@facebook.example,Was this you?,Your account was accessed from another city. Review recent activity in your account.,ACCOUNT_SECURITY
+info@coinbase.example,Security setting changed,A new destination was added to your account. Check your security settings.,ACCOUNT_SECURITY
+security@github.example,Access token generated,A personal access token was created on your account. Check your security settings.,ACCOUNT_SECURITY
+support@paypal.example,Verification answers changed,Your security answers were changed. Check your security settings.,ACCOUNT_SECURITY
+notifications@dropbox.example,Third-party app connected,"An outside app was granted access to your files. If you did this, no action is needed.",ACCOUNT_SECURITY
+account@zoom.example,Your new password is active,This confirms you updated your password. Check your security settings.,ACCOUNT_SECURITY
+support@telus.example,SIM change requested,A request was made to move your number to another SIM. We did not authorize this on your behalf; review your activity.,ACCOUNT_SECURITY
+info@coinbase.example,Unrecognized withdrawal address added,"A new destination was added to your account. If this wasn't you, secure your account now.",ACCOUNT_SECURITY
+notifications@slack.example,Device added,A tablet was added to your trusted devices. Review recent activity in your account.,ACCOUNT_SECURITY
+security@facebook.example,Login from a new location,Your account was accessed from another city. Check your security settings.,ACCOUNT_SECURITY
+notifications@facebook.example,Was this you?,Your account was accessed from another city. We did not authorize this on your behalf; review your activity.,ACCOUNT_SECURITY
+info@zoom.example,Your new password is active,"This confirms you updated your password. If you did this, no action is needed.",ACCOUNT_SECURITY
+support@amazon.example,Two-step verification turned off,"Two-factor authentication was removed from your account. If this wasn't you, secure your account now.",ACCOUNT_SECURITY
+support@microsoft.example,New sign-in detected,Someone signed in from a device we don't recognize. We did not authorize this on your behalf; review your activity.,ACCOUNT_SECURITY
+info@paypal.example,Password reset requested,A password reset was requested for your login. Review recent activity in your account.,ACCOUNT_SECURITY
+notifications@github.example,New SSH key added,A new SSH key can now access your repositories. Check your security settings.,ACCOUNT_SECURITY
+notifications@apple.example,Recovery email changed,The recovery address on your account was replaced.,ACCOUNT_SECURITY
+noreply@slack.example,Device added,"A tablet was added to your trusted devices. If this wasn't you, secure your account now.",ACCOUNT_SECURITY
+security@adobe.example,Security alert: data exposure,"Your password may have appeared in a breach. Change it. If you did this, no action is needed.",ACCOUNT_SECURITY
+noreply@cra.example,Multi-factor method changed,The sign-in verification method on your account changed. Check your security settings.,ACCOUNT_SECURITY
+noreply@rbcbank.example,Contact details updated,"The mobile number used for security codes was changed. If this wasn't you, secure your account now.",ACCOUNT_SECURITY
+support@zoom.example,Password update successful,This confirms you updated your password. We did not authorize this on your behalf; review your activity.,ACCOUNT_SECURITY
+security@steam.example,Suspicious activity stopped,We blocked an attempt to access your account. Review recent activity in your account.,ACCOUNT_SECURITY
+security@github.example,New credential created,"A personal access token was created on your account. If this wasn't you, secure your account now.",ACCOUNT_SECURITY
+noreply@github.example,New credential created,A personal access token was created on your account. Review recent activity in your account.,ACCOUNT_SECURITY
+account@paypal.example,Password reset requested,"A password reset was requested for your login. If this wasn't you, secure your account now.",ACCOUNT_SECURITY
+security@github.example,New SSH key added,"A new SSH key can now access your repositories. If you did this, no action is needed.",ACCOUNT_SECURITY
+security@google.example,Your password was updated,The password for your account was changed. We did not authorize this on your behalf; review your activity.,ACCOUNT_SECURITY
+noreply@dropbox.example,New app permission,"An outside app was granted access to your files. If this wasn't you, secure your account now.",ACCOUNT_SECURITY
+notifications@steam.example,Sign-in blocked,We blocked an attempt to access your account. Check your security settings.,ACCOUNT_SECURITY
+noreply@steam.example,Sign-in blocked,We blocked an attempt to access your account.,ACCOUNT_SECURITY
+info@netflix.example,Sessions signed out,All devices were signed out after a password change. We did not authorize this on your behalf; review your activity.,ACCOUNT_SECURITY
 support@acmecorp.local,Re: order delay,Our logistics team is investigating your shipment and will reply within 24 hours.,CUSTOMER_SUPPORT
 helpdesk@saasapp.local,Ticket #8841 status update,A support agent posted a resolution note. Reply if you still need assistance.,CUSTOMER_SUPPORT
 surveys@vendor.local,How was your support experience?,Please rate our agent's response on your recent helpdesk ticket.,CUSTOMER_SUPPORT
@@ -3663,3 +4356,153 @@ student-services@uni.edu,Registration hold placed on your account,An unpaid lab 
 clinic-desk@medcenter.org,Urgent: reschedule tomorrow's appointment,Dr. Patel is unavailable tomorrow morning. Call our desk before 5:00 PM today to confirm a new time slot.,PERSONAL
 shipping@freightexpress.com,Customs clearance held — action required,Your international parcel is held at the border pending tax payment. Pay the $38.50 duty within 72 hours or it will be returned.,URGENT_ACTION_REQUIRED
 landlord.office@comcast.net,Water shutoff notice for Building B tomorrow,Maintenance will shut off water from 9 AM to 3 PM tomorrow. Move vehicles from the south alley by 8 AM for access.,PERSONAL
+alerts@intact.example,Policy lapses at midnight,Respond today or you will be driving without insurance. Do not ignore this message.,URGENT_ACTION_REQUIRED
+info@enmax.example,Power shutoff notice,Contact us today to avoid disconnection of electricity. Please respond right away.,URGENT_ACTION_REQUIRED
+noreply@courseportal.example,Deadline in 12 hours,Finish the module tonight or your safety ticket expires. Do not ignore this message.,URGENT_ACTION_REQUIRED
+alerts@airline.example,Check-in problem,Verify your passenger details within 3 hours or lose your seat. There is no extension.,URGENT_ACTION_REQUIRED
+alerts@hosting.example,Backup failing,Approve the storage increase immediately to avoid losing records. Time is limited.,URGENT_ACTION_REQUIRED
+admin@clinic.example,Appointment will be released,Reply now or your specialist slot goes to the waiting list. Please respond right away.,URGENT_ACTION_REQUIRED
+admin@waterworks.example,Boil water advisory,Boil tap water before drinking until further notice.,URGENT_ACTION_REQUIRED
+info@vetcare.example,Decision needed about your pet,We need your approval immediately to start treatment. Do not ignore this message.,URGENT_ACTION_REQUIRED
+alerts@propertymgmt.example,Water entry needed today,Call us now; water is leaking from your unit into the one below. There is no extension.,URGENT_ACTION_REQUIRED
+notifications@it-helpdesk.example,Mandatory action,Complete the security training by 5 pm or your work login is disabled. Do not ignore this message.,URGENT_ACTION_REQUIRED
+admin@vetcare.example,Decision needed about your pet,We need your approval immediately to start treatment. Time is limited.,URGENT_ACTION_REQUIRED
+admin@airline.example,Booking will be cancelled,Verify your passenger details within 3 hours or lose your seat. Please respond right away.,URGENT_ACTION_REQUIRED
+alerts@cloudbox.example,Storage account closing,Download or upgrade by Friday or your files are permanently removed. Do not ignore this message.,URGENT_ACTION_REQUIRED
+support@cloudbox.example,Files will be deleted,Download or upgrade by Friday or your files are permanently removed.,URGENT_ACTION_REQUIRED
+info@waterworks.example,Boil water advisory,Boil tap water before drinking until further notice. There is no extension.,URGENT_ACTION_REQUIRED
+admin@hosting.example,Data loss risk,Approve the storage increase immediately to avoid losing records.,URGENT_ACTION_REQUIRED
+alerts@pharmaplus.example,Collect today,Pick up your medication today or it will be restocked. There is no extension.,URGENT_ACTION_REQUIRED
+info@intact.example,Coverage about to end,Respond today or you will be driving without insurance. Time is limited.,URGENT_ACTION_REQUIRED
+notifications@hosting.example,Backup failing,Approve the storage increase immediately to avoid losing records. Please respond right away.,URGENT_ACTION_REQUIRED
+admin@housing.example,Lease offer expires today,Sign by 5 pm or the apartment goes to the next applicant. Do not ignore this message.,URGENT_ACTION_REQUIRED
+admin@library.example,Card suspension imminent,Return the reserved item today or borrowing is blocked. Time is limited.,URGENT_ACTION_REQUIRED
+notifications@benefits.example,Enrolment closes tonight,Choose your plan today or be left without benefits for the year. Do not ignore this message.,URGENT_ACTION_REQUIRED
+notifications@waterworks.example,Act now,Boil tap water before drinking until further notice. Please respond right away.,URGENT_ACTION_REQUIRED
+admin@webnest.example,Your site is about to go offline,Renew before tonight or your website and email stop working. There is no extension.,URGENT_ACTION_REQUIRED
+support@bankdesk.example,Account will be frozen,Provide ID in branch by tomorrow or withdrawals stop. Time is limited.,URGENT_ACTION_REQUIRED
+support@housing.example,Lease offer expires today,Sign by 5 pm or the apartment goes to the next applicant. Time is limited.,URGENT_ACTION_REQUIRED
+noreply@telus.example,Service disconnects tomorrow,Act within 24 hours or your internet will be cut off. There is no extension.,URGENT_ACTION_REQUIRED
+support@registry.example,Last day to renew,Renew by closing time or your parking permit is void. Do not ignore this message.,URGENT_ACTION_REQUIRED
+info@benefits.example,You will lose coverage,Choose your plan today or be left without benefits for the year.,URGENT_ACTION_REQUIRED
+info@cloudbox.example,Files will be deleted,Download or upgrade by Friday or your files are permanently removed. Time is limited.,URGENT_ACTION_REQUIRED
+notifications@intact.example,Policy lapses at midnight,Respond today or you will be driving without insurance.,URGENT_ACTION_REQUIRED
+support@courseportal.example,Certification will lapse,Finish the module tonight or your safety ticket expires. Please respond right away.,URGENT_ACTION_REQUIRED
+alerts@webnest.example,Domain expires in hours,Renew before tonight or your website and email stop working. Do not ignore this message.,URGENT_ACTION_REQUIRED
+alerts@bankdesk.example,Identity documents overdue,Provide ID in branch by tomorrow or withdrawals stop.,URGENT_ACTION_REQUIRED
+noreply@hosting.example,Backup failing,Approve the storage increase immediately to avoid losing records. Do not ignore this message.,URGENT_ACTION_REQUIRED
+noreply@benefits.example,Enrolment closes tonight,Choose your plan today or be left without benefits for the year. Time is limited.,URGENT_ACTION_REQUIRED
+notifications@airline.example,Check-in problem,Verify your passenger details within 3 hours or lose your seat. Do not ignore this message.,URGENT_ACTION_REQUIRED
+notifications@university.example,Deposit deadline tonight,Confirm by midnight or you will be removed from the class. Time is limited.,URGENT_ACTION_REQUIRED
+alerts@courseportal.example,Deadline in 12 hours,Finish the module tonight or your safety ticket expires. Time is limited.,URGENT_ACTION_REQUIRED
+admin@condo-board.example,Vehicle will be towed,Remove your car by 6 pm or it will be towed for paving.,URGENT_ACTION_REQUIRED
+noreply@vetcare.example,Critical: call us now,We need your approval immediately to start treatment.,URGENT_ACTION_REQUIRED
+notifications@registry.example,Permit expires today,Renew by closing time or your parking permit is void.,URGENT_ACTION_REQUIRED
+info@courseportal.example,Certification will lapse,Finish the module tonight or your safety ticket expires. There is no extension.,URGENT_ACTION_REQUIRED
+alerts@enmax.example,Immediate action required,Contact us today to avoid disconnection of electricity. Do not ignore this message.,URGENT_ACTION_REQUIRED
+support@pharmaplus.example,Prescription being returned,Pick up your medication today or it will be restocked. Do not ignore this message.,URGENT_ACTION_REQUIRED
+alerts@benefits.example,Enrolment closes tonight,Choose your plan today or be left without benefits for the year. Please respond right away.,URGENT_ACTION_REQUIRED
+notifications@ticketing.example,Reservation expiring,Complete your order now or the seats are released. Please respond right away.,URGENT_ACTION_REQUIRED
+admin@cloudbox.example,Files will be deleted,Download or upgrade by Friday or your files are permanently removed. There is no extension.,URGENT_ACTION_REQUIRED
+alerts@school.example,Registration will be cancelled,Return the signed form by 4 pm today or your child loses the spot.,URGENT_ACTION_REQUIRED
+info@bankdesk.example,Account will be frozen,Provide ID in branch by tomorrow or withdrawals stop. There is no extension.,URGENT_ACTION_REQUIRED
+admin@intact.example,Coverage about to end,Respond today or you will be driving without insurance. There is no extension.,URGENT_ACTION_REQUIRED
+admin@storageco.example,Final warning,Contact us before Thursday or your stored items will be sold. Time is limited.,URGENT_ACTION_REQUIRED
+noreply@ticketing.example,Reservation expiring,Complete your order now or the seats are released. There is no extension.,URGENT_ACTION_REQUIRED
+info@pharmaplus.example,Prescription being returned,Pick up your medication today or it will be restocked.,URGENT_ACTION_REQUIRED
+noreply@school.example,Early dismissal today,Buses are cancelled; arrange pickup before 2 pm.,URGENT_ACTION_REQUIRED
+alerts@school.example,Early dismissal today,Buses are cancelled; arrange pickup before 2 pm. Time is limited.,URGENT_ACTION_REQUIRED
+noreply@storageco.example,Unit going to auction,Contact us before Thursday or your stored items will be sold.,URGENT_ACTION_REQUIRED
+alerts@it-helpdesk.example,Mandatory action,Complete the security training by 5 pm or your work login is disabled. Please respond right away.,URGENT_ACTION_REQUIRED
+noreply@housing.example,Sign now,Sign by 5 pm or the apartment goes to the next applicant. There is no extension.,URGENT_ACTION_REQUIRED
+admin@payroll.example,Pay will be delayed,Submit your deposit form by noon or this cycle's pay is held. Please respond right away.,URGENT_ACTION_REQUIRED
+admin@school.example,Missing consent form,Return the signed form by 4 pm today or your child loses the spot. Do not ignore this message.,URGENT_ACTION_REQUIRED
+noreply@pharmaplus.example,Collect today,Pick up your medication today or it will be restocked. Time is limited.,URGENT_ACTION_REQUIRED
+alerts@clinic.example,Confirm within two hours,Reply now or your specialist slot goes to the waiting list. There is no extension.,URGENT_ACTION_REQUIRED
+alerts@housing.example,Sign now,Sign by 5 pm or the apartment goes to the next applicant.,URGENT_ACTION_REQUIRED
+admin@it-helpdesk.example,Account deactivation today,Complete the security training by 5 pm or your work login is disabled. Time is limited.,URGENT_ACTION_REQUIRED
+admin@enmax.example,Power shutoff notice,Contact us today to avoid disconnection of electricity. There is no extension.,URGENT_ACTION_REQUIRED
+admin@pharmaplus.example,Prescription being returned,Pick up your medication today or it will be restocked. Please respond right away.,URGENT_ACTION_REQUIRED
+info@condo-board.example,Vehicle will be towed,Remove your car by 6 pm or it will be towed for paving. Do not ignore this message.,URGENT_ACTION_REQUIRED
+noreply@waterworks.example,Act now,Boil tap water before drinking until further notice. Do not ignore this message.,URGENT_ACTION_REQUIRED
+notifications@storageco.example,Unit going to auction,Contact us before Thursday or your stored items will be sold. Do not ignore this message.,URGENT_ACTION_REQUIRED
+info@hosting.example,Data loss risk,Approve the storage increase immediately to avoid losing records. There is no extension.,URGENT_ACTION_REQUIRED
+support@telus.example,Final disconnection warning,Act within 24 hours or your internet will be cut off.,URGENT_ACTION_REQUIRED
+support@propertymgmt.example,Urgent: burst pipe,Call us now; water is leaking from your unit into the one below. Do not ignore this message.,URGENT_ACTION_REQUIRED
+alerts@vetcare.example,Critical: call us now,We need your approval immediately to start treatment. Please respond right away.,URGENT_ACTION_REQUIRED
+support@condo-board.example,Vehicle will be towed,Remove your car by 6 pm or it will be towed for paving. Please respond right away.,URGENT_ACTION_REQUIRED
+info@university.example,Course seat at risk,Confirm by midnight or you will be removed from the class. Please respond right away.,URGENT_ACTION_REQUIRED
+notifications@travelco.example,Visa file incomplete,Send the missing page by tonight or your visa request is dropped. Please respond right away.,URGENT_ACTION_REQUIRED
+alerts@telus.example,Service disconnects tomorrow,Act within 24 hours or your internet will be cut off. Do not ignore this message.,URGENT_ACTION_REQUIRED
+admin@university.example,Course seat at risk,Confirm by midnight or you will be removed from the class. Do not ignore this message.,URGENT_ACTION_REQUIRED
+info@travelco.example,Trip at risk,Send the missing page by tonight or your visa request is dropped. There is no extension.,URGENT_ACTION_REQUIRED
+admin@recall-notice.example,Stop using this heater,Unplug the unit now; it poses a fire risk. Time is limited.,URGENT_ACTION_REQUIRED
+alerts@mailroom.example,Parcel being sent back,Claim your parcel today or it is returned to sender. Time is limited.,URGENT_ACTION_REQUIRED
+notifications@school.example,Registration will be cancelled,Return the signed form by 4 pm today or your child loses the spot. Time is limited.,URGENT_ACTION_REQUIRED
+info@clinic.example,Appointment will be released,Reply now or your specialist slot goes to the waiting list. Time is limited.,URGENT_ACTION_REQUIRED
+noreply@school.example,Registration will be cancelled,Return the signed form by 4 pm today or your child loses the spot. There is no extension.,URGENT_ACTION_REQUIRED
+support@webnest.example,Your site is about to go offline,Renew before tonight or your website and email stop working.,URGENT_ACTION_REQUIRED
+support@daycare.example,Urgent: fever,Your child has a fever and must be collected immediately. Do not ignore this message.,URGENT_ACTION_REQUIRED
+notifications@daycare.example,Pick up your child now,Your child has a fever and must be collected immediately.,URGENT_ACTION_REQUIRED
+admin@mailroom.example,Last chance to claim,Claim your parcel today or it is returned to sender.,URGENT_ACTION_REQUIRED
+admin@daycare.example,Urgent: fever,Your child has a fever and must be collected immediately. Please respond right away.,URGENT_ACTION_REQUIRED
+noreply@travelco.example,Visa file incomplete,Send the missing page by tonight or your visa request is dropped. Do not ignore this message.,URGENT_ACTION_REQUIRED
+info@telus.example,Final disconnection warning,Act within 24 hours or your internet will be cut off. Please respond right away.,URGENT_ACTION_REQUIRED
+alerts@travelco.example,Visa file incomplete,Send the missing page by tonight or your visa request is dropped.,URGENT_ACTION_REQUIRED
+admin@ticketing.example,10 minutes left,Complete your order now or the seats are released. Do not ignore this message.,URGENT_ACTION_REQUIRED
+notifications@telus.example,Service disconnects tomorrow,Act within 24 hours or your internet will be cut off. Time is limited.,URGENT_ACTION_REQUIRED
+notifications@recall-notice.example,Safety recall,Unplug the unit now; it poses a fire risk. There is no extension.,URGENT_ACTION_REQUIRED
+notifications@bankdesk.example,Identity documents overdue,Provide ID in branch by tomorrow or withdrawals stop. Please respond right away.,URGENT_ACTION_REQUIRED
+info@payroll.example,Pay will be delayed,Submit your deposit form by noon or this cycle's pay is held.,URGENT_ACTION_REQUIRED
+admin@bankdesk.example,Account will be frozen,Provide ID in branch by tomorrow or withdrawals stop. Do not ignore this message.,URGENT_ACTION_REQUIRED
+support@library.example,Card suspension imminent,Return the reserved item today or borrowing is blocked. There is no extension.,URGENT_ACTION_REQUIRED
+noreply@daycare.example,Pick up your child now,Your child has a fever and must be collected immediately. Time is limited.,URGENT_ACTION_REQUIRED
+info@housing.example,Lease offer expires today,Sign by 5 pm or the apartment goes to the next applicant. Please respond right away.,URGENT_ACTION_REQUIRED
+alerts@condo-board.example,Move your car today,Remove your car by 6 pm or it will be towed for paving. Time is limited.,URGENT_ACTION_REQUIRED
+noreply@propertymgmt.example,Water entry needed today,Call us now; water is leaking from your unit into the one below. Please respond right away.,URGENT_ACTION_REQUIRED
+support@university.example,Course seat at risk,Confirm by midnight or you will be removed from the class.,URGENT_ACTION_REQUIRED
+notifications@clinic.example,Confirm within two hours,Reply now or your specialist slot goes to the waiting list.,URGENT_ACTION_REQUIRED
+noreply@recall-notice.example,Safety recall,Unplug the unit now; it poses a fire risk.,URGENT_ACTION_REQUIRED
+info@recall-notice.example,Stop using this heater,Unplug the unit now; it poses a fire risk. Do not ignore this message.,URGENT_ACTION_REQUIRED
+support@recall-notice.example,Stop using this heater,Unplug the unit now; it poses a fire risk. Please respond right away.,URGENT_ACTION_REQUIRED
+info@school.example,Missing consent form,Return the signed form by 4 pm today or your child loses the spot. Please respond right away.,URGENT_ACTION_REQUIRED
+support@payroll.example,Pay will be delayed,Submit your deposit form by noon or this cycle's pay is held. There is no extension.,URGENT_ACTION_REQUIRED
+info@school.example,Urgent bus cancellation,Buses are cancelled; arrange pickup before 2 pm. Do not ignore this message.,URGENT_ACTION_REQUIRED
+alerts@storageco.example,Unit going to auction,Contact us before Thursday or your stored items will be sold. Please respond right away.,URGENT_ACTION_REQUIRED
+support@school.example,Urgent bus cancellation,Buses are cancelled; arrange pickup before 2 pm. Please respond right away.,URGENT_ACTION_REQUIRED
+support@mailroom.example,Last chance to claim,Claim your parcel today or it is returned to sender. Please respond right away.,URGENT_ACTION_REQUIRED
+notifications@school.example,Early dismissal today,Buses are cancelled; arrange pickup before 2 pm. There is no extension.,URGENT_ACTION_REQUIRED
+noreply@intact.example,Policy lapses at midnight,Respond today or you will be driving without insurance. Please respond right away.,URGENT_ACTION_REQUIRED
+notifications@vetcare.example,Critical: call us now,We need your approval immediately to start treatment. There is no extension.,URGENT_ACTION_REQUIRED
+admin@courseportal.example,Certification will lapse,Finish the module tonight or your safety ticket expires.,URGENT_ACTION_REQUIRED
+noreply@mailroom.example,Parcel being sent back,Claim your parcel today or it is returned to sender. Do not ignore this message.,URGENT_ACTION_REQUIRED
+alerts@daycare.example,Pick up your child now,Your child has a fever and must be collected immediately. There is no extension.,URGENT_ACTION_REQUIRED
+support@storageco.example,Final warning,Contact us before Thursday or your stored items will be sold. There is no extension.,URGENT_ACTION_REQUIRED
+notifications@propertymgmt.example,Water entry needed today,Call us now; water is leaking from your unit into the one below.,URGENT_ACTION_REQUIRED
+alerts@ticketing.example,Reservation expiring,Complete your order now or the seats are released.,URGENT_ACTION_REQUIRED
+support@clinic.example,Appointment will be released,Reply now or your specialist slot goes to the waiting list. Do not ignore this message.,URGENT_ACTION_REQUIRED
+info@registry.example,Last day to renew,Renew by closing time or your parking permit is void. Time is limited.,URGENT_ACTION_REQUIRED
+info@library.example,Card suspension imminent,Return the reserved item today or borrowing is blocked. Do not ignore this message.,URGENT_ACTION_REQUIRED
+support@ticketing.example,10 minutes left,Complete your order now or the seats are released. Time is limited.,URGENT_ACTION_REQUIRED
+notifications@enmax.example,Immediate action required,Contact us today to avoid disconnection of electricity. Time is limited.,URGENT_ACTION_REQUIRED
+info@propertymgmt.example,Urgent: burst pipe,Call us now; water is leaking from your unit into the one below. Time is limited.,URGENT_ACTION_REQUIRED
+notifications@payroll.example,Banking details missing,Submit your deposit form by noon or this cycle's pay is held. Do not ignore this message.,URGENT_ACTION_REQUIRED
+notifications@condo-board.example,Move your car today,Remove your car by 6 pm or it will be towed for paving. There is no extension.,URGENT_ACTION_REQUIRED
+noreply@library.example,Respond today,Return the reserved item today or borrowing is blocked.,URGENT_ACTION_REQUIRED
+notifications@webnest.example,Domain expires in hours,Renew before tonight or your website and email stop working. Time is limited.,URGENT_ACTION_REQUIRED
+info@airline.example,Booking will be cancelled,Verify your passenger details within 3 hours or lose your seat.,URGENT_ACTION_REQUIRED
+noreply@registry.example,Permit expires today,Renew by closing time or your parking permit is void. Please respond right away.,URGENT_ACTION_REQUIRED
+support@travelco.example,Trip at risk,Send the missing page by tonight or your visa request is dropped. Time is limited.,URGENT_ACTION_REQUIRED
+noreply@webnest.example,Domain expires in hours,Renew before tonight or your website and email stop working. Please respond right away.,URGENT_ACTION_REQUIRED
+noreply@university.example,Deposit deadline tonight,Confirm by midnight or you will be removed from the class. There is no extension.,URGENT_ACTION_REQUIRED
+support@enmax.example,Power shutoff notice,Contact us today to avoid disconnection of electricity.,URGENT_ACTION_REQUIRED
+alerts@library.example,Respond today,Return the reserved item today or borrowing is blocked. Please respond right away.,URGENT_ACTION_REQUIRED
+support@waterworks.example,Boil water advisory,Boil tap water before drinking until further notice. Time is limited.,URGENT_ACTION_REQUIRED
+noreply@cloudbox.example,Storage account closing,Download or upgrade by Friday or your files are permanently removed. Please respond right away.,URGENT_ACTION_REQUIRED
+admin@registry.example,Last day to renew,Renew by closing time or your parking permit is void. There is no extension.,URGENT_ACTION_REQUIRED
+support@benefits.example,You will lose coverage,Choose your plan today or be left without benefits for the year. There is no extension.,URGENT_ACTION_REQUIRED
+support@it-helpdesk.example,Account deactivation today,Complete the security training by 5 pm or your work login is disabled. There is no extension.,URGENT_ACTION_REQUIRED
+noreply@payroll.example,Banking details missing,Submit your deposit form by noon or this cycle's pay is held. Time is limited.,URGENT_ACTION_REQUIRED
+notifications@mailroom.example,Parcel being sent back,Claim your parcel today or it is returned to sender. There is no extension.,URGENT_ACTION_REQUIRED
+noreply@airline.example,Check-in problem,Verify your passenger details within 3 hours or lose your seat. Time is limited.,URGENT_ACTION_REQUIRED
+info@it-helpdesk.example,Account deactivation today,Complete the security training by 5 pm or your work login is disabled.,URGENT_ACTION_REQUIRED

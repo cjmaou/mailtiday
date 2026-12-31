@@ -1,0 +1,151 @@
+from,subject,body,category
+security@rbcbank.example,Phone number changed,The mobile number used for security codes was changed.,ACCOUNT_SECURITY
+info@amazon.example,Two-step verification turned off,Two-factor authentication was removed from your account. We did not authorize this on your behalf; review your activity.,ACCOUNT_SECURITY
+info@zoom.example,Password update successful,This confirms you updated your password. Review recent activity in your account.,ACCOUNT_SECURITY
+security@slack.example,New device authorized,A tablet was added to your trusted devices.,ACCOUNT_SECURITY
+security@cra.example,Multi-factor method changed,The sign-in verification method on your account changed.,ACCOUNT_SECURITY
+noreply@github.example,Key added to your account,A new SSH key can now access your repositories. We did not authorize this on your behalf; review your activity.,ACCOUNT_SECURITY
+noreply@google.example,Your password was updated,"The password for your account was changed. If this wasn't you, secure your account now.",ACCOUNT_SECURITY
+notifications@facebook.example,Login from a new location,Your account was accessed from another city.,ACCOUNT_SECURITY
+account@amazon.example,Login protection disabled,"Two-factor authentication was removed from your account. If you did this, no action is needed.",ACCOUNT_SECURITY
+notifications@github.example,New credential created,A personal access token was created on your account. We did not authorize this on your behalf; review your activity.,ACCOUNT_SECURITY
+account@linkedin.example,Credential change notice,Your password was reset from a web browser.,ACCOUNT_SECURITY
+account@coinbase.example,Security setting changed,A new destination was added to your account.,ACCOUNT_SECURITY
+security@google.example,One-time sign-in code,Use code 418-226 to finish signing in. Review recent activity in your account.,ACCOUNT_SECURITY
+support@dropbox.example,Unauthorized access attempt,We stopped a login that used your correct password. Review recent activity in your account.,ACCOUNT_SECURITY
+notifications@google.example,One-time sign-in code,"Use code 418-226 to finish signing in. If this wasn't you, secure your account now.",ACCOUNT_SECURITY
+noreply@github.example,New SSH key added,A new SSH key can now access your repositories.,ACCOUNT_SECURITY
+security@adobe.example,Credentials may be leaked,Your password may have appeared in a breach. Change it. Review recent activity in your account.,ACCOUNT_SECURITY
+info@paypal.example,Verification answers changed,Your security answers were changed.,ACCOUNT_SECURITY
+support@telus.example,Number transfer attempt,A request was made to move your number to another SIM.,ACCOUNT_SECURITY
+noreply@apple.example,New passkey on your account,A passkey was added for signing in. Review recent activity in your account.,ACCOUNT_SECURITY
+noreply@apple.example,Account recovery update,The recovery address on your account was replaced. Review recent activity in your account.,ACCOUNT_SECURITY
+notifications@cra.example,Multi-factor method changed,"The sign-in verification method on your account changed. If you did this, no action is needed.",ACCOUNT_SECURITY
+support@netflix.example,Sessions signed out,"All devices were signed out after a password change. If this wasn't you, secure your account now.",ACCOUNT_SECURITY
+account@telus.example,Number transfer attempt,A request was made to move your number to another SIM. Check your security settings.,ACCOUNT_SECURITY
+security@slack.example,Device added,A tablet was added to your trusted devices. We did not authorize this on your behalf; review your activity.,ACCOUNT_SECURITY
+security@github.example,Key added to your account,A new SSH key can now access your repositories. Review recent activity in your account.,ACCOUNT_SECURITY
+noreply@apple.example,Recovery email changed,"The recovery address on your account was replaced. If you did this, no action is needed.",ACCOUNT_SECURITY
+security@apple.example,Account recovery update,"The recovery address on your account was replaced. If this wasn't you, secure your account now.",ACCOUNT_SECURITY
+info@telus.example,Number transfer attempt,"A request was made to move your number to another SIM. If you did this, no action is needed.",ACCOUNT_SECURITY
+notifications@google.example,Your password was updated,The password for your account was changed. Review recent activity in your account.,ACCOUNT_SECURITY
+support@microsoft.example,Unusual login,Someone signed in from a device we don't recognize.,ACCOUNT_SECURITY
+support@linkedin.example,Password was reset,Your password was reset from a web browser. Review recent activity in your account.,ACCOUNT_SECURITY
+security@apple.example,Passkey created,A passkey was added for signing in. Check your security settings.,ACCOUNT_SECURITY
+account@coinbase.example,Unrecognized withdrawal address added,A new destination was added to your account. We did not authorize this on your behalf; review your activity.,ACCOUNT_SECURITY
+info@instagram.example,Account email updated,The email on your profile was changed.,ACCOUNT_SECURITY
+noreply@apple.example,Passkey created,"A passkey was added for signing in. If you did this, no action is needed.",ACCOUNT_SECURITY
+support@paypal.example,Reset link issued,A password reset was requested for your login.,ACCOUNT_SECURITY
+notifications@adobe.example,Credentials may be leaked,"Your password may have appeared in a breach. Change it. If this wasn't you, secure your account now.",ACCOUNT_SECURITY
+account@amazon.example,Two-step verification turned off,Two-factor authentication was removed from your account. Review recent activity in your account.,ACCOUNT_SECURITY
+noreply@adobe.example,Credentials may be leaked,Your password may have appeared in a breach. Change it. We did not authorize this on your behalf; review your activity.,ACCOUNT_SECURITY
+info@amazon.example,Login protection disabled,Two-factor authentication was removed from your account.,ACCOUNT_SECURITY
+notifications@steam.example,Suspicious activity stopped,"We blocked an attempt to access your account. If this wasn't you, secure your account now.",ACCOUNT_SECURITY
+notifications@dropbox.example,New app permission,An outside app was granted access to your files. Review recent activity in your account.,ACCOUNT_SECURITY
+security@dropbox.example,New app permission,An outside app was granted access to your files. We did not authorize this on your behalf; review your activity.,ACCOUNT_SECURITY
+support@microsoft.example,Account temporarily locked,We locked your account after repeated wrong passwords. Review recent activity in your account.,ACCOUNT_SECURITY
+account@instagram.example,Account email updated,"The email on your profile was changed. If you did this, no action is needed.",ACCOUNT_SECURITY
+support@amazon.example,Login protection disabled,Two-factor authentication was removed from your account. Check your security settings.,ACCOUNT_SECURITY
+account@netflix.example,Sessions signed out,All devices were signed out after a password change. Review recent activity in your account.,ACCOUNT_SECURITY
+security@google.example,Password changed,The password for your account was changed.,ACCOUNT_SECURITY
+notifications@apple.example,Account recovery update,The recovery address on your account was replaced. We did not authorize this on your behalf; review your activity.,ACCOUNT_SECURITY
+account@microsoft.example,Too many failed attempts,We locked your account after repeated wrong passwords.,ACCOUNT_SECURITY
+noreply@rbcbank.example,Phone number changed,The mobile number used for security codes was changed. Check your security settings.,ACCOUNT_SECURITY
+info@linkedin.example,Credential change notice,Your password was reset from a web browser. Check your security settings.,ACCOUNT_SECURITY
+notifications@rbcbank.example,Contact details updated,The mobile number used for security codes was changed. Review recent activity in your account.,ACCOUNT_SECURITY
+noreply@github.example,Access token generated,"A personal access token was created on your account. If you did this, no action is needed.",ACCOUNT_SECURITY
+account@netflix.example,You were logged out everywhere,"All devices were signed out after a password change. If you did this, no action is needed.",ACCOUNT_SECURITY
+info@microsoft.example,Too many failed attempts,We locked your account after repeated wrong passwords. Check your security settings.,ACCOUNT_SECURITY
+account@dropbox.example,Unauthorized access attempt,We stopped a login that used your correct password. We did not authorize this on your behalf; review your activity.,ACCOUNT_SECURITY
+info@telus.example,SIM change requested,A request was made to move your number to another SIM. Review recent activity in your account.,ACCOUNT_SECURITY
+account@zoom.example,Password update successful,"This confirms you updated your password. If this wasn't you, secure your account now.",ACCOUNT_SECURITY
+account@dropbox.example,Blocked sign-in,We stopped a login that used your correct password.,ACCOUNT_SECURITY
+info@microsoft.example,New sign-in detected,Someone signed in from a device we don't recognize. Review recent activity in your account.,ACCOUNT_SECURITY
+security@cra.example,Sign-in option updated,The sign-in verification method on your account changed. We did not authorize this on your behalf; review your activity.,ACCOUNT_SECURITY
+account@instagram.example,Email address changed,The email on your profile was changed. Review recent activity in your account.,ACCOUNT_SECURITY
+noreply@google.example,One-time sign-in code,Use code 418-226 to finish signing in. We did not authorize this on your behalf; review your activity.,ACCOUNT_SECURITY
+account@linkedin.example,Password was reset,Your password was reset from a web browser. We did not authorize this on your behalf; review your activity.,ACCOUNT_SECURITY
+account@paypal.example,Security questions updated,Your security answers were changed. Review recent activity in your account.,ACCOUNT_SECURITY
+info@paypal.example,Security questions updated,Your security answers were changed. We did not authorize this on your behalf; review your activity.,ACCOUNT_SECURITY
+info@dropbox.example,Unauthorized access attempt,"We stopped a login that used your correct password. If this wasn't you, secure your account now.",ACCOUNT_SECURITY
+notifications@adobe.example,Security alert: data exposure,Your password may have appeared in a breach. Change it. Check your security settings.,ACCOUNT_SECURITY
+notifications@apple.example,Passkey created,A passkey was added for signing in.,ACCOUNT_SECURITY
+support@coinbase.example,Security setting changed,"A new destination was added to your account. If you did this, no action is needed.",ACCOUNT_SECURITY
+support@linkedin.example,Credential change notice,"Your password was reset from a web browser. If you did this, no action is needed.",ACCOUNT_SECURITY
+security@dropbox.example,Third-party app connected,An outside app was granted access to your files.,ACCOUNT_SECURITY
+security@rbcbank.example,Contact details updated,The mobile number used for security codes was changed. We did not authorize this on your behalf; review your activity.,ACCOUNT_SECURITY
+info@microsoft.example,Account temporarily locked,"We locked your account after repeated wrong passwords. If this wasn't you, secure your account now.",ACCOUNT_SECURITY
+support@microsoft.example,Too many failed attempts,"We locked your account after repeated wrong passwords. If you did this, no action is needed.",ACCOUNT_SECURITY
+security@steam.example,Sign-in blocked,"We blocked an attempt to access your account. If you did this, no action is needed.",ACCOUNT_SECURITY
+account@microsoft.example,New sign-in detected,"Someone signed in from a device we don't recognize. If this wasn't you, secure your account now.",ACCOUNT_SECURITY
+notifications@rbcbank.example,Phone number changed,"The mobile number used for security codes was changed. If you did this, no action is needed.",ACCOUNT_SECURITY
+account@telus.example,SIM change requested,"A request was made to move your number to another SIM. If this wasn't you, secure your account now.",ACCOUNT_SECURITY
+account@paypal.example,Reset link issued,A password reset was requested for your login. Check your security settings.,ACCOUNT_SECURITY
+notifications@github.example,Access token generated,A personal access token was created on your account.,ACCOUNT_SECURITY
+info@instagram.example,Email address changed,The email on your profile was changed. We did not authorize this on your behalf; review your activity.,ACCOUNT_SECURITY
+noreply@google.example,Your verification code,Use code 418-226 to finish signing in.,ACCOUNT_SECURITY
+support@instagram.example,Account email updated,The email on your profile was changed. Check your security settings.,ACCOUNT_SECURITY
+support@netflix.example,You were logged out everywhere,All devices were signed out after a password change. Check your security settings.,ACCOUNT_SECURITY
+notifications@google.example,Your verification code,Use code 418-226 to finish signing in. Check your security settings.,ACCOUNT_SECURITY
+noreply@slack.example,New device authorized,A tablet was added to your trusted devices. Check your security settings.,ACCOUNT_SECURITY
+noreply@google.example,Password changed,The password for your account was changed. Check your security settings.,ACCOUNT_SECURITY
+info@microsoft.example,Unusual login,"Someone signed in from a device we don't recognize. If you did this, no action is needed.",ACCOUNT_SECURITY
+info@paypal.example,Reset link issued,"A password reset was requested for your login. If you did this, no action is needed.",ACCOUNT_SECURITY
+account@paypal.example,Verification answers changed,"Your security answers were changed. If you did this, no action is needed.",ACCOUNT_SECURITY
+noreply@dropbox.example,Third-party app connected,An outside app was granted access to your files. Check your security settings.,ACCOUNT_SECURITY
+notifications@slack.example,New device authorized,"A tablet was added to your trusted devices. If you did this, no action is needed.",ACCOUNT_SECURITY
+support@instagram.example,Email address changed,"The email on your profile was changed. If this wasn't you, secure your account now.",ACCOUNT_SECURITY
+support@paypal.example,Password reset requested,A password reset was requested for your login. We did not authorize this on your behalf; review your activity.,ACCOUNT_SECURITY
+info@linkedin.example,Password was reset,"Your password was reset from a web browser. If this wasn't you, secure your account now.",ACCOUNT_SECURITY
+noreply@steam.example,Suspicious activity stopped,We blocked an attempt to access your account. We did not authorize this on your behalf; review your activity.,ACCOUNT_SECURITY
+support@coinbase.example,Unrecognized withdrawal address added,A new destination was added to your account. Review recent activity in your account.,ACCOUNT_SECURITY
+info@dropbox.example,Blocked sign-in,We stopped a login that used your correct password. Check your security settings.,ACCOUNT_SECURITY
+notifications@cra.example,Sign-in option updated,The sign-in verification method on your account changed. Review recent activity in your account.,ACCOUNT_SECURITY
+account@microsoft.example,Account temporarily locked,We locked your account after repeated wrong passwords. We did not authorize this on your behalf; review your activity.,ACCOUNT_SECURITY
+noreply@facebook.example,Login from a new location,"Your account was accessed from another city. If you did this, no action is needed.",ACCOUNT_SECURITY
+support@paypal.example,Security questions updated,"Your security answers were changed. If this wasn't you, secure your account now.",ACCOUNT_SECURITY
+notifications@apple.example,New passkey on your account,A passkey was added for signing in. We did not authorize this on your behalf; review your activity.,ACCOUNT_SECURITY
+noreply@cra.example,Sign-in option updated,"The sign-in verification method on your account changed. If this wasn't you, secure your account now.",ACCOUNT_SECURITY
+notifications@github.example,Key added to your account,"A new SSH key can now access your repositories. If this wasn't you, secure your account now.",ACCOUNT_SECURITY
+security@apple.example,New passkey on your account,"A passkey was added for signing in. If this wasn't you, secure your account now.",ACCOUNT_SECURITY
+info@netflix.example,You were logged out everywhere,All devices were signed out after a password change.,ACCOUNT_SECURITY
+security@facebook.example,Was this you?,"Your account was accessed from another city. If this wasn't you, secure your account now.",ACCOUNT_SECURITY
+notifications@google.example,Password changed,"The password for your account was changed. If you did this, no action is needed.",ACCOUNT_SECURITY
+account@microsoft.example,Unusual login,Someone signed in from a device we don't recognize. Check your security settings.,ACCOUNT_SECURITY
+security@google.example,Your verification code,"Use code 418-226 to finish signing in. If you did this, no action is needed.",ACCOUNT_SECURITY
+security@apple.example,Recovery email changed,The recovery address on your account was replaced. Check your security settings.,ACCOUNT_SECURITY
+support@dropbox.example,Blocked sign-in,"We stopped a login that used your correct password. If you did this, no action is needed.",ACCOUNT_SECURITY
+noreply@adobe.example,Security alert: data exposure,Your password may have appeared in a breach. Change it.,ACCOUNT_SECURITY
+support@zoom.example,Your new password is active,This confirms you updated your password.,ACCOUNT_SECURITY
+noreply@facebook.example,Was this you?,Your account was accessed from another city. Review recent activity in your account.,ACCOUNT_SECURITY
+info@coinbase.example,Security setting changed,A new destination was added to your account. Check your security settings.,ACCOUNT_SECURITY
+security@github.example,Access token generated,A personal access token was created on your account. Check your security settings.,ACCOUNT_SECURITY
+support@paypal.example,Verification answers changed,Your security answers were changed. Check your security settings.,ACCOUNT_SECURITY
+notifications@dropbox.example,Third-party app connected,"An outside app was granted access to your files. If you did this, no action is needed.",ACCOUNT_SECURITY
+account@zoom.example,Your new password is active,This confirms you updated your password. Check your security settings.,ACCOUNT_SECURITY
+support@telus.example,SIM change requested,A request was made to move your number to another SIM. We did not authorize this on your behalf; review your activity.,ACCOUNT_SECURITY
+info@coinbase.example,Unrecognized withdrawal address added,"A new destination was added to your account. If this wasn't you, secure your account now.",ACCOUNT_SECURITY
+notifications@slack.example,Device added,A tablet was added to your trusted devices. Review recent activity in your account.,ACCOUNT_SECURITY
+security@facebook.example,Login from a new location,Your account was accessed from another city. Check your security settings.,ACCOUNT_SECURITY
+notifications@facebook.example,Was this you?,Your account was accessed from another city. We did not authorize this on your behalf; review your activity.,ACCOUNT_SECURITY
+info@zoom.example,Your new password is active,"This confirms you updated your password. If you did this, no action is needed.",ACCOUNT_SECURITY
+support@amazon.example,Two-step verification turned off,"Two-factor authentication was removed from your account. If this wasn't you, secure your account now.",ACCOUNT_SECURITY
+support@microsoft.example,New sign-in detected,Someone signed in from a device we don't recognize. We did not authorize this on your behalf; review your activity.,ACCOUNT_SECURITY
+info@paypal.example,Password reset requested,A password reset was requested for your login. Review recent activity in your account.,ACCOUNT_SECURITY
+notifications@github.example,New SSH key added,A new SSH key can now access your repositories. Check your security settings.,ACCOUNT_SECURITY
+notifications@apple.example,Recovery email changed,The recovery address on your account was replaced.,ACCOUNT_SECURITY
+noreply@slack.example,Device added,"A tablet was added to your trusted devices. If this wasn't you, secure your account now.",ACCOUNT_SECURITY
+security@adobe.example,Security alert: data exposure,"Your password may have appeared in a breach. Change it. If you did this, no action is needed.",ACCOUNT_SECURITY
+noreply@cra.example,Multi-factor method changed,The sign-in verification method on your account changed. Check your security settings.,ACCOUNT_SECURITY
+noreply@rbcbank.example,Contact details updated,"The mobile number used for security codes was changed. If this wasn't you, secure your account now.",ACCOUNT_SECURITY
+support@zoom.example,Password update successful,This confirms you updated your password. We did not authorize this on your behalf; review your activity.,ACCOUNT_SECURITY
+security@steam.example,Suspicious activity stopped,We blocked an attempt to access your account. Review recent activity in your account.,ACCOUNT_SECURITY
+security@github.example,New credential created,"A personal access token was created on your account. If this wasn't you, secure your account now.",ACCOUNT_SECURITY
+noreply@github.example,New credential created,A personal access token was created on your account. Review recent activity in your account.,ACCOUNT_SECURITY
+account@paypal.example,Password reset requested,"A password reset was requested for your login. If this wasn't you, secure your account now.",ACCOUNT_SECURITY
+security@github.example,New SSH key added,"A new SSH key can now access your repositories. If you did this, no action is needed.",ACCOUNT_SECURITY
+security@google.example,Your password was updated,The password for your account was changed. We did not authorize this on your behalf; review your activity.,ACCOUNT_SECURITY
+noreply@dropbox.example,New app permission,"An outside app was granted access to your files. If this wasn't you, secure your account now.",ACCOUNT_SECURITY
+notifications@steam.example,Sign-in blocked,We blocked an attempt to access your account. Check your security settings.,ACCOUNT_SECURITY
+noreply@steam.example,Sign-in blocked,We blocked an attempt to access your account.,ACCOUNT_SECURITY
+info@netflix.example,Sessions signed out,All devices were signed out after a password change. We did not authorize this on your behalf; review your activity.,ACCOUNT_SECURITY

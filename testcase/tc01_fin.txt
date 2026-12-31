@@ -229,3 +229,180 @@ threshold 0.5: answered 49/50, correct 47
 threshold 0.7: answered 44/50, correct 42
 threshold 0.8: answered 42/50, correct 41
 threshold 0.9: answered 38/50, correct 38
+
+
+
+### training 6
+--- main holdout
+WRONG 0.52 PERSONAL -> CAREER: sunday?
+WRONG 0.59 TRAVEL -> PERSONAL: See you Friday!
+WRONG 0.53 MARKETING -> URGENT_ACTION_REQUIRED: Last chance, sofa fans
+WRONG 0.46 PERSONAL -> URGENT_ACTION_REQUIRED: You're invited: block party
+WRONG 0.51 CAREER -> FINANCE_ALERT: minutes + actions
+best guess correct: 34/39
+per-class best-guess metrics (label: support, predicted, precision, recall, F1)
+ACCOUNT_SECURITY: 3, 3, 1.000, 1.000, 1.000
+CAREER: 6, 6, 0.833, 0.833, 0.833
+CUSTOMER_SUPPORT: 3, 3, 1.000, 1.000, 1.000
+FINANCE_ALERT: 3, 4, 0.750, 1.000, 0.857
+FINANCE_EXPENSE: 3, 3, 1.000, 1.000, 1.000
+GOVERNMENT: 3, 3, 1.000, 1.000, 1.000
+JOB_SEARCH: 3, 3, 1.000, 1.000, 1.000
+MARKETING: 4, 3, 1.000, 0.750, 0.857
+PERSONAL: 5, 4, 0.750, 0.600, 0.667
+TRAVEL: 3, 2, 1.000, 0.667, 0.800
+URGENT_ACTION_REQUIRED: 3, 5, 0.600, 1.000, 0.750
+threshold 0.5: answered 36/39, correct 32
+threshold 0.7: answered 26/39, correct 26
+threshold 0.8: answered 24/39, correct 24
+threshold 0.9: answered 23/39, correct 23
+--- security holdout
+WRONG 0.94 ACCOUNT_SECURITY -> FINANCE_ALERT: New payee added to your profile
+best guess correct: 24/25
+per-class best-guess metrics (label: support, predicted, precision, recall, F1)
+ACCOUNT_SECURITY: 25, 24, 1.000, 0.960, 0.980
+FINANCE_ALERT: 0, 1, 0.000, 0.000, 0.000
+threshold 0.5: answered 25/25, correct 24
+threshold 0.7: answered 25/25, correct 24
+threshold 0.8: answered 25/25, correct 24
+threshold 0.9: answered 25/25, correct 24
+--- urgent-action holdout
+WRONG 0.72 URGENT_ACTION_REQUIRED -> PERSONAL: Recall notice: return the borrowed laptop
+WRONG 0.42 URGENT_ACTION_REQUIRED -> PERSONAL: Workspace subscription expires tonight
+WRONG 0.29 URGENT_ACTION_REQUIRED -> ACCOUNT_SECURITY: Membership access ends unless renewal is confirmed
+WRONG 0.56 URGENT_ACTION_REQUIRED -> PERSONAL: Storage account scheduled for closure
+WRONG 0.42 URGENT_ACTION_REQUIRED -> PERSONAL: Library item recall requires prompt return
+WRONG 0.68 URGENT_ACTION_REQUIRED -> FINANCE_ALERT: Payment terminal service will be deactivated
+best guess correct: 19/25
+per-class best-guess metrics (label: support, predicted, precision, recall, F1)
+ACCOUNT_SECURITY: 0, 1, 0.000, 0.000, 0.000
+FINANCE_ALERT: 0, 1, 0.000, 0.000, 0.000
+PERSONAL: 0, 4, 0.000, 0.000, 0.000
+URGENT_ACTION_REQUIRED: 25, 19, 1.000, 0.760, 0.864
+threshold 0.5: answered 22/25, correct 19
+threshold 0.7: answered 16/25, correct 15
+threshold 0.8: answered 10/25, correct 10
+threshold 0.9: answered 9/25, correct 9
+--- finance holdout
+WRONG 0.59 FINANCE_ALERT -> FINANCE_EXPENSE: Your card payment was posted
+WRONG 0.90 FINANCE_EXPENSE -> FINANCE_ALERT: Loan installment payment confirmation
+best guess correct: 48/50
+per-class best-guess metrics (label: support, predicted, precision, recall, F1)
+FINANCE_ALERT: 25, 25, 0.960, 0.960, 0.960
+FINANCE_EXPENSE: 25, 25, 0.960, 0.960, 0.960
+threshold 0.5: answered 50/50, correct 48
+threshold 0.7: answered 47/50, correct 46
+threshold 0.8: answered 46/50, correct 45
+threshold 0.9: answered 42/50, correct 42
+
+
+
+### training 7
+--- main holdout
+WRONG 0.52 TRAVEL -> PERSONAL: See you Friday!
+WRONG 0.66 CUSTOMER_SUPPORT -> PERSONAL: Re: broken kettle
+WRONG 0.49 CAREER -> FINANCE_ALERT: minutes + actions
+best guess correct: 36/39
+per-class best-guess metrics (label: support, predicted, precision, recall, F1)
+ACCOUNT_SECURITY: 3, 3, 1.000, 1.000, 1.000
+CAREER: 6, 5, 1.000, 0.833, 0.909
+CUSTOMER_SUPPORT: 3, 2, 1.000, 0.667, 0.800
+FINANCE_ALERT: 3, 4, 0.750, 1.000, 0.857
+FINANCE_EXPENSE: 3, 3, 1.000, 1.000, 1.000
+GOVERNMENT: 3, 3, 1.000, 1.000, 1.000
+JOB_SEARCH: 3, 3, 1.000, 1.000, 1.000
+MARKETING: 4, 4, 1.000, 1.000, 1.000
+PERSONAL: 5, 7, 0.714, 1.000, 0.833
+TRAVEL: 3, 2, 1.000, 0.667, 0.800
+URGENT_ACTION_REQUIRED: 3, 3, 1.000, 1.000, 1.000
+threshold 0.5: answered 34/39, correct 32
+threshold 0.7: answered 28/39, correct 28
+threshold 0.8: answered 27/39, correct 27
+threshold 0.9: answered 25/39, correct 25
+--- security holdout
+WRONG 0.90 ACCOUNT_SECURITY -> FINANCE_ALERT: New payee added to your profile
+best guess correct: 24/25
+per-class best-guess metrics (label: support, predicted, precision, recall, F1)
+ACCOUNT_SECURITY: 25, 24, 1.000, 0.960, 0.980
+FINANCE_ALERT: 0, 1, 0.000, 0.000, 0.000
+threshold 0.5: answered 25/25, correct 24
+threshold 0.7: answered 25/25, correct 24
+threshold 0.8: answered 25/25, correct 24
+threshold 0.9: answered 24/25, correct 24
+--- urgent-action holdout
+best guess correct: 25/25
+per-class best-guess metrics (label: support, predicted, precision, recall, F1)
+URGENT_ACTION_REQUIRED: 25, 25, 1.000, 1.000, 1.000
+threshold 0.5: answered 23/25, correct 23
+threshold 0.7: answered 18/25, correct 18
+threshold 0.8: answered 12/25, correct 12
+threshold 0.9: answered 10/25, correct 10
+--- finance holdout
+WRONG 0.53 FINANCE_ALERT -> FINANCE_EXPENSE: Your card payment was posted
+WRONG 0.88 FINANCE_EXPENSE -> FINANCE_ALERT: Loan installment payment confirmation
+best guess correct: 48/50
+per-class best-guess metrics (label: support, predicted, precision, recall, F1)
+FINANCE_ALERT: 25, 25, 0.960, 0.960, 0.960
+FINANCE_EXPENSE: 25, 25, 0.960, 0.960, 0.960
+threshold 0.5: answered 50/50, correct 48
+threshold 0.7: answered 48/50, correct 47
+threshold 0.8: answered 46/50, correct 45
+threshold 0.9: answered 42/50, correct 42
+
+
+### training 8
+--- main holdout
+WRONG 0.45 TRAVEL -> PERSONAL: See you Friday!
+WRONG 0.36 TRAVEL -> CUSTOMER_SUPPORT: Rail e-ticket
+WRONG 0.51 CUSTOMER_SUPPORT -> PERSONAL: Re: broken kettle
+WRONG 0.52 CAREER -> FINANCE_ALERT: minutes + actions
+best guess correct: 35/39
+per-class best-guess metrics (label: support, predicted, precision, recall, F1)
+ACCOUNT_SECURITY: 3, 3, 1.000, 1.000, 1.000
+CAREER: 6, 5, 1.000, 0.833, 0.909
+CUSTOMER_SUPPORT: 3, 3, 0.667, 0.667, 0.667
+FINANCE_ALERT: 3, 4, 0.750, 1.000, 0.857
+FINANCE_EXPENSE: 3, 3, 1.000, 1.000, 1.000
+GOVERNMENT: 3, 3, 1.000, 1.000, 1.000
+JOB_SEARCH: 3, 3, 1.000, 1.000, 1.000
+MARKETING: 4, 4, 1.000, 1.000, 1.000
+PERSONAL: 5, 7, 0.714, 1.000, 0.833
+TRAVEL: 3, 1, 1.000, 0.333, 0.500
+URGENT_ACTION_REQUIRED: 3, 3, 1.000, 1.000, 1.000
+threshold 0.5: answered 36/39, correct 34
+threshold 0.7: answered 30/39, correct 30
+threshold 0.8: answered 28/39, correct 28
+threshold 0.9: answered 26/39, correct 26
+--- security holdout
+WRONG 0.92 ACCOUNT_SECURITY -> FINANCE_ALERT: New payee added to your profile
+best guess correct: 24/25
+per-class best-guess metrics (label: support, predicted, precision, recall, F1)
+ACCOUNT_SECURITY: 25, 24, 1.000, 0.960, 0.980
+FINANCE_ALERT: 0, 1, 0.000, 0.000, 0.000
+threshold 0.5: answered 25/25, correct 24
+threshold 0.7: answered 25/25, correct 24
+threshold 0.8: answered 25/25, correct 24
+threshold 0.9: answered 25/25, correct 24
+--- urgent-action holdout
+WRONG 0.51 URGENT_ACTION_REQUIRED -> CUSTOMER_SUPPORT: Library item recall requires prompt return
+WRONG 0.59 URGENT_ACTION_REQUIRED -> ACCOUNT_SECURITY: Your borrowed hotspot is overdue and recalled
+best guess correct: 23/25
+per-class best-guess metrics (label: support, predicted, precision, recall, F1)
+ACCOUNT_SECURITY: 0, 1, 0.000, 0.000, 0.000
+CUSTOMER_SUPPORT: 0, 1, 0.000, 0.000, 0.000
+URGENT_ACTION_REQUIRED: 25, 23, 1.000, 0.920, 0.958
+threshold 0.5: answered 23/25, correct 21
+threshold 0.7: answered 17/25, correct 17
+threshold 0.8: answered 13/25, correct 13
+threshold 0.9: answered 9/25, correct 9
+--- finance holdout
+WRONG 0.57 FINANCE_ALERT -> FINANCE_EXPENSE: Your card payment was posted
+WRONG 0.90 FINANCE_EXPENSE -> FINANCE_ALERT: Loan installment payment confirmation
+best guess correct: 48/50
+per-class best-guess metrics (label: support, predicted, precision, recall, F1)
+FINANCE_ALERT: 25, 25, 0.960, 0.960, 0.960
+FINANCE_EXPENSE: 25, 25, 0.960, 0.960, 0.960
+threshold 0.5: answered 50/50, correct 48
+threshold 0.7: answered 47/50, correct 46
+threshold 0.8: answered 46/50, correct 45
+threshold 0.9: answered 43/50, correct 43

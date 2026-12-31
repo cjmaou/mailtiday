@@ -1,0 +1,151 @@
+from,subject,body,category
+jobs@linkedin.example,Search appearances are up,Your profile appeared in 23 recruiter searches. Good luck with your search.,JOB_SEARCH
+info@jobbank.example,Saved search results,Twelve new listings match your keywords. Log in for details.,JOB_SEARCH
+support@statcan.example,Mandatory survey notice,Your household was selected for a national survey. Keep this notice.,GOVERNMENT
+jobs@hirelink.example,Skills assessment invite,The employer asks applicants to finish a short assessment.,JOB_SEARCH
+jobs@greenhouse.example,Interview confirmed,Your interview with the hiring panel is set for January 12.,JOB_SEARCH
+noreply@servicecanada.example,Employment insurance report due,Submit your biweekly report to keep your claim current. Keep this notice.,GOVERNMENT
+noreply@linkedin.example,Your profile is getting views,Seven people looked at your profile this week. Open your profile to see more.,JOB_SEARCH
+support@registry.example,Licence expiry,Your operator's licence expires in February. Renew at a registry. Sign in to your government account for details.,GOVERNMENT
+notices@cra.example,Benefit payment notice,Your quarterly benefit amount has been recalculated. Sign in to your government account for details.,GOVERNMENT
+notifications@lever.example,Next stage of hiring,Please send two references for your application. Open your profile to see more.,JOB_SEARCH
+careers@linkedin.example,Your skills got noticed,A connection endorsed you for project coordination.,JOB_SEARCH
+careers@monster.example,This week's job picks,"Recommended: dispatcher, clerk and coordinator vacancies. Good luck with your search.",JOB_SEARCH
+jobs@lever.example,Next step for your application,We would like to interview you for the support lead position. Log in for details.,JOB_SEARCH
+support@ziprecruiter.example,You are a strong match,An employer on our platform invites you to apply. Open your profile to see more.,JOB_SEARCH
+notices@calgarycity.example,Property assessment notice,The municipal assessment for your property is now posted. Keep this notice.,GOVERNMENT
+noreply@monster.example,Your resume was viewed,A hiring company viewed your uploaded resume. Good luck with your search.,JOB_SEARCH
+jobs@indeed.example,Your draft application is waiting,You started applying for a technician job but did not submit. Open your profile to see more.,JOB_SEARCH
+noreply@elections.example,Poll worker appointment,You are appointed to assist at a polling station. Sign in to your government account for details.,GOVERNMENT
+noreply@registry.example,Name change certificate,Your certificate has been issued and mailed. Sign in to your government account for details.,GOVERNMENT
+support@court-services.example,Jury service excused,Your request to defer jury duty has been approved. Keep this notice.,GOVERNMENT
+info@cra.example,Notice of assessment available,Your assessment is ready in your revenue account. Keep this notice.,GOVERNMENT
+notifications@greenhouse.example,Interview confirmed,Your interview with the hiring panel is set for January 12. Good luck with your search.,JOB_SEARCH
+noreply@cra.example,Supporting documents requested,Please submit receipts for the claims on your return.,GOVERNMENT
+support@registry.example,Name change certificate,Your certificate has been issued and mailed. Contact the office with questions.,GOVERNMENT
+info@albertahealth.example,Health card update,Confirm your residency to keep provincial health coverage.,GOVERNMENT
+jobs@monster.example,An employer opened your CV,A hiring company viewed your uploaded resume. Open your profile to see more.,JOB_SEARCH
+noreply@glassdoor.example,A role you may like,Your experience matches a data coordinator opening. Good luck with your search.,JOB_SEARCH
+support@cra.example,Notice of assessment available,Your assessment is ready in your revenue account.,GOVERNMENT
+info@hirelink.example,Stand out to employers,Add two skills so more hiring teams can find you.,JOB_SEARCH
+info@court-services.example,Notice to prospective juror,You are summoned for jury selection. Return the questionnaire by January 15. Keep this notice.,GOVERNMENT
+notifications@court-services.example,Jury attendance date,Report to the courthouse on February 8 for jury duty. Contact the office with questions.,GOVERNMENT
+support@linkedin.example,Endorsement on your profile,A connection endorsed you for project coordination. Log in for details.,JOB_SEARCH
+jobs@linkedin.example,Who's hiring near you,Three firms you follow have posted openings.,JOB_SEARCH
+notifications@wcb.example,Workers' compensation update,A decision letter was added to your claim file. Keep this notice.,GOVERNMENT
+support@elections.example,Voter information card,Check that your name and address are correct on the voters list. Sign in to your government account for details.,GOVERNMENT
+noreply@linkedin.example,Who's hiring near you,Three firms you follow have posted openings. Good luck with your search.,JOB_SEARCH
+support@ircc.example,Request for documents,Upload the listed documents to your immigration account. Sign in to your government account for details.,GOVERNMENT
+noreply@studentaid.example,Student aid assessment,Your provincial student aid application has been assessed.,GOVERNMENT
+careers@jobbank.example,Saved search results,Twelve new listings match your keywords. Open your profile to see more.,JOB_SEARCH
+notifications@studentaid.example,Student aid assessment,Your provincial student aid application has been assessed. Keep this notice.,GOVERNMENT
+notifications@cra.example,Benefit payment notice,Your quarterly benefit amount has been recalculated. Contact the office with questions.,GOVERNMENT
+info@servicecanada.example,Social insurance record,Your social insurance record has been amended. Keep this notice.,GOVERNMENT
+notices@publicservice.example,Government job competition results,Your status in the public service competition has been updated.,GOVERNMENT
+notifications@publicservice.example,Government job competition results,Your status in the public service competition has been updated. Keep this notice.,GOVERNMENT
+support@talentco.example,Recruiter message,I saw your profile and have a contract role to share. Log in for details.,JOB_SEARCH
+noreply@elections.example,Voter information card,Check that your name and address are correct on the voters list. Contact the office with questions.,GOVERNMENT
+support@jobbank.example,Fresh postings today,Twelve new listings match your keywords.,JOB_SEARCH
+careers@glassdoor.example,Salary insight for your search,See typical pay for the titles you have been browsing. Open your profile to see more.,JOB_SEARCH
+jobs@linkedin.example,Recruiters noticed you,Seven people looked at your profile this week.,JOB_SEARCH
+notifications@glassdoor.example,Suggested position,Your experience matches a data coordinator opening. Log in for details.,JOB_SEARCH
+careers@talentco.example,Opportunity to discuss,I saw your profile and have a contract role to share.,JOB_SEARCH
+info@passport-office.example,Your travel document file,Your passport application has moved to printing. Contact the office with questions.,GOVERNMENT
+notices@calgarycity.example,Public hearing notice,A council hearing will consider rezoning on your block. Sign in to your government account for details.,GOVERNMENT
+notifications@passport-office.example,Passport application status,Your passport application has moved to printing.,GOVERNMENT
+noreply@lever.example,Reference request for applicants,Please send two references for your application.,JOB_SEARCH
+info@cra.example,Review of your return,Please submit receipts for the claims on your return. Sign in to your government account for details.,GOVERNMENT
+notifications@calgarycity.example,Bylaw notice,A bylaw officer noted uncleared snow at your address. Sign in to your government account for details.,GOVERNMENT
+noreply@servicecanada.example,About your pension file,Your public pension application is being processed. Keep this notice.,GOVERNMENT
+notices@registry.example,Vital statistics notice,Your certificate has been issued and mailed.,GOVERNMENT
+careers@jobbank.example,Posting closing soon,The warehouse supervisor job you bookmarked closes soon. Open your profile to see more.,JOB_SEARCH
+careers@ziprecruiter.example,Invitation to apply,An employer on our platform invites you to apply. Good luck with your search.,JOB_SEARCH
+info@court-services.example,Your summons details,Report to the courthouse on February 8 for jury duty. Keep this notice.,GOVERNMENT
+support@albertahealth.example,Immunization record ready,Your provincial immunization record can now be viewed.,GOVERNMENT
+careers@greenhouse.example,Update on your application,We will not be moving forward with your candidacy. Log in for details.,JOB_SEARCH
+info@calgarycity.example,Property assessment notice,The municipal assessment for your property is now posted.,GOVERNMENT
+support@calgarycity.example,Land use change nearby,A council hearing will consider rezoning on your block.,GOVERNMENT
+careers@workday.example,Candidate portal update,Your applicant status is now under review. Log in for details.,JOB_SEARCH
+info@workday.example,Candidate portal update,Your applicant status is now under review. Open your profile to see more.,JOB_SEARCH
+info@ziprecruiter.example,You are a strong match,An employer on our platform invites you to apply. Log in for details.,JOB_SEARCH
+notifications@indeed.example,Finish your application,You started applying for a technician job but did not submit.,JOB_SEARCH
+notices@court-services.example,Response to your deferral,Your request to defer jury duty has been approved. Contact the office with questions.,GOVERNMENT
+info@wcb.example,Claim file notice,A decision letter was added to your claim file. Sign in to your government account for details.,GOVERNMENT
+notifications@calgarycity.example,Public hearing notice,A council hearing will consider rezoning on your block. Contact the office with questions.,GOVERNMENT
+jobs@talentco.example,Offer for the position,We are pleased to offer you the analyst job you interviewed for. Good luck with your search.,JOB_SEARCH
+noreply@passport-office.example,Passport application status,Your passport application has moved to printing. Keep this notice.,GOVERNMENT
+info@talentco.example,Recruiter message,I saw your profile and have a contract role to share. Open your profile to see more.,JOB_SEARCH
+noreply@calgarycity.example,Bylaw notice,A bylaw officer noted uncleared snow at your address. Contact the office with questions.,GOVERNMENT
+notifications@servicecanada.example,SIN correction notice,Your social insurance record has been amended. Contact the office with questions.,GOVERNMENT
+careers@indeed.example,New openings for you,Five analyst postings in Calgary fit your saved search. Open your profile to see more.,JOB_SEARCH
+notifications@linkedin.example,Search appearances are up,Your profile appeared in 23 recruiter searches.,JOB_SEARCH
+careers@hirelink.example,Profile strength tip,Add two skills so more hiring teams can find you. Log in for details.,JOB_SEARCH
+info@ircc.example,Request for documents,Upload the listed documents to your immigration account. Contact the office with questions.,GOVERNMENT
+noreply@transport-canada.example,Aviation or marine file,Your federal certificate application was approved. Sign in to your government account for details.,GOVERNMENT
+info@greenhouse.example,Update on your application,We will not be moving forward with your candidacy. Open your profile to see more.,JOB_SEARCH
+noreply@lever.example,Interview invitation,We would like to interview you for the support lead position.,JOB_SEARCH
+support@greenhouse.example,About the role you applied for,We will not be moving forward with your candidacy. Good luck with your search.,JOB_SEARCH
+support@glassdoor.example,Pay ranges for saved roles,See typical pay for the titles you have been browsing.,JOB_SEARCH
+notifications@lever.example,Interview invitation,We would like to interview you for the support lead position. Good luck with your search.,JOB_SEARCH
+notifications@albertahealth.example,Provincial coverage notice,Confirm your residency to keep provincial health coverage. Sign in to your government account for details.,GOVERNMENT
+noreply@court-services.example,Juror questionnaire,You are summoned for jury selection. Return the questionnaire by January 15. Sign in to your government account for details.,GOVERNMENT
+info@indeed.example,Jobs matching your search,Five analyst postings in Calgary fit your saved search. Good luck with your search.,JOB_SEARCH
+info@indeed.example,We forwarded your application,Your application for office administrator was delivered to the employer.,JOB_SEARCH
+notifications@elections.example,Poll worker appointment,You are appointed to assist at a polling station. Contact the office with questions.,GOVERNMENT
+support@publicservice.example,Selection process notice,Your status in the public service competition has been updated. Contact the office with questions.,GOVERNMENT
+notifications@hirelink.example,Skills assessment invite,The employer asks applicants to finish a short assessment. Good luck with your search.,JOB_SEARCH
+notices@elections.example,Confirm your voter record,Check that your name and address are correct on the voters list. Keep this notice.,GOVERNMENT
+support@indeed.example,Application sent,Your application for office administrator was delivered to the employer. Open your profile to see more.,JOB_SEARCH
+info@linkedin.example,Endorsement on your profile,A connection endorsed you for project coordination. Open your profile to see more.,JOB_SEARCH
+support@servicecanada.example,Social insurance record,Your social insurance record has been amended.,GOVERNMENT
+support@monster.example,Weekly career matches,"Recommended: dispatcher, clerk and coordinator vacancies. Open your profile to see more.",JOB_SEARCH
+info@servicecanada.example,Pension application received,Your public pension application is being processed. Contact the office with questions.,GOVERNMENT
+noreply@albertahealth.example,Immunization record ready,Your provincial immunization record can now be viewed. Keep this notice.,GOVERNMENT
+info@calgarycity.example,Snow clearing bylaw,A bylaw officer noted uncleared snow at your address.,GOVERNMENT
+noreply@workday.example,Application received,We have your application for the logistics planner posting.,JOB_SEARCH
+info@elections.example,Election official notice,You are appointed to assist at a polling station. Keep this notice.,GOVERNMENT
+notifications@linkedin.example,Companies adding roles,Three firms you follow have posted openings. Log in for details.,JOB_SEARCH
+noreply@greenhouse.example,Your candidate interview time,Your interview with the hiring panel is set for January 12. Open your profile to see more.,JOB_SEARCH
+support@servicecanada.example,Employment insurance report due,Submit your biweekly report to keep your claim current.,GOVERNMENT
+noreply@court-services.example,Jury service excused,Your request to defer jury duty has been approved.,GOVERNMENT
+notices@cra.example,Review of your return,Please submit receipts for the claims on your return. Contact the office with questions.,GOVERNMENT
+notices@registry.example,Driver's licence renewal notice,Your operator's licence expires in February. Renew at a registry. Keep this notice.,GOVERNMENT
+notifications@linkedin.example,Recruiters noticed you,Seven people looked at your profile this week. Good luck with your search.,JOB_SEARCH
+noreply@court-services.example,Jury attendance date,Report to the courthouse on February 8 for jury duty. Sign in to your government account for details.,GOVERNMENT
+noreply@calgarycity.example,Your assessed value,The municipal assessment for your property is now posted. Contact the office with questions.,GOVERNMENT
+jobs@glassdoor.example,A role you may like,Your experience matches a data coordinator opening.,JOB_SEARCH
+notices@servicecanada.example,Pension application received,Your public pension application is being processed. Sign in to your government account for details.,GOVERNMENT
+noreply@indeed.example,Finish your application,You started applying for a technician job but did not submit. Good luck with your search.,JOB_SEARCH
+notices@statcan.example,Household survey request,Your household was selected for a national survey. Contact the office with questions.,GOVERNMENT
+notifications@registry.example,Driver's licence renewal notice,Your operator's licence expires in February. Renew at a registry.,GOVERNMENT
+support@wcb.example,Claim file notice,A decision letter was added to your claim file. Contact the office with questions.,GOVERNMENT
+jobs@lever.example,Reference request for applicants,Please send two references for your application. Good luck with your search.,JOB_SEARCH
+support@workday.example,Status changed,Your applicant status is now under review. Good luck with your search.,JOB_SEARCH
+notifications@talentco.example,Offer for the position,We are pleased to offer you the analyst job you interviewed for.,JOB_SEARCH
+notifications@statcan.example,Household survey request,Your household was selected for a national survey. Sign in to your government account for details.,GOVERNMENT
+support@hirelink.example,Profile strength tip,Add two skills so more hiring teams can find you. Open your profile to see more.,JOB_SEARCH
+info@monster.example,Weekly career matches,"Recommended: dispatcher, clerk and coordinator vacancies. Log in for details.",JOB_SEARCH
+support@albertahealth.example,Health card update,Confirm your residency to keep provincial health coverage. Keep this notice.,GOVERNMENT
+jobs@workday.example,Application received,We have your application for the logistics planner posting. Good luck with your search.,JOB_SEARCH
+notifications@workday.example,Thanks for applying,We have your application for the logistics planner posting. Open your profile to see more.,JOB_SEARCH
+info@jobbank.example,A saved job ends Friday,The warehouse supervisor job you bookmarked closes soon. Good luck with your search.,JOB_SEARCH
+support@cra.example,Credit entitlement update,Your quarterly benefit amount has been recalculated.,GOVERNMENT
+support@indeed.example,New openings for you,Five analyst postings in Calgary fit your saved search. Log in for details.,JOB_SEARCH
+notifications@ircc.example,Immigration file update,Upload the listed documents to your immigration account.,GOVERNMENT
+notifications@monster.example,Your resume was viewed,A hiring company viewed your uploaded resume.,JOB_SEARCH
+notifications@cra.example,Your tax return result,Your assessment is ready in your revenue account. Contact the office with questions.,GOVERNMENT
+noreply@hirelink.example,Complete your applicant test,The employer asks applicants to finish a short assessment. Open your profile to see more.,JOB_SEARCH
+info@studentaid.example,Funding decision,Your provincial student aid application has been assessed. Sign in to your government account for details.,GOVERNMENT
+notices@albertahealth.example,Public health notice,Your provincial immunization record can now be viewed. Sign in to your government account for details.,GOVERNMENT
+noreply@linkedin.example,You showed up in searches,Your profile appeared in 23 recruiter searches. Log in for details.,JOB_SEARCH
+support@jobbank.example,Posting closing soon,The warehouse supervisor job you bookmarked closes soon. Log in for details.,JOB_SEARCH
+jobs@ziprecruiter.example,Openings at your level,Eight postings meet your desired pay. Log in for details.,JOB_SEARCH
+info@transport-canada.example,Licence document issued,Your federal certificate application was approved. Keep this notice.,GOVERNMENT
+notices@transport-canada.example,Licence document issued,Your federal certificate application was approved.,GOVERNMENT
+careers@indeed.example,Application sent,Your application for office administrator was delivered to the employer. Log in for details.,JOB_SEARCH
+notices@servicecanada.example,File your EI report,Submit your biweekly report to keep your claim current. Sign in to your government account for details.,GOVERNMENT
+notices@court-services.example,Notice to prospective juror,You are summoned for jury selection. Return the questionnaire by January 15.,GOVERNMENT
+noreply@talentco.example,Your candidacy was successful,We are pleased to offer you the analyst job you interviewed for. Log in for details.,JOB_SEARCH
+notifications@ziprecruiter.example,New salary-matched jobs,Eight postings meet your desired pay. Good luck with your search.,JOB_SEARCH
+noreply@ziprecruiter.example,New salary-matched jobs,Eight postings meet your desired pay.,JOB_SEARCH
+info@glassdoor.example,Salary insight for your search,See typical pay for the titles you have been browsing. Log in for details.,JOB_SEARCH
