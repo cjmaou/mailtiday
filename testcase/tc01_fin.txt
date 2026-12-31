@@ -351,30 +351,31 @@ threshold 0.9: answered 42/50, correct 42
 
 
 ### training 8
+#skipped
+
+
+### training 9
 --- main holdout
-WRONG 0.45 TRAVEL -> PERSONAL: See you Friday!
-WRONG 0.36 TRAVEL -> CUSTOMER_SUPPORT: Rail e-ticket
-WRONG 0.51 CUSTOMER_SUPPORT -> PERSONAL: Re: broken kettle
-WRONG 0.52 CAREER -> FINANCE_ALERT: minutes + actions
-best guess correct: 35/39
+WRONG 0.58 CAREER -> FINANCE_ALERT: minutes + actions
+best guess correct: 38/39
 per-class best-guess metrics (label: support, predicted, precision, recall, F1)
 ACCOUNT_SECURITY: 3, 3, 1.000, 1.000, 1.000
 CAREER: 6, 5, 1.000, 0.833, 0.909
-CUSTOMER_SUPPORT: 3, 3, 0.667, 0.667, 0.667
+CUSTOMER_SUPPORT: 3, 3, 1.000, 1.000, 1.000
 FINANCE_ALERT: 3, 4, 0.750, 1.000, 0.857
 FINANCE_EXPENSE: 3, 3, 1.000, 1.000, 1.000
 GOVERNMENT: 3, 3, 1.000, 1.000, 1.000
 JOB_SEARCH: 3, 3, 1.000, 1.000, 1.000
 MARKETING: 4, 4, 1.000, 1.000, 1.000
-PERSONAL: 5, 7, 0.714, 1.000, 0.833
-TRAVEL: 3, 1, 1.000, 0.333, 0.500
+PERSONAL: 5, 5, 1.000, 1.000, 1.000
+TRAVEL: 3, 3, 1.000, 1.000, 1.000
 URGENT_ACTION_REQUIRED: 3, 3, 1.000, 1.000, 1.000
-threshold 0.5: answered 36/39, correct 34
-threshold 0.7: answered 30/39, correct 30
-threshold 0.8: answered 28/39, correct 28
-threshold 0.9: answered 26/39, correct 26
+threshold 0.5: answered 37/39, correct 36
+threshold 0.7: answered 33/39, correct 33
+threshold 0.8: answered 31/39, correct 31
+threshold 0.9: answered 27/39, correct 27
 --- security holdout
-WRONG 0.92 ACCOUNT_SECURITY -> FINANCE_ALERT: New payee added to your profile
+WRONG 0.93 ACCOUNT_SECURITY -> FINANCE_ALERT: New payee added to your profile
 best guess correct: 24/25
 per-class best-guess metrics (label: support, predicted, precision, recall, F1)
 ACCOUNT_SECURITY: 25, 24, 1.000, 0.960, 0.980
@@ -384,25 +385,21 @@ threshold 0.7: answered 25/25, correct 24
 threshold 0.8: answered 25/25, correct 24
 threshold 0.9: answered 25/25, correct 24
 --- urgent-action holdout
-WRONG 0.51 URGENT_ACTION_REQUIRED -> CUSTOMER_SUPPORT: Library item recall requires prompt return
-WRONG 0.59 URGENT_ACTION_REQUIRED -> ACCOUNT_SECURITY: Your borrowed hotspot is overdue and recalled
-best guess correct: 23/25
+best guess correct: 25/25
 per-class best-guess metrics (label: support, predicted, precision, recall, F1)
-ACCOUNT_SECURITY: 0, 1, 0.000, 0.000, 0.000
-CUSTOMER_SUPPORT: 0, 1, 0.000, 0.000, 0.000
-URGENT_ACTION_REQUIRED: 25, 23, 1.000, 0.920, 0.958
-threshold 0.5: answered 23/25, correct 21
-threshold 0.7: answered 17/25, correct 17
-threshold 0.8: answered 13/25, correct 13
-threshold 0.9: answered 9/25, correct 9
+URGENT_ACTION_REQUIRED: 25, 25, 1.000, 1.000, 1.000
+threshold 0.5: answered 25/25, correct 25
+threshold 0.7: answered 22/25, correct 22
+threshold 0.8: answered 17/25, correct 17
+threshold 0.9: answered 12/25, correct 12
 --- finance holdout
-WRONG 0.57 FINANCE_ALERT -> FINANCE_EXPENSE: Your card payment was posted
-WRONG 0.90 FINANCE_EXPENSE -> FINANCE_ALERT: Loan installment payment confirmation
-best guess correct: 48/50
+WRONG 0.89 FINANCE_EXPENSE -> FINANCE_ALERT: Loan installment payment confirmation
+best guess correct: 49/50
 per-class best-guess metrics (label: support, predicted, precision, recall, F1)
-FINANCE_ALERT: 25, 25, 0.960, 0.960, 0.960
-FINANCE_EXPENSE: 25, 25, 0.960, 0.960, 0.960
-threshold 0.5: answered 50/50, correct 48
-threshold 0.7: answered 47/50, correct 46
+FINANCE_ALERT: 25, 26, 0.962, 1.000, 0.980
+FINANCE_EXPENSE: 25, 24, 1.000, 0.960, 0.980
+threshold 0.5: answered 50/50, correct 49
+threshold 0.7: answered 48/50, correct 47
 threshold 0.8: answered 46/50, correct 45
 threshold 0.9: answered 43/50, correct 43
+

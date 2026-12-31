@@ -1,0 +1,65 @@
+from,subject,body,category
+maria.chen@northwind-co.example,budget follow-up,Can you add the Q1 software costs to our sheet?,CAREER
+alerts@servus.example,Account notice: scheduled transfer completed,"Hello, $300.00 moved to your savings as planned.",FINANCE_ALERT
+alerts@servus.example,Account notice: transfer settings changed,"Hello, Someone changed where your scheduled transfer goes. Was this you?",ACCOUNT_SECURITY
+devon.park@northwind-co.example,Re: budget follow-up,"Hi all, Can you add the Q1 software costs to our sheet?",CAREER
+alerts@servus.example,Account notice: automatic savings done,"Hello, $25.00 was set aside this week.",FINANCE_ALERT
+alerts@servus.example,Account notice: external account linked,"Hello, An outside account was connected. If this wasn't you, call us.",ACCOUNT_SECURITY
+alerts@servus.example,Account notice: payment to a saved payee sent,"Hello, $120.00 went to your usual hydro payee.",FINANCE_ALERT
+billing@brightgrid.example,Reminder: software fee outstanding,Please note: $89.00 is owing on your subscription account.,FINANCE_ALERT
+alerts@servus.example,Account notice: sending limit raised,"Hello, Your transfer limit was increased from a new location.",ACCOUNT_SECURITY
+billing@maplecourt.example,Software fee outstanding,$89.00 is owing on your subscription account.,FINANCE_ALERT
+alerts@servus.example,Account notice: direct deposit arrived,"Hello, Your pay of $2,140.00 is in your account.",FINANCE_ALERT
+maria.chen@northwind-co.example,minutes and actions,Decisions from today: Priya sends the vendor invoice to accounts; Devon updates the plan.,CAREER
+billing@brightgrid.example,Reminder: deposit owing,Please note: A $500.00 deposit remains due on your booking.,FINANCE_ALERT
+alerts@northstarbank.example,Card added to a new wallet,Your card was added to a phone we don't recognize.,ACCOUNT_SECURITY
+alerts@northstarbank.example,Unfamiliar transfer contact,A contact you have not used before was added to your profile.,ACCOUNT_SECURITY
+alerts@northstarbank.example,Transfer settings changed,Someone changed where your scheduled transfer goes. Was this you?,ACCOUNT_SECURITY
+alerts@servus.example,Account notice: deposit account redirected,"Hello, Your payroll destination was changed without a confirmed sign-in.",ACCOUNT_SECURITY
+billing@brightgrid.example,Reminder: statement amount due,Please note: Please pay $230.75 by January 9.,FINANCE_ALERT
+devon.park@northwind-co.example,Re: minutes and actions,"Hi all, Decisions from today: Priya sends the vendor invoice to accounts; Devon updates the plan.",CAREER
+billing@maplecourt.example,Statement amount due,Please pay $230.75 by January 9.,FINANCE_ALERT
+maria.chen@northwind-co.example,expense policy chat,Notes from HR: claims go in by month end.,CAREER
+alerts@northstarbank.example,Daily balance summary,"Your chequing balance is $1,312.55.",FINANCE_ALERT
+alerts@servus.example,Account notice: new payee you may not know,"Hello, A payee was added from an unrecognized device.",ACCOUNT_SECURITY
+alerts@northstarbank.example,Sending limit raised,Your transfer limit was increased from a new location.,ACCOUNT_SECURITY
+alerts@northstarbank.example,Scheduled transfer completed,$300.00 moved to your savings as planned.,FINANCE_ALERT
+alerts@northstarbank.example,Bill payment posted,Your $64.00 phone payment posted today.,FINANCE_ALERT
+billing@maplecourt.example,Balance past due,Your balance of $156.40 is overdue.,FINANCE_ALERT
+billing@maplecourt.example,Second payment reminder,Account 5521 still shows $118.00 unpaid.,FINANCE_ALERT
+maria.chen@northwind-co.example,handover notes,I left the purchase order list in the shared folder.,CAREER
+alerts@servus.example,Account notice: card purchase notice,"Hello, $22.10 was spent with your card at your usual grocer.",FINANCE_ALERT
+billing@brightgrid.example,Reminder: balance past due,Please note: Your balance of $156.40 is overdue.,FINANCE_ALERT
+maria.chen@northwind-co.example,team meeting recap,We agreed to move billing questions to the finance channel.,CAREER
+billing@brightgrid.example,Reminder: water charges not received,Please note: We have not received your $71.20 payment.,FINANCE_ALERT
+alerts@northstarbank.example,Deposit account redirected,Your payroll destination was changed without a confirmed sign-in.,ACCOUNT_SECURITY
+alerts@northstarbank.example,e-Transfer sent,You sent $45.00 to a saved contact.,FINANCE_ALERT
+alerts@northstarbank.example,Payee account number altered,A saved payee now points to a different account. Confirm you did this.,ACCOUNT_SECURITY
+alerts@servus.example,Account notice: unfamiliar transfer contact,"Hello, A contact you have not used before was added to your profile.",ACCOUNT_SECURITY
+alerts@servus.example,Account notice: payee account number altered,"Hello, A saved payee now points to a different account. Confirm you did this.",ACCOUNT_SECURITY
+billing@brightgrid.example,Reminder: invoice unpaid,Please note: Your invoice for $420.00 is still unpaid. Pay by January 12.,FINANCE_ALERT
+billing@maplecourt.example,Renewal payment required,$49.99 is due to renew your plan.,FINANCE_ALERT
+billing@brightgrid.example,Reminder: renewal payment required,Please note: $49.99 is due to renew your plan.,FINANCE_ALERT
+alerts@servus.example,Account notice: e-transfer sent,"Hello, You sent $45.00 to a saved contact.",FINANCE_ALERT
+alerts@northstarbank.example,Direct deposit arrived,"Your pay of $2,140.00 is in your account.",FINANCE_ALERT
+devon.park@northwind-co.example,Re: action items,"Hi all, From the ops meeting: review supplier payments and book the next session.",CAREER
+devon.park@northwind-co.example,Re: expense policy chat,"Hi all, Notes from HR: claims go in by month end.",CAREER
+alerts@servus.example,Account notice: bill payment posted,"Hello, Your $64.00 phone payment posted today.",FINANCE_ALERT
+alerts@northstarbank.example,Card purchase notice,$22.10 was spent with your card at your usual grocer.,FINANCE_ALERT
+devon.park@northwind-co.example,Re: team meeting recap,"Hi all, We agreed to move billing questions to the finance channel.",CAREER
+alerts@northstarbank.example,Payment to a saved payee sent,$120.00 went to your usual hydro payee.,FINANCE_ALERT
+billing@brightgrid.example,Reminder: second payment reminder,Please note: Account 5521 still shows $118.00 unpaid.,FINANCE_ALERT
+alerts@northstarbank.example,External account linked,"An outside account was connected. If this wasn't you, call us.",ACCOUNT_SECURITY
+billing@maplecourt.example,Invoice unpaid,Your invoice for $420.00 is still unpaid. Pay by January 12.,FINANCE_ALERT
+alerts@servus.example,Account notice: card added to a new wallet,"Hello, Your card was added to a phone we don't recognize.",ACCOUNT_SECURITY
+billing@maplecourt.example,Water charges not received,We have not received your $71.20 payment.,FINANCE_ALERT
+maria.chen@northwind-co.example,action items,From the ops meeting: review supplier payments and book the next session.,CAREER
+maria.chen@northwind-co.example,project notes,The client approved the estimate; next step is the kickoff.,CAREER
+devon.park@northwind-co.example,Re: agenda for Friday,"Hi all, Items: payroll timeline, hiring, office supplies.",CAREER
+alerts@northstarbank.example,New payee you may not know,A payee was added from an unrecognized device.,ACCOUNT_SECURITY
+alerts@servus.example,Account notice: daily balance summary,"Hello, Your chequing balance is $1,312.55.",FINANCE_ALERT
+maria.chen@northwind-co.example,agenda for Friday,"Items: payroll timeline, hiring, office supplies.",CAREER
+devon.park@northwind-co.example,Re: project notes,"Hi all, The client approved the estimate; next step is the kickoff.",CAREER
+billing@maplecourt.example,Deposit owing,A $500.00 deposit remains due on your booking.,FINANCE_ALERT
+alerts@northstarbank.example,Automatic savings done,$25.00 was set aside this week.,FINANCE_ALERT
+devon.park@northwind-co.example,Re: handover notes,"Hi all, I left the purchase order list in the shared folder.",CAREER

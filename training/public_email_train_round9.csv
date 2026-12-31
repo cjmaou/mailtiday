@@ -1,0 +1,95 @@
+from,subject,body,category
+bookings@railco.example,E-ticket for your journey,Departure 08:15 from Platform 2. Booking reference QK7P2.,TRAVEL
+trips@viarail.example,Your train ticket - ref VI310,"Hello traveller, Coach 3, seat 14A, Calgary to Edmonton on January 9. Show this code when boarding.",TRAVEL
+notices@citylibrary.example,Overdue: rental modem,The modem is overdue for return. Drop it off today or service access ends.,URGENT_ACTION_REQUIRED
+care@campustech.example,Re: museum pass,"Hello, Your question about guest entry has been answered.",CUSTOMER_SUPPORT
+bookings@airnorth.example,Check-in is open,Your flight to Vancouver departs January 14. Choose your seat online.,TRAVEL
+notices@citylibrary.example,Overdue: audiobook player,Your player is overdue. Return it within 24 hours to avoid suspension.,URGENT_ACTION_REQUIRED
+sam.lee@mailbox.example,staying over,The spare bed is yours whenever you visit.,PERSONAL
+sam.lee@mailbox.example,ticket stubs,Found our old concert stubs while tidying. Good times.,PERSONAL
+trips@lakeviewinn.example,Looking forward to having you - ref LA388,"Hello traveller, Your room is ready from 3 pm Friday. The front desk is open late.",TRAVEL
+reservations@ferryco.example,Before you go: sailing confirmation,You and one vehicle are booked on the 11:30 crossing. Keep this message handy.,TRAVEL
+reservations@shuttle.example,Before you go: ride to the airport booked,The driver will collect you at 5:40 am on the 14th. Keep this message handy.,TRAVEL
+reservations@stayhost.example,Before you go: arrival details for your stay,The key box code will be sent the morning you check in. Safe travels! Keep this message handy.,TRAVEL
+notices@citylibrary.example,Overdue: museum pass,The pass is overdue and others are waiting. Return it today or be barred from borrowing.,URGENT_ACTION_REQUIRED
+sam.lee@mailbox.example,tomorrow,"Running a bit late, meet you by the clock tower.",PERSONAL
+reservations@hostelhub.example,Before you go: bed reserved,Two nights booked in Jasper starting January 22. Keep this message handy.,TRAVEL
+bookings@carhire.example,Pick-up details,Your compact car is reserved at the airport counter for Monday.,TRAVEL
+bookings@shuttle.example,Ride to the airport booked,The driver will collect you at 5:40 am on the 14th.,TRAVEL
+reservations@carhire.example,Before you go: pick-up details,Your compact car is reserved at the airport counter for Monday. Keep this message handy.,TRAVEL
+trips@airnorth.example,Gate change for your flight - ref AI375,"Hello traveller, Your departure now leaves from gate C12.",TRAVEL
+care@campustech.example,Re: loaner laptop,"Hello, Your repair ticket for the loaner's keyboard is being reviewed.",CUSTOMER_SUPPORT
+reservations@tripplanner.example,Before you go: updated itinerary,Your hotel and return train times are listed for the March trip. Keep this message handy.,TRAVEL
+bookings@cabinrentals.example,Your weekend at the cabin,Check-in is Friday after 4. Parking is beside the woodshed.,TRAVEL
+care@campustech.example,Re: rental modem,"Hello, A technician replied about your modem lights.",CUSTOMER_SUPPORT
+bookings@tripplanner.example,Updated itinerary,Your hotel and return train times are listed for the March trip.,TRAVEL
+trips@shuttle.example,Ride to the airport booked - ref SH453,"Hello traveller, The driver will collect you at 5:40 am on the 14th.",TRAVEL
+jo.martin@mailbox.example,"hey, your trip!",Hi! How was Vancouver? I want to see the photos.,PERSONAL
+sam.lee@mailbox.example,about the drive,I can give you a lift to Banff if you still want one.,PERSONAL
+bookings@busline.example,Boarding pass for your coach,Your seat to Banff is confirmed for Saturday at 9 am.,TRAVEL
+notices@citylibrary.example,Overdue: mobile hotspot,The hotspot is overdue. Return it by 5 pm today or your borrowing is suspended.,URGENT_ACTION_REQUIRED
+support@citylibrary.example,About your study kit request,Thanks for telling us a piece was missing; we noted it.,CUSTOMER_SUPPORT
+support@campustech.example,Recall notice for the mobile hotspot,Final reminder. The hotspot is overdue. Return it by 5 pm today or your borrowing is suspended.,URGENT_ACTION_REQUIRED
+trips@tripplanner.example,Updated itinerary - ref TR479,"Hello traveller, Your hotel and return train times are listed for the March trip.",TRAVEL
+sam.lee@mailbox.example,holiday ideas,Where should we go this summer? No rush.,PERSONAL
+care@campustech.example,Re: borrowed projector,"Hello, Here are the steps you requested for connecting it.",CUSTOMER_SUPPORT
+support@citylibrary.example,About your library tablet request,We answered your question about charging it. Anything else?,CUSTOMER_SUPPORT
+trips@railco.example,E-ticket for your journey - ref RA323,"Hello traveller, Departure 08:15 from Platform 2. Booking reference QK7P2.",TRAVEL
+support@campustech.example,Recall notice for the loaner laptop,Final reminder. The loaner laptop is past due. Hand it back today or your account is locked.,URGENT_ACTION_REQUIRED
+trips@cabinrentals.example,Your weekend at the cabin - ref CA414,"Hello traveller, Check-in is Friday after 4. Parking is beside the woodshed.",TRAVEL
+bookings@tourdesk.example,Your guided walk,Meet your guide at the clock tower at 10. This is your entry pass.,TRAVEL
+support@citylibrary.example,About your mobile hotspot request,The setup guide you asked for is attached. Reply if the signal drops.,CUSTOMER_SUPPORT
+jo.martin@mailbox.example,"hey, holiday ideas",Hi! Where should we go this summer? No rush.,PERSONAL
+reservations@tourdesk.example,Before you go: your guided walk,Meet your guide at the clock tower at 10. This is your entry pass. Keep this message handy.,TRAVEL
+reservations@viarail.example,Before you go: your train ticket,"Coach 3, seat 14A, Calgary to Edmonton on January 9. Show this code when boarding. Keep this message handy.",TRAVEL
+trips@busline.example,Boarding pass for your coach - ref BU336,"Hello traveller, Your seat to Banff is confirmed for Saturday at 9 am.",TRAVEL
+bookings@viarail.example,Your train ticket,"Coach 3, seat 14A, Calgary to Edmonton on January 9. Show this code when boarding.",TRAVEL
+trips@ferryco.example,Sailing confirmation - ref FE349,"Hello traveller, You and one vehicle are booked on the 11:30 crossing.",TRAVEL
+support@citylibrary.example,About your loaner laptop request,Your repair ticket for the loaner's keyboard is being reviewed.,CUSTOMER_SUPPORT
+support@citylibrary.example,About your rental modem request,A technician replied about your modem lights.,CUSTOMER_SUPPORT
+jo.martin@mailbox.example,"hey, thanks for having us",Hi! We loved the weekend at yours.,PERSONAL
+support@campustech.example,Recall notice for the rental modem,Final reminder. The modem is overdue for return. Drop it off today or service access ends.,URGENT_ACTION_REQUIRED
+bookings@stayhost.example,Arrival details for your stay,The key box code will be sent the morning you check in. Safe travels!,TRAVEL
+jo.martin@mailbox.example,"hey, about the drive",Hi! I can give you a lift to Banff if you still want one.,PERSONAL
+reservations@lakeviewinn.example,Before you go: looking forward to having you,Your room is ready from 3 pm Friday. The front desk is open late. Keep this message handy.,TRAVEL
+trips@carhire.example,Pick-up details - ref CA440,"Hello traveller, Your compact car is reserved at the airport counter for Monday.",TRAVEL
+trips@stayhost.example,Arrival details for your stay - ref ST401,"Hello traveller, The key box code will be sent the morning you check in. Safe travels!",TRAVEL
+support@campustech.example,Recall notice for the museum pass,Final reminder. The pass is overdue and others are waiting. Return it today or be barred from borrowing.,URGENT_ACTION_REQUIRED
+support@campustech.example,Recall notice for the audiobook player,Final reminder. Your player is overdue. Return it within 24 hours to avoid suspension.,URGENT_ACTION_REQUIRED
+trips@hostelhub.example,Bed reserved - ref HO427,"Hello traveller, Two nights booked in Jasper starting January 22.",TRAVEL
+support@campustech.example,Recall notice for the borrowed projector,Final reminder. The projector must be back by noon or you lose booking privileges.,URGENT_ACTION_REQUIRED
+jo.martin@mailbox.example,"hey, see you soon",Hi! Can't wait to catch up at my place. Bring nothing but yourself.,PERSONAL
+reservations@airnorth.example,Before you go: gate change for your flight,Your departure now leaves from gate C12. Keep this message handy.,TRAVEL
+sam.lee@mailbox.example,your trip!,How was Vancouver? I want to see the photos.,PERSONAL
+support@citylibrary.example,About your audiobook player request,We logged your report about the headphone jack.,CUSTOMER_SUPPORT
+trips@tourdesk.example,Your guided walk - ref TO466,"Hello traveller, Meet your guide at the clock tower at 10. This is your entry pass.",TRAVEL
+notices@citylibrary.example,Overdue: loaner laptop,The loaner laptop is past due. Hand it back today or your account is locked.,URGENT_ACTION_REQUIRED
+reservations@cabinrentals.example,Before you go: your weekend at the cabin,Check-in is Friday after 4. Parking is beside the woodshed. Keep this message handy.,TRAVEL
+sam.lee@mailbox.example,see you soon,Can't wait to catch up at my place. Bring nothing but yourself.,PERSONAL
+notices@citylibrary.example,Overdue: borrowed projector,The projector must be back by noon or you lose booking privileges.,URGENT_ACTION_REQUIRED
+support@campustech.example,Recall notice for the library tablet,Final reminder. The tablet has been recalled. Bring it in by tomorrow or your card is blocked.,URGENT_ACTION_REQUIRED
+jo.martin@mailbox.example,"hey, tomorrow","Hi! Running a bit late, meet you by the clock tower.",PERSONAL
+notices@citylibrary.example,Overdue: library tablet,The tablet has been recalled. Bring it in by tomorrow or your card is blocked.,URGENT_ACTION_REQUIRED
+jo.martin@mailbox.example,"hey, staying over",Hi! The spare bed is yours whenever you visit.,PERSONAL
+care@campustech.example,Re: audiobook player,"Hello, We logged your report about the headphone jack.",CUSTOMER_SUPPORT
+sam.lee@mailbox.example,thanks for having us,We loved the weekend at yours.,PERSONAL
+reservations@airnorth.example,Before you go: check-in is open,Your flight to Vancouver departs January 14. Choose your seat online. Keep this message handy.,TRAVEL
+bookings@lakeviewinn.example,Looking forward to having you,Your room is ready from 3 pm Friday. The front desk is open late.,TRAVEL
+jo.martin@mailbox.example,"hey, ticket stubs",Hi! Found our old concert stubs while tidying. Good times.,PERSONAL
+bookings@airnorth.example,Gate change for your flight,Your departure now leaves from gate C12.,TRAVEL
+jo.martin@mailbox.example,"hey, parking",Hi! You can leave your car in my driveway while you're away.,PERSONAL
+bookings@ferryco.example,Sailing confirmation,You and one vehicle are booked on the 11:30 crossing.,TRAVEL
+trips@airnorth.example,Check-in is open - ref AI362,"Hello traveller, Your flight to Vancouver departs January 14. Choose your seat online.",TRAVEL
+bookings@hostelhub.example,Bed reserved,Two nights booked in Jasper starting January 22.,TRAVEL
+support@citylibrary.example,About your borrowed projector request,Here are the steps you requested for connecting it.,CUSTOMER_SUPPORT
+jo.martin@mailbox.example,"hey, weekend","Hi! We might take the train to Edmonton sometime, are you keen?",PERSONAL
+sam.lee@mailbox.example,parking,You can leave your car in my driveway while you're away.,PERSONAL
+support@campustech.example,Recall notice for the study kit,Final reminder. The study kit is being recalled. Return it by Friday or your loans are frozen.,URGENT_ACTION_REQUIRED
+sam.lee@mailbox.example,weekend,"We might take the train to Edmonton sometime, are you keen?",PERSONAL
+care@campustech.example,Re: mobile hotspot,"Hello, The setup guide you asked for is attached. Reply if the signal drops.",CUSTOMER_SUPPORT
+care@campustech.example,Re: study kit,"Hello, Thanks for telling us a piece was missing; we noted it.",CUSTOMER_SUPPORT
+reservations@busline.example,Before you go: boarding pass for your coach,Your seat to Banff is confirmed for Saturday at 9 am. Keep this message handy.,TRAVEL
+support@citylibrary.example,About your museum pass request,Your question about guest entry has been answered.,CUSTOMER_SUPPORT
+reservations@railco.example,Before you go: e-ticket for your journey,Departure 08:15 from Platform 2. Booking reference QK7P2. Keep this message handy.,TRAVEL
+notices@citylibrary.example,Overdue: study kit,The study kit is being recalled. Return it by Friday or your loans are frozen.,URGENT_ACTION_REQUIRED
+care@campustech.example,Re: library tablet,"Hello, We answered your question about charging it. Anything else?",CUSTOMER_SUPPORT
