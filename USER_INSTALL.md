@@ -259,6 +259,80 @@ and a matching process alone does not confirm that mailbox polling is healthy.
 Release logs show warnings and errors, not INFO messages. Check the app's
 terminal output for problems; setup prompts and progress are still shown.
 
+## Maintain learned user rules
+
+User corrections in the review workflow can create rules for similar future
+emails. To list, update, back up, clear or restore them, use the maintenance
+script from a **source checkout** with the Python environment set up as
+described in the README. This script is not a command in the packaged app;
+packaged-only users need access to a compatible source checkout and Python
+environment. Do not copy a newer database into an older, incompatible version.
+
+Stop MailTiday first. Run the following from the source checkout's root. On
+Windows PowerShell, replace `.venv/bin/python` with
+`.\.venv\Scripts\python.exe` and use paths appropriate for your system.
+
+The script prints the database path and scope. Check both before executing a
+change. By default it uses the `profile` scope and `~/.gmail_agent` data
+directory. It does **not** load the app's configuration file: if MailTiday uses
+a different data root, provide its actual path using
+`--data-dir /path/to/data` **before** the subcommand. Alternatively export the
+same `GMAIL_AGENT_DATA_DIR` or `AGENT_DATA_DIR` as the running app. Use
+`--account SCOPE` before the subcommand for a different scope. The current app
+normally uses the shared `profile` scope, not one scope per mailbox. The
+database must already exist.
+
+```sh
+# List rules and find a rule ID.
+.venv/bin/python scripts/user_rules.py list
+
+# Preview a backup, then create it at the default location.
+.venv/bin/python scripts/user_rules.py backup
+.venv/bin/python scripts/user_rules.py backup --execute
+
+# Preview an update, then apply it. Replace RULE_ID with an ID from list.
+.venv/bin/python scripts/user_rules.py update RULE_ID --category GOVERNMENT
+.venv/bin/python scripts/user_rules.py update RULE_ID --category GOVERNMENT --execute
+
+# Preview clearing this scope, then clear it if intended.
+.venv/bin/python scripts/user_rules.py clear
+.venv/bin/python scripts/user_rules.py clear --execute
+
+# Preview restoration from the same default location, then restore.
+.venv/bin/python scripts/user_rules.py restore
+.venv/bin/python scripts/user_rules.py restore --execute
+```
+
+**All writes are previews unless `--execute` is present**, including backups.
+Check each preview immediately before execution; it is not a locked snapshot.
+`update` accepts `--action READ`, `KEEP` or `GENERATE` as well as `--category`;
+category policy can restrict actions. If the category changes and the action is
+omitted, the new category's default is used. Updating an inactive suggestion
+does not activate it. Run `.venv/bin/python scripts/user_rules.py --help` and
+the individual subcommand's `--help` for all options.
+
+A backup contains **all learning data and all scopes**, not just rules. Keep it
+private. Both commands default to `<data-dir>/learning/memory-backup.db`
+(`~/.gmail_agent/learning/memory-backup.db` with the default data root).
+To use a different file, pass its path after `backup` or `restore`; for
+example, pass `~/learning-backup.db` after `restore` to use that earlier path.
+Neither backup command overwrites an existing file:
+use a new custom path if a default backup already exists.
+
+Restore replaces **only the selected scope's rules, rule statistics and
+correction feedback**; other learning data, scopes, hardcoded protections and
+models are not restored or cleared. Before executing, it backs up the entire
+current database to `<data-dir>/learning/memory-before-restore.db`. If that
+file already exists, specify a new path with `--safety-backup NEW_PATH`. If the
+safety backup cannot be created, no restore is performed. If the selected scope
+has no rules in the backup, restore refuses unless you
+explicitly add `--allow-empty`, which can clear your current rules. A failed
+restore after the safety backup is created leaves that backup available.
+Restored rules retain their saved outcomes; inspect them with `list` because
+category policy or sender behavior may have changed since the backup.
+Restart MailTiday afterward. Clearing or restoring rules does not automatically
+reprocess previously handled messages.
+
 ## Trial and Pro
 
 The full-featured Trial begins on first application launch and lasts 30

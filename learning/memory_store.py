@@ -38,11 +38,20 @@ class MemoryStore:
     No legacy files are imported, modified, or deleted.
     """
 
-    def __init__(self, path: Path | None = None, *, account_id: str = "profile"):
+    def __init__(self, path: Path | None = None, *, account_id: str = "profile", read_only: bool = False):
         if not account_id.strip():
             raise ValueError("Memory account scope must not be empty")
         self.path = path if path is not None else resolve_memory_path()
         self.account_id = account_id
+        self.read_only = read_only
+        if read_only:
+            if not self.path.is_file():
+                raise MemoryStoreError(f"Learning storage does not exist: {self.path}")
+            with self._connection() as connection:
+                version = connection.execute("PRAGMA user_version").fetchone()[0]
+                if version != _SCHEMA_VERSION:
+                    raise MemoryStoreError(f"Unsupported learning schema version: {version}")
+            return
         try:
             self.path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
             fd = os.open(self.path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
@@ -75,7 +84,10 @@ class MemoryStore:
     def _connection(self) -> Iterator[sqlite3.Connection]:
         connection = None
         try:
-            connection = sqlite3.connect(self.path, timeout=15)
+            if self.read_only:
+                connection = sqlite3.connect(self.path.resolve().as_uri() + "?mode=ro", uri=True, timeout=15)
+            else:
+                connection = sqlite3.connect(self.path, timeout=15)
             connection.execute("PRAGMA foreign_keys=ON")
             yield connection
         except (sqlite3.Error, OSError, ValueError, TypeError) as exc:
@@ -108,9 +120,21 @@ class MemoryStore:
         with self._connection() as connection:
             return self._read(connection, kind)
 
+    def read_many(self, *kinds: MemoryKind) -> dict[MemoryKind, Records]:
+        """Read several record groups from the same SQLite snapshot."""
+        if not kinds or len(set(kinds)) != len(kinds):
+            raise ValueError("Specify distinct learning record kinds")
+        for kind in kinds:
+            self._validate_kind(kind)
+        with self._connection() as connection:
+            connection.execute("BEGIN")
+            return {kind: self._read(connection, kind) for kind in kinds}
+
     @contextmanager
     def edit(self, *kinds: MemoryKind) -> Iterator[dict[MemoryKind, Records]]:
         """Commit selected record groups together, or roll back on any error."""
+        if self.read_only:
+            raise MemoryStoreError("Cannot edit read-only learning storage")
         if not kinds or len(set(kinds)) != len(kinds):
             raise ValueError("Specify distinct learning record kinds")
         for kind in kinds:

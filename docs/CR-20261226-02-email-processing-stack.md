@@ -1,5 +1,9 @@
 # Change Request: Email Processing Stack Consolidation
 
+For the current implementation, including public-ML routing and user-rule
+maintenance, see [DESIGN_EMAIL_PROCESSING_PIPELINE.md](DESIGN_EMAIL_PROCESSING_PIPELINE.md).
+The ML section below records the earlier request and is not the current design.
+
 Status: implementation with stand-in validation complete; live test-mailbox
 validation remains required before release.
 

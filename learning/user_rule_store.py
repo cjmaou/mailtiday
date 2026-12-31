@@ -17,8 +17,8 @@ dates and months are dropped) and a handful of distinctive BODY keywords.
   * Evidence must match too:   subject words found  >= 60%   OR
                                body keywords found  >= 60%   OR
                                0.6*subject + 0.4*body >= 0.45
-  * A sender with no evidence on its rule (explicit bare rule, or one
-    auto-promoted after 3 consistent corrections) matches on sender alone.
+    * An explicit bare rule with no subject/body evidence matches on sender alone.
+        Auto-promoted sender-wide suggestions remain inactive.
 
 Most specific / highest-scoring rule wins; on a tie the MOST RECENT correction wins.
 
@@ -381,6 +381,27 @@ class UserRuleStore:
             if changed:
                 logger.debug(f"🗑️ Deleted user rule: {rule_id}")
             return changed
+
+    def update_rule(self, rule_id: str, *, category: str, action: str,
+                    expected: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+        """Update one outcome atomically; reject a stale maintenance preview."""
+        with self._edit():
+            rule = next((r for r in self.rules if r.get("rule_id") == rule_id), None)
+            if rule is None:
+                raise ValueError(f"Rule not found: {rule_id}")
+            if expected is not None and rule != expected:
+                raise ValueError("Rule changed since preview; inspect it again")
+            if (rule.get("category"), rule.get("action")) != (category, action):
+                sender = rule.get("sender_pattern")
+                rule["category"], rule["action"] = category, action
+                rule["last_updated"] = datetime.now().isoformat()
+                for feedback in self._feedback.values():
+                    if feedback.get("rule_id") == rule_id:
+                        feedback["category"], feedback["action"] = category, action
+                # Previously suggested sender-wide outcomes may no longer be consistent.
+                self.rules = [r for r in self.rules if r is rule or not (
+                    r.get("auto_promoted") and r.get("sender_pattern") == sender)]
+            return dict(rule)
 
     # ------------------------------------------------------------------ matching
 
